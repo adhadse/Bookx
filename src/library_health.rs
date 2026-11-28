@@ -443,6 +443,15 @@ mod tests {
         assert!(t.contains("read-only because Bookx has it open"), "{t}");
         // asked for read-only (no other Bookx): still said, with its own words
         let mut third = second;
+        third.busy = Some(LockHolder {
+            pid: 0,
+            host: "box".into(),
+            since: 0,
+            app: "Bookx".into(),
+            flock: true,
+        });
+        let t = read_only_banner_text(&third, true).unwrap();
+        assert!(t.contains("because another Bookx has it open"), "{t}");
         third.busy = None;
         let t = read_only_banner_text(&third, true).unwrap();
         assert!(t.contains("for this session"), "{t}");

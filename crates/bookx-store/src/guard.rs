@@ -621,6 +621,91 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    fn holder(pid: u32, host: &str) -> LockHolder {
+        LockHolder {
+            pid,
+            host: host.into(),
+            since: 1_795_851_701,
+            app: "Bookx".into(),
+            flock: false,
+        }
+    }
+
+    #[test]
+    fn without_kernel_locks_the_process_id_decides_as_before() {
+        // a file system that cannot lock files (some network mounts) falls back to the pid
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let mine = holder(200, "box");
+        let a = acquire_by_pid(&path, &mine, &|_| true).unwrap();
+        let Lock::Acquired(a) = a else { panic!() };
+        assert!(a.file.is_none());
+        // a second one meets a live holder
+        let other = holder(300, "box");
+        assert!(matches!(
+            acquire_by_pid(&path, &other, &|_| true).unwrap(),
+            Lock::Busy(h) if h.pid == 200
+        ));
+        // the same on another computer is never taken over
+        let far = holder(300, "elsewhere");
+        assert!(matches!(
+            acquire_by_pid(&path, &far, &|_| false).unwrap(),
+            Lock::Busy(_)
+        ));
+        // a dead holder's file is replaced
+        let b = acquire_by_pid(&path, &other, &|pid| pid != 200).unwrap();
+        assert!(matches!(b, Lock::Acquired(_)));
+        // dropping removes the file only while it still names this process
+        drop(a);
+        assert!(path.exists(), "the file now names the other process");
+        drop(b);
+        assert!(!path.exists());
+        std::fs::write(&path, "garbage").unwrap();
+        assert!(matches!(
+            acquire_by_pid(&path, &mine, &|_| true).unwrap(),
+            Lock::Acquired(l) if l.pid == 200
+        ));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn dropping_a_pid_lock_removes_its_own_file() {
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let Lock::Acquired(a) = acquire_by_pid(&path, &holder(5, "box"), &|_| true).unwrap() else {
+            panic!()
+        };
+        assert!(path.exists());
+        drop(a);
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_real_acquire_and_the_machine_facts_work() {
+        let d = tmp();
+        let Lock::Acquired(l) = acquire(&d, "Bookx").unwrap() else {
+            panic!("a fresh folder is free")
+        };
+        let h = read_holder(&d.join(LOCK_FILE)).unwrap();
+        assert_eq!((h.pid, h.flock), (std::process::id(), true));
+        assert!(!host_name().is_empty());
+        assert!(pid_alive(std::process::id()));
+        let _ = in_sandbox();
+        drop(l);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_hold_the_lock_is_an_error_not_a_panic() {
+        let d = tmp();
+        // a file where the library folder should be
+        let f = d.join("not-a-folder");
+        std::fs::write(&f, "x").unwrap();
+        assert!(acquire(&f, "Bookx").is_err());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn a_damaged_lock_file_is_replaced() {
         let d = tmp();
