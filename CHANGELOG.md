@@ -6,6 +6,15 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Mini player for audiobooks** (#63): *Minimise to Mini Player* in the header of the audiobook player (or ++ctrl+m++) turns
+  the player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the
+  library, Notes & Highlights, Online Catalogues and Devices, read another book or work in the editor. It shows the cover,
+  title and chapter, previous chapter, back 15 s, play/pause, forward 30 s, next chapter, a thin progress line you can click
+  or drag, the time listened and left, speed, volume, *Open Full Player* and *Close*. It gets out of the way on narrow
+  windows and at large text. Starting an audiobook never minimises by itself; the back arrow still stops and saves.
+
 ## [0.6.0-beta.1] - 2026-11-28
 
 E-readers are recognised by what they are, and you choose where books are sent.

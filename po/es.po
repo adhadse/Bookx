@@ -12418,3 +12418,24 @@ msgstr "La carpeta debe quedarse en el dispositivo: sin .. ni letra de unidad"
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Use una carpeta dentro del dispositivo, escrita como koreader/books"
+
+msgid "Close Mini Player"
+msgstr "Cerrar el minirreproductor"
+
+msgid "Mini player"
+msgstr "Minirreproductor"
+
+msgid "Minimise to Mini Player"
+msgstr "Minimizar al minirreproductor"
+
+msgid "Minimise to Mini Player (Ctrl+M)"
+msgstr "Minimizar al minirreproductor (Ctrl+M)"
+
+msgid "Open Full Player"
+msgstr "Abrir el reproductor completo"
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "Faltan los archivos de audio de {}, así que se cerró el minirreproductor"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} se quitó de la biblioteca, así que se cerró el minirreproductor"

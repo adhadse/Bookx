@@ -65,6 +65,42 @@ library. Press the back arrow to return to the library: playback stops and your 
 * **Bookmarks** (bookmark icon): type an optional note and press *Add* to keep the current position; pick a bookmark to
   jump to it, or delete it.
 
+### Mini player
+
+Press the **Minimise to Mini Player** button (arrow down, at the start of the header bar) or ++ctrl+m++ to keep listening
+while you do something else. The player closes into a slim bar at the bottom of the window and the audio does not
+stop. The bar takes its own row under the page, so nothing is covered; it stays there while you move through the
+library (Home, Notes & Highlights, Online Catalogues, shelves and so on), open another book to read, or work in the
+book editor, which has the same bar at the bottom of its window.
+
+From left to right the bar shows:
+
+* the **cover**, the **title** and the **author and chapter**;
+* **previous chapter**, **back 15 s**, **play/pause**, **forward 30 s**, **next chapter**, with the time listened on
+  one side and the time left on the other;
+* the **speed** (a menu of presets) and a **volume** slider;
+* **Open Full Player** (arrow up), which brings the full player back on the same place, and **Close**, which stops
+  playback, saves your place and removes the bar.
+
+Along the top edge of the bar runs a thin **progress line** for the whole book. Click or drag it to jump. With the
+keyboard, put the focus on it: ++left++ and ++right++ move by 15 seconds, ++page-up++ and ++page-down++ by a minute and
+++space++ plays or pauses.
+
+On narrow windows, or with large text, the bar drops what it can spare, in this order: volume, speed, the times,
+previous and next chapter, back and forward. Play/pause, **Open Full Player** and **Close** always stay. The bar is
+hidden while the full player is open in the main window.
+
+Good to know:
+
+* Bookx never minimises by itself. The **back arrow** of the full player keeps its meaning: playback stops and your
+  place is saved.
+* Choosing **Play** on the book that is in the bar opens its full player. Choosing another audiobook replaces the one
+  in the bar (the first one's place is saved).
+* If the book is removed from the library, or its audio files go missing, the bar closes with a message.
+* Media keys, the sleep timer, bookmarks and the listening statistics work the same as in the full player: the bar and
+  the player are two views of one session.
+* The bar stays visible in a fullscreen reader.
+
 ### Keyboard and media keys
 
 | Key | Action |
@@ -72,6 +108,7 @@ library. Press the back arrow to return to the library: playback stops and your 
 | ++space++ | play / pause |
 | ++left++ / ++right++ | back 15 s / forward 15 s (with ++shift++ 30 s) |
 | ++page-up++ / ++page-down++ | previous / next chapter |
+| ++ctrl+m++ | minimise to the mini player (playback goes on) |
 
 Bookx registers as a media player with the desktop (MPRIS): the **play/pause**, **next** and **previous** keys of your
 keyboard, the GNOME shell media controls and `playerctl` work while the player is open. Next and previous move by

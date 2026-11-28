@@ -139,3 +139,122 @@ scenario audio_one_place "audio:link=1:$AUD/Tale,audio:continue-listening=1,audi
     [ "${MS:-0}" -ge 27000 ] && [ "${MS:-0}" -le 33000 ]; rc=$?; check "and back: the listening place after the round trip is where it was (ms=$MS of 30000)" $rc
     audio_book "$LIB" 1 "b[\"position\"] is not None and b[\"progress\"] > 0.2"; check "the e-book shows the progress of the listening" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# ---- the mini player (issue #63): a bar docked at the bottom of the window, a second view of the one session ----
+# Dev commands: `audio:mini` (minimise), `audio:expand`, `audio:mini-close`, `audio:mini-gone`,
+# `audio:mini-state` (`mini:` lines, one per window that can dock a bar), `audio:mini-press=play|prev|next|back|fwd|
+# expand|close|speed=X`. A `mini:` line has dock=WxH (the window content), content=WxH@x,y (the page area) and
+# bar_rect=WxH@x,y (the bar), all in the dock's coordinates.
+mini_f() { sed -n "$1p" <<<"$(grep '^mini:' <<<"$OUT")"; } # the Nth mini: line
+mini_n() { sed -E "s/.* $2=([0-9]+)x([0-9]+).*/\\${3:-1}/" <<<"$1"; } # mini_n LINE key 1|2: a size
+mini_bh() { sed -E 's/.* bar_rect=([0-9]+)x([0-9]+)@.*/\2/' <<<"$1"; }
+mini_ch() { sed -E 's/.* content=([0-9]+)x([0-9]+)@.*/\2/' <<<"$1"; }
+mini_dh() { sed -E 's/.* dock=([0-9]+)x([0-9]+) .*/\2/' <<<"$1"; }
+
+mkdir -p "$ROOT/audio_gone" && cp -r "$AUD/Tale" "$ROOT/audio_gone/Gone"
+
+scenario audio_mini_dock "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:play,wait:200,audio:mini-state,audio:dump,audio:mini,wait:1500,audio:mini-state,audio:dump,audio:mini-press=play,wait:300,audio:dump,audio:seek=0,audio:mini-press=next,audio:dump,audio:mini-press=back,audio:dump,audio:mini-press=fwd,audio:dump,audio:mini-press=speed=1.5,audio:dump,audio:mini-state,quit" '
+    M=$(grep "^mini:" <<<"$OUT"); A=$(grep "^audio: state" <<<"$OUT")
+    sed -n 1p <<<"$M" | grep -q "session=true bar=false mapped=false"; check "while the full player shows there is no bar" $?
+    B=$(sed -n 2p <<<"$M")
+    grep -q "session=true bar=true mapped=true" <<<"$B"; check "minimising shows the bar" $?
+    grep -q " title=\"Tale\" sub=\"[^\"]\+\"" <<<"$B"; check "it shows the title and the chapter" $?
+    sed -n 1p <<<"$A" | grep -q "state=Playing"; check "the book was playing" $?
+    sed -n 2p <<<"$A" | grep -q "state=Playing"; check "minimising does not stop playback" $?
+    grep -q "overlap=false" <<<"$B"; check "the bar sits below the page area, covering nothing" $?
+    H1=$(mini_ch "$(sed -n 1p <<<"$M")"); H2=$(mini_ch "$B"); BH=$(mini_bh "$B"); DH=$(mini_dh "$B")
+    [ "$((H2 + BH))" -eq "$DH" ] && [ "$((H1 - H2))" -eq "$BH" ]; check "the page area shrank by the bar (page ${H1} -> ${H2} px, bar ${BH} px, window content ${DH} px)" $?
+    sed -n 3p <<<"$A" | grep -q "state=Paused"; check "Pause in the bar pauses the one session" $?
+    sed -n 4p <<<"$A" | grep -q "pos=20000 chapter=2/3"; check "next chapter in the bar moves the session" $?
+    sed -n 5p <<<"$A" | grep -q "pos=5000 "; check "back 15 s in the bar" $?
+    sed -n 6p <<<"$A" | grep -q "pos=35000 "; check "forward 30 s in the bar" $?
+    sed -n 7p <<<"$A" | grep -q "speed=1.5 "; check "the speed menu of the bar sets the speed" $?
+    L=$(tail -1 <<<"$M"); grep -q "speed=\"1.5×\"" <<<"$L"; check "and the bar shows it" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the bar follows the user through the library; opening the full view hides it; the back arrow still stops
+scenario audio_mini_everywhere "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1000,audio:mini-state,library:notes,wait:800,audio:mini-state,library:opds=open,wait:800,audio:mini-state,library:nav=home,wait:600,audio:mini-state,a11y-audit:,audio:play,audio:expand,wait:1200,audio:mini-state,audio:dump,audio:close,wait:900,audio:mini-state,audio:dump,quit" '
+    M=$(grep "^mini:" <<<"$OUT")
+    [ "$(grep -c "bar=true mapped=true" <<<"$M")" -ge 4 ]; check "the bar is at the bottom of the library, Notes, Online Catalogues and Home" $?
+    ! grep "mapped=true" <<<"$M" | grep -q "overlap=true"; check "it never overlaps the page area" $?
+    D=$(grep -A0 "^window_fit:" <<<"$OUT" | tail -1)
+    grep -q "offscreen=0 clipped_buttons=0" <<<"$D"; check "no control of the window with the bar is outside it or cuts its label: $D" $?
+    has "^a11y: controls=[0-9]+ problems=0"; check "every control of the window with the bar has an accessible name" $?
+    grep "^mini:" <<<"$OUT" | sed -n 5p | grep -q "bar=true mapped=false"; check "opening the full view hides the bar" $?
+    grep "^audio: state" <<<"$OUT" | sed -n 1p | grep -q "state=Playing"; check "and the full view is the same session (still playing)" $?
+    grep "^mini:" <<<"$OUT" | sed -n 6p | grep -q "session=false bar=false mapped=false"; check "the back arrow of the full view stops playback and leaves no bar" $?
+    has "^audio: no player"; check "...and no session" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+scenario audio_mini_close "audio:add=$AUD/Tale,audio:open=3,wait:500,audio:toggle,wait:600,stats:skew:600,audio:mini,wait:1000,audio:mini-press=close,wait:800,audio:mini-state,audio:dump,audio:stats,audio:open=3,wait:700,audio:dump,audio:close,quit" '
+    has "^mini: host=main session=false bar=false mapped=false"; check "Close removes the bar" $?
+    has "^audio: no player"; check "and stops the session" $?
+    T=$(grep "^audio_stats:" <<<"$OUT" | sed -E "s/.* total=([0-9]+) .*/\1/")
+    [ "${T:-0}" -ge 590 ]; check "the listening time of the minimised session was recorded" $?
+    audio_book "$LIB" 3 "b[\"progress\"]>0 and b[\"position\"] is not None"; check "the place was saved" $?
+    grep "^audio: state" <<<"$OUT" | head -1 | grep -Eq "state=Paused pos=[1-9][0-9]{3,}"; check "opening the book again resumes where the bar stopped" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# starting the same book again opens the full player on the session; another book replaces it
+scenario audio_mini_play_again "audio:add=$AUD/Tale,audio:add=$AUD/Big Book.m4b,audio:open=3,wait:500,audio:seek=25000,audio:mini,wait:1000,audio:open=3,wait:1200,audio:dump,audio:mini-state,audio:mini,wait:1000,audio:open=4,wait:1500,audio:dump,audio:mini-state,quit" '
+    A=$(grep "^audio: state" <<<"$OUT"); M=$(grep "^mini:" <<<"$OUT")
+    sed -n 1p <<<"$A" | grep -q "pos=25000 "; check "playing the book that is in the bar opens its full player on the same place" $?
+    sed -n 1p <<<"$M" | grep -q "bar=true mapped=false"; check "and hides the bar" $?
+    sed -n 2p <<<"$A" | grep -vq "total=60000"; check "another book replaces the one in the bar" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the bar also lives in the editor window, bound to the same session
+scenario audio_mini_editor "audio:add=$AUD/Tale,audio:open=3,wait:500,audio:mini,wait:800,edit:1,wait:3000,audio:play,wait:300,audio:mini-state,audio:dump,quit" '
+    M=$(grep "^mini:" <<<"$OUT")
+    grep -q "host=editor session=true bar=true mapped=true" <<<"$M"; check "the editor window has a bar" $?
+    E=$(grep "host=editor" <<<"$M" | tail -1)
+    grep -q "overlap=false" <<<"$E" && [ "$(( $(mini_ch "$E") + $(mini_bh "$E") ))" -eq "$(mini_dh "$E")" ]; check "below the editor, covering nothing: $E" $?
+    grep "^audio: state" <<<"$OUT" | tail -1 | grep -q "state=Playing"; check "and the same session keeps playing" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the narrowest window the app has (about 500 px): the bar keeps play, Open Full Player and Close and drops
+# the rest, and none of its controls is outside the window or cuts its label
+scenario audio_mini_narrow_500x640 "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1800,audio:mini-state,a11y-audit:,app:text-scale=1.5,wait:2500,audio:mini-state,a11y-audit:,quit" '
+    B=$(grep "^mini:" <<<"$OUT" | head -1); C=$(grep "^mini:" <<<"$OUT" | tail -1)
+    grep -q " parts=play,skip expected=play,skip " <<<"$B" && grep -q "close=true expand=true" <<<"$B"; check "the bar drops its secondary parts (play, back/forward, Open and Close remain): $B" $?
+    grep -q " parts=play expected=play " <<<"$C" && grep -q "close=true expand=true" <<<"$C"; check "with text 1.5x (333 sp) only play, Open and Close remain: $C" $?
+    ! grep "^mini:" <<<"$OUT" | grep -v " outside=0 " | grep -q .; check "no control of the bar is outside the window" $?
+    grep "^window_fit:" <<<"$OUT" | tail -1 | grep -q "clipped_buttons=0"; check "no button cuts its label" $?
+    has "^a11y: controls=[0-9]+ problems=0"; check "every control has an accessible name" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# 900x600 with text 1.5x (what the scale scenarios check), then 700x600: the parts shown follow the width in sp
+scenario audio_mini_scale_900x600 "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1500,app:text-scale=1.5,wait:2000,audio:mini-state,a11y-audit:,app:text-scale=1,wait:1500,app:win-size=700x600,wait:2500,audio:mini-state,a11y-audit:,quit" '
+    M=$(grep "^mini:" <<<"$OUT")
+    for i in 1 2; do
+        L=$(sed -n ${i}p <<<"$M"); P=$(sed -E "s/.* parts=([a-z,]*) expected=([a-z,]+) .*/\1 \2/" <<<"$L")
+        [ "${P% *}" = "${P#* }" ]; check "the parts shown match the rules for the width (shown / expected: ${P})" $?
+        grep -q " outside=0 " <<<"$L"; check "no control of the bar is outside the window" $?
+    done
+    ! grep "^window_fit:" <<<"$OUT" | grep -q "clipped_buttons=[1-9]"; check "no button cuts its label at large text or 700 px" $?
+    ! has "a11y-problem"; check "no accessibility problems with the bar" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the bar closes with a message when its book is removed or its files are gone
+scenario audio_mini_gone "audio:add=$ROOT/audio_gone/Gone,audio:open=3,wait:500,audio:mini,wait:1000,audio:mini-state,audio:rm-source,audio:mini-gone,wait:900,audio:mini-state,audio:dump,quit" '
+    grep "^mini:" <<<"$OUT" | head -1 | grep -q "bar=true mapped=true"; check "the bar is there" $?
+    grep "^mini:" <<<"$OUT" | tail -1 | grep -q "session=false bar=false"; check "when the audio files are gone the bar closes" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the bar must not stall the main loop (BOOKX_STALL_WATCH reports `stall: N ms after <command>`)
+scenario audio_mini_stall "audio:add=$AUD/Tale,audio:open=3,wait:500,audio:play,wait:400,audio:mini,wait:1500,audio:expand,wait:1500,audio:mini,wait:1500,audio:mini-close,wait:800,quit" '
+    for c in audio:mini audio:expand audio:mini-close; do
+        L=$(longest_stall "$c")
+        [ "$L" -le "${STALL_BUDGET_MS:-1500}" ]; check "$c blocks the main loop for at most ${STALL_BUDGET_MS:-1500} ms (${L} ms)" $?
+    done
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the header button minimises (what Ctrl+M does); the bar's Open Full Player button brings the page back
+scenario audio_mini_buttons "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:seek=25000,audio:press-minimise,wait:1500,audio:mini-state,audio:mini-press=expand,wait:1500,audio:mini-state,audio:dump,audio:press-minimise,wait:1500,audio:mini-state,audio:close,wait:800,audio:mini-state,quit" '
+    M=$(grep "^mini:" <<<"$OUT")
+    sed -n 1p <<<"$M" | grep -q "bar=true mapped=true"; check "the Minimise button of the full player shows the bar" $?
+    sed -n 2p <<<"$M" | grep -q "mapped=false"; check "Open Full Player of the bar hides it and shows the full player" $?
+    grep "^audio: state" <<<"$OUT" | head -1 | grep -q "pos=25000 chapter=2/3"; check "on the same place" $?
+    sed -n 3p <<<"$M" | grep -q "bar=true mapped=true"; check "the full player can be minimised again after it was opened from the bar" $?
+    sed -n 4p <<<"$M" | grep -q "session=false"; check "closing from the minimised state ends the session" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'

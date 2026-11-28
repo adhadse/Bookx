@@ -12425,3 +12425,24 @@ msgstr "Le dossier doit rester sur l'appareil : ni .. ni lettre de lecteur"
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Utilisez un dossier à l'intérieur de l'appareil, écrit comme koreader/books"
+
+msgid "Close Mini Player"
+msgstr "Fermer le mini-lecteur"
+
+msgid "Mini player"
+msgstr "Mini-lecteur"
+
+msgid "Minimise to Mini Player"
+msgstr "Réduire en mini-lecteur"
+
+msgid "Minimise to Mini Player (Ctrl+M)"
+msgstr "Réduire en mini-lecteur (Ctrl+M)"
+
+msgid "Open Full Player"
+msgstr "Ouvrir le lecteur complet"
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "Les fichiers audio de {} sont introuvables, le mini-lecteur a été fermé"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} a été retiré de la bibliothèque, le mini-lecteur a été fermé"

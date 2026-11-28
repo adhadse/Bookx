@@ -12345,3 +12345,24 @@ msgstr "फ़ोल्डर डिवाइस पर ही रहना च�
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "डिवाइस के भीतर का फ़ोल्डर उपयोग करें, koreader/books की तरह लिखा हुआ"
+
+msgid "Close Mini Player"
+msgstr "मिनी प्लेयर बंद करें"
+
+msgid "Mini player"
+msgstr "मिनी प्लेयर"
+
+msgid "Minimise to Mini Player"
+msgstr "मिनी प्लेयर में छोटा करें"
+
+msgid "Minimise to Mini Player (Ctrl+M)"
+msgstr "मिनी प्लेयर में छोटा करें (Ctrl+M)"
+
+msgid "Open Full Player"
+msgstr "पूरा प्लेयर खोलें"
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "{} की ऑडियो फ़ाइलें नहीं मिलीं, इसलिए मिनी प्लेयर बंद हो गया"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} को लाइब्रेरी से हटा दिया गया, इसलिए मिनी प्लेयर बंद हो गया"

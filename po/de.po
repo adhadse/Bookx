@@ -12345,3 +12345,24 @@ msgstr "Der Ordner muss auf dem Gerät bleiben: kein .. und kein Laufwerksbuchst
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Verwenden Sie einen Ordner unterhalb des Geräts, geschrieben wie koreader/books"
+
+msgid "Close Mini Player"
+msgstr "Miniplayer schließen"
+
+msgid "Mini player"
+msgstr "Miniplayer"
+
+msgid "Minimise to Mini Player"
+msgstr "Zum Miniplayer verkleinern"
+
+msgid "Minimise to Mini Player (Ctrl+M)"
+msgstr "Zum Miniplayer verkleinern (Strg+M)"
+
+msgid "Open Full Player"
+msgstr "Vollständigen Player öffnen"
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "Die Audiodateien von {} fehlen, der Miniplayer wurde geschlossen"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} wurde aus der Bibliothek entfernt, der Miniplayer wurde geschlossen"

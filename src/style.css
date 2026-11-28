@@ -270,3 +270,11 @@ list.problems-list > row:not(:last-child) { border-bottom: none; }
 
 /* Report a Problem: the beta notice and the "closed unexpectedly" notice above the library */
 .report-notice { padding: 10px 12px; background-color: alpha(@accent_bg_color, .16); border-bottom: 1px solid alpha(currentColor, .12); }
+
+/* ---- mini player (issue #63) ----------------------------------------- */
+.mini-player { background: @headerbar_bg_color; border-top: 1px solid @borders; }
+.mini-player scale.mini-progress { min-height: 0; margin: 0; padding: 0; }
+.mini-player scale.mini-progress trough { min-height: 4px; border-radius: 0; }
+.mini-player scale.mini-progress trough highlight { border-radius: 0; }
+.mini-player scale.mini-progress slider { min-width: 10px; min-height: 10px; margin: -3px; }
+window.eink .mini-player { background: #ffffff; color: #000000; border-top: 2px solid #000000; }

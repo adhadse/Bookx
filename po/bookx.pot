@@ -1976,6 +1976,9 @@ msgstr ""
 msgid "Close Current Tag"
 msgstr ""
 
+msgid "Close Mini Player"
+msgstr ""
+
 msgid "Close Other Tabs"
 msgstr ""
 
@@ -5380,10 +5383,19 @@ msgstr ""
 msgid "Mine"
 msgstr ""
 
+msgid "Mini player"
+msgstr ""
+
 msgid "Minimal"
 msgstr ""
 
 msgid "Minimap of the file"
+msgstr ""
+
+msgid "Minimise to Mini Player"
+msgstr ""
+
+msgid "Minimise to Mini Player (Ctrl+M)"
 msgstr ""
 
 msgid "Minutes a day"
@@ -6503,6 +6515,9 @@ msgid "Open Folder"
 msgstr ""
 
 msgid "Open Folder as Library"
+msgstr ""
+
+msgid "Open Full Player"
 msgstr ""
 
 msgid "Open GitHub Issue"
@@ -9685,6 +9700,9 @@ msgstr ""
 msgid "The attribute {} appears twice"
 msgstr ""
 
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr ""
+
 msgid "The backup has problems: {}. Press Back Up to copy missing files again."
 msgstr ""
 
@@ -12142,6 +12160,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} was not downloaded completely. It continues where it stopped."
+msgstr ""
+
+msgid "{} was removed from the library, so the mini player closed"
 msgstr ""
 
 msgid "{} was sent as {} because {}"

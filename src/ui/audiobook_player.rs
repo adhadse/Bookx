@@ -20,9 +20,10 @@ use super::{SharedRef, audit, covers};
 use crate::audiobook::{self as ab, Listening, Sleep};
 use crate::core::formats::AUDIOBOOK;
 use crate::core::library::Book;
+use crate::mini_player::{self, MiniState};
 
 /// Speeds offered as buttons.
-const PRESETS: [f32; 7] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
+pub(super) const PRESETS: [f32; 7] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0];
 /// Sleep timer entries: label, setting.
 const SLEEPS: [(&str, Sleep); 8] = [
     (N_("Off"), Sleep::Off),
@@ -71,6 +72,15 @@ struct Inner {
     closed: Cell<bool>,
     toast: Rc<dyn Fn(String)>,
     fit: Rc<dyn Fn()>,
+    /// What the mini player bars need to know about the book.
+    book_id: u64,
+    title: String,
+    authors: String,
+    cover_path: Option<std::path::PathBuf>,
+    source: std::path::PathBuf,
+    /// The views of the mini player: called on every refresh, dropped when they return `false`.
+    listeners: RefCell<Vec<Box<dyn Fn(&MiniState) -> bool>>>,
+    ticks: Cell<u32>,
 }
 
 fn icon_button(icon: &str, name: &str) -> gtk::Button {
@@ -93,7 +103,7 @@ fn text_button(text: &str, name: &str) -> gtk::Button {
     b
 }
 
-fn speed_text(s: f32) -> String {
+pub(super) fn speed_text(s: f32) -> String {
     let t = format!("{s:.2}");
     let t = t.trim_end_matches('0').trim_end_matches('.');
     format!("{t}×")
@@ -115,6 +125,7 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
         )
     };
     let book = loaded.book.clone();
+    let source = loaded.source.clone();
     let own = shared.lib.borrow().get(id).is_some_and(ab::is_own);
     let sh = shared.clone();
     let on_progress: Box<dyn FnMut(ab::Progress)> = Box::new(move |p| {
@@ -379,6 +390,14 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     header.set_title_widget(Some(&wt));
     header.pack_end(&bm_btn);
     header.pack_end(&chapters_btn);
+    // keeps playing: the page closes into the mini player bar (the back arrow stops and saves)
+    let mini_btn = gtk::Button::from_icon_name("go-down-symbolic");
+    mini_btn.set_tooltip_text(Some(&tr("Minimise to Mini Player (Ctrl+M)")));
+    audit::label(&mini_btn, &tr("Minimise to Mini Player"));
+    mini_btn.update_property(&[gtk::accessible::Property::KeyShortcuts("Control+M")]);
+    mini_btn.set_widget_name("audio-minimise");
+    mini_btn.connect_clicked(|_| super::mini_player::act(super::mini_player::Action::Minimise));
+    header.pack_start(&mini_btn);
     let card = gtk::Box::new(gtk::Orientation::Vertical, 14);
     card.set_margin_top(18);
     card.set_margin_bottom(18);
@@ -461,6 +480,13 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
         closed: Cell::new(false),
         toast,
         fit,
+        book_id: id,
+        title: title.clone(),
+        authors: authors.clone(),
+        cover_path: cover_path.clone(),
+        source,
+        listeners: RefCell::new(Vec::new()),
+        ticks: Cell::new(0),
     });
 
     // sleep entries
@@ -572,6 +598,12 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
                 return glib::Propagation::Proceed;
             };
             let shift = mods.contains(relm4::gtk::gdk::ModifierType::SHIFT_MASK);
+            if mods.contains(relm4::gtk::gdk::ModifierType::CONTROL_MASK)
+                && matches!(k, Key::m | Key::M)
+            {
+                super::mini_player::act(super::mini_player::Action::Minimise);
+                return glib::Propagation::Stop;
+            }
             match k {
                 Key::space => i.toggle(),
                 Key::Left if shift => i.l.borrow_mut().skip(-30_000),
@@ -615,6 +647,14 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
 }
 
 impl Inner {
+    fn close(&self) {
+        if self.closed.replace(true) {
+            return;
+        }
+        self.l.borrow_mut().close(self.shared.now());
+        *self.mpris.borrow_mut() = None;
+    }
+
     fn toggle(&self) {
         self.l.borrow_mut().play_pause();
     }
@@ -853,6 +893,34 @@ impl Inner {
             }
         }
         self.updating.set(false);
+        self.notify(&MiniState {
+            title: self.title.clone(),
+            authors: self.authors.clone(),
+            chapter: chapter_title,
+            chapter_no: chapter_idx + 1,
+            chapters: nchap,
+            playing,
+            pos_ms: pos,
+            total_ms: total,
+            speed,
+            volume: st.volume,
+            error: st.error.clone(),
+        });
+    }
+
+    fn notify(&self, state: &MiniState) {
+        // a view that is gone drops out; a view may not subscribe from inside a call
+        let mut taken = std::mem::take(&mut *self.listeners.borrow_mut());
+        taken.retain(|f| f(state));
+        let mut l = self.listeners.borrow_mut();
+        taken.append(&mut l);
+        *l = taken;
+    }
+
+    /// The audio is gone when the book left the library or its files are not there any more.
+    fn gone(&self) -> Option<mini_player::Gone> {
+        let in_library = self.shared.lib.borrow().get(self.book_id).is_some();
+        mini_player::gone(in_library, self.source.exists())
     }
 
     fn tick(&self) {
@@ -866,6 +934,21 @@ impl Inner {
         }
         self.refresh();
         self.mpris_sync();
+        // about every five seconds: is the book still there?
+        let n = self.ticks.get().wrapping_add(1);
+        self.ticks.set(n);
+        if n % 25 == 0 {
+            self.report_gone();
+        }
+    }
+
+    fn report_gone(&self) {
+        if let Some(why) = self.gone() {
+            super::mini_player::act(super::mini_player::Action::Gone(mini_player::gone_message(
+                &why,
+                &self.title,
+            )));
+        }
     }
 
     fn mpris_sync(&self) {
@@ -907,6 +990,93 @@ impl Inner {
     }
 }
 
+/// One listening session as the mini player bars see it: the same `Inner` as the full player, so the
+/// bar and the page can never disagree.
+#[derive(Clone)]
+pub struct Session(Rc<Inner>);
+
+impl Session {
+    pub fn book_id(&self) -> u64 {
+        self.0.book_id
+    }
+    pub fn title(&self) -> String {
+        self.0.title.clone()
+    }
+    pub fn cover_path(&self) -> Option<std::path::PathBuf> {
+        self.0.cover_path.clone()
+    }
+    /// Calls `f` now and on every refresh until it returns `false`.
+    pub fn subscribe(&self, f: Box<dyn Fn(&MiniState) -> bool>) {
+        let i = &self.0;
+        if let Some(st) = i.state_now() {
+            if !f(&st) {
+                return;
+            }
+        }
+        i.listeners.borrow_mut().push(f);
+    }
+    pub fn toggle(&self) {
+        self.0.toggle();
+        self.0.refresh();
+    }
+    pub fn skip(&self, ms: i64) {
+        self.0.l.borrow_mut().skip(ms);
+        self.0.refresh();
+    }
+    pub fn next_chapter(&self) {
+        self.0.l.borrow_mut().next_chapter();
+        self.0.refresh();
+    }
+    pub fn previous_chapter(&self) {
+        self.0.l.borrow_mut().previous_chapter();
+        self.0.refresh();
+    }
+    /// Seeks like the seek bar of the full player: the audio jumps when the pointer has rested.
+    pub fn seek_soon(&self, ms: u64) {
+        self.0.schedule_seek(ms);
+    }
+    pub fn set_speed(&self, s: f32) {
+        self.0.set_speed(s);
+    }
+    pub fn set_volume(&self, v: f32) {
+        self.0.l.borrow().player.set_volume(v);
+        self.0.refresh();
+    }
+    /// Stops playing and saves the place and the listening session.
+    pub fn close(&self) {
+        self.0.close();
+    }
+    pub fn check_gone(&self) {
+        self.0.report_gone();
+    }
+}
+
+impl Inner {
+    fn state_now(&self) -> Option<MiniState> {
+        let l = self.l.try_borrow().ok()?;
+        let st = l.player.status();
+        let idx = l.book.chapter_index_at(st.position_ms);
+        Some(MiniState {
+            title: self.title.clone(),
+            authors: self.authors.clone(),
+            chapter: l
+                .book
+                .chapters
+                .get(idx)
+                .map(|c| c.title.clone())
+                .unwrap_or_default(),
+            chapter_no: idx + 1,
+            chapters: l.book.chapters.len(),
+            playing: st.state == bookx_audio::player::State::Playing,
+            pos_ms: self.pending_seek.get().unwrap_or(st.position_ms),
+            total_ms: l.book.total_ms,
+            speed: l.state.speed,
+            volume: st.volume,
+            error: st.error.clone(),
+        })
+    }
+}
+
 impl Drop for Page {
     fn drop(&mut self) {
         self.close();
@@ -914,13 +1084,13 @@ impl Drop for Page {
 }
 
 impl Page {
+    pub fn session(&self) -> Session {
+        Session(self.inner.clone())
+    }
+
     /// Stops playing and saves the position, bookmarks and the listening session.
     pub fn close(&self) {
-        if self.inner.closed.replace(true) {
-            return;
-        }
-        self.inner.l.borrow_mut().close(self.inner.shared.now());
-        *self.inner.mpris.borrow_mut() = None;
+        self.inner.close();
     }
 
     /// `audio:` dev commands. Returns the lines to print.
@@ -984,6 +1154,19 @@ impl Page {
                 }
             }
             "tick" => i.tick(),
+            // `audio:press-minimise` presses the Minimise button of the header
+            "press-minimise" => {
+                if let Some(b) = find_named(self.page.upcast_ref(), "audio-minimise")
+                    .and_then(|w| w.downcast::<gtk::Button>().ok())
+                {
+                    b.emit_clicked();
+                }
+            }
+            // `audio:rm-source` deletes the audio of the session (the mini player must notice)
+            "rm-source" => {
+                let _ =
+                    std::fs::remove_dir_all(&i.source).or_else(|_| std::fs::remove_file(&i.source));
+            }
             _ => {}
         }
         i.refresh();
@@ -1316,6 +1499,21 @@ pub fn audio_badges(w: &gtk::Widget, n: &mut usize) {
         audio_badges(&ch, n);
         c = ch.next_sibling();
     }
+}
+
+/// The first widget with this name at or below `w`.
+fn find_named(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+    if w.widget_name() == name {
+        return Some(w.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(f) = find_named(&ch, name) {
+            return Some(f);
+        }
+        c = ch.next_sibling();
+    }
+    None
 }
 
 /// Is there a widget with this name below `w`?
