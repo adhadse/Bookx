@@ -3878,6 +3878,9 @@ msgstr ""
 msgid "Folder inside the book's content folder"
 msgstr ""
 
+msgid "Folder on the device"
+msgstr ""
+
 msgid "Folder on the server"
 msgstr ""
 
@@ -4736,7 +4739,13 @@ msgstr ""
 msgid "Kind of e-reader"
 msgstr ""
 
+msgid "Kindle (empty: documents)"
+msgstr ""
+
 msgid "Knuth-Plass breaks in justified text; off uses the basic breaking"
+msgstr ""
+
+msgid "Kobo (empty: Bookx)"
 msgstr ""
 
 msgid "Kobo shelf for sent books (empty: leave the Kobo alone)"
@@ -6694,6 +6703,9 @@ msgstr ""
 msgid "Other e-reader"
 msgstr ""
 
+msgid "Other e-readers (empty: Books)"
+msgstr ""
+
 msgid "Otherwise only the unread ones are added"
 msgstr ""
 
@@ -6926,6 +6938,9 @@ msgid "Plus the newest of each of the last 7 days. Manual backups are never remo
 msgstr ""
 
 msgid "Plus the newest one of each of the last 7 days"
+msgstr ""
+
+msgid "PocketBook (empty: Books)"
 msgstr ""
 
 msgid "Point entry at the current file"
@@ -9859,6 +9874,9 @@ msgstr ""
 msgid "The first copy is about {} in {} files. Later copies only add what is new. Nothing is copied until you press Back Up."
 msgstr ""
 
+msgid "The folder must stay on the device: no .. and no drive letter"
+msgstr ""
+
 msgid "The folder of “{}” is not available. Is the drive connected?"
 msgstr ""
 
@@ -10744,6 +10762,9 @@ msgstr ""
 msgid "Use This Name"
 msgstr ""
 
+msgid "Use a folder below the device, written like koreader/books"
+msgstr ""
+
 msgid "Use a voice server you run yourself, for example XTTS v2 or Fish Speech. Bookx sends it the sentences and plays the audio. Their model licences (XTTS: Coqui Public Model License; Fish Speech S2: Fish Audio Research License) allow non-commercial use only, which is your responsibility. If the server wants a key, enter it below; it is kept in the system keyring."
 msgstr ""
 
@@ -11096,6 +11117,9 @@ msgid "When two books share a title and author, they are listed together here."
 msgstr ""
 
 msgid "Where Bookx keeps the book files. Changing it moves them (with a preview), all or nothing."
+msgstr ""
+
+msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder."
 msgstr ""
 
 msgid "Where backups go"

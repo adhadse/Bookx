@@ -4,6 +4,7 @@
 //! systems), recognises the device by its directory layout, and copies books into the right folder
 //! without ever overwriting an existing file. The Kobo database is only *detected*, not written.
 
+use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -319,6 +320,55 @@ pub fn unique_name(dir: &Path, name: &str) -> String {
     format!("{stem} ({}){ext}", uuid::Uuid::new_v4())
 }
 
+/// `folder` (a path written with `/`, relative to the device) below `mount`, each part checked and
+/// made safe for FAT. Used for the folder the user chose to send books to.
+pub fn resolve_folder(mount: &Path, folder: &str) -> Result<PathBuf> {
+    if let Some(p) = folder_problem(folder) {
+        bail!("{}", p.message());
+    }
+    let mut dir = mount.to_path_buf();
+    for part in folder.split('/').map(str::trim).filter(|p| !p.is_empty()) {
+        dir.push(sanitize_file_name(part));
+    }
+    Ok(dir)
+}
+
+/// Why a folder cannot be used as the folder books are sent to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderProblem {
+    /// Absolute, a backslash or a control character: it must be written like `koreader/books`.
+    NotRelative,
+    /// `..`, `.` or a drive letter: it would not stay on the device.
+    LeavesDevice,
+}
+
+impl FolderProblem {
+    pub fn message(self) -> &'static str {
+        match self {
+            FolderProblem::NotRelative => {
+                "Use a folder below the device, written like koreader/books"
+            }
+            FolderProblem::LeavesDevice => {
+                "The folder must stay on the device: no .. and no drive letter"
+            }
+        }
+    }
+}
+
+/// Why `folder` cannot be a folder on the device, or `None`: it must be relative and stay inside
+/// the device (no `..`, no drive letter, no backslash).
+pub fn folder_problem(folder: &str) -> Option<FolderProblem> {
+    let f = folder.trim();
+    if f.starts_with('/') || f.contains('\\') || f.contains('\0') {
+        return Some(FolderProblem::NotRelative);
+    }
+    let mut parts = f.split('/').map(str::trim).filter(|p| !p.is_empty());
+    if parts.any(|p| p == ".." || p == "." || p.contains(':')) {
+        return Some(FolderProblem::LeavesDevice);
+    }
+    None
+}
+
 /// Rejects names that try to leave the target folder.
 fn check_requested_name(file_name: &str) -> Result<()> {
     if file_name.trim().is_empty() {
@@ -607,6 +657,8 @@ pub struct MassStorageDriver {
     identity: std::sync::Arc<dyn IdentitySource>,
     fixture: bool,
     user_drives: Vec<UserDrive>,
+    /// The folder books go to, by kind slug (`kindle`, `kobo`…); a kind without one uses its default.
+    send_folders: BTreeMap<String, String>,
 }
 
 impl Default for MassStorageDriver {
@@ -633,6 +685,7 @@ impl MassStorageDriver {
             },
             fixture: false,
             user_drives: Vec::new(),
+            send_folders: BTreeMap::new(),
         }
     }
 
@@ -646,6 +699,7 @@ impl MassStorageDriver {
             identity: std::sync::Arc::new(TestIdentity),
             fixture: true,
             user_drives: Vec::new(),
+            send_folders: BTreeMap::new(),
         }
     }
 
@@ -667,6 +721,13 @@ impl MassStorageDriver {
     /// Drives the user chose to treat as e-readers.
     pub fn with_user_drives(mut self, drives: Vec<UserDrive>) -> MassStorageDriver {
         self.user_drives = drives;
+        self
+    }
+
+    /// The folder books are sent to per kind of device (`kindle` → `koreader/books`), relative to
+    /// the device. An empty or unusable entry is ignored and the kind's default is used.
+    pub fn with_send_folders(mut self, folders: BTreeMap<String, String>) -> MassStorageDriver {
+        self.send_folders = folders;
         self
     }
 
@@ -828,6 +889,11 @@ impl MassStorageDriver {
                     }
                     return Ok(dir);
                 }
+            }
+        }
+        if let Some(f) = self.send_folders.get(kind.slug()) {
+            if !f.trim().is_empty() {
+                return resolve_folder(&device.mount, f);
             }
         }
         Ok(device.mount.join(kind.target_subdir(&device.mount)))
@@ -1684,6 +1750,64 @@ garbage
         let mut w = v.clone();
         w.identity.uuid = Some("OTHER".into());
         assert!(analyse(&[w], &user).found.is_empty());
+    }
+
+    fn kindle(t: &Tmp) -> PathBuf {
+        let m = t.dir("media/Kindle");
+        std::fs::create_dir_all(m.join("documents")).unwrap();
+        id_file(&m, KINDLE_ID);
+        m
+    }
+
+    fn folders(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_kindle_sends_to_the_folder_the_user_chose_and_lists_it() {
+        // issue 60: KOReader's home on a Kindle is not documents, so books never showed up there
+        let t = Tmp::new();
+        let m = kindle(&t);
+        let plain = driver(&t);
+        let dev = plain.detect().remove(0);
+        assert_eq!(plain.target_dir(&dev).unwrap(), m.join("documents"));
+
+        let d = driver(&t).with_send_folders(folders(&[("kindle", "koreader/books")]));
+        assert_eq!(
+            d.target_dir(&dev).unwrap(),
+            m.join("koreader").join("books")
+        );
+        let p = d.send(&dev, "a.epub", b"x").unwrap();
+        assert!(p.ends_with("koreader/books/a.epub"), "{}", p.display());
+        assert!(!m.join("documents").join("a.epub").exists());
+        assert_eq!(d.list(&dev).unwrap(), vec![p]);
+        // an entry for another kind, or an empty one, changes nothing
+        let d = driver(&t).with_send_folders(folders(&[("kobo", "x"), ("kindle", "  ")]));
+        assert_eq!(d.target_dir(&dev).unwrap(), m.join("documents"));
+    }
+
+    #[test]
+    fn the_folder_stays_on_the_device() {
+        for bad in ["../x", "/etc", "a/../../b", "C:/x", "a\\b", "./", ".."] {
+            assert!(folder_problem(bad).is_some(), "{bad}");
+            assert!(resolve_folder(Path::new("/m"), bad).is_err(), "{bad}");
+        }
+        for good in ["koreader/books", " books ", "a/b/c", "My Books/"] {
+            assert!(folder_problem(good).is_none(), "{good}");
+        }
+        assert!(
+            resolve_folder(Path::new("/m"), "a//b:c/").is_err(),
+            "a colon cannot be in a folder name on FAT"
+        );
+        let t = Tmp::new();
+        kindle(&t);
+        let d = driver(&t).with_send_folders(folders(&[("kindle", "../outside")]));
+        let dev = d.detect().remove(0);
+        assert!(d.target_dir(&dev).is_err(), "never sent anywhere else");
+        assert!(d.send(&dev, "a.epub", b"x").is_err());
     }
 
     #[test]

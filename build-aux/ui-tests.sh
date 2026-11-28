@@ -2105,6 +2105,22 @@ PY
     has "^devwin: .* template={nope} template_error=true"; check "a template with an unknown field is flagged and not used" $?
     ! has "panicked|CRITICAL"; check "no errors" $?'
 
+# Issue 60: books go to the folder the user chose for the kind of reader (KOReader's home on a Kindle)
+scenario device_folder 'devwin:show,wait:1200,devwin:page=settings,wait:300,devwin:folder-kindle=../out,devwin:dump,devwin:folder-kindle=koreader/books,devwin:dump,library:send=Kindle,wait:800,quit' '
+    D=$(grep "^devwin: " <<<"$OUT")
+    sed -n 1p <<<"$D" | grep -q "folders=kobo:,kindle:\\.\\./out!,"; check "a folder that leaves the device is flagged" $?
+    sed -n 2p <<<"$D" | grep -q "folders=kobo:,kindle:koreader/books,pocketbook:,generic: "; check "a folder below the device is accepted and the flag goes" $?
+    [ -n "$(find "$d/mounts/Kindle/koreader/books" -name "*.azw3" 2>/dev/null | head -1)" ]; check "the book is sent to the chosen folder of the Kindle" $?
+    [ -z "$(find "$d/mounts/Kindle/documents" -name "*.azw3" 2>/dev/null | head -1)" ]; check "and not to documents" $?
+    [ -z "$(find "$d/mounts" -path "*/out/*" 2>/dev/null | head -1)" ] && [ ! -e "$d/mounts/out" ]; check "nothing went to the folder that left the device" $?
+    python3 - "$d/cfg/bookx/config.json" <<PY
+import json, sys
+f = json.load(open(sys.argv[1]))["device"]["folders"]
+sys.exit(0 if f == {"kindle": "koreader/books"} else 1)
+PY
+    check "only the usable folder is kept in the settings" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
 scenario sharing_https 'share:https,wait:400,share:fetchtls:/opds,share:fetchtls:/opds:untrusted,share:fetchtls:/nothing,share:gen,share:stop,share:show,wait:800,quit' '
     has "^share_started: https://127.0.0.1:[0-9]+/"; check "sharing starts over HTTPS with a self-signed certificate" $?
     has "^share_fetchtls /opds untrusted=false: 200"; check "a client that trusts the certificate gets the catalogue" $?
