@@ -12345,3 +12345,12 @@ msgstr "फ़ोल्डर डिवाइस पर ही रहना च�
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "डिवाइस के भीतर का फ़ोल्डर उपयोग करें, koreader/books की तरह लिखा हुआ"
+
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr "यह लाइब्रेरी केवल-पढ़ने के लिए खुली है क्योंकि इसे दूसरा {} खोले हुए है। उसे बंद करें, फिर बदलाव करने के लिए Bookx फिर शुरू करें।"
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr "यह लाइब्रेरी केवल-पढ़ने के लिए खुली है क्योंकि इसे {} खोले हुए है (प्रक्रिया {})। उसे बंद करें, फिर बदलाव करने के लिए Bookx फिर शुरू करें।"
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr "यह लाइब्रेरी इस सत्र के लिए केवल-पढ़ने के लिए खुली है: बदलाव सहेजे नहीं जाते।"

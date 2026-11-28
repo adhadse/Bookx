@@ -76,6 +76,28 @@ pub fn read_only_note(g: &LibraryGuard) -> Option<String> {
     g.busy.as_ref().map(|h| h.describe())
 }
 
+/// The line of the banner that tells, on the library itself, that changes are refused; `None`
+/// when the library can be changed. Said where the user works, not only in Library Health: a
+/// read-only library otherwise shows as books that fail to import, edits that do nothing.
+pub fn read_only_banner_text(g: &LibraryGuard, read_only: bool) -> Option<String> {
+    if !read_only {
+        return None;
+    }
+    Some(match &g.busy {
+        Some(h) if h.pid != 0 => crate::i18n::trf(
+            "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes.",
+            &[&h.app, &h.pid],
+        ),
+        Some(h) => crate::i18n::trf(
+            "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes.",
+            &[&h.app],
+        ),
+        None => crate::i18n::tr(
+            "This library is open read-only for this session: changes are not saved.",
+        ),
+    })
+}
+
 /// The warnings not shown before for this library; marks them as shown. Empty after the first time.
 pub fn take_new_warnings(
     prefs: &mut HealthPrefs,
@@ -408,6 +430,22 @@ mod tests {
             auto_snapshot(&g.store, &root, &prefs).is_none(),
             "unchanged since"
         );
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_banner_says_why_the_library_cannot_be_changed() {
+        let d = tmp();
+        let (_lib, first, _) = open(&d.join("lib")).unwrap();
+        assert!(read_only_banner_text(&first, false).is_none());
+        let (_lib2, second, _) = open(&d.join("lib")).unwrap();
+        let t = read_only_banner_text(&second, true).unwrap();
+        assert!(t.contains("read-only because Bookx has it open"), "{t}");
+        // asked for read-only (no other Bookx): still said, with its own words
+        let mut third = second;
+        third.busy = None;
+        let t = read_only_banner_text(&third, true).unwrap();
+        assert!(t.contains("for this session"), "{t}");
         let _ = std::fs::remove_dir_all(d);
     }
 

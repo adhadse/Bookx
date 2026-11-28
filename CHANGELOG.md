@@ -6,6 +6,14 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+- **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
+  named the Bookx process by number, and inside a Flatpak every Bookx has the same number; after an update or a kill the
+  next start took the leftover lock for another running Bookx. The lock is now the operating system's file lock, which
+  ends with its process, whatever its number.
+- A library that is open read-only now says so in a banner on the library itself (it was only in Library Health), a
+  refused import says why instead of "1 failed", and a failed import no longer writes the whole book into the log.
+
 ## [0.6.0-beta.1] - 2026-11-28
 
 E-readers are recognised by what they are, and you choose where books are sent.

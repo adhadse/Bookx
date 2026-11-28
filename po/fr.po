@@ -12425,3 +12425,12 @@ msgstr "Le dossier doit rester sur l'appareil : ni .. ni lettre de lecteur"
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Utilisez un dossier à l'intérieur de l'appareil, écrit comme koreader/books"
+
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr "Cette bibliothèque est ouverte en lecture seule parce qu'un autre {} l'a ouverte. Fermez-le, puis redémarrez Bookx pour faire des modifications."
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr "Cette bibliothèque est ouverte en lecture seule parce que {} l'a ouverte (processus {}). Fermez-le, puis redémarrez Bookx pour faire des modifications."
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr "Cette bibliothèque est ouverte en lecture seule pour cette session : les modifications ne sont pas enregistrées."

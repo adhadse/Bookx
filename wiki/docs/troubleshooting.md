@@ -29,9 +29,17 @@ The text you type under **What happened?** is shared exactly as you type it, so 
 
 ## The library opens read-only
 
-Another running Bookx (or `bookx-cli`) has the library open. The message names who has it. Close the other one and
-reopen the library. A lock left behind by a crashed Bookx on the same computer is taken over automatically; a lock
-from another computer never is, so make sure nothing else is using the library before you remove `.bookx-lock`.
+A banner at the top of the library says so, and importing or editing is refused with the reason. Another running
+Bookx (or `bookx-cli`) has the library open; the message names who has it (**Library Health** has the details). Close
+the other one and restart Bookx. A lock left behind by a Bookx that was killed or crashed, also in a Flatpak, is taken
+over automatically; a lock written by another computer never is, so make sure nothing else is using the library before
+you remove `.bookx-lock`.
+
+!!! note "Fixed in 0.6.0-beta.2"
+    Before 0.6.0-beta.2 a Flatpak Bookx that was stopped by an update (or killed) left a lock that every later start took
+    for another running Bookx, so the library stayed read-only and imports failed with only "1 failed". If you still
+    see the banner with no other Bookx running, close Bookx and delete the file `.bookx-lock` in the library folder, or
+    update.
 
 ## I get a warning about a network share or a sync folder
 
@@ -163,9 +171,9 @@ says so in a message. Characters in an identifier can be written as `%XX` (`doi%
     account names. For a crash, start Bookx from a terminal with `RUST_LOG=bookx=debug bookx` and attach the output.
 
 ??? question "Why is my library read-only?"
-    Another running Bookx or `bookx-cli` has it open. Close the other one and reopen the library. A lock left by a crash on the
-    same computer is taken over automatically; a lock from another computer is not, so check nothing else uses the library
-    before removing `.bookx-lock`.
+    Another running Bookx or `bookx-cli` has it open (a banner on the library says so). Close the other one and restart Bookx.
+    A lock left by a crash or a kill on the same computer, also in a Flatpak, is taken over automatically; a lock from
+    another computer is not, so check nothing else uses the library before removing `.bookx-lock`.
 
 ??? question "How do I get a deleted book or an old state back?"
     Open the main menu → **Library Health** and choose **Trash**. Deleted books wait there until you empty the trash, and the
