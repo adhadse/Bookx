@@ -3670,15 +3670,29 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/nix/nix-0.31.3.crate",
-    "sha256": "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d",
+    "url": "https://static.crates.io/crates/nix/nix-0.31.4.crate",
+    "sha256": "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7",
     "strip-components": 1,
-    "dest": "cargo/vendor/nix-0.31.3"
+    "dest": "cargo/vendor/nix-0.31.4"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d\", \"files\": {}}",
-    "dest": "cargo/vendor/nix-0.31.3",
+    "contents": "{\"package\": \"2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7\", \"files\": {}}",
+    "dest": "cargo/vendor/nix-0.31.4",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/nix/nix-0.32.0.crate",
+    "sha256": "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc",
+    "strip-components": 1,
+    "dest": "cargo/vendor/nix-0.32.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc\", \"files\": {}}",
+    "dest": "cargo/vendor/nix-0.32.0",
     "dest-filename": ".cargo-checksum.json"
   },
   {
