@@ -12345,3 +12345,12 @@ msgstr "Der Ordner muss auf dem Gerät bleiben: kein .. und kein Laufwerksbuchst
 
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Verwenden Sie einen Ordner unterhalb des Geräts, geschrieben wie koreader/books"
+
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil ein anderes {} sie geöffnet hat. Schließen Sie es und starten Sie Bookx neu, um Änderungen vorzunehmen."
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil {} sie geöffnet hat (Prozess {}). Schließen Sie es und starten Sie Bookx neu, um Änderungen vorzunehmen."
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr "Diese Bibliothek ist für diese Sitzung schreibgeschützt geöffnet: Änderungen werden nicht gespeichert."

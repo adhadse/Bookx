@@ -676,6 +676,16 @@ thread_local! {
     /// Books added by the running import (for the optional metadata lookup) and how many of the
     /// files were protected.
     static IMPORT_ADDED: RefCell<(Vec<u64>, usize)> = const { RefCell::new((Vec::new(), 0)) };
+    /// Why the first file of the running import failed, said to the user with the count: a bare
+    /// "1 failed" hid a library that was open read-only.
+    static IMPORT_FAILURE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Remembers the reason of a failed import (the first one is kept).
+fn note_import_failure(reason: impl Into<String>) {
+    IMPORT_FAILURE.with(|f| {
+        f.borrow_mut().get_or_insert_with(|| reason.into());
+    });
 }
 
 #[derive(Debug, Clone)]
@@ -969,6 +979,8 @@ struct W {
     /// The fallback shown in the view-options popover when the header is compact.
     device_more: gtk::Button,
     device_banner: adw::Banner,
+    /// Shown at the top of a library that is open read-only (another Bookx has it, or by choice).
+    readonly_banner: adw::Banner,
 }
 
 /// The books still to go into the model, by view.
@@ -1119,8 +1131,12 @@ impl LibraryView {
                 &format!("{a} added, {d} already in the library, {f} failed"),
             );
             let _ = (total, done);
+            let reason = IMPORT_FAILURE.with(|r| r.borrow().clone());
             let result = if f > 0 && a == 0 && d == 0 {
-                Err(format!("{f} failed"))
+                Err(match &reason {
+                    Some(why) => format!("{f} failed: {why}"),
+                    None => format!("{f} failed"),
+                })
             } else {
                 Ok(())
             };
@@ -1151,8 +1167,12 @@ impl LibraryView {
             msg.push_str(&format!(", {d} already in library"));
         }
         if f > 0 {
-            msg.push_str(&format!(", {f} failed"));
+            match IMPORT_FAILURE.with(|r| r.borrow_mut().take()) {
+                Some(why) => msg.push_str(&format!(", {f} failed ({why})")),
+                None => msg.push_str(&format!(", {f} failed")),
+            }
         }
+        IMPORT_FAILURE.with(|r| *r.borrow_mut() = None);
         let _ = sender.output(Output::Toast(msg));
         self.requery();
         self.rebuild_tags();
@@ -5446,6 +5466,21 @@ impl SimpleComponent for LibraryView {
             });
         }
 
+        let readonly_text = crate::library_health::read_only_banner_text(
+            &shared.guard.borrow(),
+            shared.lib.borrow().is_read_only(),
+        );
+        let readonly_banner = adw::Banner::builder()
+            .title(glib::markup_escape_text(
+                readonly_text.as_deref().unwrap_or(""),
+            ))
+            .button_label(tr("Library Health"))
+            .revealed(readonly_text.is_some())
+            .build();
+        readonly_banner.connect_button_clicked(|b| {
+            let _ = b.activate_action("lib.health", None);
+        });
+
         // ---- bottom (selection) bar --------------------------------------------
         let bar = gtk::ActionBar::new();
         let sel_read = gtk::Button::with_label(&tr("Read"));
@@ -5497,6 +5532,7 @@ impl SimpleComponent for LibraryView {
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
         toolbar.add_top_bar(&search_bar);
+        toolbar.add_top_bar(&readonly_banner);
         toolbar.add_top_bar(&device_banner);
         toolbar.set_content(Some(&split_details));
         toolbar.add_bottom_bar(&bar);
@@ -5932,6 +5968,7 @@ impl SimpleComponent for LibraryView {
                 device_btn,
                 device_more,
                 device_banner,
+                readonly_banner,
             },
             selected: Vec::new(),
             groups: HashMap::new(),
@@ -6608,11 +6645,16 @@ impl SimpleComponent for LibraryView {
                                 }
                             }
                             Ok(AddOutcome::Duplicate(_)) => self.stats.1 += 1,
-                            Err(_) => self.stats.2 += 1,
+                            Err(e) => {
+                                tracing::warn!("import of a book failed: {e:#}");
+                                note_import_failure(format!("{e:#}"));
+                                self.stats.2 += 1;
+                            }
                         }
                     }
                     Err(e) => {
                         tracing::warn!("import failed: {e}");
+                        note_import_failure(e.clone());
                         self.stats.2 += 1;
                     }
                 }
@@ -7349,6 +7391,11 @@ impl SimpleComponent for LibraryView {
                             self.w.device_banner.title(),
                             self.w.device_banner.button_label().unwrap_or_default(),
                             self.w.device_banner.is_revealed()
+                        );
+                        eprintln!(
+                            "readonly_banner: revealed={} title={}",
+                            self.w.readonly_banner.is_revealed(),
+                            self.w.readonly_banner.title()
                         );
                         eprintln!(
                             "details_auto: {} | auto_sync: {} | include_notes: {}",

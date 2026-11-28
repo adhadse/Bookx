@@ -888,7 +888,9 @@ every size, `--json` for scripts).
 
 ### Locking and read-only
 
-A library that another running Bookx has open opens **read-only**, with a message saying who has it. A library on a
+A library that another running Bookx has open opens **read-only**, with a banner on the library and a message saying who
+has it. The lock is the operating system's file lock on `.bookx-lock`, so it goes away by itself when the Bookx that held
+it ends, however it ends. A library on a
 network share or in a Dropbox/Syncthing-style folder shows a one-time warning, because two computers writing to the
 same database can corrupt it.
 

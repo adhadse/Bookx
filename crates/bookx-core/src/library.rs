@@ -373,7 +373,6 @@ impl Category {
     }
 }
 
-#[derive(Debug)]
 pub struct Prepared {
     pub meta: Metadata,
     pub cover: Option<(Vec<u8>, String)>,
@@ -387,6 +386,27 @@ pub struct Prepared {
     pub source_file: Option<PathBuf>,
     /// [`Book::source_ids`] of the book: the partial MD5 of `source_file`/the file as it came in.
     pub source_id: Option<String>,
+}
+
+/// Sizes, not the book: this is printed into the log whenever an import step is traced, and the
+/// EPUB (and its cover) as a list of numbers made a failed import 11 KB of log.
+impl std::fmt::Debug for Prepared {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Prepared")
+            .field("title", &self.meta.title)
+            .field("bytes", &format_args!("{} bytes", self.bytes.len()))
+            .field(
+                "cover",
+                &self
+                    .cover
+                    .as_ref()
+                    .map(|(d, e)| format!("{} bytes, {e}", d.len())),
+            )
+            .field("drm", &self.drm)
+            .field("has_origin", &self.origin.is_some())
+            .field("has_source_file", &self.source_file.is_some())
+            .finish()
+    }
 }
 
 #[allow(dead_code)]
@@ -805,6 +825,25 @@ impl Library {
 #[cfg(test)]
 mod highlight_style_tests {
     use super::*;
+
+    #[test]
+    fn a_prepared_book_prints_its_size_not_its_bytes() {
+        let p = Prepared {
+            meta: Default::default(),
+            cover: Some((vec![7; 5000], "jpg".into())),
+            bytes: vec![9; 20_000],
+            origin: None,
+            drm: String::new(),
+            source_file: None,
+            source_id: None,
+        };
+        let text = format!("{p:?}");
+        assert!(text.len() < 300, "{} chars: {text}", text.len());
+        assert!(
+            text.contains("20000 bytes") && text.contains("5000 bytes, jpg"),
+            "{text}"
+        );
+    }
 
     #[test]
     fn old_catalogues_without_a_style_still_load() {

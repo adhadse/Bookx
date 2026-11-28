@@ -846,6 +846,7 @@ dependencies = [
  "bookx-core",
  "chrono",
  "rusqlite",
+ "rustix",
  "serde",
  "serde_json",
  "uuid",
