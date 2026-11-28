@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
-use bookx_serve::devices::{DeviceKind, classify, kobo_db_path};
+use bookx_serve::devices::{DeviceKind, MassStorageDriver, kobo_db_path, layout_hint};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -77,10 +77,118 @@ impl Ctx {
     }
 }
 
-/// Checks the device mounted at `mount`. `kind` overrides the layout-based detection. `only` limits the
+fn hex(v: u16) -> String {
+    format!("{v:04x}")
+}
+
+/// Prints the hardware facts (vendor and product id, strings, how it was recognised, additional
+/// storage) and returns the kind the hardware (or the user's choice) identifies. Never prints a
+/// serial number, a filesystem UUID or a volume label.
+fn identity_facts(cx: &mut Ctx, driver: &MassStorageDriver, mount: &Path) -> Option<DeviceKind> {
+    let ins = driver.inspect(mount);
+    let id = &ins.volume.identity;
+    if !id.readable {
+        cx.add(
+            Level::Warn,
+            mount,
+            "the hardware behind this mount cannot be read here (no sysfs, a sandbox or another system), so it cannot be identified",
+        );
+    }
+    if let Some(u) = &id.usb {
+        let strings: Vec<String> = [&u.manufacturer, &u.product]
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect();
+        cx.add(
+            Level::Ok,
+            mount,
+            format!(
+                "USB vendor id {}, product id {}{}",
+                hex(u.vendor_id),
+                hex(u.product_id),
+                if strings.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", strings.join(", "))
+                }
+            ),
+        );
+    } else if id.readable {
+        cx.add(Level::Ok, mount, "not behind a USB device");
+    }
+    let scsi: Vec<&str> = [&id.scsi_vendor, &id.scsi_model]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    if !scsi.is_empty() {
+        cx.add(Level::Ok, mount, format!("disk model: {}", scsi.join(" ")));
+    }
+    if let Some(hint) = layout_hint(mount) {
+        cx.add(
+            Level::Ok,
+            mount,
+            format!(
+                "folder layout looks like {} (a hint only: it never decides what a drive is)",
+                hint.label()
+            ),
+        );
+    }
+    let kind = match &ins.found {
+        Some(f) => {
+            if let Some(r) = &f.recognised {
+                cx.add(
+                    Level::Ok,
+                    mount,
+                    format!("identified by its hardware as {} ({})", r.model, r.how),
+                );
+            } else {
+                cx.add(
+                    Level::Ok,
+                    mount,
+                    "used as an e-reader because you chose that in Bookx (not recognised by its hardware)",
+                );
+            }
+            if f.is_card {
+                cx.add(
+                    Level::Ok,
+                    mount,
+                    "this is additional storage (a memory card or second disk) of the device it belongs to",
+                );
+            }
+            driver.kind_of(&f.info)
+        }
+        None => None,
+    };
+    for g in ins
+        .group
+        .iter()
+        .filter(|g| g.info.mount != ins.volume.mount)
+    {
+        cx.add(
+            Level::Ok,
+            &g.info.mount,
+            format!(
+                "same USB device: {} ({})",
+                g.info.name,
+                if g.is_card {
+                    "additional storage"
+                } else {
+                    "main storage"
+                }
+            ),
+        );
+    }
+    kind
+}
+
+/// Checks the device mounted at `mount`. `kind` overrides the identification: a drive that is
+/// not an identified e-reader is only checked when the caller names a kind. `only` limits the
 /// book check to one file (a path relative to the mount, or a bare file name searched in the books folder).
 /// `all` checks every book on the device instead of the folder Bookx sends to.
-pub fn check_device_with(
+pub fn check_device_using(
+    driver: &MassStorageDriver,
     mount: &Path,
     kind: Option<DeviceKind>,
     only: Option<&str>,
@@ -93,12 +201,12 @@ pub fn check_device_with(
         root: mount.to_path_buf(),
         findings: vec![],
     };
-    let detected = classify(mount);
+    let detected = identity_facts(&mut cx, driver, mount);
     let Some(kind) = kind.or(detected) else {
         cx.add(
             Level::Fail,
             mount,
-            "no e-reader layout recognised (expected .kobo, documents+system, system/config or a Books folder)",
+            "this drive is not an identified e-reader, so it is not offered as one. Folder names do not count: anyone can create them. Pass --kind to check it anyway, or choose \"Use as an e-reader\" under Other drives in Bookx",
         );
         return Ok(Report {
             kind: None,
@@ -106,13 +214,22 @@ pub fn check_device_with(
             findings: cx.findings,
         });
     };
-    if detected != Some(kind) {
+    if detected.is_some_and(|d| d != kind) {
         cx.add(
             Level::Warn,
             mount,
             format!(
-                "layout looks like {}, checking as {}",
+                "identified as {}, checking as {}",
                 detected.map_or("nothing known", |k| k.label()),
+                kind.label()
+            ),
+        );
+    } else if detected.is_none() {
+        cx.add(
+            Level::Warn,
+            mount,
+            format!(
+                "not identified, checking as {} because you asked",
                 kind.label()
             ),
         );
@@ -660,4 +777,99 @@ pub fn write_report(r: &Report, json: bool, out: &mut dyn Write) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bookx_serve::devices::{UserDrive, drive_key};
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new() -> Tmp {
+            let p = std::env::temp_dir().join(format!("bookx-dc-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&p).unwrap();
+            Tmp(p)
+        }
+        fn drive(&self, name: &str, json: &str) -> PathBuf {
+            let m = self.0.join(name);
+            std::fs::create_dir_all(m.join("Books")).unwrap();
+            std::fs::write(m.join(".bookx-test-identity"), json).unwrap();
+            m
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).ok();
+        }
+    }
+
+    fn text(r: &Report) -> String {
+        r.findings
+            .iter()
+            .map(|f| format!("{:?} {}", f.level, f.message))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    const NOOK: &str = r#"{"vendor_id":"2080","product_id":"0003","scsi_vendor":"B&N","scsi_model":"Ebook Disk","manufacturer":"B&N","product":"NOOK","group":"n","lun":0,"uuid":"SECRET-1","label":"SECRET-2","serial":"SECRET-3"}"#;
+
+    #[test]
+    fn the_card_of_a_reader_is_reported_with_its_siblings() {
+        let t = Tmp::new();
+        let main = t.drive("NOOK", NOOK);
+        let card = t.drive("SDHC", &NOOK.replace("\"lun\":0", "\"lun\":1"));
+        let driver = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let r = check_device_using(&driver, &card, None, None, false).unwrap();
+        let s = text(&r);
+        assert!(s.contains("additional storage (a memory card"), "{s}");
+        assert!(
+            s.contains("same USB device: Nook (NOOK) (main storage)"),
+            "{s}"
+        );
+        assert!(s.contains("disk model: B&N Ebook Disk"), "{s}");
+        assert!(s.contains("(B&N, NOOK)"), "{s}");
+        assert!(!s.contains("SECRET"), "{s}");
+        let r = check_device_using(&driver, &main, None, None, false).unwrap();
+        assert!(text(&r).contains("(additional storage)"));
+    }
+
+    #[test]
+    fn unreadable_hardware_and_non_usb_drives_say_so() {
+        let t = Tmp::new();
+        let a = t.drive("A", r#"{"unreadable":true}"#);
+        let b = t.drive("B", r#"{"label":"x"}"#);
+        let driver = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let ra = check_device_using(&driver, &a, None, None, false).unwrap();
+        assert!(text(&ra).contains("cannot be read here"));
+        assert!(!ra.passed() && ra.kind.is_none());
+        let rb = check_device_using(&driver, &b, None, None, false).unwrap();
+        assert!(text(&rb).contains("not behind a USB device"));
+    }
+
+    #[test]
+    fn a_chosen_drive_and_a_forced_other_kind_are_named() {
+        let t = Tmp::new();
+        let m = t.drive(
+            "STICK",
+            r#"{"vendor_id":"0781","product_id":"5581","uuid":"U1"}"#,
+        );
+        let plain = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let key = drive_key(&plain.volumes()[0]);
+        let driver = plain.with_user_drives(vec![UserDrive {
+            key,
+            kind: "kindle".into(),
+            folder: String::new(),
+        }]);
+        let r = check_device_using(&driver, &m, None, None, false).unwrap();
+        assert!(text(&r).contains("because you chose that"));
+        assert_eq!(r.kind, Some(DeviceKind::Kindle));
+        let k = t.drive("K", r#"{"vendor_id":"2237","product_id":"4237"}"#);
+        let r = check_device_using(&driver, &k, Some(DeviceKind::Generic), None, false).unwrap();
+        assert!(
+            text(&r).contains("identified as Kobo, checking as E-reader"),
+            "{}",
+            text(&r)
+        );
+    }
 }
