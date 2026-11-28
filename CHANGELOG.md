@@ -6,6 +6,11 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Folder on the device** (Devices window → Settings): choose where *Send to Device* puts books for each kind of reader,
+  for example `koreader/books` on a Kindle whose KOReader home is not `documents` (#60).
+
 ### Fixed
 
 - A USB stick with a `Books` folder or a Calibre library no longer shows up as an e-reader (#58). Bookx recognises

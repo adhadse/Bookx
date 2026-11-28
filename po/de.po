@@ -12321,3 +12321,27 @@ msgstr "Als E-Reader verwendet, weil Sie es so gewählt haben"
 
 msgid "{}, memory card ({})"
 msgstr "{}, Speicherkarte ({})"
+
+msgid "Folder on the device"
+msgstr "Ordner auf dem Gerät"
+
+msgid "Kobo (empty: Bookx)"
+msgstr "Kobo (leer: Bookx)"
+
+msgid "Kindle (empty: documents)"
+msgstr "Kindle (leer: documents)"
+
+msgid "PocketBook (empty: Books)"
+msgstr "PocketBook (leer: Books)"
+
+msgid "Other e-readers (empty: Books)"
+msgstr "Andere E-Reader (leer: Books)"
+
+msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder."
+msgstr "Wohin „An Gerät senden“ die Bücher legt, unterhalb des Geräts, zum Beispiel koreader/books, wenn der Heimordner von KOReader nicht der übliche ist. Leer verwendet den üblichen Ordner."
+
+msgid "The folder must stay on the device: no .. and no drive letter"
+msgstr "Der Ordner muss auf dem Gerät bleiben: kein .. und kein Laufwerksbuchstabe"
+
+msgid "Use a folder below the device, written like koreader/books"
+msgstr "Verwenden Sie einen Ordner unterhalb des Geräts, geschrieben wie koreader/books"

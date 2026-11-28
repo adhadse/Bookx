@@ -38,6 +38,9 @@ pub struct DeviceSettings {
     pub template: String,
     /// Kobo shelf sent books are put on; empty leaves the Kobo database alone.
     pub kobo_shelf: String,
+    /// The folder books are sent to, by kind of reader (`kobo`, `kindle`, `pocketbook`, `generic`),
+    /// relative to the device; a kind without an entry uses its own folder (`documents` on a Kindle).
+    pub folders: std::collections::BTreeMap<String, String>,
     pub webdav: WebDavSettings,
     /// Drives the user said are e-readers ("Use as an e-reader"), remembered by a hashed stable
     /// key, never by a serial number. Recognition by hardware is never written here.
@@ -112,7 +115,8 @@ impl Drivers {
             Some(d) => Some(MtpGvfsDriver::with_gvfs_dir(PathBuf::from(d))),
             None if fake_roots.is_some() => None,
             None => Some(MtpGvfsDriver::new()),
-        };
+        }
+        .map(|m| m.with_send_folders(settings.folders.clone()));
         let dav = settings
             .webdav
             .configured()
@@ -126,7 +130,9 @@ impl Drivers {
             .and_then(|r| r.ok())
             .map(WebDavDriver::new);
         Drivers {
-            mass: mass.with_user_drives(settings.drives.clone()),
+            mass: mass
+                .with_user_drives(settings.drives.clone())
+                .with_send_folders(settings.folders.clone()),
             mtp,
             dav,
             plugins: crate::plugins::current(),
@@ -1563,6 +1569,49 @@ mod tests {
         assert!(failed[0].contains("KEPUB") && failed[0].contains("boom"));
         let e = convert_with_fallback(&chain, &|_| Err(anyhow!("nope"))).unwrap_err();
         assert!(e.to_string().contains("could not convert"), "{e}");
+    }
+
+    #[test]
+    fn the_send_folder_is_kept_in_the_settings_and_reaches_the_driver() {
+        // issue 60: KOReader's home on a Kindle is not documents
+        let old: DeviceSettings = serde_json::from_str(r#"{"template":"{title}"}"#).unwrap();
+        assert!(
+            old.folders.is_empty(),
+            "settings files from before load unchanged"
+        );
+        let settings = DeviceSettings {
+            folders: [("kindle".to_string(), "koreader/books".to_string())].into(),
+            ..Default::default()
+        };
+        let back: DeviceSettings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(back, settings);
+
+        let root = tmp("folder");
+        mounts(&root);
+        let src = tmp("folder-src");
+        let drv = Drivers::from_mass(MassStorageDriver::with_roots(vec![root.clone()]), &back);
+        let kindle = find(&drv, "Kindle");
+        let opts = SendOptions {
+            format: "epub".into(),
+            ..Default::default()
+        };
+        let sent = send_full(&drv, &kindle, &epub(&src), &meta_fields(), &opts, None).unwrap();
+        assert!(
+            sent.path.starts_with(root.join("Kindle/koreader/books")),
+            "{:?}",
+            sent.path
+        );
+        // the others keep their folder
+        let kobo = find(&drv, "KOBO");
+        let sent = send_full(&drv, &kobo, &epub(&src), &meta_fields(), &opts, None).unwrap();
+        assert!(
+            sent.path.starts_with(root.join("KOBOeReader/Bookx")),
+            "{:?}",
+            sent.path
+        );
+        let _ = fs::remove_dir_all(root);
+        let _ = fs::remove_dir_all(src);
     }
 
     #[test]

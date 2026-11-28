@@ -35,6 +35,12 @@ const OPTIONS_DESCRIPTION: &str =
 const OPTIONS_FIELDS_DESCRIPTION: &str = N_(
     "Used by Send to Device. If a conversion fails, the next format the device opens is tried. Fields: {title} {author} {authors} {author_sort} {series} {series_index} {language}",
 );
+const FOLDERS_DESCRIPTION: &str = N_(
+    "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder.",
+);
+const FOLDER_NOT_RELATIVE: &str = N_("Use a folder below the device, written like koreader/books");
+const FOLDER_LEAVES_DEVICE: &str =
+    N_("The folder must stay on the device: no .. and no drive letter");
 const WEBDAV_DESCRIPTION: &str = N_(
     "Nextcloud, ownCloud and other WebDAV folders work like a device: send books there, list and remove them.",
 );
@@ -101,6 +107,9 @@ struct DevWin {
     format_row: adw::ComboRow,
     template_row: adw::EntryRow,
     options_group: adw::PreferencesGroup,
+    folders_group: adw::PreferencesGroup,
+    /// The folder books go to, by kind of reader (slug, row).
+    folder_rows: Vec<(&'static str, adw::EntryRow)>,
     shelf_row: adw::EntryRow,
     dav_url: adw::EntryRow,
     dav_user: adw::EntryRow,
@@ -428,6 +437,23 @@ impl DevWin {
         options_group.add(&notes_row);
         settings_page_widget.add(&options_group);
 
+        let folders_group = adw::PreferencesGroup::new();
+        folders_group.set_title(&tr("Folder on the device"));
+        folders_group.set_description(Some(&tr(FOLDERS_DESCRIPTION)));
+        let mut folder_rows = Vec::new();
+        for (slug, title) in [
+            ("kobo", tr("Kobo (empty: Bookx)")),
+            ("kindle", tr("Kindle (empty: documents)")),
+            ("pocketbook", tr("PocketBook (empty: Books)")),
+            ("generic", tr("Other e-readers (empty: Books)")),
+        ] {
+            let row = adw::EntryRow::builder().title(title).build();
+            row.set_text(settings.folders.get(slug).map_or("", String::as_str));
+            folders_group.add(&row);
+            folder_rows.push((slug, row));
+        }
+        settings_page_widget.add(&folders_group);
+
         let sync_group = adw::PreferencesGroup::new();
         sync_group.set_title(&tr("Sync"));
         let auto_row = adw::SwitchRow::builder()
@@ -536,6 +562,8 @@ impl DevWin {
             format_row,
             template_row,
             options_group,
+            folders_group,
+            folder_rows,
             shelf_row,
             dav_url,
             dav_user,
@@ -637,6 +665,10 @@ impl DevWin {
             let w2 = w.clone();
             w.shelf_row
                 .connect_changed(move |_| w2.save_send_settings());
+            for (_, row) in &w.folder_rows {
+                let w2 = w.clone();
+                row.connect_changed(move |_| w2.save_send_settings());
+            }
             for e in [&w.dav_url, &w.dav_user] {
                 let w2 = w.clone();
                 e.connect_apply(move |_| w2.save_dav());
@@ -687,9 +719,39 @@ impl DevWin {
                     .set_description(Some(&tr(OPTIONS_FIELDS_DESCRIPTION)));
             }
         }
+        let mut folders = std::collections::BTreeMap::new();
+        let mut problem = None;
+        for (slug, row) in &self.folder_rows {
+            let f = row.text().trim().trim_matches('/').to_string();
+            match bookx_serve::devices::folder_problem(&f) {
+                Some(p) => {
+                    row.add_css_class("error");
+                    problem = Some(p);
+                }
+                None => {
+                    row.remove_css_class("error");
+                    if !f.is_empty() {
+                        folders.insert(slug.to_string(), f);
+                    }
+                }
+            }
+        }
+        match problem {
+            Some(p) => {
+                self.folders_group.set_description(Some(&tr(match p {
+                    bookx_serve::devices::FolderProblem::NotRelative => FOLDER_NOT_RELATIVE,
+                    bookx_serve::devices::FolderProblem::LeavesDevice => FOLDER_LEAVES_DEVICE,
+                })));
+                return;
+            }
+            None => self
+                .folders_group
+                .set_description(Some(&tr(FOLDERS_DESCRIPTION))),
+        }
         let mut c = self.shared.cfg.borrow_mut();
         c.device.format = self.chosen_format();
         c.device.template = template;
+        c.device.folders = folders;
         c.device.kobo_shelf = self.shelf_row.text().trim().to_string();
         c.save();
         dev::set_settings(c.device.clone());
@@ -1327,7 +1389,7 @@ impl DevWin {
             .unwrap_or_else(|| "none".into());
         let fmt = self.chosen_format();
         eprintln!(
-            "devwin: devices={} selected={} books={} loading={} format={} template={} template_error={} shelf_row={} summary={} status={}",
+            "devwin: devices={} selected={} books={} loading={} format={} template={} template_error={} shelf_row={} folders={} summary={} status={}",
             self.devices.borrow().len(),
             sel,
             self.books.borrow().len(),
@@ -1336,6 +1398,15 @@ impl DevWin {
             self.template_row.text(),
             self.template_row.has_css_class("error"),
             self.shelf_row.is_visible(),
+            self.folder_rows
+                .iter()
+                .map(|(k, r)| format!(
+                    "{k}:{}{}",
+                    r.text(),
+                    if r.has_css_class("error") { "!" } else { "" }
+                ))
+                .collect::<Vec<_>>()
+                .join(","),
             self.last_summary.borrow(),
             self.status.label(),
         );
@@ -1988,6 +2059,13 @@ pub fn dev_command(
                 w.select_format(f);
             } else if let Some(t) = other.strip_prefix("template=") {
                 w.template_row.set_text(t);
+            } else if let Some((k, v)) = other
+                .strip_prefix("folder-")
+                .and_then(|r| r.split_once('='))
+            {
+                if let Some((_, row)) = w.folder_rows.iter().find(|(slug, _)| *slug == k) {
+                    row.set_text(v);
+                }
             } else if let Some(s) = other.strip_prefix("shelf=") {
                 w.shelf_row.set_text(s);
             } else if let Some(u) = other.strip_prefix("dav=") {

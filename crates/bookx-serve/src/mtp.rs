@@ -46,6 +46,8 @@ fn user_id() -> u32 {
 #[derive(Debug, Clone)]
 pub struct MtpGvfsDriver {
     gvfs_dir: PathBuf,
+    /// The folder books go to by kind slug, relative to the storage; see `MassStorageDriver`.
+    send_folders: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for MtpGvfsDriver {
@@ -58,11 +60,24 @@ impl MtpGvfsDriver {
     pub fn new() -> MtpGvfsDriver {
         MtpGvfsDriver {
             gvfs_dir: default_gvfs_dir(),
+            send_folders: Default::default(),
         }
     }
 
     pub fn with_gvfs_dir(dir: PathBuf) -> MtpGvfsDriver {
-        MtpGvfsDriver { gvfs_dir: dir }
+        MtpGvfsDriver {
+            gvfs_dir: dir,
+            send_folders: Default::default(),
+        }
+    }
+
+    /// The folder books are sent to per kind of reader; an unusable entry falls back to the default.
+    pub fn with_send_folders(
+        mut self,
+        folders: std::collections::BTreeMap<String, String>,
+    ) -> MtpGvfsDriver {
+        self.send_folders = folders;
+        self
     }
 
     /// Kind of reader behind a storage (looked at the folder layout, `Generic` otherwise).
@@ -72,7 +87,16 @@ impl MtpGvfsDriver {
 
     /// Folder on the storage books are sent to.
     pub fn target_dir(&self, device: &DeviceInfo) -> PathBuf {
-        match self.kind_of(device) {
+        let kind = self.kind_of(device);
+        if let Some(dir) = self
+            .send_folders
+            .get(kind.slug())
+            .filter(|f| !f.trim().is_empty())
+            .and_then(|f| crate::devices::resolve_folder(&device.mount, f).ok())
+        {
+            return dir;
+        }
+        match kind {
             DeviceKind::Generic => {
                 let sub = BOOK_FOLDERS
                     .iter()

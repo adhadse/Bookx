@@ -200,6 +200,11 @@ Books**.
   **Save path** template such as `{author}/{series}/{title}`, and for Kobo an optional **Shelf** for sent books (the
   Kobo database is backed up before it is changed). **Add notes to the copy sent to the device** adds your
   highlights and notes to the copy on the device.
+- **Folder on the device**: where *Send to Device* puts books, below the device, for each kind of reader. Empty uses the
+  usual folder: `Bookx` on a Kobo, `documents` on a Kindle, `Books` on a PocketBook and other readers. Write it like
+  `koreader/books`. Use it when KOReader's home folder is not the usual one, so sent books show up in KOReader. The
+  *Books on the device* list shows this folder, so books already in the old one are no longer listed. A folder that would
+  leave the device (`..`, a drive letter, a leading `/`) is marked and not used. It applies to a reader's memory card too.
 - **Sync**: **Always sync when connected**, off by default (this is the only place for it). The “?” explains that this syncs in the background every
   time a device appears; the banner's Sync button stays a one-shot action.
 - **Cloud folder (WebDAV)**: enter the URL, user name and password to use a WebDAV folder as a device. Sending never
@@ -362,6 +367,11 @@ reverse proxy in front of it: [Put Bookx behind a reverse proxy](reverse-proxy.m
     - Without a keyring (GNOME Keyring, KWallet, KeePassXC) Bookx offers an encrypted password store with a master password; if you decline, passwords are not saved and are forgotten when Bookx closes. They are never written to the settings file (see [Passwords](backup-and-restore.md#passwords)).
 
 ## Questions and answers
+
+??? question "My Kindle runs KOReader and the books I send do not show up there"
+    Bookx sends to `documents` on a Kindle. If KOReader's home folder is somewhere else, for example `koreader/books`,
+    open the Devices window → Settings → **Folder on the device** and type that folder next to *Kindle*. New books then go
+    there. Books in `documents` stay where they are.
 
 ??? question "Can the children see only the children's books on my OPDS server?"
     Yes. Preferences → Sync → Advanced → **Library server accounts** → *Add Account*, name `kids`, a password, and the
