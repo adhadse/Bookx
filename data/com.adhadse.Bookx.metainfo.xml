@@ -104,6 +104,18 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.6.0-beta.1" date="2026-11-28" type="development">
+      <description>
+        <p>E-readers are recognised by their hardware, and you choose where books are sent.</p>
+        <ul>
+          <li>A USB stick with a Books folder or a Calibre library is no longer taken for an e-reader; Bookx now identifies readers by their USB ids and the names they report</li>
+          <li>A reader's SD card is offered as extra storage under the reader, and drives Bookx does not recognise are listed under Other drives in the Devices window, where Use as an e-reader lets you choose one yourself</li>
+          <li>New Folder on the device setting: choose where Send to Device puts books, for example koreader/books on a Kindle</li>
+          <li>Looking for devices no longer freezes the window</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.6.0-beta.1</url>
+    </release>
     <release version="0.5.0-beta.1" date="2026-11-24" type="development">
       <description>
         <p>Online Catalogues work again.</p>
