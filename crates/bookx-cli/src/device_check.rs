@@ -778,3 +778,98 @@ pub fn write_report(r: &Report, json: bool, out: &mut dyn Write) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bookx_serve::devices::{UserDrive, drive_key};
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new() -> Tmp {
+            let p = std::env::temp_dir().join(format!("bookx-dc-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&p).unwrap();
+            Tmp(p)
+        }
+        fn drive(&self, name: &str, json: &str) -> PathBuf {
+            let m = self.0.join(name);
+            std::fs::create_dir_all(m.join("Books")).unwrap();
+            std::fs::write(m.join(".bookx-test-identity"), json).unwrap();
+            m
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).ok();
+        }
+    }
+
+    fn text(r: &Report) -> String {
+        r.findings
+            .iter()
+            .map(|f| format!("{:?} {}", f.level, f.message))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    const NOOK: &str = r#"{"vendor_id":"2080","product_id":"0003","scsi_vendor":"B&N","scsi_model":"Ebook Disk","manufacturer":"B&N","product":"NOOK","group":"n","lun":0,"uuid":"SECRET-1","label":"SECRET-2","serial":"SECRET-3"}"#;
+
+    #[test]
+    fn the_card_of_a_reader_is_reported_with_its_siblings() {
+        let t = Tmp::new();
+        let main = t.drive("NOOK", NOOK);
+        let card = t.drive("SDHC", &NOOK.replace("\"lun\":0", "\"lun\":1"));
+        let driver = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let r = check_device_using(&driver, &card, None, None, false).unwrap();
+        let s = text(&r);
+        assert!(s.contains("additional storage (a memory card"), "{s}");
+        assert!(
+            s.contains("same USB device: Nook (NOOK) (main storage)"),
+            "{s}"
+        );
+        assert!(s.contains("disk model: B&N Ebook Disk"), "{s}");
+        assert!(s.contains("(B&N, NOOK)"), "{s}");
+        assert!(!s.contains("SECRET"), "{s}");
+        let r = check_device_using(&driver, &main, None, None, false).unwrap();
+        assert!(text(&r).contains("(additional storage)"));
+    }
+
+    #[test]
+    fn unreadable_hardware_and_non_usb_drives_say_so() {
+        let t = Tmp::new();
+        let a = t.drive("A", r#"{"unreadable":true}"#);
+        let b = t.drive("B", r#"{"label":"x"}"#);
+        let driver = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let ra = check_device_using(&driver, &a, None, None, false).unwrap();
+        assert!(text(&ra).contains("cannot be read here"));
+        assert!(!ra.passed() && ra.kind.is_none());
+        let rb = check_device_using(&driver, &b, None, None, false).unwrap();
+        assert!(text(&rb).contains("not behind a USB device"));
+    }
+
+    #[test]
+    fn a_chosen_drive_and_a_forced_other_kind_are_named() {
+        let t = Tmp::new();
+        let m = t.drive(
+            "STICK",
+            r#"{"vendor_id":"0781","product_id":"5581","uuid":"U1"}"#,
+        );
+        let plain = MassStorageDriver::with_roots(vec![t.0.clone()]);
+        let key = drive_key(&plain.volumes()[0]);
+        let driver = plain.with_user_drives(vec![UserDrive {
+            key,
+            kind: "kindle".into(),
+            folder: String::new(),
+        }]);
+        let r = check_device_using(&driver, &m, None, None, false).unwrap();
+        assert!(text(&r).contains("because you chose that"));
+        assert_eq!(r.kind, Some(DeviceKind::Kindle));
+        let k = t.drive("K", r#"{"vendor_id":"2237","product_id":"4237"}"#);
+        let r = check_device_using(&driver, &k, Some(DeviceKind::Generic), None, false).unwrap();
+        assert!(
+            text(&r).contains("identified as Kobo, checking as E-reader"),
+            "{}",
+            text(&r)
+        );
+    }
+}
