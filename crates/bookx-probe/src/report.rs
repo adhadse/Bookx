@@ -533,4 +533,104 @@ mod tests {
         .unwrap();
         assert!(!out.contains("OEBPS/ch2.xhtml"));
     }
+
+    #[test]
+    fn pieces_roles_and_every_outcome_phrase() {
+        let mut c = font_culprit();
+        c.part.category = Category::Stylesheet;
+        c.inside = vec![
+            Piece {
+                file: "a.css".into(),
+                kind: PieceKind::CssRule,
+                line: 7,
+                snippet: ".x { y }".into(),
+                sha256: "s".into(),
+            },
+            Piece {
+                file: "c.xhtml".into(),
+                kind: PieceKind::Element,
+                line: 41,
+                snippet: "<table>".into(),
+                sha256: "t".into(),
+            },
+        ];
+        let mut alt = font_culprit();
+        alt.role = Role::Alternative;
+        let mut ctx = font_culprit();
+        ctx.part.path = "OEBPS/c3.xhtml".into();
+        ctx.role = Role::Context;
+        let mut r = report(c);
+        r.culprits.push(alt);
+        r.culprits.push(ctx);
+        r.verdict = Verdict::Inconclusive;
+        r.complete = false;
+        r.notes.push("budget".into());
+        r.fix_outcome = None;
+        let t = render_text(&r);
+        assert!(
+            t.contains("the CSS rule at a.css line 7 fixes it: .x { y }"),
+            "{t}"
+        );
+        assert!(t.contains("the element at c.xhtml line 41"), "{t}");
+        assert!(t.contains("would also fix it"), "{t}");
+        assert!(t.contains("only shows together with OEBPS/c3.xhtml"), "{t}");
+        assert!(
+            t.contains("search stopped") && t.contains("Note: budget"),
+            "{t}"
+        );
+        assert!(t.contains("remove the CSS rule at a.css line 7"), "{t}");
+        for (o, want) in [
+            (
+                Outcome::Crash {
+                    signal: None,
+                    code: Some(4),
+                    detail: "boom".into(),
+                },
+                "exit code 4: boom",
+            ),
+            (
+                Outcome::Crash {
+                    signal: None,
+                    code: Some(4),
+                    detail: String::new(),
+                },
+                "exit code 4)",
+            ),
+            (
+                Outcome::Crash {
+                    signal: None,
+                    code: None,
+                    detail: String::new(),
+                },
+                "Crashes",
+            ),
+            (Outcome::Ok { pages: 3, ms: 100 }, "Opens fine"),
+            (
+                Outcome::Unavailable {
+                    reason: "no net".into(),
+                },
+                "Could not check",
+            ),
+        ] {
+            r.outcome = o;
+            assert!(render_text(&r).contains(want), "{want}");
+        }
+        for f in [
+            FixAction::RemoveItem { path: "p".into() },
+            FixAction::DropSpineItem { path: "p".into() },
+            FixAction::RemoveElement {
+                file: "f".into(),
+                line: 1,
+                sha256: "x".into(),
+            },
+        ] {
+            assert!(!f.describe().is_empty());
+        }
+        let a = Archive::default();
+        let fixes = fixes_for(&a, &r.culprits[0]);
+        assert!(
+            matches!(fixes[0], FixAction::RemoveCssRule { .. })
+                && matches!(fixes[1], FixAction::RemoveElement { .. })
+        );
+    }
 }
