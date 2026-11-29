@@ -6,6 +6,7 @@
 //! `1` the command ran but found problems (for example `check` found errors),
 //! `2` usage or runtime failure.
 
+mod audiobooks;
 mod backup;
 mod catalogue;
 mod columns;
@@ -172,6 +173,9 @@ enum Cmd {
     /// folder or WebDAV address, incrementally; list, restore and check backups
     #[command(subcommand)]
     Backup(backup::BackupCmd),
+    /// The audiobooks of the library and where a listener stopped (read only)
+    #[command(subcommand)]
+    Audiobooks(audiobooks::AudiobooksCmd),
     /// Fix highlights: `highlights repair` corrects colours and styles from what the e-readers say
     #[command(subcommand)]
     Highlights(highlights::HighlightsCmd),
@@ -535,6 +539,10 @@ fn dispatch(
         Cmd::Serve(a) => {
             migrate_note(root, err)?;
             serve(a, root, env, out)
+        }
+        Cmd::Audiobooks(c) => {
+            migrate_note(root, err)?;
+            audiobooks::run(c, root, out)
         }
         Cmd::Highlights(c) => {
             migrate_note(root, err)?;

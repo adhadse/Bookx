@@ -191,4 +191,10 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
   (import then rename, crash between the two, existing row kept, damaged, blank, unclaimed, taken name, full set of names,
   failing store, shared file), `Listening` keeps the place only in the store and no `.state.json` appears (`audiobook.rs`), UI
   scenarios `audio_state_tables` and `audio_state_import`.
-* Next: the CLI reads audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.
+* Step 4 (done): `bookx_audiobooks::listing` (`entries`, `bookmarks`: the audiobooks of a library as plain `Entry` data with the
+  listener's `ListenState`, progress and chapter; read only) and `bookx-cli audiobooks list|progress [ID] [--user U] [--json]
+  [--data-dir D]` (`crates/bookx-cli/src/audiobooks.rs`, tests `crates/bookx-cli/tests/audiobooks.rs`, wiki
+  `command-line.md`). `bookx-cli` needs `--data-dir` only for the scan cache; the places come from the library. Not done: audio
+  import in `bookx-cli library add` (still the app), the server side.
+* Remaining phase 0: the streaming body (step 5, `bookx-serve`, another branch) and the ABS module (step 6, Phase 1); optionally
+  later `audio_part`/`audio_chapter` caching in the store and moving `src/audiobook_link.rs` pairing. The streaming body (step 5) is built in `bookx-serve` separately.

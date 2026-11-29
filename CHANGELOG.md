@@ -16,6 +16,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
   playback and saves your place. The seek buttons are icons now, in the bar and in the player.
 
+- **`bookx-cli audiobooks list` and `audiobooks progress`**: list the audiobooks of a library and where the listener stopped
+  (`--json`, `--user`), read only.
+
 ### Changed
 
 - **Where an audiobook keeps your place:** position, speed, finished and bookmarks are now stored in the library database
