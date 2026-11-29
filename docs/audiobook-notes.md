@@ -160,5 +160,16 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
   `audio_to_ebook`, `continue_in_audiobook`, `continue_reading`) and `Progress` (with the new `Progress::of`). The app re-exports
   them. `Listening`, the labels (`trf`/`N_`) and the player page stay in the app. `src/audiobook_link.rs` (pairing with e-books)
   was **not** moved: its undo labels use the app's translations and the server does not need it yet.
-* Next: schema v11 and `ListenStore` (step 2), the app writes through the store and keeps the JSON files (step 3), the CLI reads
+* Step 2 (done): `ListenStore` (+ `ListenState`, `ListenBookmark`, `ListenSession`, caps) added **additively** to
+  `bookx-core/src/contracts.rs`; schema v11 in `bookx-store` (`listen.rs`) creates `audio_state`, `audio_bookmark`,
+  `audio_session`, `audio_part`, `audio_chapter`, `abs_token` and implements the trait. The migration only adds empty tables
+  (one transaction, the usual pre-update copy `*.pre-v10-<time>` and check); it does not read the JSON state files (the store
+  does not know the app's config folder): importing them is step 3. Decisions: no foreign key to `books` (a rewritten or
+  removed book row never takes a listener's place with it); `audio_session` is keyed by `(user, id)` rather than `id` alone,
+  so one user cannot overwrite another's session by guessing an id; user, ids, device and source are capped at 256 bytes,
+  notes at 2000 characters, 1000 bookmarks per user and book; a non-finite speed is stored as 1.0. `audio_part`,
+  `audio_chapter` and `abs_token` have no code yet (the token trait comes with the server auth). Tests:
+  `crates/bookx-store/tests/listen_migration.rs` (v10 library keeps books, search indexes and state files; one copy; rollback
+  on failure; second open does nothing; a newer database is refused) and unit tests in `listen.rs`.
+* Next: the app writes through the store and keeps the JSON files (step 3, with the import of the JSON files), the CLI reads
   audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.
