@@ -81,7 +81,7 @@ copied:
   device (sending would add a second copy).
 
 With nothing selected, the group shows one row: **Select books in the library, then choose Send to Device**. There is
-no *Send 0 Books* button and no empty selection popover. With books selected, each row has a check box at the far
+no *Send 0 Books* button and no empty selection popover. With books selected, each row has a round check mark (the same one as on the library's covers) at the far
 left. Untick a book to leave it out; a book with a warning starts unticked. Click anywhere on a row or tile to tick it
 and Shift-click ticks a range. The button says **Send 1 Book** or **Send N Books** and sends only the ticked ones, with
 the very format decisions the list shows. If a conversion fails, the next format the device opens is tried.
@@ -170,7 +170,7 @@ other controls are:
 
 - a **Select All / Select None** popover for the books on the device;
 - one view button, **Show as a Grid** or **Show as a List**. It changes only this list, and the choice is remembered;
-- check boxes that appear on hover and stay visible for selected books (tiles: check box top-left; list: check box far
+- round check marks, the same as on the library's covers, that appear on hover and stay visible for selected books (tiles: top-left; list: check box far
   left, covers in a fixed slot so everything lines up). Click anywhere on a row or tile to tick it and Shift-click
   ticks a range.
 
@@ -341,6 +341,10 @@ The library password (user name `bookx`) sees every book. To let someone else in
 The same accounts exist on the command line: `bookx-cli serve --account name:password:Kids,Comics`
 ([command line](command-line.md#serve)). An account sees only the books with one of its collections in the catalogue,
 the search, downloads and covers; a book outside them simply does not exist for it.
+
+Downloads are sent in small pieces, so even a very large file does not take memory in Bookx, and a download that was
+interrupted can **resume** (apps and browsers do this by themselves). Bookx sends at most 64 large files (over 1 MiB) at the same time and 16 to
+one device or address; when a limit is reached the app is told to try again in a few seconds.
 
 Click **QR code** next to an address (the Bookx sync address, the OPDS address) to show it as a QR code that a phone or an
 e-reader app can scan instead of typing.

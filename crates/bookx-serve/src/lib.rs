@@ -32,6 +32,7 @@ pub mod pwa;
 pub mod qr;
 pub mod reading;
 pub mod server;
+pub mod stream;
 pub mod syncplan;
 pub mod webdav;
 pub mod xml;

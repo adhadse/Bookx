@@ -54,6 +54,36 @@ pub struct Tile {
     pub caption: gtk::Label,
 }
 
+/// The style class of the round selection check mark (libadwaita's `checkbutton.selection-mode`), on the
+/// library's cover tiles and on every list of books or notes where you tick what to act on. Check boxes that
+/// are settings or options in a dialog stay square and do not get it.
+pub const SELECTION_CHECK_CLASS: &str = "selection-mode";
+
+/// Gives a selection check box the round look of the library's cover tiles.
+pub fn round_check(check: &gtk::CheckButton) {
+    check.add_css_class(SELECTION_CHECK_CLASS);
+}
+
+/// How many check boxes below `w` have the round selection look, and how many do not.
+pub fn count_checks(w: &gtk::Widget) -> (usize, usize) {
+    let (mut round, mut square) = (0, 0);
+    if let Some(c) = w.downcast_ref::<gtk::CheckButton>() {
+        if c.has_css_class(SELECTION_CHECK_CLASS) {
+            round += 1;
+        } else {
+            square += 1;
+        }
+    }
+    let mut ch = w.first_child();
+    while let Some(x) = ch {
+        let (r, q) = count_checks(&x);
+        round += r;
+        square += q;
+        ch = x.next_sibling();
+    }
+    (round, square)
+}
+
 /// Builds a card; `check` is laid over the cover's top-left corner.
 pub fn build(spec: &Spec, cover: i32, check: &gtk::CheckButton) -> Tile {
     let root = gtk::Box::new(gtk::Orientation::Vertical, CARD_SPACING);
@@ -138,6 +168,13 @@ pub fn build(spec: &Spec, cover: i32, check: &gtk::CheckButton) -> Tile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_round_check_is_libadwaitas_selection_mode_class() {
+        // the class libadwaita draws as a round check mark; the library's tiles use it, so every list
+        // that uses SELECTION_CHECK_CLASS looks the same
+        assert_eq!(SELECTION_CHECK_CLASS, "selection-mode");
+    }
 
     #[test]
     fn library_cover_matches_the_config_default() {

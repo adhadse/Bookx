@@ -108,3 +108,36 @@ fn opds_feeds_of_a_10k_library() {
     .unwrap();
     assert!(doc.body.contains("Author 7"));
 }
+
+#[test]
+fn streamed_file_answers_are_cheap() {
+    use bookx_serve::http::{Request, parse_range};
+    use bookx_serve::stream::{open_contained, respond};
+    let dir = std::env::temp_dir().join(format!("bookx-perf-stream-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("f.mp3"), vec![7u8; 8 * 1024 * 1024]).unwrap();
+    // opening, validating and answering 2000 range requests (no body read)
+    timed("2000 file range answers", 400, || {
+        for i in 0..2000u64 {
+            let f = open_contained(&dir, "f.mp3").unwrap();
+            let req = Request::new("GET", "/")
+                .with_header("range", &format!("bytes={}-{}", i * 100, i * 100 + 4095));
+            assert_eq!(respond(&req, f, "audio/mpeg", None).status, 206);
+        }
+    });
+    // reading a whole 8 MiB response through the chunked reader
+    let f = open_contained(&dir, "f.mp3").unwrap();
+    let r = respond(&Request::new("GET", "/"), f, "audio/mpeg", None);
+    let n = timed("read 8 MiB in chunks", 150, || r.body_bytes().len());
+    assert_eq!(n, 8 * 1024 * 1024);
+    timed("100000 Range parses", 150, || {
+        for i in 0..100_000u64 {
+            let h = format!("bytes={i}-{}", i + 10);
+            assert!(matches!(
+                parse_range(Some(&h), u64::MAX),
+                bookx_serve::http::RangeSpec::Bytes { .. }
+            ));
+        }
+    });
+    std::fs::remove_dir_all(dir).ok();
+}

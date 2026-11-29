@@ -34,7 +34,7 @@ the *View options* popover. The smallest window is 360 × 294 px.
 | **Shelves** | your [shelves](#shelves-collections-and-tags) and smart shelves; the **+** makes a new one |
 | **Saved Searches** | searches you named; the pinned one is the virtual library |
 | **Series**, **Authors**, **Tags**, **Publishers**, **Languages**, **Ratings**, **Reading status** | click an entry to filter; the buttons on the *Series* and *Authors* rows open the series overview and the author manager |
-| **Library Health** | at the bottom: checks, duplicates, editions, books that need attention, backups, trash and history (a badge shows how many books need attention). Backups include your book files, covers, catalogue and notes, and copy only what is new after the first one; see [Backup & Restore](backup-and-restore.md) |
+| **Library Health** | at the bottom: checks, duplicates, editions, books that need attention, backups, trash and history (a badge shows how many things need attention; hover it to see which). Backups include your book files, covers, catalogue and notes, and copy only what is new after the first one; see [Backup & Restore](backup-and-restore.md) |
 
 The view you picked is remembered for the next start.
 
@@ -241,7 +241,8 @@ Highlights* or the book's menu otherwise.
 
 Click **Library Health** at the bottom of the sidebar (or choose it in the main menu). Its pages are in a sidebar:
 
-- **Health**: the check of the database and the files (one *Check Library* row with a *Check Now* button; the list of
+- **Health**: at the top, an **Attention** group lists what the badge counts (for example *2 books have weak metadata*, *1 group
+  of duplicates*); click a row to go to the page that lists them, or it says *Nothing needs attention*. Below it: the check of the database and the files (one *Check Library* row with a *Check Now* button; the list of
   problems appears after the first check), *Library files* (where the books are kept), the import folder, tidy names. The library folder row has an *Open* button.
 - **Duplicates**: copies of the same book, with a choice of which to keep (merge).
 - **Editions**: books that are the same work in other formats or editions; merge them as formats.
@@ -249,6 +250,10 @@ Click **Library Health** at the bottom of the sidebar (or choose it in the main 
   can be tidied; *Fetch Metadata* looks them all up.
 - **Backups**: snapshots, [off-site backups](backup-and-restore.md) and the history of operations you can take back.
 - **Trash**: restore deleted books or empty the trash (the confirmation names how many books go).
+
+A small number next to a page name in that list says how many things wait there: books with weak metadata or identifiers to
+tidy (Needs Attention), groups of duplicates, groups of editions you could merge. The number on the sidebar's Library Health
+row is the sum of them. Backups and Trash have no number: a full trash or an old backup is not counted as a to-do.
 
 On a window narrower than about 620 px the list of tabs becomes a sidebar that a button in the header opens.
 
