@@ -57,13 +57,14 @@ impl Access {
     }
 
     pub fn allows(&self, book: &Book) -> bool {
+        self.allows_tags(&book.meta.tags)
+    }
+
+    /// Same rule on the tags alone (an audiobook of the catalogue snapshot has no `Book`).
+    pub fn allows_tags(&self, tags: &[String]) -> bool {
         match self {
             Access::All => true,
-            Access::Collections(c) => book
-                .meta
-                .tags
-                .iter()
-                .any(|t| c.contains(&t.trim().to_lowercase())),
+            Access::Collections(c) => tags.iter().any(|t| c.contains(&t.trim().to_lowercase())),
         }
     }
 }

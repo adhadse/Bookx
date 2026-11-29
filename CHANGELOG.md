@@ -28,12 +28,17 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 
 ### Added
 
+- **Audiobookshelf-compatible server, step 2: the catalogue** (#64): the apps see one library, `Audiobooks`, with your imported
+  audiobooks: list (paging, sorting, filters), details with tracks and chapters, covers (the original image), authors, narrators,
+  search and the home-screen shelves. An account limited to collections sees only those books. No filesystem path is ever sent.
+  `bookx-cli serve --abs --data-dir DIR` sets where the scan cache is kept.
+
 - **Audiobookshelf-compatible server, step 1: logging in** (#64): `bookx-cli serve --abs` answers `GET /ping`, `GET /status`,
   `POST /login`, `POST /auth/refresh`, `POST /logout`, `/api/authorize` and `GET /api/me` the way Audiobookshelf 2.38 does, so the
   apps made for it can log in with a Bookx account (the account `bookx` shares the place of the desktop player). Tokens are random,
   kept only as a hash, expire (1 hour, refresh 30 days, rotated on every use; a reused refresh token ends that login, after a 60 s grace in which a repeat gets the same answer) and can be
   revoked. `--abs-legacy-token NAME` lets one account get a token that never expires for apps that cannot refresh. On any address other
-  than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; libraries, playback and progress follow in the next steps.
+  than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; playback and progress follow in the next steps.
 
 - **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
   player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the library,

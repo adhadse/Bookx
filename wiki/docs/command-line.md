@@ -221,6 +221,7 @@ accounts (`--user` or `--account`; the user `bookx` is you at this computer). It
 address other than `127.0.0.1` it needs `--tls-cert`/`--tls-key`, or `--allow-cleartext` if you accept that passwords
 and tokens cross your home network unencrypted (the Android apps allow plain `http`). `--abs-legacy-token NAME` lets
 that account get a token that never expires, only for apps that cannot refresh a login (the KOReader audiobook plugin).
+`--data-dir` says where the scan cache of audiobooks lives (the same default as `bookx-cli audiobooks`).
 To publish it (or `mcp --http`) under a name such as `https://bookx.lan/bookx`, see
 [Put Bookx behind a reverse proxy](reverse-proxy.md).
 

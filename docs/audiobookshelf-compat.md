@@ -28,7 +28,24 @@ Verification levels used below:
 |---|---|---|
 | `aioaudiobookshelf` 0.2.2 (Music Assistant, Home Assistant) | works | external (`abs_external.rs`) |
 | Voice, official app, Lissen | expected | source reading and replay only; **not verified on a device** |
-| KOReader `audiobook.koplugin` | expected (needs `--abs-legacy-token`) | the probe needs libraries; runs from step 2 |
+| KOReader `audiobook.koplugin` (client module) | works through listing and item details (needs `--abs-legacy-token`) | external: KOReader v2026.07.1 LuaJIT running the plugin's `absclient.lua` (`abs_external.rs`, set `KOREADER_DIR` and `ABS_PLUGIN_DIR`) |
+
+## Step 2: the catalogue
+
+| Route | Replay | Fake | External | Notes |
+|---|---|---|---|---|
+| `GET /api/libraries`, `/api/libraries/:id` (+`include=filterdata`) | yes (07, 08, 09) | yes | aioaudiobookshelf, KOReader plugin | one library, `Audiobooks` |
+| `GET /api/libraries/:id/items` | yes (10) | yes | aioaudiobookshelf, KOReader plugin | `limit`, `page`, `sort` (title, author, addedAt, updatedAt, duration, size, published year), `desc`, `minified`, `filter` (authors by id, series by id, narrators, tags, languages; other groups select nothing). No `collapseseries` (always answered uncollapsed) |
+| `POST /api/items/batch/get`, `GET /api/items/:id[?expanded=1]` | yes (21, 22) | yes | aioaudiobookshelf, KOReader plugin | `include=progress` comes with the progress step |
+| `GET /api/items/:id/cover` | yes (24 for no cover) | yes | no | the original image (no resizing: `width`, `height`, `format` are ignored), only JPEG/PNG/GIF/WebP by their first bytes, 404 otherwise; `?token=` accepted |
+| `/api/libraries/:id/personalized` | yes (11) | yes | no | shelves `recently-added`, `discover`, `newest-authors` for a library with items, `[]` for an empty one; `continue-listening` etc. come later |
+| `.../series`, `.../collections`, `.../playlists`, `/api/collections`, `/api/playlists` | yes (12, 13, 15, 16) | yes | no | valid and empty |
+| `.../authors`, `.../narrators`, `.../filterdata`, `.../stats`, `.../search`, `/api/authors/:id` | yes (14, 09) | yes | no | built from the visible audiobooks; author images are 404 |
+
+Facts about the answers: ids are derived (SHA-256 of the catalogue id and a per-library secret), `ino` values are numbers from a hash of
+(book, part, size, mtime), `path` and `relPath` are synthetic (`/audiobooks/<id>/<file name>`), so no filesystem path is sent. A page may hold
+at most 5000 items (the answer says which `limit` was applied; Audiobookshelf has no cap). An account limited to collections sees only books
+with one of those tags in every route; others answer 404. Only imported audiobooks are served (not e-books with a linked audiobook).
 
 ## Differences from Audiobookshelf that clients may notice
 

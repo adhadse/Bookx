@@ -21,11 +21,56 @@ impl Bench {
     fn new() -> Bench {
         let mut cfg = ServerConfig::new(Arc::new(LibrarySnapshot::default));
         cfg.accounts = vec![Account::new("root", "pw-for-test", &[])];
-        cfg.abs = Some(Arc::new(AbsConfig::new(
-            Arc::new(MemoryTokens::new()),
-            b"conformance".to_vec(),
-        )));
+        let mut abs = AbsConfig::new(Arc::new(MemoryTokens::new()), b"conformance".to_vec());
+        let dir = common::audio::tmp();
+        std::fs::write(dir.join("cover.png"), common::audio::PNG).unwrap();
+        let mut it = common::audio::item(
+            7,
+            "LibriVox Weekly Poetry",
+            &["John Greenleaf Whittier"],
+            &[],
+            4,
+        );
+        it.narrator = String::new();
+        it.cover = None;
+        let cat = common::audio::catalogue(&dir, vec![it]);
+        abs.audio = Some(Arc::new(move || cat.clone()));
+        cfg.abs = Some(Arc::new(abs));
         Bench { cfg }
+    }
+
+    fn token(&self) -> String {
+        let login = self.replay(&capture("03"), None, None);
+        let body: Value = serde_json::from_slice(&login.body).unwrap();
+        body["user"]["accessToken"].as_str().unwrap().to_string()
+    }
+
+    /// `<idN>` placeholders of the recorded request become the ids Bookx made.
+    fn replay_ids(&self, c: &Capture, token: &str, ids: &[(&str, &str)]) -> Response {
+        let mut c = c.clone();
+        for (k, v) in ids {
+            c.path = c.path.replace(k, v);
+        }
+        self.replay(&c, Some(token), None)
+    }
+
+    fn ids(&self, token: &str) -> (String, String) {
+        let get = |p: &str| {
+            let r = handle(
+                &self.cfg,
+                &Request::new("GET", p).with_header("authorization", &format!("Bearer {token}")),
+            );
+            serde_json::from_slice::<Value>(&r.body).unwrap()
+        };
+        let lib = get("/api/libraries")["libraries"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let item = get(&format!("/api/libraries/{lib}/items"))["results"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        (lib, item)
     }
 
     /// Sends what the capture sent (secrets filled in) and returns the answer.
@@ -184,4 +229,84 @@ fn the_comparison_itself_works() {
         )
         .is_empty()
     );
+}
+
+/// Fields of the recorded real server that Bookx does not have a value for (each with the reason).
+const SKIP_ITEM: &[&str] = &[
+    // the real server numbers files from their names; Bookx has no such number
+    "media.audioFiles[].trackNumFromFilename",
+    "media.tracks[].trackNumFromFilename",
+    "media.audioFiles[].metaTags.tagAlbum",
+    "media.audioFiles[].metaTags.tagArtist",
+    "media.audioFiles[].metaTags.tagTitle",
+    "media.audioFiles[].metaTags.tagEncoder",
+    "media.tracks[].metaTags.tagAlbum",
+    "media.tracks[].metaTags.tagArtist",
+    "media.tracks[].metaTags.tagTitle",
+    "media.tracks[].metaTags.tagEncoder",
+];
+
+#[test]
+fn libraries_items_shelves_and_empty_lists_match_a_real_server() {
+    let b = Bench::new();
+    let t = b.token();
+    let (lib, item) = b.ids(&t);
+    let ids = [("<id5>", lib.as_str()), ("<id3>", item.as_str())];
+    for n in ["07", "08", "09", "10", "12", "13", "15", "16", "21", "22"] {
+        let c = capture(n);
+        let r = b.replay_ids(&c, &t, &ids);
+        check(&c, &r, SKIP_ITEM);
+    }
+    // personalized: the real answer is an array of shelves
+    let c = capture("11");
+    let r = b.replay_ids(&c, &t, &ids);
+    assert_eq!(r.status, 200);
+    let got: Value = serde_json::from_slice(&r.body).unwrap();
+    for (e, a) in c
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(got.as_array().unwrap())
+    {
+        let p = superset(e, a, SKIP_ITEM);
+        assert!(p.is_empty(), "{p:?}");
+    }
+    // authors
+    let c = capture("14");
+    let r = b.replay_ids(&c, &t, &ids);
+    check(&c, &r, &[]);
+    // a book without a cover: 404 with a plain text body, like the real server
+    let c = capture("24");
+    let r = b.replay_ids(&c, &t, &ids);
+    check(&c, &r, &[]);
+}
+
+#[test]
+fn the_expanded_item_has_every_field_aioaudiobookshelf_requires() {
+    let b = Bench::new();
+    let t = b.token();
+    let (lib, item) = b.ids(&t);
+    let c = capture("22");
+    let r = b.replay_ids(&c, &t, &[("<id5>", &lib), ("<id3>", &item)]);
+    let v: Value = serde_json::from_slice(&r.body).unwrap();
+    let track = &v["media"]["tracks"][0];
+    for f in [
+        "index",
+        "ino",
+        "metadata",
+        "duration",
+        "mimeType",
+        "title",
+        "startOffset",
+        "contentUrl",
+        "codec",
+        "bitRate",
+        "channels",
+        "format",
+    ] {
+        assert!(!track[f].is_null(), "tracks[0].{f}");
+    }
+    assert!(track["duration"].is_f64() || track["duration"].is_number());
+    assert!(v["media"]["chapters"][0]["id"].is_number());
 }

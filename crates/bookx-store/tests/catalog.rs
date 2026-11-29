@@ -360,3 +360,19 @@ fn many_libraries_in_one_process_do_not_interfere() {
     });
     let _ = std::fs::remove_dir_all(t);
 }
+
+#[test]
+fn the_watcher_version_changes_only_when_something_was_committed() {
+    let t = tmp("watch-version");
+    let root = t.join("lib");
+    let w = CatalogWatcher::new(&root);
+    assert_eq!(w.version(), None, "no database yet");
+    let mut o = open_library(&root).unwrap();
+    let v0 = w.version();
+    assert!(v0.is_some());
+    assert_eq!(w.version(), v0, "nothing changed");
+    add(&mut o.library, &epub(&t, "Versioned", "V"));
+    o.library.save().unwrap();
+    assert_ne!(w.version(), v0);
+    let _ = std::fs::remove_dir_all(t);
+}

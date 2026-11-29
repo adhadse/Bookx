@@ -955,3 +955,6 @@ has no items yet" until then; the login route is rate limited (`RateLimit-Limit:
 * The failed-login limit counts 401s of `/login`, `/auth/refresh`, bad bearer tokens; **not** an access token that merely expired (an app
   with ten parallel requests after the hour would otherwise block itself).
 * Refresh reuse has a 60 s grace window (owner decision 2026-11-29): see `docs/security.md` section 10.
+* **Step 2 (catalogue):** a real server answers `personalized` with three shelves for a library with items (`recently-added`, `discover`,
+  `newest-authors`, capture 11), so Bookx does too; only an empty library gets `[]`. Real item answers carry the absolute server path in
+  `path`/`relPath`: Bookx sends synthetic values (clients only treat them as strings). Authorisation of series/collections is moot: both are empty.

@@ -226,3 +226,94 @@ fn many_clients_at_once_do_not_break_it() {
         h.join().unwrap();
     }
 }
+
+#[test]
+fn hostile_queries_ids_and_batches_on_the_catalogue_routes() {
+    let dir = common::audio::tmp();
+    let cat = common::audio::catalogue(&dir, vec![common::audio::item(1, "Book", &["A"], &[], 2)]);
+    let mut abs = AbsConfig::new(Arc::new(MemoryTokens::new()), b"evil".to_vec());
+    abs.audio = Some(Arc::new(move || cat.clone()));
+    let mut cfg = ServerConfig::new(Arc::new(LibrarySnapshot::default));
+    cfg.accounts = vec![Account::new("ann", "annpw", &[])];
+    cfg.abs = Some(Arc::new(abs));
+    cfg.limits.auth_max_failures = 0;
+    let s = Server::start(cfg).unwrap();
+    let mut c = Client::connect(s.addr());
+    let r = c.post(
+        "/login",
+        "x-return-tokens: true\r\n",
+        r#"{"username":"ann","password":"annpw"}"#,
+    );
+    let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+    let t = v["user"]["accessToken"].as_str().unwrap().to_string();
+    let h = format!("Authorization: Bearer {t}\r\n");
+    let lib = {
+        let r = c.get("/api/libraries", &h);
+        let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+        v["libraries"][0]["id"].as_str().unwrap().to_string()
+    };
+    let nasty = [
+        "limit=-1",
+        "limit=1e9",
+        "limit=%00",
+        "page=18446744073709551615",
+        "limit=18446744073709551615&page=2",
+        "sort=%27%3B%20DROP%20TABLE",
+        "sort=media.metadata.title%00",
+        "desc=%FF",
+        "filter=authors.",
+        "filter=.",
+        "filter=authors.%FF%FE",
+        &format!("filter=authors.{}", "A".repeat(7000)),
+        "include=filterdata,items,progress",
+        "q=%00",
+        "expanded=1&expanded=0",
+        "token=x&token=y",
+        "minified=1&minified=0",
+    ];
+    for q in nasty {
+        for p in [
+            format!("/api/libraries/{lib}/items?{q}"),
+            format!("/api/libraries/{lib}/search?{q}"),
+            format!("/api/libraries/{lib}/personalized?{q}"),
+            format!("/api/libraries/{lib}?{q}"),
+        ] {
+            let r = c.get(&p, &h);
+            assert!(
+                r.status == 200 || r.status == 400 || r.status == 414,
+                "{p}: {}",
+                r.status
+            );
+        }
+    }
+    for id in [
+        "%00",
+        "%2e%2e",
+        "a b",
+        "'",
+        "\\",
+        &"z".repeat(5000),
+        "undefined",
+        "null",
+        "%E2%80%AE",
+    ] {
+        for p in [
+            format!("/api/items/{id}"),
+            format!("/api/items/{id}/cover"),
+            format!("/api/authors/{id}"),
+            format!("/api/libraries/{id}/items"),
+        ] {
+            let r = Client::connect(s.addr()).get(&p, &h);
+            assert!(matches!(r.status, 400 | 404 | 414), "{p}: {}", r.status);
+        }
+    }
+    for body in [
+        "{\"libraryItemIds\":[null,[],{},1.5,true,\"\\u0000\"]}",
+        "{\"libraryItemIds\":[\"a\"],\"libraryItemIds\":5}",
+        "[[[[[[[[[[[[",
+    ] {
+        let r = c.post("/api/items/batch/get", &h, body);
+        assert!(r.status == 200 || r.status == 400, "{body}: {}", r.status);
+    }
+    std::fs::remove_dir_all(dir).ok();
+}
