@@ -18,6 +18,7 @@ pub mod auth;
 pub mod catalogue;
 pub mod ids;
 pub mod memory;
+pub mod play;
 pub mod progress;
 pub mod user;
 
@@ -70,6 +71,12 @@ pub struct AbsConfig {
     pub audio: Option<catalogue::AudioProvider>,
     /// Where listening places, bookmarks and sessions are kept; without it progress is not kept.
     pub listen: Option<Arc<dyn bookx_core::contracts::ListenStore>>,
+    /// Open playback sessions (memory only).
+    pub sessions: play::Sessions,
+    /// Audio transfers going on, per account.
+    pub streams: Arc<play::StreamCounter>,
+    /// Audio transfers one account may have at once.
+    pub max_streams_per_account: usize,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -87,6 +94,9 @@ impl AbsConfig {
             grace: Mutex::new(auth::Grace::default()),
             audio: None,
             listen: None,
+            sessions: play::Sessions::default(),
+            streams: Arc::new(play::StreamCounter::default()),
+            max_streams_per_account: play::MAX_STREAMS_PER_ACCOUNT,
             index_cache: Mutex::new(None),
         }
     }
@@ -185,6 +195,12 @@ pub enum Route {
     ListeningSessions,
     SessionLocal,
     SessionLocalAll,
+    Play(String),
+    SessionGet(String),
+    SessionSync(String),
+    SessionClose(String),
+    File(String, String),
+    FileDownload(String, String),
 }
 
 impl Route {
@@ -199,6 +215,8 @@ impl Route {
                 | Route::BookmarkDelete(..)
                 | Route::SessionLocal
                 | Route::SessionLocalAll
+                | Route::SessionSync(_)
+                | Route::SessionClose(_)
         )
     }
 }
@@ -258,6 +276,16 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         (_, ["api", "me", "listening-sessions"]) if get => Some(Route::ListeningSessions),
         ("POST", ["api", "session", "local"]) => Some(Route::SessionLocal),
         ("POST", ["api", "session", "local-all"]) => Some(Route::SessionLocalAll),
+        ("POST", ["api", "items", id, "play"]) => Some(Route::Play((*id).into())),
+        (_, ["api", "session", id]) if get => Some(Route::SessionGet((*id).into())),
+        ("POST", ["api", "session", id, "sync"]) => Some(Route::SessionSync((*id).into())),
+        ("POST", ["api", "session", id, "close"]) => Some(Route::SessionClose((*id).into())),
+        (_, ["api", "items", id, "file", ino]) if get => {
+            Some(Route::File((*id).into(), (*ino).into()))
+        }
+        (_, ["api", "items", id, "file", ino, "download"]) if get => {
+            Some(Route::FileDownload((*id).into(), (*ino).into()))
+        }
         _ => None,
     }
 }
@@ -269,6 +297,7 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
         (method, segs),
         ("GET" | "HEAD", ["api", "items", _, "cover"])
             | ("GET" | "HEAD", ["api", "items", _, "file", _])
+            | ("GET" | "HEAD", ["api", "items", _, "file", _, "download"])
     )
 }
 
@@ -305,7 +334,7 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
             }
             let query_ok = accepts_query_token(&req.method, &segs);
             match auth::authenticate(cfg, abs, &inner, query_ok) {
-                Ok(who) => authed(abs, &who, other, &inner),
+                Ok(who) => authed(abs, &who, other, &inner, cfg.read_only),
                 Err(d) => d.response(),
             }
         }
@@ -316,7 +345,13 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     resp
 }
 
-fn authed(abs: &AbsConfig, who: &auth::Who, route: Route, req: &Request) -> Response {
+fn authed(
+    abs: &AbsConfig,
+    who: &auth::Who,
+    route: Route,
+    req: &Request,
+    read_only: bool,
+) -> Response {
     let u = &who.user;
     match route {
         Route::Authorize => user::me(abs, who, true),
@@ -345,6 +380,12 @@ fn authed(abs: &AbsConfig, who: &auth::Who, route: Route, req: &Request) -> Resp
         Route::ListeningSessions => progress::listening_sessions(),
         Route::SessionLocal => progress::session_local(abs, u, req),
         Route::SessionLocalAll => progress::session_local_all(abs, u, req),
+        Route::Play(id) => play::play(abs, u, &id, req, read_only),
+        Route::SessionGet(id) => play::get(abs, u, &id),
+        Route::SessionSync(id) => play::sync(abs, u, &id, req),
+        Route::SessionClose(id) => play::close(abs, u, &id, req),
+        Route::File(id, ino) => play::file(abs, u, &id, &ino, req, false),
+        Route::FileDownload(id, ino) => play::file(abs, u, &id, &ino, req, true),
         Route::Ping | Route::Status | Route::Login | Route::Refresh | Route::Logout => not_found(),
     }
 }

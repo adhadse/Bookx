@@ -28,6 +28,10 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 
 ### Added
 
+- **Audiobookshelf-compatible server, step 4: playing** (#64): the apps can start a playback session and stream the audio of your
+  audiobooks over your network (ranges, seeking, downloads), report where they are, and close the session. Files are read in small pieces, never loaded
+  whole, only from the audiobook's own folder, and only for the accounts that may see the book. Bookx always plays the original files (no transcoding).
+
 - **Audiobookshelf-compatible server, step 3: your place** (#64): apps keep where you stopped (progress, finished, bookmarks, offline
   listening uploaded later) in the same place as the Bookx player; the account `bookx` is you at this computer, so the phone and the
   desktop continue each other. A newer place always wins, an offline session that is older than the stored place never moves it, and

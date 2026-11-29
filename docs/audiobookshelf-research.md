@@ -958,3 +958,4 @@ has no items yet" until then; the login route is rate limited (`RateLimit-Limit:
 * **Step 2 (catalogue):** a real server answers `personalized` with three shelves for a library with items (`recently-added`, `discover`,
   `newest-authors`, capture 11), so Bookx does too; only an empty library gets `[]`. Real item answers carry the absolute server path in
   `path`/`relPath`: Bookx sends synthetic values (clients only treat them as strings). Authorisation of series/collections is moot: both are empty.
+* **Step 4 (playback):** `POST /api/items/:id/play` answers direct play for every request (also `forceTranscode`), documented in `docs/audiobookshelf-compat.md`; the per-account limit of 4 simultaneous transfers is counted with a guard held by the response body (`FileBody::with_guard`). `/public/session/:id/track/:index` is not implemented.

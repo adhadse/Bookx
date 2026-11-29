@@ -66,3 +66,40 @@ pub const PNG: &[u8] = &[
     1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE,
     0x42, 0x60, 0x82,
 ];
+
+/// A book whose tracks are real files below `dir/<name>/`, with the sizes and times the catalogue
+/// records. Track `i` holds `sizes[i]` bytes where byte `k` is `(k + i) % 251`.
+pub fn real_item(dir: &Path, id: u64, name: &str, tags: &[&str], sizes: &[usize]) -> AudioItem {
+    let root = dir.join(name);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut it = item(id, name, &["Author"], tags, sizes.len());
+    it.root = root.clone();
+    let mut start = 0;
+    for (i, n) in sizes.iter().enumerate() {
+        let bytes: Vec<u8> = (0..*n).map(|k| ((k + i) % 251) as u8).collect();
+        let rel = it.tracks[i].rel_path.clone();
+        std::fs::write(root.join(&rel), &bytes).unwrap();
+        stat_into(&root, &mut it.tracks[i]);
+        it.tracks[i].start_ms = start;
+        start += it.tracks[i].duration_ms;
+    }
+    it.size = it.tracks.iter().map(|t| t.size).sum();
+    it
+}
+
+/// Records the real size and modification time of the file of `t`.
+pub fn stat_into(root: &Path, t: &mut AudioTrack) {
+    let m = std::fs::metadata(root.join(&t.rel_path)).unwrap();
+    t.size = m.len();
+    t.mtime_ms = m
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+}
+
+/// The byte `k` of track `i` of a [`real_item`].
+pub fn byte(i: usize, k: usize) -> u8 {
+    ((k + i) % 251) as u8
+}
