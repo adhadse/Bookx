@@ -1,0 +1,19 @@
+{
+  "request": "POST /api/session/local-all",
+  "request_headers": {},
+  "request_body": {
+    "sessions": [],
+    "deviceInfo": {
+      "deviceId": "capture-1"
+    }
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "14"
+  },
+  "note": "batch variant",
+  "response_body": {
+    "results": []
+  }
+}

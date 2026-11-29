@@ -57,6 +57,35 @@ pub fn is_audiobook(b: &Book) -> bool {
     b.resources.iter().any(|r| r.kind == AUDIOBOOK)
 }
 
+/// The text of the main button of the details panel (the msgid; run it through `tr`): an audiobook of its
+/// own is played, not read; a book that was started continues.
+pub fn primary_action_label(audio: bool, progress: f64) -> &'static str {
+    use crate::i18n::N_;
+    if progress > 0.0 && progress < 0.98 {
+        N_("Continue")
+    } else if audio {
+        N_("Play")
+    } else {
+        N_("Read")
+    }
+}
+
+/// The banner's "start again" action (the msgid): an audiobook is played from the start, a book opened.
+pub fn from_start_label(audio: bool) -> &'static str {
+    use crate::i18n::N_;
+    if audio {
+        N_("Play from Start")
+    } else {
+        N_("Open from Start")
+    }
+}
+
+/// The entry that opens the book in its context menu and in the selection bar (the msgid).
+pub fn open_action_label(audio: bool) -> &'static str {
+    use crate::i18n::N_;
+    if audio { N_("Play") } else { N_("Read") }
+}
+
 /// Made by an import (as opposed to an e-book that has an audiobook linked to it).
 pub fn is_own(b: &Book) -> bool {
     b.meta.identifier(MARKER).is_some()
@@ -757,6 +786,21 @@ pub fn length_text(total_ms: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn audiobooks_are_played_and_books_are_read() {
+        assert_eq!(primary_action_label(true, 0.0), "Play");
+        assert_eq!(primary_action_label(false, 0.0), "Read");
+        assert_eq!(primary_action_label(true, 1.0), "Play");
+        assert_eq!(primary_action_label(false, 0.98), "Read");
+        // a started book continues, whichever kind it is
+        assert_eq!(primary_action_label(true, 0.4), "Continue");
+        assert_eq!(primary_action_label(false, 0.4), "Continue");
+        assert_eq!(open_action_label(true), "Play");
+        assert_eq!(open_action_label(false), "Read");
+        assert_eq!(from_start_label(true), "Play from Start");
+        assert_eq!(from_start_label(false), "Open from Start");
+    }
+
     use super::*;
     use bookx_audio::player::{MemorySink, NullSink};
     use bookx_audio::testgen::*;

@@ -1979,7 +1979,13 @@ msgstr ""
 msgid "Close Current Tag"
 msgstr ""
 
+msgid "Close Mini Player"
+msgstr ""
+
 msgid "Close Other Tabs"
+msgstr ""
+
+msgid "Close Player and Stop Playback"
 msgstr ""
 
 msgid "Close Read Aloud"
@@ -2007,6 +2013,9 @@ msgid "Close the comparison"
 msgstr ""
 
 msgid "Close the comparison and go back to the code"
+msgstr ""
+
+msgid "Close the player"
 msgstr ""
 
 msgid "Close the problems"
@@ -2217,6 +2226,9 @@ msgid "Continue from {} at {}%?"
 msgstr ""
 
 msgid "Continue in Audiobook"
+msgstr ""
+
+msgid "Continue listening"
 msgstr ""
 
 msgid "Continue reading"
@@ -6616,6 +6628,9 @@ msgstr ""
 msgid "Open setup guide"
 msgstr ""
 
+msgid "Open the audiobook player: {}"
+msgstr ""
+
 msgid "Open the book at this bookmark"
 msgstr ""
 
@@ -6926,6 +6941,9 @@ msgid "Play"
 msgstr ""
 
 msgid "Play a test sentence"
+msgstr ""
+
+msgid "Play from Start"
 msgstr ""
 
 msgid "Play in Bookx"
@@ -9301,6 +9319,9 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+msgid "Stops playback, saves your place and returns to the library"
+msgstr ""
+
 msgid "StoryGraph"
 msgstr ""
 
@@ -9692,6 +9713,9 @@ msgid "The address should start with smb://, nfs://, sftp:// or similar"
 msgstr ""
 
 msgid "The attribute {} appears twice"
+msgstr ""
+
+msgid "The audio files of {} are missing, so the mini player closed"
 msgstr ""
 
 msgid "The backup has problems: {}. Press Back Up to copy missing files again."
@@ -12197,6 +12221,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} was not downloaded completely. It continues where it stopped."
+msgstr ""
+
+msgid "{} was removed from the library, so the mini player closed"
 msgstr ""
 
 msgid "{} was sent as {} because {}"

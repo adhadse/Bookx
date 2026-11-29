@@ -1,0 +1,121 @@
+{
+  "request": "POST /login",
+  "request_headers": {
+    "x-return-tokens": "true"
+  },
+  "request_body": {
+    "username": "root",
+    "password": "<PASSWORD>"
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "3136"
+  },
+  "response_body": {
+    "user": {
+      "id": "<id1>",
+      "username": "root",
+      "email": null,
+      "type": "root",
+      "token": "<JWT>",
+      "mediaProgress": [
+        {
+          "id": "<id2>",
+          "userId": "<id1>",
+          "libraryItemId": "<id3>",
+          "episodeId": null,
+          "mediaItemId": "<id4>",
+          "mediaItemType": "book",
+          "duration": 828.184672,
+          "progress": 0,
+          "currentTime": 0,
+          "isFinished": false,
+          "hideFromContinueListening": false,
+          "ebookLocation": null,
+          "ebookProgress": 0,
+          "lastUpdate": 1795927556804,
+          "startedAt": 1795926989270,
+          "finishedAt": null
+        }
+      ],
+      "seriesHideFromContinueListening": [],
+      "bookmarks": [],
+      "isActive": true,
+      "isLocked": false,
+      "lastSeen": null,
+      "createdAt": 1795926934863,
+      "permissions": {
+        "download": true,
+        "update": true,
+        "delete": true,
+        "upload": true,
+        "createEreader": true,
+        "accessAllLibraries": true,
+        "accessAllTags": true,
+        "accessExplicitContent": true,
+        "selectedTagsNotAccessible": false
+      },
+      "librariesAccessible": [],
+      "itemTagsSelected": [],
+      "hasOpenIDLink": false,
+      "refreshToken": "<JWT>",
+      "accessToken": "<JWT>"
+    },
+    "userDefaultLibraryId": "<id5>",
+    "serverSettings": {
+      "id": "server-settings",
+      "scannerFindCovers": false,
+      "scannerCoverProvider": "google",
+      "scannerParseSubtitle": false,
+      "scannerPreferMatchedMetadata": false,
+      "scannerDisableWatcher": false,
+      "storeCoverWithItem": false,
+      "storeMetadataWithItem": false,
+      "metadataFileFormat": "json",
+      "rateLimitLoginRequests": 10,
+      "rateLimitLoginWindow": 600000,
+      "allowIframe": false,
+      "backupPath": "/metadata/backups",
+      "backupSchedule": false,
+      "backupsToKeep": 2,
+      "maxBackupSize": 1,
+      "loggerDailyLogsToKeep": 7,
+      "loggerScannerLogsToKeep": 2,
+      "homeBookshelfView": 1,
+      "bookshelfView": 1,
+      "podcastEpisodeSchedule": "0 * * * *",
+      "sortingIgnorePrefix": false,
+      "sortingPrefixes": [
+        "the",
+        "a"
+      ],
+      "chromecastEnabled": false,
+      "dateFormat": "MM/dd/yyyy",
+      "timeFormat": "HH:mm",
+      "language": "en-us",
+      "allowedOrigins": [],
+      "logLevel": 2,
+      "version": "2.38.0",
+      "buildNumber": 1,
+      "authLoginCustomMessage": null,
+      "authActiveAuthMethods": [
+        "local"
+      ],
+      "authOpenIDIssuerURL": null,
+      "authOpenIDAuthorizationURL": null,
+      "authOpenIDTokenURL": null,
+      "authOpenIDUserInfoURL": null,
+      "authOpenIDJwksURL": null,
+      "authOpenIDLogoutURL": null,
+      "authOpenIDTokenSigningAlgorithm": "RS256",
+      "authOpenIDButtonText": "Login with OpenId",
+      "authOpenIDAutoLaunch": false,
+      "authOpenIDAutoRegister": false,
+      "authOpenIDMatchExistingBy": null,
+      "timeZone": "UTC"
+    },
+    "ereaderDevices": [],
+    "Source": "docker"
+  }
+}

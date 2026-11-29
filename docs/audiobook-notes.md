@@ -96,6 +96,31 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
 * `build-aux/session/scenarios_audiobook.py`: 3 real-session scenarios (real double click, space, arrows, page keys, menus,
   Escape; MPRIS over the session bus; dark 900x600) with screenshots.
 
+## Mini player (issue #63)
+
+* **One session, several views.** `ui/audiobook_player.rs` keeps the session (`Inner`: the `Listening`, the clock, MPRIS);
+  `Session` is a handle to it that the bars subscribe to (`MiniState` on every refresh). The rules are pure functions in
+  `src/mini_player.rs` (when a bar shows, which parts a width drops, what starting a book does, when the audio is gone).
+  The widgets are `ui/mini_player.rs`: a registry of docked windows (`dock()`), one `Bar` per window.
+* **Where it docks.** `app.rs` wraps the toast overlay of the main window in a vertical box with a row for the bar
+  (`mini_player::dock`), so the bar is under every library view and under the reader and takes its own height. The editor is
+  a separate `adw::Window`, so it calls `dock` too and gets its own bar bound to the same session (`Host::Editor`: it stays
+  while a session exists; the main window's bar is hidden while the full player page is open).
+* **Minimising** pops the page from the navigation view with `audio_minimising` set, so `AudioPopped` keeps the session
+  (`audio_min`); expanding pushes the same page again. Every pop of the page (back arrow, Escape, Ctrl+M) minimises; only *Close* (header button of the page, the bar's Close, `Action::Close`) sets `audio_closing` first so that `AudioPopped` ends the session. The back arrow used to stop playback; the owner changed that ("clicking on the player brings back the view, clicking back minimises").
+* **The bar is the button.** A `GestureClick` on the bar opens the full player unless `opens_player` finds a button, menu button, range or popover between the hit widget and the bar; the bar is focusable (Enter/Space on the bar itself, not on a focused button) and has a pointer cursor and a hover tint. There is no Open button any more.
+* **Seek icons** are `media-seek-backward-symbolic` / `media-seek-forward-symbolic` (stock Adwaita, with RTL variants) in the bar and in the full player; the tooltips keep the numbers.
+* **Centred player and cover.** The block of the full player is `valign=Center` in its scrolled window (a short window scrolls). The generated cover of a book without a picture used a `CenterBox` that gave the title its smallest width (a column of syllables, hyphenated by Pango); it is a vertical box with a headphones glyph now. `audio:layout` measures both.
+* **One generated cover.** `covers::placeholder_card` / `placeholder_spec` (pure, unit tested) paint a book without a picture in the Home card and the details panel (the grid and the player have their own labels on the same colour class). The Home card's dev line has `cover=picture|placeholder|none` and `actions=…`. The Devices send list and the 16–40 px thumbnails keep the plain colour. *Play from Start* is `audiobook::from_start_label`.
+* Audiobooks of their own say *Play* where books say *Read* (`audiobook::primary_action_label`, `open_action_label`): details button, selection bar, context menu; the banner kicker says *Continue listening*.
+* **Narrow widths** use an `adw::BreakpointBin` in `sp` (so large text drops parts earlier). libadwaita applies only the
+  last matching breakpoint, so each breakpoint hides its part and every part before it.
+* Starting the book in the bar expands; another book replaces it (`play_request`). The book's presence and its files are
+  checked about every five seconds and when the library changes; if gone the bar closes with a toast.
+* Caveats: the bar stays in a fullscreen reader (not hidden); the main window's smallest width is about 490 px (the
+  library's own minimum), so the last collapse levels show only at large text there; no screenshot in the wiki yet (the
+  pictures come from the real-session run, `build-aux/wiki-screenshots.sh`); nothing was heard on a real sound card.
+
 ## Caveats and not done
 
 * **Nothing was heard on a real sound card.** The tests use the null sink, the memory sink and decode checks; the command-line

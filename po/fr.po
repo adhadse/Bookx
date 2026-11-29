@@ -12426,6 +12426,19 @@ msgstr "Le dossier doit rester sur l'appareil : ni .. ni lettre de lecteur"
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Utilisez un dossier à l'intérieur de l'appareil, écrit comme koreader/books"
 
+msgid "Close Mini Player"
+msgstr "Fermer le mini-lecteur"
+
+
+
+
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "Les fichiers audio de {} sont introuvables, le mini-lecteur a été fermé"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} a été retiré de la bibliothèque, le mini-lecteur a été fermé"
+
 msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
 msgstr "Cette bibliothèque est ouverte en lecture seule parce qu'un autre {} l'a ouverte. Fermez-le, puis redémarrez Bookx pour faire des modifications."
 
@@ -12480,3 +12493,21 @@ msgstr[1] "{} éléments demandent de l’attention"
 
 msgid "Missing details"
 msgstr "Détails manquants"
+msgid "Close the player"
+msgstr "Fermer le lecteur"
+
+
+msgid "Continue listening"
+msgstr "Continuer l’écoute"
+
+msgid "Open the audiobook player: {}"
+msgstr "Ouvrir le lecteur de livres audio : {}"
+
+msgid "Close Player and Stop Playback"
+msgstr "Fermer le lecteur et arrêter la lecture"
+
+msgid "Stops playback, saves your place and returns to the library"
+msgstr "Arrête la lecture, enregistre votre position et revient à la bibliothèque"
+
+msgid "Play from Start"
+msgstr "Lire depuis le début"
