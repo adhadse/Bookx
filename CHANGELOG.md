@@ -15,6 +15,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   and identifiers to tidy, not only books with weak metadata.
 
 ### Fixed
+- **The audiobook (headphones) badge no longer covers the selection check mark.** On the cover tiles the badge now sits
+  in the top corner, in a row with the star of a favourite, and the check mark keeps the bottom corner (mirrored in
+  right-to-left layouts).
 - **Fetch Metadata in Library Health is a normal button again.** On the Needs Attention page it was a large pill in the
   header of its group; it is now the button of a row, as tall as *Check Now* and centred in the row. The buttons in the
   headers of the other groups of that page (*Show in Library*, *Cancel*, *Clean Up*) and of the series window are centred too.

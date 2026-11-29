@@ -1161,10 +1161,9 @@ pub fn details_group(
 pub fn cover_badge() -> gtk::Image {
     let i = gtk::Image::from_icon_name("audio-headphones-symbolic");
     i.add_css_class("audio-badge");
-    i.set_halign(gtk::Align::Start);
-    i.set_valign(gtk::Align::End);
-    i.set_margin_start(6);
-    i.set_margin_bottom(6);
+    // the library puts it in the top start corner of the cover, in a row with the star of a favourite;
+    // the selection check box has the bottom start corner
+    i.set_valign(gtk::Align::Center);
     i.set_pixel_size(14);
     i.set_visible(false);
     i.set_tooltip_text(Some(&tr("Audiobook")));

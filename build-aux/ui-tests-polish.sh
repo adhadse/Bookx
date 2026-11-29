@@ -44,3 +44,32 @@ scenario health_buttons 'library:health=open,wait:800,library:health=buttons,lib
     [ "$((F > S ? F - S : S - F))" -le 2 ]; check "and as tall as Show in Library (+/- 2 px)" $?
     has "^health_button: Fetch Metadata .* row_offset=[0-2]$"; check "Fetch Metadata is a suffix of a row, centred in it (+/- 2 px)" $?
     ! has "panicked|CRITICAL"; check "no errors" $?'
+
+# The headphones badge sits at the top start of the cover, so the selection check box (bottom start)
+# never lies on it; a favourite audiobook's star moves past the badge. Rectangles are in cover coordinates.
+scenario audio_badge_corner "audio:add=$AUD/Tale,wait:600,library:search=audiobook:yes,wait:900,library:select1,wait:900,library:favourite,wait:1200,library:badge-rects,quit" '
+    has "^badge_rects: cover=[0-9,]+ audio=[0-9]+,[0-9]+,[0-9]+,[0-9]+ check=[0-9]+,[0-9]+,[0-9]+,[0-9]+ fav=[0-9]+,[0-9]+,[0-9]+,[0-9]+ "; check "the audiobook cover shows its badge, the selection check and the star" $?
+    has "audio_meets_check=false"; check "the badge and the selection check box do not overlap" $?
+    has "audio_meets_fav=false"; check "the badge and the favourite star do not overlap" $?
+    python3 - "$OUT" <<PY
+import re, sys
+m = re.search(r"badge_rects: cover=\S+ audio=(\d+),(\d+),(\d+),(\d+) check=(\d+),(\d+),(\d+),(\d+)", sys.argv[1])
+ax, ay, aw, ah, cx, cy, cw, ch = map(int, m.groups())
+sys.exit(0 if ay < cy and abs(ax - cx) <= 2 else 1)
+PY
+    check "the badge is above the check box on the same start edge (top start vs bottom start)" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# The same, mirrored: in a right-to-left layout the corners are top end and bottom end.
+scenario audio_badge_corner_rtl "audio:add=$AUD/Tale,wait:600,library:search=audiobook:yes,wait:600,library:select1,wait:500,library:favourite,wait:900,library:rtl=on,wait:2000,library:badge-rects,quit" '
+    has "rtl=true"; check "the layout is right to left" $?
+    has "audio_meets_check=false audio_meets_fav=false"; check "nothing overlaps when mirrored" $?
+    python3 - "$OUT" <<PY
+import re, sys
+m = re.search(r"badge_rects: cover=\d+,\d+,(\d+),\d+ audio=(\d+),(\d+),(\d+),(\d+) check=(\d+),(\d+),(\d+),(\d+)", sys.argv[1])
+cw, ax, ay, aw, ah, cx, cy, cwid, ch = map(int, m.groups())
+# both sit at the right edge (the start of a right-to-left layout), the badge above the check box
+sys.exit(0 if ax + aw > cw // 2 and cx + cwid > cw // 2 and ay < cy else 1)
+PY
+    check "the badge is top end and the check box bottom end" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
