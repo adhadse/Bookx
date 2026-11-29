@@ -36,7 +36,7 @@ const OPTIONS_FIELDS_DESCRIPTION: &str = N_(
     "Used by Send to Device. If a conversion fails, the next format the device opens is tried. Fields: {title} {author} {authors} {author_sort} {series} {series_index} {language}",
 );
 const FOLDERS_DESCRIPTION: &str = N_(
-    "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder.",
+    "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Write / for the top level of the device. Empty uses the usual folder.",
 );
 const FOLDER_NOT_RELATIVE: &str = N_("Use a folder below the device, written like koreader/books");
 const FOLDER_LEAVES_DEVICE: &str =
@@ -118,6 +118,8 @@ struct DevWin {
     devices: RefCell<Vec<DeviceInfo>>,
     scanner: super::device_scan::Scanner,
     scanning: Cell<bool>,
+    /// (folders stored, rows refused) at the last save, so the recorder notes a change once.
+    last_saved_rows: Cell<(usize, usize)>,
     others_group: adw::PreferencesGroup,
     other_rows: RefCell<Vec<gtk::Widget>>,
     others: RefCell<Vec<OtherDrive>>,
@@ -254,6 +256,7 @@ pub fn show(parent: &adw::ApplicationWindow, shared: &SharedRef, on_changed: Rc<
         let weak = Rc::downgrade(&w);
         w.dialog.connect_closed(move |_| {
             if let Some(w) = weak.upgrade() {
+                w.store_send_settings();
                 w.generation.set(w.generation.get() + 1);
                 w.scanner.invalidate();
             }
@@ -442,7 +445,7 @@ impl DevWin {
         folders_group.set_description(Some(&tr(FOLDERS_DESCRIPTION)));
         let mut folder_rows = Vec::new();
         for (slug, title) in [
-            ("kobo", tr("Kobo (empty: Bookx)")),
+            ("kobo", tr("Kobo (empty: top level)")),
             ("kindle", tr("Kindle (empty: documents)")),
             ("pocketbook", tr("PocketBook (empty: Books)")),
             ("generic", tr("Other e-readers (empty: Books)")),
@@ -572,6 +575,7 @@ impl DevWin {
             devices: RefCell::default(),
             scanner: super::device_scan::Scanner::new(),
             scanning: Cell::new(false),
+            last_saved_rows: Cell::new((settings.folders.len(), 0)),
             others_group,
             other_rows: RefCell::default(),
             others: RefCell::default(),
@@ -668,7 +672,25 @@ impl DevWin {
             for (_, row) in &w.folder_rows {
                 let w2 = w.clone();
                 row.connect_changed(move |_| w2.save_send_settings());
+                // typing saves on every change; these keep what is in the row when the person leaves
+                // it, presses Enter or goes to the other page, whatever else happened meanwhile
+                let w2 = w.clone();
+                row.connect_entry_activated(move |_| w2.save_send_settings());
+                let focus = gtk::EventControllerFocus::new();
+                let w2 = Rc::downgrade(&w);
+                focus.connect_leave(move |_| {
+                    if let Some(w) = w2.upgrade() {
+                        w.store_send_settings();
+                    }
+                });
+                row.add_controller(focus);
             }
+            let w2 = Rc::downgrade(&w);
+            w.stack.connect_visible_child_notify(move |_| {
+                if let Some(w) = w2.upgrade() {
+                    w.store_send_settings();
+                }
+            });
             for e in [&w.dav_url, &w.dav_user] {
                 let w2 = w.clone();
                 e.connect_apply(move |_| w2.save_dav());
@@ -704,14 +726,20 @@ impl DevWin {
         }
     }
 
-    /// Stores the format, template and shelf. A template that cannot work is shown and not saved.
+    /// Stores the format, template, shelf and folders. A template or a folder that cannot work is
+    /// shown and not saved (the last good one stays), and never stops the rest from being saved.
     fn save_send_settings(self: &Rc<Self>) {
-        let template = self.template_row.text().trim().to_string();
-        match devfs::template_problem(&template) {
+        self.store_send_settings();
+        self.refresh_send_list();
+    }
+
+    fn store_send_settings(&self) {
+        let typed = self.template_row.text().trim().to_string();
+        let template_problem = devfs::template_problem(&typed);
+        match &template_problem {
             Some(p) => {
                 self.template_row.add_css_class("error");
-                self.options_group.set_description(Some(&p));
-                return;
+                self.options_group.set_description(Some(p));
             }
             None => {
                 self.template_row.remove_css_class("error");
@@ -719,44 +747,56 @@ impl DevWin {
                     .set_description(Some(&tr(OPTIONS_FIELDS_DESCRIPTION)));
             }
         }
-        let mut folders = std::collections::BTreeMap::new();
-        let mut problem = None;
-        for (slug, row) in &self.folder_rows {
-            let f = row.text().trim().trim_matches('/').to_string();
-            match bookx_serve::devices::folder_problem(&f) {
-                Some(p) => {
-                    row.add_css_class("error");
-                    problem = Some(p);
-                }
-                None => {
-                    row.remove_css_class("error");
-                    if !f.is_empty() {
-                        folders.insert(slug.to_string(), f);
-                    }
-                }
+        let texts: Vec<(String, String)> = self
+            .folder_rows
+            .iter()
+            .map(|(slug, row)| (slug.to_string(), row.text().to_string()))
+            .collect();
+        let refs: Vec<(&str, &str)> = texts
+            .iter()
+            .map(|(a, b)| (a.as_str(), b.as_str()))
+            .collect();
+        let previous = self.shared.cfg.borrow().device.folders.clone();
+        let rows = dev::fold_folder_rows(&refs, &previous);
+        for ((_, row), bad) in self.folder_rows.iter().zip(&rows.invalid) {
+            if *bad {
+                row.add_css_class("error");
+            } else {
+                row.remove_css_class("error");
             }
         }
-        match problem {
-            Some(p) => {
-                self.folders_group.set_description(Some(&tr(match p {
-                    bookx_serve::devices::FolderProblem::NotRelative => FOLDER_NOT_RELATIVE,
-                    bookx_serve::devices::FolderProblem::LeavesDevice => FOLDER_LEAVES_DEVICE,
-                })));
-                return;
-            }
+        match rows.problem {
+            Some(p) => self.folders_group.set_description(Some(&tr(match p {
+                bookx_serve::devices::FolderProblem::NotRelative => FOLDER_NOT_RELATIVE,
+                bookx_serve::devices::FolderProblem::LeavesDevice => FOLDER_LEAVES_DEVICE,
+            }))),
             None => self
                 .folders_group
                 .set_description(Some(&tr(FOLDERS_DESCRIPTION))),
         }
-        let mut c = self.shared.cfg.borrow_mut();
-        c.device.format = self.chosen_format();
-        c.device.template = template;
-        c.device.folders = folders;
-        c.device.kobo_shelf = self.shelf_row.text().trim().to_string();
-        c.save();
-        dev::set_settings(c.device.clone());
-        drop(c);
-        self.refresh_send_list();
+        {
+            let mut c = self.shared.cfg.borrow_mut();
+            c.device.format = self.chosen_format();
+            if template_problem.is_none() {
+                c.device.template = typed;
+            }
+            c.device.folders = rows.folders.clone();
+            c.device.kobo_shelf = self.shelf_row.text().trim().to_string();
+            c.save();
+            dev::set_settings(c.device.clone());
+        }
+        // counts only, never the folder text: it can be a personal path
+        let state = (
+            rows.folders.len(),
+            rows.invalid.iter().filter(|b| **b).count(),
+        );
+        if self.last_saved_rows.replace(state) != state {
+            crate::trace::event(crate::trace::Area::Devices, "send_settings")
+                .num("folders", state.0 as u64)
+                .num("invalid", state.1 as u64)
+                .flag("template_ok", template_problem.is_none())
+                .ok();
+        }
     }
 
     fn save_dav(self: &Rc<Self>) {

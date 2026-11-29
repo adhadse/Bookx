@@ -99,7 +99,9 @@ fn send_a_real_epub_to_every_kind_and_read_it_back() {
         assert_eq!(listed, vec![path]);
     }
     // folders per kind
-    assert!(media.join("KOBOeReader/Bookx/On Device.epub").exists());
+    // a Kobo takes books at the top level, so they are in My Books without a folder
+    assert!(media.join("KOBOeReader/On Device.epub").exists());
+    assert!(!media.join("KOBOeReader/Bookx").exists());
     assert!(media.join("Kindle/documents/On Device.epub").exists());
     assert!(media.join("PB740/Books/On Device.epub").exists());
     assert!(media.join("BOOX/Books/On Device.epub").exists());

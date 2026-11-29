@@ -105,7 +105,7 @@ impl MtpGvfsDriver {
                     .unwrap_or("Books");
                 device.mount.join(sub)
             }
-            k => device.mount.join(k.target_subdir(&device.mount)),
+            k => crate::devices::under(&device.mount, &k.target_subdir(&device.mount)),
         }
     }
 

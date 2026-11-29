@@ -66,11 +66,14 @@ impl DeviceKind {
         }
     }
 
-    /// Folder (relative to the mount) books are copied into. The Generic kind reuses an existing
-    /// `Books` / `books` folder, keeping its case.
+    /// Folder (relative to the mount) books are copied into; empty is the top level of the device.
+    /// A Kobo takes books at the top level (its own help says to drag them onto the drive; calibre's
+    /// driver sends there too), so they show up in My Books and in KOReader's home folder without a
+    /// folder in between. The Generic kind reuses an existing `Books` / `books` folder, keeping its
+    /// case. Why each default is what it is: `docs/device-default-folders.md`.
     pub fn target_subdir(&self, mount: &Path) -> PathBuf {
         match self {
-            DeviceKind::Kobo => PathBuf::from("Bookx"),
+            DeviceKind::Kobo => PathBuf::new(),
             DeviceKind::Kindle => PathBuf::from("documents"),
             DeviceKind::PocketBook => PathBuf::from("Books"),
             DeviceKind::Generic => {
@@ -320,9 +323,41 @@ pub fn unique_name(dir: &Path, name: &str) -> String {
     format!("{stem} ({}){ext}", uuid::Uuid::new_v4())
 }
 
+/// `mount` joined with a folder below it; an empty `sub` is the top level, without a stray `/`.
+pub fn under(mount: &Path, sub: &Path) -> PathBuf {
+    if sub.as_os_str().is_empty() {
+        mount.to_path_buf()
+    } else {
+        mount.join(sub)
+    }
+}
+
+/// True when `folder` names the top level of the device: `/`, `.` or `./`. It is how a person says
+/// "no folder" for a kind whose usual folder is another one (a Kindle's `documents`).
+pub fn is_top_level(folder: &str) -> bool {
+    let f = folder.trim();
+    f == "." || f == "./" || (!f.is_empty() && f.chars().all(|c| c == '/'))
+}
+
+/// The folder as it is stored: empty stays empty (the kind's usual folder), the top-level spellings
+/// become [`TOP_LEVEL`], anything else loses its surrounding spaces and slashes.
+pub fn normalize_folder(typed: &str) -> String {
+    if is_top_level(typed) {
+        TOP_LEVEL.to_string()
+    } else {
+        typed.trim().trim_matches('/').to_string()
+    }
+}
+
+/// How the top level of the device is written in the settings.
+pub const TOP_LEVEL: &str = "/";
+
 /// `folder` (a path written with `/`, relative to the device) below `mount`, each part checked and
-/// made safe for FAT. Used for the folder the user chose to send books to.
+/// made safe for FAT. Used for the folder the user chose to send books to; `/` is the top level.
 pub fn resolve_folder(mount: &Path, folder: &str) -> Result<PathBuf> {
+    if is_top_level(folder) {
+        return Ok(mount.to_path_buf());
+    }
     if let Some(p) = folder_problem(folder) {
         bail!("{}", p.message());
     }
@@ -358,6 +393,9 @@ impl FolderProblem {
 /// Why `folder` cannot be a folder on the device, or `None`: it must be relative and stay inside
 /// the device (no `..`, no drive letter, no backslash).
 pub fn folder_problem(folder: &str) -> Option<FolderProblem> {
+    if is_top_level(folder) {
+        return None;
+    }
     let f = folder.trim();
     if f.starts_with('/') || f.contains('\\') || f.contains('\0') {
         return Some(FolderProblem::NotRelative);
@@ -392,19 +430,32 @@ pub(crate) const BOOK_EXTENSIONS: &[&str] = &[
     "epub", "kepub", "mobi", "azw", "azw3", "pdf", "fb2", "txt", "cbz", "djvu",
 ];
 
+/// The most directory entries one listing looks at: the top level of a device can hold a whole library.
+const MAX_ENTRIES: usize = 200_000;
+
 fn collect_books(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    let mut seen = 0;
+    collect_books_bounded(dir, depth, out, &mut seen);
+}
+
+fn collect_books_bounded(dir: &Path, depth: usize, out: &mut Vec<PathBuf>, seen: &mut usize) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
     for e in rd.flatten() {
-        let p = e.path();
-        let hidden = e.file_name().to_string_lossy().starts_with('.');
-        if hidden {
+        *seen += 1;
+        if *seen > MAX_ENTRIES {
+            return;
+        }
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        if name.starts_with('.') {
             continue;
         }
+        let p = e.path();
         if p.is_dir() {
-            if depth > 0 {
-                collect_books(&p, depth - 1, out);
+            // KOReader keeps a `<book>.sdr` folder of notes next to every book it opened: no books in there
+            if depth > 0 && !name.ends_with(".sdr") {
+                collect_books_bounded(&p, depth - 1, out, seen);
             }
         } else if p
             .extension()
@@ -880,6 +931,9 @@ impl MassStorageDriver {
         let kind = self.kind_of(device).context("not a recognised e-reader")?;
         if Self::is_user_chosen(device) {
             if let Some(u) = self.user_drive_for(&device.mount) {
+                if is_top_level(&u.folder) {
+                    return Ok(device.mount.clone());
+                }
                 let f = u.folder.trim().trim_matches('/');
                 if !f.is_empty() {
                     let mut dir = device.mount.clone();
@@ -896,7 +950,7 @@ impl MassStorageDriver {
                 return resolve_folder(&device.mount, f);
             }
         }
-        Ok(device.mount.join(kind.target_subdir(&device.mount)))
+        Ok(under(&device.mount, &kind.target_subdir(&device.mount)))
     }
     /// Like [`DeviceDriver::send`], but into folders below the target folder (a save-path
     /// template, see [`crate::devfs::render_template`]). Every folder name is sanitised again here.
@@ -1128,7 +1182,10 @@ mod tests {
     fn target_dirs() {
         let t = Tmp::new();
         let m = t.dir("g");
-        assert_eq!(DeviceKind::Kobo.target_subdir(&m), PathBuf::from("Bookx"));
+        // a Kobo takes books at the top level: its help says to drag them onto the drive
+        assert_eq!(DeviceKind::Kobo.target_subdir(&m), PathBuf::new());
+        assert_eq!(under(&m, &PathBuf::new()), m);
+        assert_eq!(under(&m, Path::new("documents")), m.join("documents"));
         assert_eq!(
             DeviceKind::Kindle.target_subdir(&m),
             PathBuf::from("documents")
@@ -1400,18 +1457,66 @@ garbage
     }
 
     #[test]
-    fn send_to_kobo_goes_to_bookx_folder() {
+    fn send_to_kobo_goes_to_the_top_level() {
         let t = Tmp::new();
-        kobo(&t, "KOBO");
+        let m = kobo(&t, "KOBO");
         let d = driver(&t);
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "Dune.kepub.epub", b"DATA").unwrap();
-        assert!(
-            p.ends_with("KOBO/Bookx/Dune.kepub.epub")
-                || p.to_string_lossy().ends_with("/Bookx/Dune.kepub.epub")
+        // directly in the drive, so it is in My Books and in KOReader's home folder without a folder between
+        assert_eq!(
+            p.parent().unwrap(),
+            std::fs::canonicalize(&m).unwrap(),
+            "{}",
+            p.display()
         );
+        assert!(!m.join("Bookx").exists(), "no Bookx folder is made");
         assert_eq!(std::fs::read(&p).unwrap(), b"DATA");
         assert_eq!(d.formats_for(&dev), &["kepub.epub", "epub"]);
+        // the Kobo's shelf entry is built from the real path below the drive
+        let rel = p
+            .strip_prefix(std::fs::canonicalize(&m).unwrap())
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            crate::kobo::content_id(&rel),
+            "file:///mnt/onboard/Dune.kepub.epub"
+        );
+        // never over an existing file
+        let again = d.send(&dev, "Dune.kepub.epub", b"OTHER").unwrap();
+        assert_ne!(again, p);
+        assert_eq!(std::fs::read(&p).unwrap(), b"DATA");
+        // the folder that older versions used is still a choice, and a Kobo's own folders are left alone
+        let d = driver(&t).with_send_folders(folders(&[("kobo", "Bookx")]));
+        let q = d.send(&dev, "Old.epub", b"1").unwrap();
+        assert!(q.ends_with("KOBO/Bookx/Old.epub"), "{}", q.display());
+    }
+
+    #[test]
+    fn the_top_level_is_a_choice_for_any_kind() {
+        let t = Tmp::new();
+        let k = t.dir("media/Kindle");
+        std::fs::create_dir_all(k.join("documents")).unwrap();
+        std::fs::create_dir_all(k.join("system")).unwrap();
+        id_file(&k, KINDLE_ID);
+        let dev = driver(&t).detect().remove(0);
+        for spelling in ["/", ".", "./"] {
+            let d = driver(&t).with_send_folders(folders(&[("kindle", spelling)]));
+            assert_eq!(d.target_dir(&dev).unwrap(), dev.mount, "{spelling}");
+        }
+        let p = driver(&t)
+            .with_send_folders(folders(&[("kindle", "/")]))
+            .send(&dev, "a.azw3", b"x")
+            .unwrap();
+        assert_eq!(p.parent().unwrap(), std::fs::canonicalize(&k).unwrap());
+        assert!(is_top_level("/") && is_top_level(" . ") && is_top_level("//"));
+        assert!(
+            !is_top_level("") && !is_top_level("a") && !is_top_level("/a") && !is_top_level("..")
+        );
+        assert_eq!(normalize_folder(" /a/b/ "), "a/b");
+        assert_eq!(normalize_folder("."), "/");
+        assert_eq!(normalize_folder(""), "");
     }
 
     #[test]
@@ -1533,7 +1638,8 @@ garbage
         let m = kobo(&t, "KOBO");
         let outside = t.dir("outside");
         std::os::unix::fs::symlink(&outside, m.join("Bookx")).unwrap();
-        let d = driver(&t);
+        // the folder the person chose is a link that leaves the device
+        let d = driver(&t).with_send_folders(folders(&[("kobo", "Bookx")]));
         let dev = d.detect().remove(0);
         let err = d.send(&dev, "a.epub", b"x").unwrap_err();
         assert!(format!("{err}").contains("escapes"));
@@ -1791,7 +1897,16 @@ garbage
 
     #[test]
     fn the_folder_stays_on_the_device() {
-        for bad in ["../x", "/etc", "a/../../b", "C:/x", "a\\b", "./", ".."] {
+        for bad in [
+            "../x",
+            "/etc",
+            "a/../../b",
+            "C:/x",
+            "a\\b",
+            "./a",
+            "..",
+            "a/./b",
+        ] {
             assert!(folder_problem(bad).is_some(), "{bad}");
             assert!(resolve_folder(Path::new("/m"), bad).is_err(), "{bad}");
         }
@@ -1836,6 +1951,60 @@ garbage
         assert!(d.target_dir(&dev).is_err());
         let (d, dev) = mk("");
         assert_eq!(d.target_dir(&dev).unwrap(), m.join("Books"));
+        // the top level of the drive is a choice too
+        let (d, dev) = mk("/");
+        assert_eq!(d.target_dir(&dev).unwrap(), m);
+    }
+
+    #[test]
+    fn listing_the_top_level_of_a_kobo_finds_old_and_new_books_and_nothing_hidden() {
+        let t = Tmp::new();
+        let m = kobo(&t, "KOBO");
+        let w = |rel: &str| {
+            let p = m.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"1").unwrap();
+        };
+        w("New.epub");
+        w("Bookx/Old.kepub.epub"); // what versions before this one sent
+        w("Author/Series/Deep.epub");
+        w(".kobo/kepub/Purchased.epub");
+        w(".adds/koreader/Plugin.epub");
+        w("New.sdr/metadata.epub.lua"); // KOReader's notes folder of a book
+        w("Other.sdr/Inside.epub");
+        w("a/b/c/d/e/TooDeep.epub");
+        let d = driver(&t);
+        let dev = d.detect().remove(0);
+        let names: Vec<String> = d
+            .list(&dev)
+            .unwrap()
+            .iter()
+            .map(|p| p.strip_prefix(&m).unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                "Author/Series/Deep.epub",
+                "Bookx/Old.kepub.epub",
+                "New.epub"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_listing_looks_at_a_bounded_number_of_entries() {
+        let t = Tmp::new();
+        let dir = t.dir("big");
+        for i in 0..20 {
+            std::fs::write(dir.join(format!("{i}.epub")), b"1").unwrap();
+        }
+        let mut out = Vec::new();
+        let mut seen = MAX_ENTRIES - 5;
+        collect_books_bounded(&dir, 4, &mut out, &mut seen);
+        assert!(out.len() <= 5, "stops at the cap, found {}", out.len());
+        let mut all = Vec::new();
+        collect_books(&dir, 4, &mut all);
+        assert_eq!(all.len(), 20);
     }
 
     #[test]

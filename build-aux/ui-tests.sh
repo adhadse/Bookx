@@ -2097,13 +2097,13 @@ scenario device_grid 'library:grid,wait:800,library:tiles,devwin:show,wait:1500,
 
 scenario device_options 'devwin:show,wait:1200,devwin:page=settings,wait:300,devwin:format=epub,devwin:template={author}/{title},devwin:shelf=Bookx,devwin:dump,library:send=KOBO,wait:800,devwin:template={nope},devwin:dump,wait:600,quit' '
     has "^devwin: .* format=epub template={author}/{title} template_error=false "; check "the chosen format and save path are shown" $?
-    F=$(find "$d/mounts/KOBOeReader/Bookx" -name "*.epub" 2>/dev/null | head -1)
-    [ "${F##*/Bookx/}" = "Test Author/UI Test Book.epub" ]; check "the book is sent as EPUB into the author folder named by the template" $?
+    [ -f "$d/mounts/KOBOeReader/Test Author/UI Test Book.epub" ]; check "the book is sent as EPUB into the author folder named by the template, at the top level of the Kobo (no Bookx folder)" $?
+    [ ! -e "$d/mounts/KOBOeReader/Bookx" ]; check "no Bookx folder is made on a Kobo any more" $?
     python3 - "$d/mounts/KOBOeReader/.kobo/KoboReader.sqlite" <<PY
 import sqlite3, sys
 c = sqlite3.connect(sys.argv[1])
 rows = c.execute("SELECT ContentId FROM ShelfContent WHERE ShelfName = \"Bookx\"").fetchall()
-sys.exit(0 if rows == [("file:///mnt/onboard/Bookx/Test Author/UI Test Book.epub",)] else 1)
+sys.exit(0 if rows == [("file:///mnt/onboard/Test Author/UI Test Book.epub",)] else 1)
 PY
     check "the sent book is put on the Kobo shelf" $?
     [ -f "$d/mounts/KOBOeReader/.kobo/KoboReader.sqlite.bookx-backup" ]; check "the Kobo database was backed up before the change" $?
