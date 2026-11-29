@@ -1574,6 +1574,20 @@ impl DevWin {
             ss,
             ss + sh
         );
+        let (r1, q1) = self.on_dev.check_styles();
+        let (r2, q2) = self.to_send.check_styles();
+        let size = |l: &super::devices_list::PickList| {
+            l.check_sizes()
+                .map_or("none".to_string(), |((rw, rh), (tw, th))| {
+                    format!("{rw}x{rh}/{tw}x{th}")
+                })
+        };
+        eprintln!(
+            "devwin_checks: view={} on_device_round={r1} on_device_square={q1} to_send_round={r2} to_send_square={q2} on_device_size={} to_send_size={}",
+            self.on_dev.widget.visible_child_name().unwrap_or_default(),
+            size(&self.on_dev),
+            size(&self.to_send)
+        );
         eprintln!(
             "devwin_menus: on_device=[{}] to_send=[{}]",
             menu_labels(&self.on_dev_menu).join(", "),

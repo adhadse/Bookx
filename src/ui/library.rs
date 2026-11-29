@@ -22,6 +22,7 @@ use crate::core::library::{AddOutcome, Book, Category, Prepared, SortKey};
 use crate::core::util::*;
 use crate::grid_columns;
 use crate::grid_fill::{self, Chunker};
+use crate::health_attention::Attention;
 use crate::library_nav::{self as nav, View};
 
 // ---------------------------------------------------------------------------
@@ -183,23 +184,28 @@ impl RelmGridItem for BookItem {
         // the star of a favourite, top left; a click on it takes the book off the favourites
         let fav = gtk::Button::from_icon_name("starred-symbolic");
         fav.add_css_class("fav-badge");
-        fav.set_halign(gtk::Align::Start);
-        fav.set_valign(gtk::Align::Start);
-        fav.set_margin_start(6);
-        fav.set_margin_top(6);
+        fav.set_valign(gtk::Align::Center);
         fav.set_visible(false);
         fav.set_focus_on_click(false);
         let fav_tip = tr("Favourite: click to remove from Favourites");
         fav.set_tooltip_text(Some(&fav_tip));
         super::audit::label(&fav, &fav_tip);
-        overlay.add_overlay(&fav);
         let badge = super::library_works::make_badge();
         overlay.add_overlay(&badge);
+        // the top start corner: the headphones of an audiobook, then the star of a favourite, side by
+        // side so that they never meet (the selection check box has the bottom start corner)
         let audio = super::audiobook_player::cover_badge();
-        overlay.add_overlay(&audio);
+        let corner = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        corner.set_halign(gtk::Align::Start);
+        corner.set_valign(gtk::Align::Start);
+        corner.set_margin_start(6);
+        corner.set_margin_top(6);
+        corner.append(&audio);
+        corner.append(&fav);
+        overlay.add_overlay(&corner);
         // the selection check box: on hover and focus, and while the book is selected
         let check = gtk::CheckButton::new();
-        check.add_css_class("selection-mode");
+        super::book_tile::round_check(&check);
         check.set_widget_name("select-check");
         check.set_halign(gtk::Align::Start);
         check.set_valign(gtk::Align::End);
@@ -931,6 +937,9 @@ struct W {
     /// The pinned Library Health row (hidden when the user hid it).
     health_wrap: gtk::Box,
     health_badge: gtk::Label,
+    health_row: gtk::ListBoxRow,
+    /// Bumped by every recount of what needs attention, so an old answer is dropped.
+    attention_gen: Rc<Cell<u64>>,
     sel_details: gtk::Button,
     sel_del: gtk::Button,
     details_toggle: gtk::ToggleButton,
@@ -2542,13 +2551,36 @@ impl LibraryView {
             };
             r.count.set_label(&n.to_string());
         }
-        let weak = lib
-            .books
-            .iter()
-            .filter(|b| !crate::core::quality::weak_reasons(b).is_empty())
-            .count();
-        self.w.health_badge.set_label(&weak.to_string());
-        self.w.health_badge.set_visible(weak > 0);
+        drop(lib);
+        self.refresh_attention();
+    }
+
+    /// The badge and tooltip of the Library Health row: what [`Attention`] counts, found on a
+    /// worker thread because looking for duplicates is slow on a big library. The Library Health
+    /// window reads the same function.
+    fn refresh_attention(&self) {
+        let (books, root) = {
+            let lib = self.shared.lib.borrow();
+            (lib.books.clone(), lib.root.clone())
+        };
+        let generation = self.w.attention_gen.get() + 1;
+        self.w.attention_gen.set(generation);
+        let (badge, row, gen_now) = (
+            self.w.health_badge.clone(),
+            self.w.health_row.clone(),
+            self.w.attention_gen.clone(),
+        );
+        glib::spawn_future_local(async move {
+            let Ok(found) = gio::spawn_blocking(move || Attention::compute(&books, &root)).await
+            else {
+                return;
+            };
+            // a newer count is on its way
+            if gen_now.get() != generation {
+                return;
+            }
+            apply_attention(&badge, &row, &found);
+        });
     }
 
     /// Marks the sidebar row of the view that is shown.
@@ -5962,6 +5994,8 @@ impl SimpleComponent for LibraryView {
                 nav_rows: RefCell::new(Vec::new()),
                 health_wrap,
                 health_badge,
+                health_row: health_row.clone(),
+                attention_gen: Rc::new(Cell::new(0)),
                 sel_details,
                 sel_del,
                 details_toggle,
@@ -7060,6 +7094,31 @@ impl SimpleComponent for LibraryView {
                             in_panel: false,
                         });
                     }
+                    // `badge-rects`: where the overlays of an audiobook's cover are (see `print_badge_rects`)
+                    "badge-rects" => print_badge_rects(self.grid.view.upcast_ref()),
+                    // `check-size`: the size of the selection check mark of the first selected cover
+                    "check-size" => {
+                        let g: gtk::Widget = self.grid.view.clone().upcast();
+                        match find_mapped(&g, "select-check") {
+                            Some(c) => eprintln!("library_check: {}x{}", c.width(), c.height()),
+                            None => eprintln!("library_check: none"),
+                        }
+                    }
+                    // `rtl=on|off`: lay the whole window out right to left (to see the mirrored corners)
+                    other if other.starts_with("rtl=") => {
+                        gtk::Widget::set_default_direction(if &other[4..] == "on" {
+                            gtk::TextDirection::Rtl
+                        } else {
+                            gtk::TextDirection::Ltr
+                        })
+                    }
+                    // `healthbadge`: the count and tooltip of the Library Health row of the sidebar
+                    "healthbadge" => eprintln!(
+                        "healthbadge: visible={} label={:?} tooltip={:?}",
+                        self.w.health_badge.is_visible(),
+                        self.w.health_badge.label(),
+                        self.w.health_row.tooltip_text().unwrap_or_default()
+                    ),
                     // the star badges on the covers and what the selection has
                     // `audiobadges`: the headphones badges on the covers and the sidebar's Audiobooks row
                     "audiobadges" => {
@@ -8242,6 +8301,18 @@ pub fn count_label(n: usize) -> gtk::Label {
 }
 
 /// A sidebar row with an icon, a title and a count.
+/// Shows `a` on the sidebar's Library Health row: the count, and a tooltip that names it.
+fn apply_attention(badge: &gtk::Label, row: &gtk::ListBoxRow, a: &Attention) {
+    let n = a.total();
+    badge.set_label(&n.to_string());
+    badge.set_visible(n > 0);
+    row.set_tooltip_text(Some(&if n > 0 {
+        a.tooltip()
+    } else {
+        tr("Checks, duplicates, editions, books that need attention, backups, trash")
+    }));
+}
+
 fn sidebar_row(title: &str, icon: &str) -> (gtk::ListBoxRow, gtk::Label) {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     b.set_margin_top(2);
@@ -8347,6 +8418,79 @@ pub(super) fn collect_icons(w: &gtk::Widget, out: &mut Vec<String>) {
         collect_icons(&ch, out);
         c = ch.next_sibling();
     }
+}
+
+/// The first showing widget with this name below `w`.
+fn find_mapped(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+    if w.widget_name() == name && w.is_mapped() && w.width() > 0 {
+        return Some(w.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(f) = find_mapped(&ch, name) {
+            return Some(f);
+        }
+        c = ch.next_sibling();
+    }
+    None
+}
+
+/// A rectangle `(x, y, width, height)`.
+type Rect = (f32, f32, f32, f32);
+
+/// Do two rectangles share any area? (Touching edges do not count.)
+pub fn rects_overlap(a: Rect, b: Rect) -> bool {
+    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+}
+
+/// `library:badge-rects`: the overlays of the first cover with an audiobook badge, as rectangles in the
+/// cover's own coordinates, and whether the badge meets the selection check box or the star.
+fn print_badge_rects(grid: &gtk::Widget) {
+    fn find(w: &gtk::Widget, class: &str) -> Option<gtk::Widget> {
+        if w.has_css_class(class) && w.is_visible() && w.is_mapped() && w.width() > 0 {
+            return Some(w.clone());
+        }
+        let mut c = w.first_child();
+        while let Some(ch) = c {
+            if let Some(f) = find(&ch, class) {
+                return Some(f);
+            }
+            c = ch.next_sibling();
+        }
+        None
+    }
+    let Some(audio) = find(grid, "audio-badge") else {
+        eprintln!("badge_rects: no audiobook badge");
+        return;
+    };
+    let Some(cover) = audio.ancestor(gtk::Overlay::static_type()) else {
+        return;
+    };
+    let rect = |w: &gtk::Widget| -> Option<Rect> {
+        let b = w.compute_bounds(&cover)?;
+        Some((b.x(), b.y(), b.width(), b.height()))
+    };
+    let show = |r: Option<Rect>| match r {
+        Some((x, y, w, h)) => format!("{x:.0},{y:.0},{w:.0},{h:.0}"),
+        None => "none".into(),
+    };
+    let a = rect(&audio);
+    let check = find(&cover, "selection-mode").and_then(|w| rect(&w));
+    let fav = find(&cover, "fav-badge").and_then(|w| rect(&w));
+    let meets = |o: Option<Rect>| match (a, o) {
+        (Some(a), Some(o)) => rects_overlap(a, o),
+        _ => false,
+    };
+    eprintln!(
+        "badge_rects: cover={} audio={} check={} fav={} audio_meets_check={} audio_meets_fav={} rtl={}",
+        show(rect(&cover)),
+        show(a),
+        show(check),
+        show(fav),
+        meets(check),
+        meets(fav),
+        cover.direction() == gtk::TextDirection::Rtl
+    );
 }
 
 /// How many star badges of the cover grid are showing.
@@ -8481,5 +8625,27 @@ mod sync_menu_tests {
         let i = MAIN_MENU.iter().position(|(l, _)| *l == "Sync").unwrap();
         assert_eq!(MAIN_MENU[i + 1], ("Devices", "app.devices"));
         assert!(!MAIN_MENU.iter().any(|(l, _)| *l == "Device"));
+    }
+}
+
+#[cfg(test)]
+mod cover_badge_tests {
+    use super::rects_overlap;
+
+    #[test]
+    fn rectangles_overlap_only_when_they_share_area() {
+        assert!(rects_overlap(
+            (0.0, 0.0, 10.0, 10.0),
+            (5.0, 5.0, 10.0, 10.0)
+        ));
+        assert!(rects_overlap((0.0, 0.0, 10.0, 10.0), (2.0, 2.0, 3.0, 3.0)));
+        assert!(!rects_overlap(
+            (0.0, 0.0, 10.0, 10.0),
+            (10.0, 0.0, 5.0, 5.0)
+        ));
+        assert!(!rects_overlap(
+            (0.0, 0.0, 10.0, 10.0),
+            (0.0, 20.0, 5.0, 5.0)
+        ));
     }
 }
