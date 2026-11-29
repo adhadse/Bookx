@@ -22,6 +22,12 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 
 ### Changed
 
+- **Large downloads are streamed and can resume.** The Bookx server (OPDS, web page, `bookx-cli serve`) no longer loads a
+  whole file into memory to send it: books and covers are read in small pieces as the device or app takes them, so any
+  size works with flat memory. Interrupted downloads continue where they stopped (HTTP `Range`, `If-Range`), and
+  readers that revalidate get `304 Not Modified`. At most 64 large files (over 1 MiB) are sent at once (16 per client address); the rest are
+  asked to try again. A `Range` header that is malformed or lists several ranges is ignored (the whole file is sent)
+  instead of answered with an error.
 - **Library Health says what needs attention.** The number on the sidebar's Library Health row now has a tooltip that names
   what it counts ("3 items need attention: weak metadata, duplicates"). Inside the window, the list of pages shows the
   same kind of number next to Needs Attention, Duplicates and Editions, and the Health page starts with an *Attention*
