@@ -208,7 +208,8 @@ fn a_name_typed_in_the_plugin_is_shown_as_typed() {
 fn usb_disks_are_detected_and_get_books_in_the_folder_their_firmware_reads() {
     for reader in ZOO {
         let (kind, folder, format) = match reader.usb {
-            Usb::Kobo { .. } => (DeviceKind::Kobo, "Bookx", "kepub.epub"),
+            // the top level of the drive: what Kobo's help says and what calibre's driver does
+            Usb::Kobo { .. } => (DeviceKind::Kobo, "", "kepub.epub"),
             Usb::Kindle => (DeviceKind::Kindle, "documents", "azw3"),
             Usb::PocketBook => (DeviceKind::PocketBook, "Books", "epub"),
             Usb::Disk => (DeviceKind::Generic, "Books", "epub"),
@@ -373,7 +374,7 @@ const READER: &str = r#"{"vendor_id":"058f","product_id":"6366","manufacturer":"
 #[test]
 fn each_family_is_recognised_by_its_hardware_and_gets_books_where_it_reads_them() {
     for (json, folders, kind, folder) in [
-        (KOBO, &[".kobo"][..], DeviceKind::Kobo, "Bookx"),
+        (KOBO, &[".kobo"][..], DeviceKind::Kobo, ""),
         (
             KINDLE,
             &["documents", "system"][..],

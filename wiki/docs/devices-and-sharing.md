@@ -201,10 +201,12 @@ Books**.
   Kobo database is backed up before it is changed). **Add notes to the copy sent to the device** adds your
   highlights and notes to the copy on the device.
 - **Folder on the device**: where *Send to Device* puts books, below the device, for each kind of reader. Empty uses the
-  usual folder: `Bookx` on a Kobo, `documents` on a Kindle, `Books` on a PocketBook and other readers. Write it like
-  `koreader/books`. Use it when KOReader's home folder is not the usual one, so sent books show up in KOReader. The
-  *Books on the device* list shows this folder, so books already in the old one are no longer listed. A folder that would
-  leave the device (`..`, a drive letter, a leading `/`) is marked and not used. It applies to a reader's memory card too.
+  usual folder ([the table below](#where-books-go)): the top level of the device on a Kobo, `documents` on a Kindle,
+  `Books` on a PocketBook and other readers. Write it like `koreader/books`, or `/` for the top level of the device (a
+  `.` works too). Use it when KOReader's home folder is not the usual one, so sent books show up in KOReader. The *Books
+  on the device* list shows every book on the device, whatever folder it is in. A folder that would leave the device
+  (`..`, a drive letter) is marked and not used; the other settings are still saved, and the folder keeps its last good
+  value. It applies to a reader's memory card too.
 - **Sync**: **Always sync when connected**, off by default (this is the only place for it). The “?” explains that this syncs in the background every
   time a device appears; the banner's Sync button stays a one-shot action.
 - **Cloud folder (WebDAV)**: enter the URL, user name and password to use a WebDAV folder as a device. Sending never
@@ -213,6 +215,24 @@ Books**.
 
 Check a mounted device from the terminal with `bookx-cli device-check <mount>` (add `--all` to check every book on
 it, not only the folder Bookx sends to). The check never writes to the device. See [Command line](command-line.md).
+
+### Where books go { #where-books-go }
+
+*Send to Device* puts a book in the folder each kind of reader looks in: the folders the makers name in their own
+guides and the common tools use.
+
+| Reader | Folder used when *Folder on the device* is empty | Why |
+|---|---|---|
+| Kobo | the top level of the device (no folder) | Kobo's own help says to drag books onto the *KOBOeReader* drive; they then show up in *My Books*, and KOReader's home folder is the same place |
+| Kindle | `documents` | the folder Amazon's own guide names |
+| PocketBook | `Books` | the folder PocketBook's manuals name |
+| Tolino, Boox and other readers | `Books` (an existing `books` keeps its case) | the folder Tolino names; the Boox *Library* scans `Books` by default |
+| Phones and Android readers (MTP) | `Books` | the folder most Android readers and calibre use |
+
+On a Kobo, books you sent with an earlier version are in a folder named `Bookx`. Nothing is moved and they stay in the
+*Books on the device* list. To have them at the top level too, connect the Kobo, move the files out of `Bookx` in your
+file manager and eject it; the Kobo imports them again on its own. Or keep the old folder for new books: write `Bookx`
+next to *Kobo* in **Folder on the device**.
 
 ### Kobo: what is known to work
 
@@ -373,7 +393,7 @@ reverse proxy in front of it: [Put Bookx behind a reverse proxy](reverse-proxy.m
 ## Questions and answers
 
 ??? question "My Kindle runs KOReader and the books I send do not show up there"
-    Bookx sends to `documents` on a Kindle. If KOReader's home folder is somewhere else, for example `koreader/books`,
+    Bookx sends to `documents` on a Kindle (on a Kobo to the top level, where KOReader's home folder usually is). If KOReader's home folder is somewhere else, for example `koreader/books`,
     open the Devices window → Settings → **Folder on the device** and type that folder next to *Kindle*. New books then go
     there. Books in `documents` stay where they are.
 

@@ -4760,7 +4760,7 @@ msgstr ""
 msgid "Knuth-Plass breaks in justified text; off uses the basic breaking"
 msgstr ""
 
-msgid "Kobo (empty: Bookx)"
+msgid "Kobo (empty: top level)"
 msgstr ""
 
 msgid "Kobo shelf for sent books (empty: leave the Kobo alone)"
@@ -11161,7 +11161,7 @@ msgstr ""
 msgid "Where Bookx keeps the book files. Changing it moves them (with a preview), all or nothing."
 msgstr ""
 
-msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder."
+msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Write / for the top level of the device. Empty uses the usual folder."
 msgstr ""
 
 msgid "Where backups go"
