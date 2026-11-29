@@ -105,6 +105,7 @@ each network listener, and every `Command::new`. Bookx has no setuid component a
 | XML without entity expansion | `roxmltree` (no external/internal entity expansion); DTDs are parsed, never fetched. |
 | Server hardening | Loopback bind by default, optional basic auth with constant-time compare, per-peer failed-auth throttle, request/body/connection limits, range parsing (`crates/bookx-serve/src/server.rs`, `net.rs`). MCP adds a ≥16-char bearer token, origin allowlist and throttling (`crates/bookx-mcp/src/http.rs`). |
 | Secrets at rest | Secret Service via `oo7` (Keychain / Credential Manager on macOS / Windows), else Bookx's encrypted `secrets.vault` (Argon2id + ChaCha20-Poly1305, master password never stored), else memory only; **no secret is ever written in clear text**, plaintext of older versions is scrubbed on load (`bookx-secrets`, `src/secrets.rs`, `src/config.rs`). The sync server stores a salted Argon2id hash of the account key. SMTP refuses to send a password in clear text (`crates/bookx-serve/src/mail.rs:365`). |
+| Deep Check engine (`bookx-probe`) | A third-party program (KOReader's `luajit`, downloaded once, SHA-256 pinned) opens a *copy* of a book under a watchdog: own process group killed on deadline/cancel/exit, bubblewrap namespaces when usable (no network, `/home` hidden, read-only file system, only the probe folder writable, `--die-with-parent`), `prlimit` address-space/CPU/files/file-size limits, scrubbed environment, no shell, absolute paths, output capped (`crates/bookx-probe/src/runner.rs`, `install.rs`). Without bubblewrap (Flatpak) only the process group and the limits remain; the report says so. |
 | Plugin sandbox | `wasmi` interpreter with fuel, memory pages and wall-clock timeout; capabilities limited to `network:<host>` and, for `editor-action` plugins (ABI v2), `editor.read` / `editor.write` on the open book only (path rules, protected `mimetype`/`META-INF`, call and size limits, copy of the book, checkpoint; `crates/bookx-plugin/src/editor.rs`), no filesystem (`crates/bookx-plugin/src/runtime.rs`, `manifest.rs`). |
 | Device safety | Library guard refuses removable/network mount points for the catalogue (`bookx-store/src/guard.rs`). |
 | Book checker | Structural checks that also flag remote resources, scripts and unsafe names (`crates/bookx-editing/src/validate/`). |
@@ -640,3 +641,29 @@ scanning (CodeQL) is a possible next step. To switch a setting on by hand: repos
 * Open: SBOM (`cargo cyclonedx`) next to the tarball; pin third-party actions by commit SHA (Dependabot keeps them current);
   verify the Flatpak build provenance; reproducible binaries; first real run and a check that the verify step passes
   with the installed cosign version (`cosign-installer@v3` installs the latest 2.x/3.x; the `--bundle` form works in both).
+
+### 2026-11-29: Deep Check (`bookx-probe`, `bookx-cli check --deep`)
+
+Runs a third-party program on untrusted EPUBs and downloads a binary. Severity when used: S2 (user-started, local; the program is KOReader
+itself, which the book would meet on the device anyway). Checklist:
+
+* **Untrusted bytes:** the EPUB through `Archive` (existing member/total/count limits) and the new scanners (`split_css`, reference regexes,
+  roxmltree). `tests/evil_epub.rs`: not a zip, truncated zip, a 600 MB zip bomb, traversal and absolute member names, a 20 000-item manifest, 400
+  real parts under a probe budget, 200 000 CSS rules, unclosed markup, control characters, odd member names. The KOReader archive: pinned SHA-256
+  and size before anything is unpacked; tar entries only regular files and directories below `lib/koreader/`, normal path components, caps (20 000
+  entries, 200 MB per file, 500 MB total); `install::tests::hostile_archives_are_neutralised`.
+* **Path from a file or the network:** archive member names are never used as file-system paths; the engine gets one copy of the book in its
+  own folder (`ko-<pid>-<n>/`), deleted afterwards. Install paths are built from the pinned version string.
+* **Executes something:** yes, `luajit` of the pinned KOReader, `bwrap` and `prlimit` from fixed `/usr/bin`-style directories (never `PATH`), no
+  shell, argv built from our own paths, environment built from scratch, stdin `/dev/null`, output capped. Cleanup guaranteed by process-group
+  SIGKILL before reaping and (with bubblewrap) the PID namespace; `runner::tests` (tree, stragglers, cancel, caps, escaped `setsid` process under
+  bubblewrap) and `koreader_e2e` (100 real timeouts, no process or folder left).
+* **Listener or user URL:** none. One fixed download, https only, host allow-list also after redirects (`fetch::host_allowed`).
+* **New dependency:** `lzma-rs` 0.3 (MIT, pure Rust; `crc`, `crc-catalog`, `byteorder`, `log`), `rustix` feature `process` (already a
+  dependency), `tar`, `ureq`, `sha2` (already used). `build-aux/cargo-sources.json` regenerated. No asset shipped, so no `NOTICE.md` entry.
+* **Secret:** none.
+* **Widens a capability:** yes, Bookx now starts a downloaded third-party program. The row "Deep Check engine" above is the capability
+  statement; it needs a second reviewer. Residual risk without bubblewrap: KOReader runs with the user's rights and network (it would have to be
+  exploited by the book to misuse them).
+* **Regression test:** new feature; the failing-before tests are the real hang (`the_whole_chain_finds_the_font…`) and the survivors checks.
+

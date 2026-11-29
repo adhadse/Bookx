@@ -23,6 +23,7 @@ bookx-backup = { path = "../bookx-backup" }
 bookx-core = { path = "../bookx-core" }
 bookx-editing = { path = "../bookx-editing" }
 bookx-plugin = { path = "../bookx-plugin" }
+bookx-probe = { path = "../bookx-probe" }
 bookx-formats = { path = "../bookx-formats" }
 bookx-mcp = { path = "../bookx-mcp" }
 bookx-convert = { path = "../bookx-convert" }

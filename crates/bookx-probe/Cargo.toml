@@ -1,0 +1,29 @@
+[package]
+name = "bookx-probe"
+version = "0.7.0-beta.1"
+authors = ["Anurag Dhadse <hello@adhadse.com>"]
+edition = "2024"
+rust-version = "1.85"
+description = "Deep Check: opens a book in a real reader engine (KOReader's crengine) under a watchdog, finds by bisection what makes it hang or crash, and proposes a fix"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+bookx-core = { path = "../bookx-core" }
+bookx-editing = { path = "../bookx-editing" }
+anyhow = "1"
+lzma-rs = "0.3"
+regex = "1"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+
+[dev-dependencies]
+bookx-editing = { path = "../bookx-editing" }
+zip = { version = "9", default-features = false, features = ["deflate"] }

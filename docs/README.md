@@ -45,6 +45,7 @@ Inside `docs/`:
 | [releasing.md](releasing.md) | the exact procedure for a release: version, tag, workflows in order, release assets, how to check them |
 | [release-0.3.0.md](release-0.3.0.md) | the 0.3.0 checklist for the owner (pre-flight, tag, verify, notes, announce, after) |
 | [release-plan.md](release-plan.md) | channel decision (GitHub Releases first), cadence, signals reviewers look for, exit criteria for Flathub, release log |
+| [deep-check-design.md](deep-check-design.md) | Deep Check: running crengine headlessly, the bisection, the watchdog, experiments and numbers, phases B-D |
 | [ci-gates.md](ci-gates.md) | the workflows, the gates a pull request must pass, caching, coverage |
 | [security.md](security.md) | security model, vulnerability handling, per-change checklist and roadmap |
 | [security-log.md](security-log.md) | monthly security record: advisories, dependency alerts, fuzz hours |

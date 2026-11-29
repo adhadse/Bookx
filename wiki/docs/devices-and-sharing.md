@@ -70,6 +70,10 @@ Devices window; the other sync settings (the Bookx sync server, the account, the
 
 ## Send to device
 
+!!! tip "A book that stops your e-reader?"
+    If a book opened fine in Bookx but made KOReader hang or crash, [Deep Check](deep-check.md) can tell you which part of
+    the book is the reason, before you send it (command line for now).
+
 Select books in the library, right-click → **Send to Device** (or open the Devices window with the Devices button or from the main menu).
 On the **Books** page, the **Books to send** group shows exactly what will happen to each book, before anything is
 copied:

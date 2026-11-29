@@ -6,6 +6,20 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Deep Check: will this book open on my e-reader?** (`bookx-cli check --deep`): the book is opened in KOReader's text
+  engine (crengine) in a separate program with a hard time limit, and when it hangs, crashes or is very slow, Bookx searches
+  for the reason by removing parts of a copy (first which kind of file, then which file, then which style rule or element)
+  until the problem disappears. It says in plain words what matters and where it is used ("Removing the font … fixes it,
+  referenced from page_styles.css line 5"), `--fix OUT.epub` writes a repaired copy and tests it again on the same engine,
+  and results are remembered by file content and engine version. KOReader is downloaded on demand (about 28 MB, pinned
+  version, checked against a built-in fingerprint) into the cache folder; the test program runs without network and
+  without access to your files when `bubblewrap` is installed, and is always stopped completely. New crate
+  `bookx-probe`; see the wiki page *Deep Check*. Running it from *Send to Device* follows.
+- A font or style rule that Deep Check found harmful earlier is flagged by a plain `bookx-cli check` instantly.
+- Privacy page: the one-time KOReader download from github.com is listed.
+
 ## [0.7.0-beta.1] - 2026-11-29
 
 A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.

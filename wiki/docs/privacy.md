@@ -41,6 +41,7 @@ other devices connect to it, only while it is on and only with the password. The
 | Check Links in the editor | the web addresses found in the book | a plain request per link | stopped |
 | Dictionary downloads | download.wikdict.com, github.com | the file you ask for | stopped |
 | Voice and model downloads | huggingface.co, github.com | the file you ask for | stopped |
+| Deep Check: the KOReader download | github.com (koreader/koreader releases) | the file you ask for | stopped |
 | Read aloud with a voice server | the server address you enter | the text being read | not stopped |
 | Send by e-mail | the mail server you enter | the book and the message | not stopped |
 | Cloud folders (WebDAV) for devices and backups | the WebDAV address you enter | book files; backups of your books, covers, catalogue and notes (encrypted if you chose to) | not stopped |
