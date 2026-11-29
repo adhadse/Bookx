@@ -12346,6 +12346,19 @@ msgstr "फ़ोल्डर डिवाइस पर ही रहना च�
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "डिवाइस के भीतर का फ़ोल्डर उपयोग करें, koreader/books की तरह लिखा हुआ"
 
+msgid "Close Mini Player"
+msgstr "मिनी प्लेयर बंद करें"
+
+
+
+
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "{} की ऑडियो फ़ाइलें नहीं मिलीं, इसलिए मिनी प्लेयर बंद हो गया"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} को लाइब्रेरी से हटा दिया गया, इसलिए मिनी प्लेयर बंद हो गया"
+
 msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
 msgstr "यह लाइब्रेरी केवल-पढ़ने के लिए खुली है क्योंकि इसे दूसरा {} खोले हुए है। उसे बंद करें, फिर बदलाव करने के लिए Bookx फिर शुरू करें।"
 
@@ -12354,3 +12367,22 @@ msgstr "यह लाइब्रेरी केवल-पढ़ने के �
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "यह लाइब्रेरी इस सत्र के लिए केवल-पढ़ने के लिए खुली है: बदलाव सहेजे नहीं जाते।"
+
+msgid "Close the player"
+msgstr "प्लेयर बंद करें"
+
+
+msgid "Continue listening"
+msgstr "सुनना जारी रखें"
+
+msgid "Open the audiobook player: {}"
+msgstr "ऑडियोबुक प्लेयर खोलें: {}"
+
+msgid "Close Player and Stop Playback"
+msgstr "प्लेयर बंद करें और प्लेबैक रोकें"
+
+msgid "Stops playback, saves your place and returns to the library"
+msgstr "प्लेबैक रोकता है, आपकी जगह सहेजता है और लाइब्रेरी पर लौटता है"
+
+msgid "Play from Start"
+msgstr "शुरू से चलाएँ"

@@ -39,6 +39,7 @@ src/library_health.rs
 src/library_nav.rs
 src/lookup_prefs.rs
 src/mcp_host.rs
+src/mini_player.rs
 src/narration.rs
 src/news.rs
 src/news_recipe_form.rs
@@ -154,6 +155,7 @@ src/ui/mcp_settings.rs
 src/ui/meta_edit.rs
 src/ui/metadata.rs
 src/ui/metadata_settings.rs
+src/ui/mini_player.rs
 src/ui/mod.rs
 src/ui/news.rs
 src/ui/news_recipes.rs

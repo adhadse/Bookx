@@ -1781,7 +1781,11 @@ impl SimpleComponent for Editor {
             }
             win.insert_action_group("files", Some(&fl));
         }
-        win.set_content(Some(&toasts));
+        // the mini player of a minimised audiobook docks under the editor too (issue #63)
+        win.set_content(Some(&crate::ui::mini_player::dock(
+            &toasts,
+            crate::mini_player::Host::Editor,
+        )));
         {
             let tx = sender.input_sender().clone();
             let sm = adw::StyleManager::default();

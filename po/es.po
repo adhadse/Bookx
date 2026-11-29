@@ -12419,6 +12419,19 @@ msgstr "La carpeta debe quedarse en el dispositivo: sin .. ni letra de unidad"
 msgid "Use a folder below the device, written like koreader/books"
 msgstr "Use una carpeta dentro del dispositivo, escrita como koreader/books"
 
+msgid "Close Mini Player"
+msgstr "Cerrar el minirreproductor"
+
+
+
+
+
+msgid "The audio files of {} are missing, so the mini player closed"
+msgstr "Faltan los archivos de audio de {}, así que se cerró el minirreproductor"
+
+msgid "{} was removed from the library, so the mini player closed"
+msgstr "{} se quitó de la biblioteca, así que se cerró el minirreproductor"
+
 msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
 msgstr "Esta biblioteca está abierta en solo lectura porque otro {} la tiene abierta. Ciérrelo y reinicie Bookx para hacer cambios."
 
@@ -12427,3 +12440,22 @@ msgstr "Esta biblioteca está abierta en solo lectura porque {} la tiene abierta
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Esta biblioteca está abierta en solo lectura en esta sesión: los cambios no se guardan."
+
+msgid "Close the player"
+msgstr "Cerrar el reproductor"
+
+
+msgid "Continue listening"
+msgstr "Seguir escuchando"
+
+msgid "Open the audiobook player: {}"
+msgstr "Abrir el reproductor de audiolibros: {}"
+
+msgid "Close Player and Stop Playback"
+msgstr "Cerrar el reproductor y detener la reproducción"
+
+msgid "Stops playback, saves your place and returns to the library"
+msgstr "Detiene la reproducción, guarda tu posición y vuelve a la biblioteca"
+
+msgid "Play from Start"
+msgstr "Reproducir desde el principio"

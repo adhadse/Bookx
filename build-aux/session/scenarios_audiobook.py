@@ -125,10 +125,11 @@ def audiobook_keys(c):
             c.sb.key("Escape")
     c.check("the app is alive", c.is_alive())
 
-    # back to the library: the place is kept as progress
+    # Escape minimises to the mini player: the library shows, with the bar and playback going on
     c.sb.key("Escape")
     ok = c.wait(lambda: c.find("table cell", rx="The Tale"), 5)
     c.check("Escape goes back to the library", ok)
+    c.check("and the mini player bar is at the bottom", c.wait_node("button", "Close Mini Player", timeout=5))
     c.shot("library-after")
 
 

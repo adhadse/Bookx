@@ -126,6 +126,7 @@ mod lookup_prefs;
 mod map_thumb_disk;
 mod mcp_host;
 mod metadata_fetch;
+mod mini_player;
 mod mpris;
 mod narration;
 mod needs_attention;
