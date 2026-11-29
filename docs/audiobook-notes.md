@@ -39,11 +39,13 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
   folder was not wanted by default, the import runs on the worker thread without a destination, and Calibre users know the
   linked model. Zips are unpacked under `~/.config/bookx/audiobooks/unpacked/` (the one place Bookx owns). A "copy into the
   library" option is a possible follow-up (needs a destination in `Prepared`).
-* **Position storage.** One JSON file per book in `~/.config/bookx/audiobooks/<sha256-of-path>.state.json`: position (ms),
-  speed, bookmarks with notes. For audiobooks made by an import the position is mirrored into the catalogue
-  (`Book.position` = chapter + fraction, `progress`, `last_read`), so the library shows the percentage, *Continue reading*
-  and the Read status; for an e-book with a linked audiobook only the state file is written, so the reading place of the
-  e-book is never overwritten.
+* **Position storage.** In the library database (schema v11, tables `audio_state` and `audio_bookmark`, per user; the person at this
+  computer is the user `""`): position (ms), speed, finished, bookmarks with notes. Nothing is written to per-book JSON files any
+  more. Older versions kept `~/.config/bookx/audiobooks/<sha256-of-path>.state.json`; those files are imported once at start-up
+  and renamed to `.state.json.migrated` (see "Audiobookshelf work" below). For audiobooks made by an import the position is
+  mirrored into the catalogue (`Book.position` = chapter + fraction, `progress`, `last_read`), so the library shows the
+  percentage, *Continue reading* and the Read status; for an e-book with a linked audiobook only the tables are written, so the
+  reading place of the e-book is never overwritten.
 * **Scan cache.** `~/.config/bookx/audiobooks/<sha256-of-path>.json` (the `AudioBook` model): a book of 500 chapters opens
   without scanning again; a missing part invalidates it.
 * **Chapters** come from the file (MP4 `chpl`, QuickTime chapter text track, ID3 `CHAP`, `CHAPTERnnn` Vorbis comments); without
@@ -163,7 +165,7 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
 * Step 2 (done): `ListenStore` (+ `ListenState`, `ListenBookmark`, `ListenSession`, caps) added **additively** to
   `bookx-core/src/contracts.rs`; schema v11 in `bookx-store` (`listen.rs`) creates `audio_state`, `audio_bookmark`,
   `audio_session`, `audio_part`, `audio_chapter`, `abs_token` and implements the trait. The migration only adds empty tables
-  (one transaction, the usual pre-update copy `*.pre-v10-<time>` and check); it does not read the JSON state files (the store
+  (one transaction, the usual pre-update copy `*.pre-v10-<time>` and check); it does not read the old JSON state files (the store
   does not know the app's config folder): importing them is step 3. Decisions: no foreign key to `books` (a rewritten or
   removed book row never takes a listener's place with it); `audio_session` is keyed by `(user, id)` rather than `id` alone,
   so one user cannot overwrite another's session by guessing an id; user, ids, device and source are capped at 256 bytes,
@@ -171,14 +173,22 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
   `audio_chapter` and `abs_token` have no code yet (the token trait comes with the server auth). Tests:
   `crates/bookx-store/tests/listen_migration.rs` (v10 library keeps books, search indexes and state files; one copy; rollback
   on failure; second open does nothing; a newer database is refused) and unit tests in `listen.rs`.
-* Step 3 (done): `bookx_audiobooks::listen` (`load_state`, `save_state`, `reconcile`, `import_json_states`). `Listening`
-  reads the place from the store and writes **both** the table and the old JSON file on every save (`Listening::persist`), so a
-  downgrade finds its file. Rules: the store is read first; the file wins only when it is newer **and** different (a downgraded
-  Bookx listened in between) and is then copied in; a write of an identical position, speed and finished flag keeps the stored
-  `updated_ms` (no ping-pong between devices); bookmarks the state no longer lists are removed from the table, a position is
-  never deleted. `continue_in_audiobook` / `continue_reading` take the store too. At start-up (and on a library switch) a worker
-  thread copies every state file of an audiobook into the tables (`Shared::start_listen_import`); files are never moved or
-  changed, and a second run changes nothing. The JSON files stay for one release; dropping them is a later step.
-  Tests: unit tests in `listen.rs`, `Listening` writes file and store and the store alone resumes (`audiobook.rs`), UI scenarios
-  `audio_state_tables` and `audio_state_import`.
+* Step 3 (done): `bookx_audiobooks::listen` (`load_state`, `save_state`, `import_json_states`). The database is the **only** place
+  where the place of a listener lives (owner decision: no per-book JSON for data): `Listening` reads and writes position, speed,
+  finished and bookmarks through `ListenStore` and writes no file. A write of an identical position, speed and finished flag
+  keeps the stored `updated_ms` (no ping-pong between devices); bookmarks the state no longer lists are removed from the table, a
+  position is never deleted. `continue_in_audiobook` / `continue_reading` take the store. A downgrade is not served by a second
+  copy of the data: an older Bookx refuses the v11 database, and the way back is the pre-update copy `bookx-library.db.pre-v10-…`
+  plus the files as they were.
+  **One-time import** (worker thread at start-up and on a library switch, `Shared::start_listen_import`): every
+  `<hash>.state.json` of an audiobook of the library whose book has no row in `audio_state` is written into the tables, **then**
+  renamed to `<hash>.state.json.migrated` (import first, rename after: a crash in between is finished by the next start; same
+  pattern as `bookx-library.json.migrated`). A row that exists is never overwritten (the file is only renamed). A name that is
+  taken gets `.migrated.2`, `.3`…; nothing is overwritten or deleted, so the `.migrated` files can be deleted by hand once
+  you are happy, or kept. A damaged or oversized file, or a file that no book of the library claims (the book was removed, or
+  belongs to another library), is **left untouched** and named in the log (`tracing`); a file whose book could not be written is
+  tried again next start. Two books with the same audio share one file: both get the place. Tests: unit tests in `listen.rs`
+  (import then rename, crash between the two, existing row kept, damaged, blank, unclaimed, taken name, full set of names,
+  failing store, shared file), `Listening` keeps the place only in the store and no `.state.json` appears (`audiobook.rs`), UI
+  scenarios `audio_state_tables` and `audio_state_import`.
 * Next: the CLI reads audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.

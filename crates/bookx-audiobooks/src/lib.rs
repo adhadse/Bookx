@@ -31,9 +31,7 @@ mod tests {
     use crate::import::cache_file;
     use crate::{
         after_import, continue_in_audiobook, continue_reading, load, load_book_at, prepare,
-        state_file,
     };
-    use bookx_audio::state::State;
     use bookx_audio::testgen::*;
     use bookx_core::formats::{AUDIOBOOK, Resource};
     use bookx_core::library::{Library, ReadPos};
@@ -148,6 +146,7 @@ mod tests {
 
     #[test]
     fn continuing_in_the_audiobook_writes_the_state_the_player_opens_with() {
+        let store = bookx_store::SqliteStore::open_in_memory().unwrap();
         let (mut l, _) = lib();
         let data = tmp();
         let src = folder(&[10, 30]);
@@ -160,7 +159,7 @@ mod tests {
         after_import(&mut l, aid, &source, &data).unwrap();
         // no reading place yet: an error that says so, nothing written
         l.get_mut(aid).unwrap().position = None;
-        assert!(continue_in_audiobook(&l, aid, &data, None).is_err());
+        assert!(continue_in_audiobook(&l, aid, &data, &store).is_err());
         l.set_progress(
             aid,
             ReadPos {
@@ -169,12 +168,12 @@ mod tests {
             },
             0.1,
         );
-        let ms = continue_in_audiobook(&l, aid, &data, None).unwrap();
+        let ms = continue_in_audiobook(&l, aid, &data, &store).unwrap();
         assert!(ms > 0);
-        let st = State::load(&state_file(&data, &source));
+        let st = crate::listen::load_state(&store, aid);
         assert_eq!(st.position_ms, ms);
         // and back: the reading place follows the listening place
-        let pos = continue_reading(&mut l, aid, &data, None).unwrap();
+        let pos = continue_reading(&mut l, aid, &data, &store).unwrap();
         assert_eq!(l.get(aid).unwrap().position, Some(pos));
     }
 

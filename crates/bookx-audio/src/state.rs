@@ -51,17 +51,17 @@ impl Default for State {
 impl State {
     /// The saved state, or the default when there is none or it is damaged. Values are clamped.
     pub fn load(path: &Path) -> State {
-        let md_ok = std::fs::metadata(path)
-            .map(|m| m.len() < 8 * 1024 * 1024)
-            .unwrap_or(false);
-        let mut s: State = if md_ok {
-            std::fs::read(path)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default()
-        } else {
-            State::default()
-        };
+        State::load_strict(path).unwrap_or_default()
+    }
+
+    /// The saved state; an error when the file is missing, too big or not valid JSON of a state (so a
+    /// caller can tell "nothing saved" from "damaged"). Values are clamped.
+    pub fn load_strict(path: &Path) -> Result<State> {
+        let len = std::fs::metadata(path)?.len();
+        if len >= 8 * 1024 * 1024 {
+            anyhow::bail!("the state file is too big ({len} bytes)");
+        }
+        let mut s: State = serde_json::from_slice(&std::fs::read(path)?)?;
         s.speed = crate::stretch::clamp_speed(s.speed);
         s.bookmarks.truncate(MAX_BOOKMARKS);
         for b in &mut s.bookmarks {
@@ -69,7 +69,7 @@ impl State {
                 b.note = b.note.chars().take(MAX_NOTE).collect();
             }
         }
-        s
+        Ok(s)
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -164,6 +164,21 @@ mod tests {
             (5, 3.0),
             "an old or hand-made file loads, speed is clamped"
         );
+    }
+
+    #[test]
+    fn a_strict_load_tells_nothing_saved_from_damaged_and_refuses_a_huge_file() {
+        let p = tmp();
+        assert!(State::load_strict(&p).is_err());
+        std::fs::write(&p, b"{not json").unwrap();
+        assert!(State::load_strict(&p).is_err());
+        std::fs::write(&p, br#"{"position_ms": 7, "speed": 1.0}"#).unwrap();
+        assert_eq!(State::load_strict(&p).unwrap().position_ms, 7);
+        let f = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
+        f.set_len(9 * 1024 * 1024).unwrap();
+        let e = State::load_strict(&p).unwrap_err();
+        assert!(format!("{e}").contains("too big"), "{e}");
+        assert_eq!(State::load(&p), State::default());
     }
 
     #[test]

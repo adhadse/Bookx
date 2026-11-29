@@ -11,6 +11,7 @@ JSON blob in a `data` column; that must be slow". Measured, not guessed, and the
 | Search over metadata and book text | FTS5 tables in the same database; the full text of books in a separate `~/.config/bookx/index/fulltext.db` (22 MB here) | rows |
 | Collections, status, custom columns, works, item notes | same database, real tables (schema v3..v9) | rows |
 | Library operation log (undo), trash | `<library>/.bookx/oplog.json` (200 ops), `.bookx-trash/*/entry.json` | JSON files |
+| Audiobook place (position, speed, finished, bookmarks) | `<library>/bookx-library.db`, tables `audio_state`, `audio_bookmark` (schema v11) | rows, per user |
 | Reading statistics (every session), vocabulary, KOReader annotation ledger and raw received annotations, KOSync state, sync activity, shelves, news, dwell, editor state, settings | about 16 JSON files in `~/.config/bookx/` | each rewritten whole |
 
 ## 2. Measurement: annotations as JSON inside the book row
@@ -88,12 +89,17 @@ Steps:
 
 1. *(done in this change)* update safety net.
 2. *(in progress, other branch)* `annotation_history` table written by the store in the same transaction as the change.
-3. `highlights` and `bookmarks` tables (v11): migrate every book's JSON arrays into rows inside the migration transaction,
+3. `highlights` and `bookmarks` tables (v12 or later; **v11 is taken by the audiobook listening tables** `audio_state`, `audio_bookmark`, `audio_session`, `audio_part`, `audio_chapter`, `abs_token`): migrate every book's JSON arrays into rows inside the migration transaction,
    verify per book and in total that the counts are equal, then drop the arrays from `data` (keep them one release behind
    a flag if you want a longer safety net). `Book` keeps its fields; the store joins them on load. Lazy loading
    (annotations of the open book only; the Notes view asks the table) follows when the memory number matters.
 4. Statistics, vocabulary and the sync ledgers into the database (v12+), importing the old JSON files once and keeping them
-   as `.migrated` like the old catalogue was.
+   as `.migrated` like the old catalogue was. **Listening statistics are part of this step**: the sessions, goals and settings
+   of audiobook listening (`~/.config/bookx/audiobooks/listening.json`, `bookx_lookup::stats::StatsStore`) move into the
+   database next to the reading statistics, and `audio_session` (created in v11, unused so far) becomes their table; the
+   Audiobookshelf-compatible server's session log uses the same table. Until then `listening.json` stays as it is. The saved
+   place of a listener (position, speed, finished, bookmarks) already lives only in the database since v11; its old per-book
+   files are imported once and renamed to `.state.json.migrated`.
 5. Settings file gets a `version` and per-version steps.
 
 Open decision for the owner: how far to go before 1.0. Step 3 is the one with real value (history, ledger, headless
