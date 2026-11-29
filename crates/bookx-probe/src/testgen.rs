@@ -56,3 +56,34 @@ pub fn bomb_font_book(fan: usize, depth: usize, chapters: usize) -> Vec<u8> {
     }
     to_bytes(&f)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bookx_core::archive::Archive;
+
+    #[test]
+    fn the_generated_books_are_valid_epubs_with_the_bomb_font() {
+        let a = Archive::from_bytes(bomb_font_book(8, 9, 3)).unwrap();
+        assert!(a.contains("OEBPS/fonts/f.otf") && !a.contains("OEBPS/fonts/f.ttf"));
+        assert_eq!(&a.get("OEBPS/fonts/f.otf").unwrap()[..4], b"OTTO");
+        assert!(
+            a.get_string("OEBPS/style.css")
+                .unwrap()
+                .contains("fonts/f.otf")
+        );
+        assert!(
+            a.get_string("OEBPS/content.opf")
+                .unwrap()
+                .contains("x3.xhtml")
+        );
+        assert!(
+            bookx_core::check::check_book(&a)
+                .iter()
+                .all(|i| i.severity != bookx_core::check::Severity::Error)
+        );
+        // the harmless variant differs only in the font
+        let b = Archive::from_bytes(bomb_font_book(1, 1, 3)).unwrap();
+        assert_ne!(a.get("OEBPS/fonts/f.otf"), b.get("OEBPS/fonts/f.otf"));
+    }
+}

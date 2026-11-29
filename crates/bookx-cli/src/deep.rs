@@ -329,3 +329,87 @@ fn emit(
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bookx_probe::fetch::CannedFetcher;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "bookx-deepcli-{tag}-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn args(engine: &str, no_download: bool) -> DeepArgs {
+        DeepArgs {
+            engine: engine.into(),
+            timeout: 5,
+            max_probes: 10,
+            jobs: None,
+            fix: None,
+            no_download,
+            no_cache: false,
+        }
+    }
+
+    #[test]
+    fn engines_and_their_failures() {
+        let d = tmp("engines");
+        crate::override_var("BOOKX_PROBE_CACHE", Some(d.to_str().unwrap()));
+        crate::override_var("BOOKX_KOREADER_DIR", None);
+        let mut err = Vec::new();
+        let off = CannedFetcher {
+            offline: true,
+            ..Default::default()
+        };
+        assert!(
+            make_engine(&args("mock", false), &off, &d, &mut err)
+                .unwrap()
+                .is_ok()
+        );
+        assert!(make_engine(&args("nickel", false), &off, &d, &mut err).is_err());
+        // not installed, downloads forbidden
+        let m = make_engine(&args("koreader", true), &off, &d, &mut err)
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(m.contains("not installed"), "{m}");
+        // not installed, offline: the fetcher's message comes through and is not a crash
+        let m = make_engine(&args("koreader", false), &off, &d, &mut err)
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(m.contains("offline"), "{m}");
+        assert!(String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        // a hand-unpacked folder is used without any download
+        let ko = d.join("ko").join("lib").join("koreader");
+        std::fs::create_dir_all(&ko).unwrap();
+        std::fs::write(ko.join("luajit"), "#!/bin/sh\n").unwrap();
+        std::fs::write(ko.join("reader.lua"), "").unwrap();
+        crate::override_var("BOOKX_KOREADER_DIR", Some(ko.to_str().unwrap()));
+        let e = make_engine(&args("koreader", true), &off, &d, &mut err)
+            .unwrap()
+            .ok()
+            .unwrap();
+        assert_eq!(e.id(), "koreader");
+        // a folder that is not KOReader is an error, not a silent fallback
+        crate::override_var("BOOKX_KOREADER_DIR", Some(d.to_str().unwrap()));
+        assert!(make_engine(&args("koreader", true), &off, &d, &mut err).is_err());
+        crate::override_var("BOOKX_KOREADER_DIR", None);
+    }
+
+    #[test]
+    fn known_problems_need_a_signature_file() {
+        let d = tmp("known");
+        crate::override_var("BOOKX_PROBE_CACHE", Some(d.to_str().unwrap()));
+        let a = bookx_editing::testepub::to_archive(&bookx_editing::testepub::clean_epub3());
+        assert!(known_problems(&a).is_empty());
+        assert_eq!(signatures_path(), d.join("signatures.json"));
+        assert_eq!(cache_root(), d);
+    }
+}

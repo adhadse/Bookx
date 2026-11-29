@@ -76,10 +76,10 @@ impl HttpFetcher {
 
     fn allowed(&self, url: &str) -> bool {
         host_allowed(url)
-            || self
-                .extra_hosts
-                .iter()
-                .any(|h| url.strip_prefix("http://").is_some_and(|r| r.split('/').next() == Some(h.as_str())))
+            || self.extra_hosts.iter().any(|h| {
+                url.strip_prefix("http://")
+                    .is_some_and(|r| r.split('/').next() == Some(h.as_str()))
+            })
     }
 }
 
@@ -232,7 +232,11 @@ mod tests {
     }
 
     fn ok_response(body: &[u8]) -> Vec<u8> {
-        let mut v = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+        let mut v = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
         v.extend_from_slice(body);
         v
     }
@@ -249,31 +253,79 @@ mod tests {
         let f = HttpFetcher::for_tests(&[&addr]);
         let mut out = Vec::new();
         let mut seen = 0;
-        f.download(&format!("http://{addr}/a"), 1 << 20, &mut out, &mut |d, t| {
-            seen = d;
-            assert_eq!(t, Some(100_000));
-        }, &Cancel::new())
+        f.download(
+            &format!("http://{addr}/a"),
+            1 << 20,
+            &mut out,
+            &mut |d, t| {
+                seen = d;
+                assert_eq!(t, Some(100_000));
+            },
+            &Cancel::new(),
+        )
         .unwrap();
         assert_eq!((out.len(), seen), (100_000, 100_000));
         // larger than allowed: refused up front from Content-Length
-        assert!(f.download(&format!("http://{addr}/a"), 1000, &mut Vec::new(), &mut |_, _| {}, &Cancel::new()).is_err());
+        assert!(
+            f.download(
+                &format!("http://{addr}/a"),
+                1000,
+                &mut Vec::new(),
+                &mut |_, _| {},
+                &Cancel::new()
+            )
+            .is_err()
+        );
         // a redirect to a host that is not allowed
-        let e = f.download(&format!("http://{addr}/redirect"), 1 << 20, &mut Vec::new(), &mut |_, _| {}, &Cancel::new()).unwrap_err();
+        let e = f
+            .download(
+                &format!("http://{addr}/redirect"),
+                1 << 20,
+                &mut Vec::new(),
+                &mut |_, _| {},
+                &Cancel::new(),
+            )
+            .unwrap_err();
         assert!(!e.to_string().is_empty());
         // cancelled
         let c = Cancel::new();
         c.cancel();
-        assert!(f.download(&format!("http://{addr}/a"), 1 << 20, &mut Vec::new(), &mut |_, _| {}, &c).is_err());
+        assert!(
+            f.download(
+                &format!("http://{addr}/a"),
+                1 << 20,
+                &mut Vec::new(),
+                &mut |_, _| {},
+                &c
+            )
+            .is_err()
+        );
         // the production fetcher refuses everything but the allowed https hosts
         let prod = HttpFetcher::default();
-        let e = prod.download(&format!("http://{addr}/a"), 1, &mut Vec::new(), &mut |_, _| {}, &Cancel::new()).unwrap_err();
+        let e = prod
+            .download(
+                &format!("http://{addr}/a"),
+                1,
+                &mut Vec::new(),
+                &mut |_, _| {},
+                &Cancel::new(),
+            )
+            .unwrap_err();
         assert!(e.to_string().contains("refusing"), "{e}");
         // nothing listening: the message mentions being offline
         let dead = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let dead_addr = dead.local_addr().unwrap().to_string();
         drop(dead);
         let f = HttpFetcher::for_tests(&[&dead_addr]);
-        let e = f.download(&format!("http://{dead_addr}/a"), 1, &mut Vec::new(), &mut |_, _| {}, &Cancel::new()).unwrap_err();
+        let e = f
+            .download(
+                &format!("http://{dead_addr}/a"),
+                1,
+                &mut Vec::new(),
+                &mut |_, _| {},
+                &Cancel::new(),
+            )
+            .unwrap_err();
         assert!(e.to_string().contains("offline"), "{e}");
     }
 

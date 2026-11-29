@@ -121,3 +121,77 @@ impl Engine for MockEngine {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bookx_editing::testepub::{self, clean_epub3, to_bytes};
+    use std::time::Duration;
+
+    fn probe(e: &MockEngine, marker: Option<&str>) -> Outcome {
+        let mut f = clean_epub3();
+        if let Some(m) = marker {
+            testepub::set(&mut f, "OEBPS/ch1.xhtml", m.as_bytes().to_vec());
+        }
+        let p = std::env::temp_dir().join(format!(
+            "bookx-mock-{}-{}.epub",
+            std::process::id(),
+            marker.unwrap_or("none")
+        ));
+        std::fs::write(&p, to_bytes(&f)).unwrap();
+        let o = e.probe(
+            &p,
+            &Limits {
+                timeout: Duration::from_secs(3),
+                ..Limits::default()
+            },
+            &Cancel::new(),
+        );
+        let _ = std::fs::remove_file(p);
+        o
+    }
+
+    #[test]
+    fn markers_decide() {
+        let e = MockEngine::new();
+        assert!(probe(&e, None).is_ok());
+        assert!(matches!(
+            probe(&e, Some("BOOKX-PROBE-HANG")),
+            Outcome::Timeout { ms: 3000 }
+        ));
+        assert!(matches!(
+            probe(&e, Some("BOOKX-PROBE-CRASH")),
+            Outcome::Crash {
+                signal: Some(11),
+                ..
+            }
+        ));
+        assert!(matches!(
+            probe(&e, Some("BOOKX-PROBE-SLOW")),
+            Outcome::Ok { ms: 60_000, .. }
+        ));
+        assert_eq!((e.id(), e.version().as_str()), ("mock", "1"));
+    }
+
+    #[test]
+    fn builders() {
+        assert!(probe(&MockEngine::new().unavailable("x"), None).is_unavailable());
+        assert!(probe(&MockEngine::new().flaky_first(1), None).is_failure());
+        let all = MockEngine::new().fail_when_all(&["A-MARK", "B-MARK"]);
+        assert!(probe(&all, Some("A-MARK")).is_ok());
+        let p = std::env::temp_dir().join(format!("bookx-mock-notzip-{}", std::process::id()));
+        std::fs::write(&p, b"nope").unwrap();
+        assert!(matches!(
+            MockEngine::new().probe(&p, &Limits::default(), &Cancel::new()),
+            Outcome::Crash { code: Some(3), .. }
+        ));
+        let c = Cancel::new();
+        c.cancel();
+        assert!(
+            MockEngine::new()
+                .probe(&p, &Limits::default(), &c)
+                .is_unavailable()
+        );
+        let _ = std::fs::remove_file(p);
+    }
+}
