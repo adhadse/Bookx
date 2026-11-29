@@ -2,7 +2,7 @@
 
 !!! warning "Beta"
 
-    Bookx 0.6.0-beta.1 is beta software. It can have bugs, so keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
+    Bookx 0.7.0-beta.1 is beta software. It can have bugs, so keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
 
 ## How to report a problem
 
@@ -35,8 +35,8 @@ the other one and restart Bookx. A lock left behind by a Bookx that was killed o
 over automatically; a lock written by another computer never is, so make sure nothing else is using the library before
 you remove `.bookx-lock`.
 
-!!! note "Fixed in 0.6.0-beta.2"
-    Before 0.6.0-beta.2 a Flatpak Bookx that was stopped by an update (or killed) left a lock that every later start took
+!!! note "Fixed in 0.7.0-beta.1"
+    Before 0.7.0-beta.1 a Flatpak Bookx that was stopped by an update (or killed) left a lock that every later start took
     for another running Bookx, so the library stayed read-only and imports failed with only "1 failed". If you still
     see the banner with no other Bookx running, close Bookx and delete the file `.bookx-lock` in the library folder, or
     update.
