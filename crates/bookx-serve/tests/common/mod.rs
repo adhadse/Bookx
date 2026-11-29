@@ -198,6 +198,7 @@ pub fn eventually(max: Duration, mut cond: impl FnMut() -> bool) -> bool {
     }
     cond()
 }
+pub mod audio;
 pub mod conformance;
 pub mod zoo;
 

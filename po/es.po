@@ -12401,8 +12401,8 @@ msgstr "{}, tarjeta de memoria ({})"
 msgid "Folder on the device"
 msgstr "Carpeta en el dispositivo"
 
-msgid "Kobo (empty: Bookx)"
-msgstr "Kobo (vacío: Bookx)"
+msgid "Kobo (empty: top level)"
+msgstr "Kobo (vacío: nivel superior)"
 
 msgid "Kindle (empty: documents)"
 msgstr "Kindle (vacío: documents)"
@@ -12413,8 +12413,8 @@ msgstr "PocketBook (vacío: Books)"
 msgid "Other e-readers (empty: Books)"
 msgstr "Otros lectores (vacío: Books)"
 
-msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder."
-msgstr "Dónde pone «Enviar al dispositivo» los libros, dentro del dispositivo, por ejemplo koreader/books si la carpeta de inicio de KOReader no es la habitual. Vacío usa la carpeta habitual."
+msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Write / for the top level of the device. Empty uses the usual folder."
+msgstr "Dónde pone «Enviar al dispositivo» los libros, dentro del dispositivo, por ejemplo koreader/books si la carpeta de inicio de KOReader no es la habitual. Escriba / para el nivel superior del dispositivo. Vacío usa la carpeta habitual."
 
 msgid "The folder must stay on the device: no .. and no drive letter"
 msgstr "La carpeta debe quedarse en el dispositivo: sin .. ni letra de unidad"

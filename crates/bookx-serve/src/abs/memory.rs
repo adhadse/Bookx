@@ -3,7 +3,9 @@
 use std::sync::Mutex;
 
 use anyhow::Result;
-use bookx_core::contracts::{TokenRecord, TokenState, TokenStore};
+use bookx_core::contracts::{
+    ListenBookmark, ListenSession, ListenState, ListenStore, TokenRecord, TokenState, TokenStore,
+};
 
 #[derive(Default)]
 pub struct MemoryTokens(Mutex<Vec<TokenRecord>>);
@@ -96,6 +98,106 @@ impl TokenStore for MemoryTokens {
             !(dead_expired || dead_revoked)
         });
         Ok(n - r.len())
+    }
+}
+
+/// A [`ListenStore`] in memory, for tests.
+#[derive(Default)]
+pub struct MemoryListen {
+    states: Mutex<std::collections::BTreeMap<(String, u64), ListenState>>,
+    marks: Mutex<Vec<(String, u64, ListenBookmark)>>,
+    sessions: Mutex<Vec<(String, ListenSession)>>,
+}
+
+impl MemoryListen {
+    pub fn new() -> MemoryListen {
+        MemoryListen::default()
+    }
+
+    /// Every session kept, with its user.
+    pub fn sessions(&self) -> Vec<(String, ListenSession)> {
+        self.sessions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+}
+
+impl ListenStore for MemoryListen {
+    fn state(&self, user: &str, book: u64) -> Option<ListenState> {
+        self.states
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&(user.to_string(), book))
+            .cloned()
+    }
+
+    fn put_state(&self, user: &str, book: u64, s: &ListenState) -> Result<()> {
+        self.states
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert((user.to_string(), book), s.clone());
+        Ok(())
+    }
+
+    fn all_states(&self, user: &str) -> Vec<(u64, ListenState)> {
+        self.states
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|((u, _), _)| u == user)
+            .map(|((_, b), s)| (*b, s.clone()))
+            .collect()
+    }
+
+    fn bookmarks(&self, user: &str, book: u64) -> Vec<ListenBookmark> {
+        let mut v: Vec<ListenBookmark> = self
+            .marks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|(u, b, _)| u == user && *b == book)
+            .map(|(_, _, m)| m.clone())
+            .collect();
+        v.sort_by_key(|m| m.position_ms);
+        v
+    }
+
+    fn put_bookmark(&self, user: &str, book: u64, b: &ListenBookmark) -> Result<()> {
+        let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
+        match m
+            .iter_mut()
+            .find(|(u, bk, x)| u == user && *bk == book && x.id == b.id)
+        {
+            Some(e) => e.2 = b.clone(),
+            None => m.push((user.to_string(), book, b.clone())),
+        }
+        Ok(())
+    }
+
+    fn remove_bookmark(&self, user: &str, book: u64, id: &str) -> Result<bool> {
+        let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
+        let n = m.len();
+        m.retain(|(u, bk, x)| !(u == user && *bk == book && x.id == id));
+        Ok(m.len() != n)
+    }
+
+    fn put_session(&self, user: &str, s: &ListenSession) -> Result<()> {
+        let mut v = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        match v.iter_mut().find(|(u, x)| u == user && x.id == s.id) {
+            Some(e) => e.1 = s.clone(),
+            None => v.push((user.to_string(), s.clone())),
+        }
+        Ok(())
+    }
+
+    fn session(&self, user: &str, id: &str) -> Option<ListenSession> {
+        self.sessions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(u, x)| u == user && x.id == id)
+            .map(|(_, s)| s.clone())
     }
 }
 

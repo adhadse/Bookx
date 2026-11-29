@@ -456,6 +456,9 @@ struct ServeArgs {
     /// plain http on the home network; anybody on that network can see the traffic)
     #[arg(long, requires = "abs")]
     allow_cleartext: bool,
+    /// Where Bookx keeps the scan cache of audiobooks (default: the same folder as `bookx-cli audiobooks`)
+    #[arg(long, requires = "abs")]
+    data_dir: Option<PathBuf>,
     /// An account (`--user` or `--account` name) that may get an Audiobookshelf token that never expires,
     /// for apps that cannot refresh one (the KOReader audiobook plugin); repeatable
     #[arg(long = "abs-legacy-token", requires = "abs")]
@@ -1443,10 +1446,11 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
         });
     }
     let root_buf = root.to_path_buf();
-    let watcher = bookx_store::CatalogWatcher::new(root);
+    let watcher = Arc::new(bookx_store::CatalogWatcher::new(root));
+    let w_books = watcher.clone();
     let provider: bookx_serve::server::LibraryProvider = Arc::new(move || LibrarySnapshot {
         root: root_buf.clone(),
-        books: watcher.books(),
+        books: w_books.books(),
     });
     let mut cfg = ServerConfig::new(provider);
     cfg.bind = a.bind;
@@ -1477,6 +1481,20 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
             .context("cannot keep the Audiobookshelf id secret in the library folder")?;
         let mut abs = bookx_serve::abs::AbsConfig::new(opened.store.clone(), secret);
         abs.legacy_accounts = a.abs_legacy_token.clone();
+        abs.listen = Some(opened.store.clone());
+        let data = a
+            .data_dir
+            .clone()
+            .unwrap_or_else(audiobooks::default_data_dir);
+        let (w_build, w_ver, lib_root) = (watcher.clone(), watcher.clone(), root.to_path_buf());
+        let cache = Arc::new(bookx_audiobooks::abs_model::CatalogueCache::new(
+            Box::new(move || {
+                bookx_audiobooks::abs_model::catalogue_of(&lib_root, &w_build.books(), &data, true)
+            }),
+            Box::new(move || w_ver.version()),
+            Duration::from_secs(30),
+        ));
+        abs.audio = Some(Arc::new(move || cache.get()));
         cfg.abs = Some(Arc::new(abs));
     }
     if let Some(path) = a.kosync {

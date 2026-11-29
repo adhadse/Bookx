@@ -20,18 +20,44 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 - A font or style rule that Deep Check found harmful earlier is flagged by a plain `bookx-cli check` instantly.
 - Privacy page: the one-time KOReader download from github.com is listed.
 
+### Changed
+
+- **Books sent to a Kobo go to the top level of the drive**, not into a `Bookx` folder: that is where Kobo's own help
+  says to put books, so they show up directly in *My Books* (and in KOReader's home folder) instead of as a folder.
+  Books an earlier version put in `Bookx` are not moved and are still listed in the Devices window; the wiki says how
+  to move them. Write `Bookx` in *Folder on the device* to keep using that folder. The default folder of every kind of
+  reader was looked up again and written down; Kindle (`documents`), PocketBook, Tolino, Boox and other readers
+  (`Books`) are unchanged.
+
+### Fixed
+
+- **Folder on the device** (Devices → Settings): `/` (or `.`) now means the top level of the device and is kept, for
+  any kind of reader. Before, `/` was dropped and `.` was refused, which also stopped the other settings in the window
+  (format, template, shelf, the other folders) from being saved. A wrong folder is marked and keeps its last good value
+  instead. The rows are also saved when you press Enter, leave a row, change page or close the window.
+
 ## [0.7.0-beta.1] - 2026-11-29
 
 A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
 
 ### Added
 
+- **Audiobookshelf-compatible server, step 3: your place** (#64): apps keep where you stopped (progress, finished, bookmarks, offline
+  listening uploaded later) in the same place as the Bookx player; the account `bookx` is you at this computer, so the phone and the
+  desktop continue each other. A newer place always wins, an offline session that is older than the stored place never moves it, and
+  a finished book is not un-finished by a stale upload. Other accounts have their own places.
+
+- **Audiobookshelf-compatible server, step 2: the catalogue** (#64): the apps see one library, `Audiobooks`, with your imported
+  audiobooks: list (paging, sorting, filters), details with tracks and chapters, covers (the original image), authors, narrators,
+  search and the home-screen shelves. An account limited to collections sees only those books. No filesystem path is ever sent.
+  `bookx-cli serve --abs --data-dir DIR` sets where the scan cache is kept.
+
 - **Audiobookshelf-compatible server, step 1: logging in** (#64): `bookx-cli serve --abs` answers `GET /ping`, `GET /status`,
   `POST /login`, `POST /auth/refresh`, `POST /logout`, `/api/authorize` and `GET /api/me` the way Audiobookshelf 2.38 does, so the
   apps made for it can log in with a Bookx account (the account `bookx` shares the place of the desktop player). Tokens are random,
   kept only as a hash, expire (1 hour, refresh 30 days, rotated on every use; a reused refresh token ends that login, after a 60 s grace in which a repeat gets the same answer) and can be
   revoked. `--abs-legacy-token NAME` lets one account get a token that never expires for apps that cannot refresh. On any address other
-  than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; libraries, playback and progress follow in the next steps.
+  than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; playback and progress follow in the next steps.
 
 - **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
   player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the library,

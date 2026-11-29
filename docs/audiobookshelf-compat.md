@@ -28,7 +28,47 @@ Verification levels used below:
 |---|---|---|
 | `aioaudiobookshelf` 0.2.2 (Music Assistant, Home Assistant) | works | external (`abs_external.rs`) |
 | Voice, official app, Lissen | expected | source reading and replay only; **not verified on a device** |
-| KOReader `audiobook.koplugin` | expected (needs `--abs-legacy-token`) | the probe needs libraries; runs from step 2 |
+| KOReader `audiobook.koplugin` (client module) | works through listing and item details (needs `--abs-legacy-token`) | external: KOReader v2026.07.1 LuaJIT running the plugin's `absclient.lua` (`abs_external.rs`, set `KOREADER_DIR` and `ABS_PLUGIN_DIR`) |
+
+## Step 2: the catalogue
+
+| Route | Replay | Fake | External | Notes |
+|---|---|---|---|---|
+| `GET /api/libraries`, `/api/libraries/:id` (+`include=filterdata`) | yes (07, 08, 09) | yes | aioaudiobookshelf, KOReader plugin | one library, `Audiobooks` |
+| `GET /api/libraries/:id/items` | yes (10) | yes | aioaudiobookshelf, KOReader plugin | `limit`, `page`, `sort` (title, author, addedAt, updatedAt, duration, size, published year), `desc`, `minified`, `filter` (authors by id, series by id, narrators, tags, languages; other groups select nothing). No `collapseseries` (always answered uncollapsed) |
+| `POST /api/items/batch/get`, `GET /api/items/:id[?expanded=1]` | yes (21, 22) | yes | aioaudiobookshelf, KOReader plugin | `include=progress` comes with the progress step |
+| `GET /api/items/:id/cover` | yes (24 for no cover) | yes | no | the original image (no resizing: `width`, `height`, `format` are ignored), only JPEG/PNG/GIF/WebP by their first bytes, 404 otherwise; `?token=` accepted |
+| `/api/libraries/:id/personalized` | yes (11) | yes | no | shelves `recently-added`, `discover`, `newest-authors` for a library with items, `[]` for an empty one; `continue-listening` etc. come later |
+| `.../series`, `.../collections`, `.../playlists`, `/api/collections`, `/api/playlists` | yes (12, 13, 15, 16) | yes | no | valid and empty |
+| `.../authors`, `.../narrators`, `.../filterdata`, `.../stats`, `.../search`, `/api/authors/:id` | yes (14, 09) | yes | no | built from the visible audiobooks; author images are 404 |
+
+Facts about the answers: ids are derived (SHA-256 of the catalogue id and a per-library secret), `ino` values are numbers from a hash of
+(book, part, size, mtime), `path` and `relPath` are synthetic (`/audiobooks/<id>/<file name>`), so no filesystem path is sent. A page may hold
+at most 5000 items (the answer says which `limit` was applied; Audiobookshelf has no cap). An account limited to collections sees only books
+with one of those tags in every route; others answer 404. Only imported audiobooks are served (not e-books with a linked audiobook).
+
+## Step 3: progress, bookmarks and local sessions
+
+| Route | Replay | Fake | External | Notes |
+|---|---|---|---|---|
+| `GET /api/me/progress/:id`, `GET /api/me/progress`, `mediaProgress` in `login`/`me`/`authorize`, `?include=progress` | yes (17, 19, 30, 32, 34, 35) | yes | aioaudiobookshelf, KOReader plugin | a missing place is 404 as on a real server |
+| `PATCH /api/me/progress/:id`, `PATCH /api/me/progress/batch/update` | yes (34-36) | yes | aioaudiobookshelf | overwrites, no timestamp rule; the batch is checked completely before anything is written (max 500) |
+| `DELETE /api/me/progress/:progressId` | yes (42, unknown id) | yes | aioaudiobookshelf | the book starts over (position 0, not finished); the row stays so other devices learn of it |
+| `GET /api/me/items-in-progress` | yes (18, 33) | yes | aioaudiobookshelf | latest first, `limit` up to 200 |
+| bookmarks: `POST`/`PATCH`/`DELETE /api/me/item/:id/bookmark[/:time]`, `GET /api/me/bookmarks` | yes (39-41) | yes | aioaudiobookshelf | keyed by the rounded second like Audiobookshelf's `time`; bookmarks made in the Bookx app are listed and can be removed |
+| `POST /api/session/local`, `POST /api/session/local-all` | yes (37, 38) | yes | KOReader plugin (its own calls), aioaudiobookshelf (not exercised) | applied only if the session is not older than the stored place; the session is always kept (a repeated id is not a second row); a bare array to `local-all` changes nothing and answers `{"results":[]}` like the real server |
+| `GET /api/me/listening-stats`, `/listening-sessions` | no | yes | aioaudiobookshelf (sessions) | valid and empty: Bookx does not keep listening statistics for the apps yet |
+
+Rules (all in `abs::progress::merge`, unit tested): a sync/PATCH write stamps the place with the time of the write (or the app's own
+`lastUpdate` if it is not more than a minute in the future); the same place again changes nothing and does not move `lastUpdate`, so two
+devices do not pass a place back and forth and Voice's "newest `lastUpdate` wins" stays stable; reads never change anything; a position is clamped to the
+book; less than 10 s left, or `isFinished: true`, is finished; finished stays until a later write puts the position away from the end or says
+`isFinished: false` (which starts over, as Audiobookshelf does). The account `bookx` is the place of the desktop player (the same table row), so a phone and the app share it; every other
+account has its own. A server started with `--read-only` refuses these writes with 405 (logging in and reading work).
+
+Not exact: `startedAt` is the time of the last write and `finishedAt` is that time for a finished book (Bookx keeps no first-start time yet);
+`hideFromContinueListening` is always false and cannot be set; `ebookLocation`/`ebookProgress` are empty; the catalogue's own reading
+position (`Book.position`, the progress bar in the library) is not updated by the server, only when the app next opens the book.
 
 ## Differences from Audiobookshelf that clients may notice
 

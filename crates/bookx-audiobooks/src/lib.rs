@@ -2,6 +2,7 @@
 //! Audiobooks in the catalogue (roadmap PP-G-25, Audiobookshelf work phase 0). GTK-free: the
 //! app and `bookx-cli` share it.
 //!
+//! * [`abs_model`]: the audiobooks as plain data for the Audiobookshelf-compatible server
 //! * [`catalogue`]: what makes a book an audiobook, its metadata, the stable key of a source
 //! * [`discover`]: which paths of a folder are books and which are audiobooks
 //! * [`import`]: a folder, zip or file into the library, and loading it for playback
@@ -12,6 +13,7 @@
 //!
 //! The playing session (`Listening`) and the player page stay in the app.
 
+pub mod abs_model;
 pub mod catalogue;
 pub mod discover;
 pub mod import;

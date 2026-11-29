@@ -37,6 +37,7 @@ local list = items.results or items
 local item = list[1]
 local details, derr = c:getItemDetails(item.id)
 show("GET /api/items/:id?expanded=1", details ~= nil, derr or ((details.media.tracks and #details.media.tracks or 0) .. " tracks"))
+if os.getenv("ABS_THROUGH") == "item" then os.exit(0) end
 local p, perr = c:getProgress(item.id)
 show("GET /api/me/progress/:id", p ~= nil or perr ~= nil, perr or ("currentTime " .. tostring(p.currentTime)))
 local ok, uerr = c:updateProgress(item.id, 77.5, details.media.duration, false)
