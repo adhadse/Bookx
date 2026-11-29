@@ -1,0 +1,20 @@
+[package]
+name = "bookx-audiobooks"
+version = "0.6.0-beta.1"
+authors = ["Anurag Dhadse <hello@adhadse.com>"]
+edition = "2024"
+rust-version = "1.85"
+description = "Audiobooks in the Bookx catalogue: import, loading, the progress and e-book link arithmetic. GTK-free, shared by the app and bookx-cli"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+bookx-audio = { path = "../bookx-audio" }
+bookx-core = { path = "../bookx-core" }
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
