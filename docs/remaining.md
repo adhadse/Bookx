@@ -39,14 +39,14 @@ Status: living | Last reviewed: 2026-11-23 | Owner: @adhadse (agents update it i
 | Area | Items | P1 | P2 | P3 |
 |---|---|---|---|---|
 | Release and distribution | 12 | 3 | 5 | 4 |
-| Devices and sync | 10 | 2 | 5 | 3 |
+| Devices and sync | 11 | 2 | 6 | 3 |
 | Annotations and history | 4 | 2 | 1 | 1 |
 | Reader and editor UX | 11 | 0 | 5 | 6 |
 | Data and storage | 10 | 3 | 5 | 2 |
 | CI and quality | 9 | 1 | 6 | 2 |
 | Platforms | 6 | 0 | 2 | 4 |
 | Docs and translations | 7 | 0 | 5 | 2 |
-| **Total** | **69** | **11** | **34** | **24** |
+| **Total** | **70** | **11** | **35** | **24** |
 
 ## P1: beta.3
 
@@ -95,6 +95,7 @@ Status: living | Last reviewed: 2026-11-23 | Owner: @adhadse (agents update it i
 | DEV-8 | Per-user accounts: scope is the tags of a book; accounts that see shelves instead of tags are not offered (the server only knows tags). Owner decides whether to add it | blocked on owner | P3 | `archive/screens-notes.md` | owner |
 | DEV-9 | Multi-device library sync (backups are one-way). Decide whether it is wanted | blocked on owner | P3 | `library-sync-design.md` | owner |
 | DEV-10 | Unify `devices::full_sync_plan` with the `device_sync` plan, direct MTP (gvfs only today), Kindle native reading state, FTP/SSH | open, unverified | P3 | `archive/serve-sources-notes.md`, `enhancements.md` 4 | agent |
+| DEV-11 | Default folder per kind of e-reader (`device-default-folders.md`): a Kobo takes books at the top level of the drive (was `Bookx`); not checked on any real device. Also on a real Kobo: a typed `/` or `.` in Folder on the device is kept, a Kobo imports a book sent to the top level, old `Bookx` books still listed, KOReader home on the same folder, the Kindle/PocketBook/Boox/Tolino/Nook defaults of the table | blocked on owner, unverified | P2 | `device-default-folders.md`, `bugs.md` 38, 39 | owner |
 
 ## Annotations and history
 

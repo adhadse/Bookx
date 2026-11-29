@@ -145,7 +145,9 @@ fn kobo_without_its_database_warns() {
     let (code, out) = check(&[m.to_str().unwrap()]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("no library database"), "{out}");
-    assert!(out.contains("books folder does not exist yet"), "{out}");
+    // a Kobo takes books at the top level: nothing to create, nothing there yet
+    assert!(out.contains("no books in the books folder yet"), "{out}");
+    assert!(!out.contains("does not exist yet"), "{out}");
 }
 
 #[test]
@@ -214,9 +216,14 @@ fn file_names_fat_cannot_store_fail() {
 #[test]
 fn a_single_sent_book_can_be_checked_and_a_missing_one_fails() {
     let m = kobo("one");
-    write(&m.join("Bookx/A.kepub.epub"), &epub_bytes(true, false));
-    write(&m.join("Bookx/Broken.epub"), b"junk");
+    write(&m.join("A.kepub.epub"), &epub_bytes(true, false));
+    write(&m.join("Broken.epub"), b"junk");
+    write(&m.join("Bookx/Old.kepub.epub"), &epub_bytes(true, false));
     let (code, out) = check(&[m.to_str().unwrap(), "--book", "A.kepub.epub"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("1 book(s) checked"), "{out}");
+    // a book an older Bookx put in the Bookx folder is found by its path below the device
+    let (code, out) = check(&[m.to_str().unwrap(), "--book", "Bookx/Old.kepub.epub"]);
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("1 book(s) checked"), "{out}");
     let (code, out) = check(&[m.to_str().unwrap(), "--book", "Nope.epub"]);
@@ -356,12 +363,19 @@ fn a_kobo_with_the_real_schema_reports_model_firmware_and_database_facts() {
         before, after,
         "device-check leaves .kobo exactly as it was (no -shm/-wal)"
     );
-    // without --all only the folder Bookx sends to is looked at
-    let (_, out) = check(&[m.to_str().unwrap()]);
-    assert!(
-        out.contains("0 book(s) checked") || out.contains("books folder does not exist"),
-        "{out}"
+    // without --all the folder Bookx sends to is looked at: the top level of a Kobo, with the books
+    // below it, but never hidden folders such as .adds (KOReader) or .kobo
+    write(
+        &m.join(".adds/koreader/Hidden.epub"),
+        &epub_bytes(false, false),
     );
+    write(
+        &m.join(".kobo/kepub/Hidden2.epub"),
+        &epub_bytes(false, false),
+    );
+    let (_, out) = check(&[m.to_str().unwrap()]);
+    assert!(out.contains("2 book(s) checked"), "{out}");
+    assert!(!out.contains("Hidden"), "{out}");
 }
 
 #[test]

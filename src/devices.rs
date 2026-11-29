@@ -892,10 +892,11 @@ pub fn order_with_cards(devices: Vec<DeviceInfo>) -> Vec<DeviceInfo> {
     out
 }
 
-/// The folder a drive's books go into by default, as the "Use as an e-reader" form shows it.
+/// The folder a drive's books go into by default, as the "Use as an e-reader" form shows it
+/// (`/` is the top level of the drive).
 pub fn default_folder(kind: DeviceKind) -> &'static str {
     match kind {
-        DeviceKind::Kobo => "Bookx",
+        DeviceKind::Kobo => bookx_serve::devices::TOP_LEVEL,
         DeviceKind::Kindle => "documents",
         DeviceKind::PocketBook | DeviceKind::Generic => "Books",
     }
@@ -903,12 +904,52 @@ pub fn default_folder(kind: DeviceKind) -> &'static str {
 
 /// The folder to store for a choice: empty when the person kept the kind's own folder.
 pub fn folder_choice(kind: DeviceKind, typed: &str) -> String {
-    let t = typed.trim().trim_matches('/');
+    let t = bookx_serve::devices::normalize_folder(typed);
     if t.is_empty() || t == default_folder(kind) {
         String::new()
     } else {
-        t.to_string()
+        t
     }
+}
+
+/// What the rows of "Folder on the device" amount to when they are saved.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FolderRows {
+    /// The folders to store (kind slug to folder); kinds with an empty row are left out.
+    pub folders: std::collections::BTreeMap<String, String>,
+    /// Which rows (in the order given) hold something that cannot be a folder.
+    pub invalid: Vec<bool>,
+    /// The first problem found, for the words under the rows.
+    pub problem: Option<bookx_serve::devices::FolderProblem>,
+}
+
+/// Turns the typed rows `(kind slug, text)` into what is stored. A row that is wrong keeps what
+/// was stored for its kind (`previous`) and is flagged; it never stops the other rows, the format
+/// or the template from being saved. `/` and `.` are the top level and are kept as `/`.
+pub fn fold_folder_rows(
+    rows: &[(&str, &str)],
+    previous: &std::collections::BTreeMap<String, String>,
+) -> FolderRows {
+    let mut out = FolderRows::default();
+    for (slug, text) in rows {
+        let f = bookx_serve::devices::normalize_folder(text);
+        match bookx_serve::devices::folder_problem(&f) {
+            Some(p) => {
+                out.invalid.push(true);
+                out.problem.get_or_insert(p);
+                if let Some(old) = previous.get(*slug) {
+                    out.folders.insert(slug.to_string(), old.clone());
+                }
+            }
+            None => {
+                out.invalid.push(false);
+                if !f.is_empty() {
+                    out.folders.insert(slug.to_string(), f);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Why a drive is not an e-reader, in words for the "Other drives" list.
@@ -1602,11 +1643,12 @@ mod tests {
             "{:?}",
             sent.path
         );
-        // the others keep their folder
+        // the others keep their folder (a Kobo's is the top level of the drive)
         let kobo = find(&drv, "KOBO");
         let sent = send_full(&drv, &kobo, &epub(&src), &meta_fields(), &opts, None).unwrap();
-        assert!(
-            sent.path.starts_with(root.join("KOBOeReader/Bookx")),
+        assert_eq!(
+            sent.path.parent().unwrap(),
+            std::fs::canonicalize(root.join("KOBOeReader")).unwrap(),
             "{:?}",
             sent.path
         );
@@ -1629,7 +1671,7 @@ mod tests {
         let sent = send_full(&drv, &dev, &epub(&src), &meta_fields(), &opts, None).unwrap();
         assert!(
             sent.path
-                .ends_with("Bookx/Ann Author/Saga/02 - Sent Book.epub"),
+                .ends_with("KOBOeReader/Ann Author/Saga/02 - Sent Book.epub"),
             "{:?}",
             sent.path
         );
@@ -1663,13 +1705,10 @@ mod tests {
         assert_eq!(shelves.len(), 1);
         assert_eq!(
             shelves[0].content_ids,
-            vec!["file:///mnt/onboard/Bookx/Sent Book.kepub.epub"]
+            vec!["file:///mnt/onboard/Sent Book.kepub.epub"]
         );
         let map = drv.shelf_map(&dev);
-        assert_eq!(
-            map[&dev.mount.join("Bookx/Sent Book.kepub.epub")],
-            vec!["Bookx"]
-        );
+        assert_eq!(map[&dev.mount.join("Sent Book.kepub.epub")], vec!["Bookx"]);
         // a database that is not a Kobo's: the book is still sent, the user is told
         fs::write(&db, b"not a database").unwrap();
         let again = send_full(&drv, &dev, &epub(&src), &meta_fields(), &opts, None).unwrap();
@@ -2091,10 +2130,83 @@ mod tests {
 
     #[test]
     fn the_folder_of_a_choice_is_stored_only_when_it_differs() {
-        assert_eq!(folder_choice(DeviceKind::Kobo, "Bookx"), "");
+        // a Kobo's usual folder is the top level: asking for it stores nothing, asking for Bookx does
+        assert_eq!(folder_choice(DeviceKind::Kobo, "Bookx"), "Bookx");
+        assert_eq!(folder_choice(DeviceKind::Kobo, "/"), "");
+        assert_eq!(folder_choice(DeviceKind::Kobo, "."), "");
         assert_eq!(folder_choice(DeviceKind::Kindle, " /docs/ "), "docs");
+        assert_eq!(folder_choice(DeviceKind::Kindle, "documents"), "");
+        // the top level on a Kindle is a choice of its own
+        assert_eq!(folder_choice(DeviceKind::Kindle, "/"), "/");
         assert_eq!(folder_choice(DeviceKind::Generic, ""), "");
         assert_eq!(default_folder(DeviceKind::Generic), "Books");
+        assert_eq!(default_folder(DeviceKind::Kobo), "/");
+    }
+
+    fn rows<'a>(r: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+        r.to_vec()
+    }
+
+    #[test]
+    fn the_top_level_can_be_typed_and_is_kept() {
+        // the owner's report: a folder typed into Folder on the device was not there after reopening.
+        // "/" was trimmed to nothing and dropped; "." was refused, which also stopped everything else
+        // from being saved. Both mean "the top level of the device".
+        let none = Default::default();
+        for typed in ["/", ".", "./", " / ", "//"] {
+            let r = fold_folder_rows(&rows(&[("kobo", typed), ("kindle", "")]), &none);
+            assert_eq!(
+                r.folders.get("kobo").map(String::as_str),
+                Some("/"),
+                "{typed:?}"
+            );
+            assert_eq!(r.invalid, vec![false, false], "{typed:?}");
+            assert_eq!(r.problem, None);
+        }
+    }
+
+    #[test]
+    fn a_wrong_row_does_not_stop_the_others_from_being_saved() {
+        let previous = [("kobo".to_string(), "Old".to_string())].into();
+        let r = fold_folder_rows(
+            &rows(&[
+                ("kobo", "a/../b"),
+                ("kindle", " koreader/books/ "),
+                ("generic", ""),
+            ]),
+            &previous,
+        );
+        assert_eq!(r.invalid, vec![true, false, false]);
+        assert!(r.problem.is_some());
+        // the wrong row keeps what was stored; the good row is stored; the empty row stores nothing
+        assert_eq!(r.folders.get("kobo").map(String::as_str), Some("Old"));
+        assert_eq!(
+            r.folders.get("kindle").map(String::as_str),
+            Some("koreader/books")
+        );
+        assert!(!r.folders.contains_key("generic"));
+        // a wrong row with nothing stored before stores nothing
+        let r = fold_folder_rows(&rows(&[("kobo", "C:x")]), &Default::default());
+        assert!(r.folders.is_empty() && r.invalid == vec![true]);
+    }
+
+    #[test]
+    fn typed_folders_round_trip_through_the_settings_file() {
+        let r = fold_folder_rows(
+            &rows(&[("kobo", "/"), ("kindle", "koreader/books")]),
+            &Default::default(),
+        );
+        let s = DeviceSettings {
+            folders: r.folders,
+            ..Default::default()
+        };
+        let back: DeviceSettings =
+            serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.folders.get("kobo").map(String::as_str), Some("/"));
+        assert_eq!(
+            back.folders.get("kindle").map(String::as_str),
+            Some("koreader/books")
+        );
     }
 
     #[test]
