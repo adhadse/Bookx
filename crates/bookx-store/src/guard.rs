@@ -1,12 +1,19 @@
 //! Protecting a library from the two ways SQLite libraries get hurt: two writers at once, and a
 //! folder on a network or synced file system (roadmap PP-C-3, PP-G-13).
 //!
-//! * [`acquire`] takes a lock file `<library>/.bookx-lock` naming the process that uses the
-//!   library. A second Bookx gets [`Lock::Busy`] with a message it can show, and opens the library
-//!   read-only. A lock left behind by a crashed process on this machine is taken over.
+//! * [`acquire`] takes a lock on the file `<library>/.bookx-lock`, which also names the process
+//!   that uses the library. **The lock is the kernel's file lock** (`flock`): it goes away by itself
+//!   when its process ends, however it ends (a crash, a kill, an update that stops the app), and it
+//!   means the same in every process on the machine. The process id in the file is only for the
+//!   message: inside a Flatpak every Bookx is process 2 of its own sandbox, so a process id says
+//!   nothing about who is alive (issue found while testing an audiobook: after an update killed the
+//!   old Bookx, every new one found "process 2" in the file, believed it was itself another Bookx
+//!   and opened the library read-only for good).
+//!   A second Bookx gets [`Lock::Busy`] with a message it can show and opens the library read-only.
 //! * [`fs_warnings`] reports a library on NFS/SMB/sshfs-like mounts or inside a Dropbox, Syncthing,
 //!   Nextcloud … folder.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -23,11 +30,22 @@ pub struct LockHolder {
     /// Unix seconds.
     pub since: i64,
     pub app: String,
+    /// Written by a Bookx that holds the kernel's file lock on the file: whether the holder is
+    /// alive is then decided by that lock, not by `pid`. Absent in files of older versions.
+    #[serde(default)]
+    pub flock: bool,
 }
 
 impl LockHolder {
     /// A sentence for the user.
     pub fn describe(&self) -> String {
+        if self.pid == 0 {
+            return format!(
+                "This library is already open in another {}. Close it there first, or open this \
+                 library read-only.",
+                self.app
+            );
+        }
         let when = chrono::DateTime::from_timestamp(self.since, 0)
             .map(|d| d.format("%Y-%m-%d %H:%M UTC").to_string())
             .unwrap_or_default();
@@ -49,23 +67,70 @@ pub enum Lock {
     Busy(LockHolder),
 }
 
-/// Removes the lock file when dropped, if it still names this process.
+/// Holds the lock of a library; releases it (and removes the file) when dropped.
 #[derive(Debug)]
 pub struct LibraryLock {
     path: PathBuf,
+    /// The open file that carries the kernel's lock, `None` on a file system that has no such lock
+    /// (then the process id in the file decides, as it used to).
+    file: Option<std::fs::File>,
     pid: u32,
 }
 
 impl Drop for LibraryLock {
     fn drop(&mut self) {
-        if read_holder(&self.path).is_some_and(|h| h.pid == self.pid) {
+        let ours = match &self.file {
+            Some(f) => same_file(f, &self.path),
+            None => read_holder(&self.path).is_some_and(|h| h.pid == self.pid),
+        };
+        if ours {
             let _ = std::fs::remove_file(&self.path);
         }
+        // the kernel's lock goes with `file`
     }
 }
 
 fn read_holder(path: &Path) -> Option<LockHolder> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+enum TryLock {
+    Locked,
+    /// Another open file description (this or another process) holds it.
+    Busy,
+    /// This file system or platform has no such lock.
+    Unsupported,
+}
+
+/// The kernel's exclusive lock on `f` without waiting (`flock`, released when `f` is closed).
+#[cfg(unix)]
+fn try_lock(f: &std::fs::File) -> TryLock {
+    use rustix::fs::{FlockOperation, flock};
+    match flock(f, FlockOperation::NonBlockingLockExclusive) {
+        Ok(()) => TryLock::Locked,
+        Err(e) if e == rustix::io::Errno::WOULDBLOCK => TryLock::Busy,
+        Err(_) => TryLock::Unsupported,
+    }
+}
+
+#[cfg(not(unix))]
+fn try_lock(_f: &std::fs::File) -> TryLock {
+    TryLock::Unsupported
+}
+
+/// Whether `path` is still the file `f` was opened from (it may have been deleted or replaced).
+#[cfg(unix)]
+fn same_file(f: &std::fs::File, path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (f.metadata(), std::fs::metadata(path)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_file(_f: &std::fs::File, path: &Path) -> bool {
+    path.exists()
 }
 
 /// The name of this machine.
@@ -78,7 +143,13 @@ pub fn host_name() -> String {
         .unwrap_or_else(|| "this computer".into())
 }
 
-/// Whether a process with this id exists on this machine (Linux; elsewhere assumed alive).
+/// Whether this process runs inside a Flatpak sandbox, where process ids belong to the sandbox.
+pub fn in_sandbox() -> bool {
+    Path::new("/.flatpak-info").exists() || std::env::var_os("FLATPAK_ID").is_some()
+}
+
+/// Whether a process with this id exists on this machine (Linux; elsewhere assumed alive). Not
+/// meaningful for an id read from a file written by another sandbox: see [`in_sandbox`].
 pub fn pid_alive(pid: u32) -> bool {
     if cfg!(target_os = "linux") {
         Path::new(&format!("/proc/{pid}")).exists()
@@ -89,10 +160,18 @@ pub fn pid_alive(pid: u32) -> bool {
 
 /// Takes the lock of the library in `root` for the current process.
 pub fn acquire(root: &Path, app: &str) -> Result<Lock> {
-    acquire_with(root, app, std::process::id(), &host_name(), &pid_alive)
+    acquire_with(
+        root,
+        app,
+        std::process::id(),
+        &host_name(),
+        // a process id read from a file means nothing across sandboxes
+        &|pid| !in_sandbox() && pid_alive(pid),
+    )
 }
 
-/// [`acquire`] with the process id, host name and liveness check given (tests).
+/// [`acquire`] with the process id, host name and liveness check given (tests). `alive` is only
+/// asked about a lock file written by an older Bookx, which did not use the kernel's file lock.
 pub fn acquire_with(
     root: &Path,
     app: &str,
@@ -108,27 +187,91 @@ pub fn acquire_with(
         host: host.to_string(),
         since: chrono::Utc::now().timestamp(),
         app: app.to_string(),
+        flock: true,
     };
+    for _ in 0..5 {
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .with_context(|| {
+                format!(
+                    "cannot take the lock {} (is the folder read-only?)",
+                    path.display()
+                )
+            })?;
+        match try_lock(&file) {
+            TryLock::Locked => {}
+            TryLock::Busy => {
+                // somebody alive has it
+                return Ok(Lock::Busy(read_holder(&path).unwrap_or(LockHolder {
+                    pid: 0,
+                    host: host.to_string(),
+                    since: 0,
+                    app: "Bookx".into(),
+                    flock: true,
+                })));
+            }
+            TryLock::Unsupported => {
+                // no kernel lock here (some network file systems): the process id decides
+                return acquire_by_pid(&path, &mine, alive);
+            }
+        }
+        if !same_file(&file, &path) {
+            continue; // the file was removed between opening and locking: start again
+        }
+        match read_holder(&path) {
+            // an older Bookx on this machine that is really running (it holds no kernel lock)
+            Some(h) if !h.flock && h.host == host && h.pid != pid && alive(h.pid) => {
+                return Ok(Lock::Busy(h));
+            }
+            // a lock another computer wrote: it cannot be checked from here
+            Some(h) if h.host != host => return Ok(Lock::Busy(h)),
+            // ours to take: nobody holds the kernel's lock, so whatever is written is left over
+            _ => {}
+        }
+        file.set_len(0)
+            .and_then(|_| file.write_all(&serde_json::to_vec(&mine).unwrap_or_default()))
+            .with_context(|| format!("cannot write {}", path.display()))?;
+        return Ok(Lock::Acquired(LibraryLock {
+            path,
+            file: Some(file),
+            pid,
+        }));
+    }
+    match read_holder(&path) {
+        Some(h) => Ok(Lock::Busy(h)),
+        None => anyhow::bail!("cannot take the lock {}", path.display()),
+    }
+}
+
+/// The lock by process id, for a file system that cannot lock files.
+fn acquire_by_pid(path: &Path, mine: &LockHolder, alive: &dyn Fn(u32) -> bool) -> Result<Lock> {
     for _ in 0..3 {
         match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&path)
+            .open(path)
         {
             Ok(mut f) => {
-                use std::io::Write;
-                f.write_all(&serde_json::to_vec(&mine)?)
+                f.write_all(&serde_json::to_vec(mine)?)
                     .with_context(|| format!("cannot write {}", path.display()))?;
-                return Ok(Lock::Acquired(LibraryLock { path, pid }));
+                return Ok(Lock::Acquired(LibraryLock {
+                    path: path.to_path_buf(),
+                    file: None,
+                    pid: mine.pid,
+                }));
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                match read_holder(&path) {
+                match read_holder(path) {
                     // a lock of a dead process on this machine, or an unreadable one, is stale
-                    Some(h) if h.host == host && h.pid != pid && !alive(h.pid) => {
-                        let _ = std::fs::remove_file(&path);
+                    Some(h) if h.host == mine.host && h.pid != mine.pid && !alive(h.pid) => {
+                        let _ = std::fs::remove_file(path);
                     }
                     None => {
-                        let _ = std::fs::remove_file(&path);
+                        let _ = std::fs::remove_file(path);
                     }
                     Some(h) => return Ok(Lock::Busy(h)),
                 }
@@ -143,8 +286,7 @@ pub fn acquire_with(
             }
         }
     }
-    // somebody keeps racing us for it: report whoever has it now
-    match read_holder(&path) {
+    match read_holder(path) {
         Some(h) => Ok(Lock::Busy(h)),
         None => anyhow::bail!("cannot take the lock {}", path.display()),
     }
@@ -396,23 +538,171 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// What a killed Bookx leaves behind: the file, with nobody holding the kernel's lock on it.
+    fn leftover(d: &Path, pid: u32, host: &str, flock: bool) {
+        let h = LockHolder {
+            pid,
+            host: host.into(),
+            since: 1_795_851_701,
+            app: "Bookx".into(),
+            flock,
+        };
+        std::fs::write(d.join(LOCK_FILE), serde_json::to_vec(&h).unwrap()).unwrap();
+    }
+
     #[test]
-    fn a_lock_of_a_dead_process_on_this_machine_is_taken_over() {
+    fn a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid() {
+        // issue found with a Flatpak: every Bookx is process 2 of its own sandbox, so a file left
+        // by a killed one named the pid of the new one (or of anything else) and the new Bookx
+        // took itself for "another Bookx" and opened the library read-only for good
+        for (pid, flock) in [(2, true), (2, false), (1, true), (4242, true)] {
+            let d = tmp();
+            leftover(&d, pid, "box", flock);
+            let r = acquire_with(&d, "Bookx", 2, "box", &|_| true).unwrap();
+            assert!(matches!(r, Lock::Acquired(_)), "pid {pid} flock {flock}");
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    #[test]
+    fn a_running_bookx_is_busy_even_if_it_has_the_same_pid() {
+        // two sandboxes, both process 2: only the kernel's lock tells them apart
         let d = tmp();
-        let a = acquire_with(&d, "Bookx", 100, "box", &|_| true).unwrap();
-        std::mem::forget(a); // a crash: the file stays
-        assert!(d.join(LOCK_FILE).exists());
-        let b = acquire_with(&d, "Bookx", 200, "box", &|pid| pid != 100).unwrap();
-        assert!(matches!(b, Lock::Acquired(_)));
+        let a = acquire_with(&d, "Bookx", 2, "box", &|_| false).unwrap();
+        let Lock::Busy(h) = acquire_with(&d, "Bookx", 2, "box", &|_| false).unwrap() else {
+            panic!("the second one must be told")
+        };
+        assert_eq!(h.pid, 2);
+        drop(a);
+        assert!(matches!(
+            acquire_with(&d, "Bookx", 2, "box", &|_| false).unwrap(),
+            Lock::Acquired(_)
+        ));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_lock_of_an_older_bookx_still_counts_while_that_process_lives() {
+        let d = tmp();
+        leftover(&d, 100, "box", false);
+        assert!(matches!(
+            acquire_with(&d, "Bookx", 200, "box", &|pid| pid == 100).unwrap(),
+            Lock::Busy(h) if h.pid == 100
+        ));
+        assert!(matches!(
+            acquire_with(&d, "Bookx", 200, "box", &|_| false).unwrap(),
+            Lock::Acquired(_)
+        ));
         let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
     fn a_lock_from_another_computer_is_never_taken_over() {
         let d = tmp();
-        std::mem::forget(acquire_with(&d, "Bookx", 100, "laptop", &|_| true).unwrap());
+        leftover(&d, 100, "laptop", true);
         let r = acquire_with(&d, "Bookx", 200, "desktop", &|_| false).unwrap();
         assert!(matches!(r, Lock::Busy(h) if h.host == "laptop"));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_lock_file_names_the_holder_for_the_message() {
+        let d = tmp();
+        let a = acquire_with(&d, "Bookx", 7, "box", &|_| true).unwrap();
+        let h = read_holder(&d.join(LOCK_FILE)).unwrap();
+        assert_eq!((h.pid, h.flock), (7, true));
+        // an unreadable holder is still reported, without a made-up process id
+        std::fs::write(d.join(LOCK_FILE), "").unwrap();
+        let Lock::Busy(h) = acquire_with(&d, "Bookx", 8, "box", &|_| true).unwrap() else {
+            panic!()
+        };
+        assert!(h.describe().contains("already open in another Bookx"));
+        drop(a);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    fn holder(pid: u32, host: &str) -> LockHolder {
+        LockHolder {
+            pid,
+            host: host.into(),
+            since: 1_795_851_701,
+            app: "Bookx".into(),
+            flock: false,
+        }
+    }
+
+    #[test]
+    fn without_kernel_locks_the_process_id_decides_as_before() {
+        // a file system that cannot lock files (some network mounts) falls back to the pid
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let mine = holder(200, "box");
+        let a = acquire_by_pid(&path, &mine, &|_| true).unwrap();
+        let Lock::Acquired(a) = a else { panic!() };
+        assert!(a.file.is_none());
+        // a second one meets a live holder
+        let other = holder(300, "box");
+        assert!(matches!(
+            acquire_by_pid(&path, &other, &|_| true).unwrap(),
+            Lock::Busy(h) if h.pid == 200
+        ));
+        // the same on another computer is never taken over
+        let far = holder(300, "elsewhere");
+        assert!(matches!(
+            acquire_by_pid(&path, &far, &|_| false).unwrap(),
+            Lock::Busy(_)
+        ));
+        // a dead holder's file is replaced
+        let b = acquire_by_pid(&path, &other, &|pid| pid != 200).unwrap();
+        assert!(matches!(b, Lock::Acquired(_)));
+        // dropping removes the file only while it still names this process
+        drop(a);
+        assert!(path.exists(), "the file now names the other process");
+        drop(b);
+        assert!(!path.exists());
+        std::fs::write(&path, "garbage").unwrap();
+        assert!(matches!(
+            acquire_by_pid(&path, &mine, &|_| true).unwrap(),
+            Lock::Acquired(l) if l.pid == 200
+        ));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn dropping_a_pid_lock_removes_its_own_file() {
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let Lock::Acquired(a) = acquire_by_pid(&path, &holder(5, "box"), &|_| true).unwrap() else {
+            panic!()
+        };
+        assert!(path.exists());
+        drop(a);
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_real_acquire_and_the_machine_facts_work() {
+        let d = tmp();
+        let Lock::Acquired(l) = acquire(&d, "Bookx").unwrap() else {
+            panic!("a fresh folder is free")
+        };
+        let h = read_holder(&d.join(LOCK_FILE)).unwrap();
+        assert_eq!((h.pid, h.flock), (std::process::id(), true));
+        assert!(!host_name().is_empty());
+        assert!(pid_alive(std::process::id()));
+        let _ = in_sandbox();
+        drop(l);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_hold_the_lock_is_an_error_not_a_panic() {
+        let d = tmp();
+        // a file where the library folder should be
+        let f = d.join("not-a-folder");
+        std::fs::write(&f, "x").unwrap();
+        assert!(acquire(&f, "Bookx").is_err());
         let _ = std::fs::remove_dir_all(d);
     }
 

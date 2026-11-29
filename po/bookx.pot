@@ -10332,6 +10332,15 @@ msgstr ""
 msgid "This library"
 msgstr ""
 
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr ""
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr ""
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr ""
+
 msgid "This note changed on your e-reader"
 msgstr ""
 

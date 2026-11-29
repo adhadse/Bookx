@@ -12366,3 +12366,12 @@ msgstr "Die Audiodateien von {} fehlen, der Miniplayer wurde geschlossen"
 
 msgid "{} was removed from the library, so the mini player closed"
 msgstr "{} wurde aus der Bibliothek entfernt, der Miniplayer wurde geschlossen"
+
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil ein anderes {} sie geöffnet hat. Schließen Sie es und starten Sie Bookx neu, um Änderungen vorzunehmen."
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil {} sie geöffnet hat (Prozess {}). Schließen Sie es und starten Sie Bookx neu, um Änderungen vorzunehmen."
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr "Diese Bibliothek ist für diese Sitzung schreibgeschützt geöffnet: Änderungen werden nicht gespeichert."

@@ -494,6 +494,11 @@ scenario() {
             mkdir -p "$d/lib"
             printf '{"pid":4194000,"host":"%s","since":1700000000,"app":"Bookx"}' "$(cat /proc/sys/kernel/hostname)" >"$d/lib/.bookx-lock"
             ;;
+        health_stale_lock_same_pid)
+            # what a killed Flatpak Bookx leaves: its pid (1 here, and alive on this machine) means nothing
+            mkdir -p "$d/lib"
+            printf '{"pid":1,"host":"%s","since":1700000000,"app":"Bookx","flock":true}' "$(cat /proc/sys/kernel/hostname)" >"$d/lib/.bookx-lock"
+            ;;
         health_sync_warning) touch "$d/.stfolder" ;;
         backup_old_place_waits)
             # settings of the version before books were backed up: a place that was already set up
@@ -2902,13 +2907,21 @@ scenario health_layout_linked 'library:import='"$ROOT"'/css-epub/lib,wait:3000,q
     [ ! -e "$d/lib/Css Author" ]; check "no copy was made in the library folder" $?
     [ -f "$ROOT/css-epub/lib/styled.epub" ]; check "the original is untouched" $?'
 
-scenario health_readonly 'library:health=open,wait:800,library:health=backup,library:health=dump,quit' '
+scenario health_readonly 'library:health=open,wait:800,library:health=backup,library:health=dump,library:dump,quit' '
     has "^health_read_only: true"; check "a library held by another running Bookx opens read-only" $?
     has "^health_backup_sensitive: false"; check "the backup button is switched off" $?
     has "^health: button is disabled"; check "pressing it does nothing" $?
     ! grep -q "UI Test Book" <<<"$LIB"; check "an import is refused, the catalogue stays untouched" $?
     grep -q "\"pid\":$(cat "$d/holder.pid")" "$d/lib/.bookx-lock"; check "the other process keeps its lock" $?
+    has "^readonly_banner: revealed=true title=This library is open read-only because Bookx has it open"; check "the library says so on its own view, not only in Library Health" $?
+    has "import of a book failed: this library is open read-only"; check "a refused import names the reason in the log" $?
     kill "$(cat "$d/holder.pid")" 2>/dev/null; true'
+
+scenario health_stale_lock_same_pid 'library:health=open,wait:800,library:health=dump,library:dump,quit' '
+    has "^health_read_only: false"; check "a lock file whose process id belongs to something else is taken over (nobody holds the kernel lock)" $?
+    has "^readonly_banner: revealed=false"; check "no read-only banner" $?
+    grep -q "UI Test Book" <<<"$LIB"; check "and the library is writable" $?
+    [ ! -e "$d/lib/.bookx-lock" ]; check "the lock file is removed when Bookx exits" $?'
 
 scenario health_stale_lock 'library:health=open,wait:800,library:health=dump,quit' '
     has "^health_read_only: false"; check "the lock of a dead process is taken over" $?

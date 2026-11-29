@@ -12439,3 +12439,12 @@ msgstr "Faltan los archivos de audio de {}, así que se cerró el minirreproduct
 
 msgid "{} was removed from the library, so the mini player closed"
 msgstr "{} se quitó de la biblioteca, así que se cerró el minirreproductor"
+
+msgid "This library is open read-only because another {} has it open. Close it, then restart Bookx to make changes."
+msgstr "Esta biblioteca está abierta en solo lectura porque otro {} la tiene abierta. Ciérrelo y reinicie Bookx para hacer cambios."
+
+msgid "This library is open read-only because {} has it open (process {}). Close it, then restart Bookx to make changes."
+msgstr "Esta biblioteca está abierta en solo lectura porque {} la tiene abierta (proceso {}). Ciérrelo y reinicie Bookx para hacer cambios."
+
+msgid "This library is open read-only for this session: changes are not saved."
+msgstr "Esta biblioteca está abierta en solo lectura en esta sesión: los cambios no se guardan."
