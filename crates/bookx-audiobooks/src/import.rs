@@ -9,7 +9,7 @@ use anyhow::{Context, Result};
 use bookx_audio::model::AudioBook;
 use bookx_audio::scan::{self, Scanned};
 use bookx_core::formats::{AUDIOBOOK, FormatFile, Resource};
-use bookx_core::library::{Book, Library, Prepared};
+use bookx_core::library::{AddOutcome, Book, Library, Prepared};
 
 use crate::catalogue::{audio_path, key_of, metadata_of};
 
@@ -146,19 +146,58 @@ fn base_of(source: &Path) -> PathBuf {
     }
 }
 
-/// Adds an audio file, folder or zip to the library at once (the importer of the dev hooks and
-/// tests; the window imports on a worker thread through the generic importer).
-pub fn import_now(lib: &mut Library, path: &Path, data: &Path) -> Result<u64> {
-    use bookx_core::library::AddOutcome;
+/// Adds an audio file, folder or zip to the library at once (`bookx-cli library add`, the dev hooks
+/// and tests; the window imports on a worker thread through the generic importer, which ends in the
+/// same [`prepare`], `commit_import` and [`after_import`]). `allow_duplicates` as for any import.
+///
+/// Nothing is left behind by a failure: a zip unpacked for a book that turned out to be a duplicate,
+/// or whose import failed, is removed again, and a book whose audio could not be linked is taken
+/// out of the catalogue (into the trash, so it can be undone).
+pub fn import_with(
+    lib: &mut Library,
+    path: &Path,
+    data: &Path,
+    allow_duplicates: bool,
+) -> Result<AddOutcome> {
     let p = prepare(path, data)?;
     let source = p.source_file.clone().context("no source")?;
-    match lib.commit_import(p, false)? {
-        AddOutcome::Added(id) => {
-            after_import(lib, id, &source, data)?;
-            Ok(id)
+    let unpacked = source.starts_with(data.join("unpacked"));
+    let forget = |source: &Path| {
+        if unpacked {
+            let _ = std::fs::remove_dir_all(source);
         }
-        AddOutcome::Duplicate(id) => Ok(id),
+    };
+    match lib.commit_import(p, allow_duplicates) {
+        Ok(AddOutcome::Added(id)) => {
+            if let Err(e) = after_import(lib, id, &source, data) {
+                let _ = lib.remove(&[id], true);
+                forget(&source);
+                return Err(e);
+            }
+            Ok(AddOutcome::Added(id))
+        }
+        Ok(AddOutcome::Duplicate(id)) => {
+            forget(&source);
+            Ok(AddOutcome::Duplicate(id))
+        }
+        Err(e) => {
+            forget(&source);
+            Err(e)
+        }
     }
+}
+
+/// [`import_with`] for a library that does not take duplicates; the id of the book (the existing one
+/// for a duplicate).
+pub fn import_now(lib: &mut Library, path: &Path, data: &Path) -> Result<u64> {
+    match import_with(lib, path, data, false)? {
+        AddOutcome::Added(id) | AddOutcome::Duplicate(id) => Ok(id),
+    }
+}
+
+/// How many parts of `book` Bookx cannot play (Opus).
+pub fn unplayable_parts(book: &AudioBook) -> usize {
+    book.parts.iter().filter(|p| !p.format.playable()).count()
 }
 
 /// What is needed to play a book.

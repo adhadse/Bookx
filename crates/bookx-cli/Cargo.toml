@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+bookx-audiobooks = { path = "../bookx-audiobooks" }
 bookx-backup = { path = "../bookx-backup" }
 bookx-core = { path = "../bookx-core" }
 bookx-editing = { path = "../bookx-editing" }
@@ -37,6 +38,7 @@ uuid = { version = "1", features = ["v4"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+bookx-audio = { path = "../bookx-audio" }
 percent-encoding = "2"
 url = "2"
 bookx-pdf = { path = "../bookx-pdf" }

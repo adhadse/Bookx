@@ -20,7 +20,20 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
   player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
   playback and saves your place. The seek buttons are icons now, in the bar and in the player.
 
+- **`bookx-cli library add` adds audiobooks**: a folder of chapters (also with `CD1`/`CD2` inside), an audio file or a zip
+  becomes one audiobook, exactly as *Add Audiobook* in the app does; a folder with e-books and a chapter folder imports both;
+  `--data-dir` and `--json` are new.
+- **`bookx-cli audiobooks list` and `audiobooks progress`**: list the audiobooks of a library and where the listener stopped
+  (`--json`, `--user`), read only.
+
 ### Changed
+
+- **Where an audiobook keeps your place:** position, speed, finished and bookmarks are now stored in the library database
+  (backups and a copied library carry them) instead of one small file per book in Bookx's settings folder. On the first start the
+  old files (`~/.config/bookx/audiobooks/*.state.json`) are imported and renamed to `*.state.json.migrated`; nothing is deleted,
+  and you can delete the `.migrated` files once you have seen that your places are there. A file that cannot be read is left as
+  it is. The library database moves to schema version 11 (a copy of the old one, `bookx-library.db.pre-v10-…`, is kept first);
+  an older Bookx refuses it.
 
 - **Large downloads are streamed and can resume.** The Bookx server (OPDS, web page, `bookx-cli serve`) no longer loads a
   whole file into memory to send it: books and covers are read in small pieces as the device or app takes them, so any

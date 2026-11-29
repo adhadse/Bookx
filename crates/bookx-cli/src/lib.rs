@@ -6,6 +6,8 @@
 //! `1` the command ran but found problems (for example `check` found errors),
 //! `2` usage or runtime failure.
 
+mod add;
+mod audiobooks;
 mod backup;
 mod catalogue;
 mod columns;
@@ -172,6 +174,9 @@ enum Cmd {
     /// folder or WebDAV address, incrementally; list, restore and check backups
     #[command(subcommand)]
     Backup(backup::BackupCmd),
+    /// The audiobooks of the library and where a listener stopped (read only)
+    #[command(subcommand)]
+    Audiobooks(audiobooks::AudiobooksCmd),
     /// Fix highlights: `highlights repair` corrects colours and styles from what the e-readers say
     #[command(subcommand)]
     Highlights(highlights::HighlightsCmd),
@@ -325,13 +330,20 @@ struct MetaSetArgs {
 
 #[derive(Subcommand, Debug)]
 enum LibCmd {
-    /// Add books or folders (other formats are converted to EPUB on the way in)
+    /// Add books, audiobooks or folders (other formats are converted to EPUB on the way in; a folder of
+    /// audio, an audio file or a zip of audio becomes one audiobook)
     Add {
         paths: Vec<PathBuf>,
         #[arg(long, short)]
         recursive: bool,
         #[arg(long)]
         allow_duplicates: bool,
+        /// The folder of the audiobook scan cache and of unpacked zips (default: the app's, in its settings folder)
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Print one JSON array with the result of every path
+        #[arg(long)]
+        json: bool,
     },
     /// List all books
     List {
@@ -536,6 +548,10 @@ fn dispatch(
             migrate_note(root, err)?;
             serve(a, root, env, out)
         }
+        Cmd::Audiobooks(c) => {
+            migrate_note(root, err)?;
+            audiobooks::run(c, root, out)
+        }
         Cmd::Highlights(c) => {
             migrate_note(root, err)?;
             highlights::run(c, root, out)
@@ -596,25 +612,13 @@ fn looks_like_epub(bytes: &[u8]) -> bool {
 }
 
 /// Book files below `dir` whose extension some reader understands.
-fn collect_supported(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) {
+/// Is `p` named like a book file: an EPUB or a format a reader can convert?
+pub(crate) fn is_book_file(p: &Path) -> bool {
     let exts = supported_extensions();
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-    entries.sort();
-    for p in entries {
-        if p.is_dir() {
-            if recursive {
-                collect_supported(&p, true, out);
-            }
-        } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            let e = e.to_ascii_lowercase();
-            e == "epub" || exts.iter().any(|x| *x == e)
-        }) {
-            out.push(p);
-        }
-    }
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        let e = e.to_ascii_lowercase();
+        e == "epub" || exts.iter().any(|x| *x == e)
+    })
 }
 
 // -- formats / presets ----------------------------------------------------------------------
@@ -1162,7 +1166,7 @@ fn search(
     Ok(if ids.is_empty() { 1 } else { 0 })
 }
 
-fn add_one(lib: &mut Library, path: &Path, dup: bool) -> Result<AddOutcome> {
+pub(crate) fn add_one(lib: &mut Library, path: &Path, dup: bool) -> Result<AddOutcome> {
     if bookx_core::library::is_supported_file(path) {
         return lib.add_path(path, dup);
     }
@@ -1202,43 +1206,18 @@ fn library(cmd: LibCmd, root: &Path, out: &mut dyn Write, err: &mut dyn Write) -
             paths,
             recursive,
             allow_duplicates,
-        } => {
-            if paths.is_empty() {
-                bail!("give at least one file or folder to add");
-            }
-            let mut files = Vec::new();
-            for p in &paths {
-                if p.is_dir() {
-                    collect_supported(p, recursive, &mut files);
-                } else if p.is_file() {
-                    files.push(p.clone());
-                } else {
-                    bail!("{} does not exist", p.display());
-                }
-            }
-            let mut guarded = libtools::open_for_write(root)?;
-            let lib = &mut guarded.opened.library;
-            let (mut added, mut dups, mut failed) = (0, 0, 0);
-            for f in files {
-                match add_one(lib, &f, allow_duplicates) {
-                    Ok(AddOutcome::Added(id)) => {
-                        added += 1;
-                        writeln!(out, "added #{id}: {}", f.display())?;
-                    }
-                    Ok(AddOutcome::Duplicate(id)) => {
-                        dups += 1;
-                        writeln!(out, "duplicate of #{id}: {}", f.display())?;
-                    }
-                    Err(e) => {
-                        failed += 1;
-                        writeln!(err, "failed: {}: {e:#}", f.display())?;
-                    }
-                }
-            }
-            lib.save()?;
-            writeln!(out, "{added} added, {dups} duplicate(s), {failed} failed")?;
-            Ok(if failed > 0 { 1 } else { 0 })
-        }
+            data_dir,
+            json,
+        } => add::run(
+            &paths,
+            recursive,
+            allow_duplicates,
+            data_dir,
+            json,
+            root,
+            out,
+            err,
+        ),
         LibCmd::List { json } => {
             let lib = existing_library(root)?;
             let ids = lib.search("", SortKey::Title, true);

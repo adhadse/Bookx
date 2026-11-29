@@ -13,7 +13,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::Deserialize;
 
 /// Schema version written to `PRAGMA user_version` by the newest migration.
-pub const SCHEMA_VERSION: i32 = 10;
+pub const SCHEMA_VERSION: i32 = 11;
 
 /// Catalogue persisted in SQLite. Cheap to share between threads (`Send + Sync`).
 pub struct SqliteStore {
@@ -109,6 +109,7 @@ fn migrate(conn: &mut Connection) -> Result<()> {
             8 => crate::custom::migrate_v8(&tx)?,
             9 => crate::notes::migrate_v9(&tx)?,
             10 => crate::annotation_history::migrate_v10(&tx)?,
+            11 => crate::listen::migrate_v11(&tx)?,
             _ => bail!("no migration to schema version {v}"),
         }
         tx.execute_batch(&format!("PRAGMA user_version = {v}"))?;

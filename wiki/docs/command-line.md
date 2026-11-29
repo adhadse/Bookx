@@ -30,6 +30,7 @@ Bookx has it open.
 | `device-check MOUNT` | show how a mounted drive was identified (USB ids, device strings, additional storage; never a serial number, UUID or label), validate the folder layout of an e-reader and its books (`--kind`, `--book`, `--all`, `--json`); a drive that is not an identified e-reader needs `--kind`; read-only, for a Kobo it also shows model, firmware and database facts |
 | `library …` | manage the library, see below |
 | `search QUERY` | search the library with the [query language](library.md#search) (`--sort`, `--desc`, `--json`) |
+| `audiobooks list` / `audiobooks progress [ID]` | the audiobooks of the library and where the listener stopped (`--json`, `--user`), read only |
 | `serve` | serve the library over OPDS and the web, with optional Bookx sync accounts |
 
 ### convert
@@ -67,6 +68,9 @@ bookx-cli search 'author:le guin rating:>=4' --json
 
 ```bash
 bookx-cli library add ~/Downloads -r        # other formats are converted to EPUB; --allow-duplicates
+bookx-cli library add ~/Audio/Dune          # a folder of chapters (CD1/CD2 inside is fine) becomes ONE audiobook
+bookx-cli library add Dune.m4b tale.zip     # an audio file, or a zip of chapters, is one audiobook each
+bookx-cli library add ~/Downloads -r --json # one JSON row per path: kind, status, id, error, notes
 bookx-cli library list --json
 bookx-cli library info ID
 bookx-cli library remove ID --delete-files
@@ -111,6 +115,24 @@ bookx-cli library replace --field title --find "the " --with "" --dry-run   # fi
 folder that does not exist yet or is empty (it refuses anything else, and a folder inside the library). It only reads
 your library, prints its progress on standard error and exits with 1 when some files could not be copied.
 
+**Audiobooks with `library add`.** It makes the same entry as *Add Audiobook* in the app (title, author, narrator, series
+and cover from the tags, the *Audiobook* tag, chapters, the audio linked where it is) and has the same duplicate rule
+(`--allow-duplicates`). What counts as an audiobook:
+
+| You give | What happens |
+|---|---|
+| A folder with audio and no e-book files anywhere below it | One audiobook; sub-folders such as `CD1`, `CD2` belong to it |
+| An audio file (`.m4b`, `.m4a`, `.mp3`, `.ogg`, `.flac`, `.wav`) | One audiobook |
+| A `.zip` with audio | One audiobook; the audio is unpacked into the data folder (`--data-dir`, default: the one the app uses, `~/.config/bookx/audiobooks/unpacked`), and an unpacked copy of a duplicate is removed again. Entries that try to leave the folder (`../x`) are skipped |
+| A folder with e-books (and, with `-r`, sub-folders) | The e-books are added as books; every sub-folder that is a chapter folder is added as one audiobook, never file by file |
+| Audio files lying loose in a folder that also has e-books | Not added (an audiobook is a folder, a file or a zip); a note on standard error names the folder. Put them in a folder of their own |
+
+Without `-r` only the files directly in a folder are looked at (a chapter folder is one audiobook either way). A file that
+cannot be added is reported with the reason (`failed: PATH: REASON`), the others carry on, and the exit code is 1; the library
+is not changed by the failed one. **Opus** files are added and listed but Bookx cannot play them yet; a note says so. `--data-dir`
+is also where the scan cache lives (see `audiobooks list`). Like the other commands that write, `library add` takes the library
+lock and refuses while another Bookx has the library open.
+
 `columns add` takes `--type text|long_text|integer|float|rating|bool|date|tags|enumeration|composite`, `--label` (default: made from the name),
 `--values` for an enumeration and `--template` for a composite column. Search them as `#label:value`
 (`bookx-cli search '#pages:>300'`); `library info` and `library list --json` show the values and `library dump` has the
@@ -132,6 +154,21 @@ Bookx sync server received and Bookx’s own sync records are always used when t
 another settings folder). Highlights are matched by their words; nothing is added or deleted, a colour you chose in
 Bookx is left alone, and `--apply` writes one entry in the library’s history so `library undo` takes it back. Running it
 again changes nothing. See [Colours and styles from your e-reader](annotations.md#colours-and-styles-from-your-e-reader).
+
+### audiobooks
+
+```bash
+bookx-cli audiobooks list                 # id, title, authors, length, and how far you are
+bookx-cli audiobooks list --json
+bookx-cli audiobooks progress             # every audiobook you started: position, percent, finished
+bookx-cli audiobooks progress 42 --json   # one book, with its bookmarks
+```
+
+Read only: nothing is changed. The place is the one Bookx saved in the library (the same one the player resumes
+from), so it works on a library folder copied to another computer or a server. `--user NAME` shows the place of
+a server account instead of yours. The lengths and chapters come from the audio files; a book whose audio folder is
+gone is listed as `[audio missing]` and keeps its place. `--data-dir` names the folder of the scan cache (default:
+the one Bookx uses in its settings folder).
 
 ### catalog, polish, fonts, saved-search, fetch-news, plugin
 

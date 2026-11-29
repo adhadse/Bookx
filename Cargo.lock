@@ -563,6 +563,7 @@ dependencies = [
  "anyhow",
  "bookx-audio",
  "bookx-core",
+ "bookx-store",
  "chrono",
  "sha2",
  "uuid",
@@ -596,6 +597,8 @@ name = "bookx-cli"
 version = "0.7.0-beta.1"
 dependencies = [
  "anyhow",
+ "bookx-audio",
+ "bookx-audiobooks",
  "bookx-backup",
  "bookx-convert",
  "bookx-core",

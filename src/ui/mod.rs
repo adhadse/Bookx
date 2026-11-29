@@ -140,6 +140,34 @@ pub struct Shared {
     pub clock_skew: Cell<i64>,
 }
 
+fn log_import(r: &bookx_audiobooks::listen::ImportReport) {
+    if r.imported > 0 || r.renamed > 0 {
+        tracing::info!(
+            "audiobook places moved into the library: {} imported, {} state files renamed to .migrated",
+            r.imported,
+            r.renamed
+        );
+    }
+    for f in &r.unreadable {
+        tracing::warn!(
+            "audiobook state file not imported, left as it is (damaged): {}",
+            f.display()
+        );
+    }
+    for f in &r.failed {
+        tracing::warn!(
+            "audiobook state file could not be moved into the library, tried again next start: {}",
+            f.display()
+        );
+    }
+    if !r.orphans.is_empty() {
+        tracing::info!(
+            "{} audiobook state file(s) belong to no book of this library and were left as they are",
+            r.orphans.len()
+        );
+    }
+}
+
 impl Shared {
     /// Indexes new or changed books on a worker thread.
     pub fn start_indexing(&self) {
@@ -153,6 +181,38 @@ impl Shared {
         std::thread::spawn(move || {
             let _ = ft.index_pending(&root, &books);
         });
+    }
+
+    /// The listening tables of the catalogue (positions, bookmarks, sessions of audiobooks).
+    pub fn listen_store(&self) -> std::sync::Arc<dyn crate::core::contracts::ListenStore> {
+        self.guard.borrow().store.clone()
+    }
+
+    /// Copies the audiobook state files into the listening tables on a worker thread (the files stay).
+    pub fn start_listen_import(&self) {
+        let Some(data) = crate::audiobook::data_dir() else {
+            return;
+        };
+        let sources = bookx_audiobooks::listen::audio_sources(&self.lib.borrow());
+        if sources.is_empty() {
+            return;
+        }
+        let store = self.listen_store();
+        std::thread::spawn(move || {
+            let r = bookx_audiobooks::listen::import_json_states(&*store, &sources, &data);
+            log_import(&r);
+        });
+    }
+
+    /// The same import, now (dev hooks and tests).
+    pub fn import_listen_now(&self) -> Option<bookx_audiobooks::listen::ImportReport> {
+        let data = crate::audiobook::data_dir()?;
+        let sources = bookx_audiobooks::listen::audio_sources(&self.lib.borrow());
+        Some(bookx_audiobooks::listen::import_json_states(
+            &*self.listen_store(),
+            &sources,
+            &data,
+        ))
     }
 
     /// The current time as the statistics see it.

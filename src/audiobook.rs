@@ -10,6 +10,7 @@
 //! chapters does not scan it again.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use bookx_audio::model::AudioBook;
@@ -19,13 +20,14 @@ use bookx_lookup::stats::{ActiveSession, StatsConfig, StatsStore};
 use bookx_tts::SleepTimer;
 use chrono::{DateTime, Utc};
 
+use crate::core::contracts::ListenStore;
 use crate::core::library::ReadPos;
 
 // The catalogue side (import, loading, the link to the e-book) lives in `bookx-audiobooks`, shared
 // with `bookx-cli`; these re-exports keep the paths the app uses.
 pub use bookx_audiobooks::{
-    Loaded, MARKER, Progress, after_import, continue_in_audiobook, continue_reading, import_now,
-    is_audio_source, is_audiobook, is_own, key_of, load, prepare, state_file,
+    Loaded, MARKER, Progress, after_import, audio_path, continue_in_audiobook, continue_reading,
+    import_now, is_audio_source, is_audiobook, is_own, key_of, load, prepare, state_file,
 };
 
 /// Skip lengths of the buttons.
@@ -85,7 +87,7 @@ pub struct Listening {
     pub state: State,
     pub book_id: u64,
     pub sleep: SleepTimer,
-    state_path: PathBuf,
+    store: Arc<dyn ListenStore>,
     stats_path: PathBuf,
     stats: StatsStore,
     session: Option<ActiveSession>,
@@ -111,9 +113,9 @@ impl Listening {
         sink: Box<dyn AudioSink>,
         on_progress: Box<dyn FnMut(Progress)>,
         catalogue_pos: Option<ReadPos>,
+        store: Arc<dyn ListenStore>,
     ) -> Listening {
-        let state_path = state_file(data, &loaded.source);
-        let mut state = State::load(&state_path);
+        let mut state = bookx_audiobooks::listen::load_state(&*store, book_id);
         let a = loaded.book.clone();
         // the catalogue's position wins when the saved state is older than it never is: use the
         // state, and the catalogue's chapter position only when there is no state
@@ -134,7 +136,7 @@ impl Listening {
             state,
             book_id,
             sleep: SleepTimer::Off,
-            state_path,
+            store,
             stats_path,
             stats,
             session: None,
@@ -259,12 +261,17 @@ impl Listening {
         std::mem::take(&mut self.slept)
     }
 
+    /// The place goes into the catalogue's listening tables (the only place it is kept).
+    fn persist(&self) {
+        let _ = bookx_audiobooks::listen::save_state(&*self.store, self.book_id, &self.state);
+    }
+
     fn save_state(&mut self, wall: DateTime<Utc>) {
         if self.moved || self.is_playing() {
             self.state.position_ms = self.position_ms();
         }
         self.state.updated = wall.timestamp();
-        let _ = self.state.save(&self.state_path);
+        self.persist();
     }
 
     fn progress(&self, finished: bool) -> Progress {
@@ -293,7 +300,7 @@ impl Listening {
                     self.end_session(wall);
                     self.state.position_ms = 0;
                     self.state.updated = wall.timestamp();
-                    let _ = self.state.save(&self.state_path);
+                    self.persist();
                     let mut p = self.progress(true);
                     p.position_ms = self.book.total_ms;
                     (self.on_progress)(p);
@@ -464,6 +471,17 @@ mod tests {
         data: &Path,
         sink: Box<dyn AudioSink>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
+        let store: Arc<dyn ListenStore> =
+            Arc::new(bookx_store::SqliteStore::open(&data.join("test.db")).unwrap());
+        listening_with(src, data, sink, store)
+    }
+
+    fn listening_with(
+        src: &Path,
+        data: &Path,
+        sink: Box<dyn AudioSink>,
+        store: Arc<dyn ListenStore>,
+    ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
         let (b, root) = load_book_at(src, data).unwrap();
         let seen = Rc::new(RefCell::new(Vec::new()));
         let s2 = seen.clone();
@@ -478,6 +496,7 @@ mod tests {
             sink,
             Box::new(move |p| s2.borrow_mut().push(p)),
             None,
+            store,
         );
         (l, seen)
     }
@@ -507,6 +526,39 @@ mod tests {
         assert_eq!(l2.state.bookmarks.len(), 1);
         assert_eq!(l2.state.bookmarks[0].id, bm);
         assert_eq!(l2.state.bookmarks[0].note, "the good part");
+    }
+
+    #[test]
+    fn the_place_is_kept_only_in_the_store_and_no_state_file_appears() {
+        let store: Arc<dyn ListenStore> =
+            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap());
+        let data = tmp();
+        let src = folder(&[10, 10]);
+        let (mut l, _) = listening_with(
+            &src,
+            &data,
+            Box::new(NullSink { speedup: 0.0 }),
+            store.clone(),
+        );
+        l.seek(12_345);
+        l.set_speed(1.5);
+        let bm = l.add_bookmark("kept", Utc::now()).unwrap();
+        l.close(Utc::now());
+        drop(l);
+        let row = store.state("", 7).unwrap();
+        assert_eq!((row.position_ms, row.speed), (12_345, 1.5));
+        assert_eq!(store.bookmarks("", 7)[0].id, bm);
+        assert!(
+            !std::fs::read_dir(&data)
+                .unwrap()
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().contains("state.json")),
+            "nothing is written next to the scan cache any more"
+        );
+        let (l2, _) = listening_with(&src, &data, Box::new(NullSink { speedup: 0.0 }), store);
+        assert_eq!(l2.state.bookmarks.len(), 1);
+        assert_eq!(l2.state.speed, 1.5);
+        assert_eq!(l2.position_ms(), 10_345);
     }
 
     #[test]
@@ -549,6 +601,7 @@ mod tests {
                 spine: 1,
                 frac: 0.5,
             }),
+            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap()),
         );
         assert_eq!(l.position_ms(), 13_000);
     }
