@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "bookx-audiobooks"
-version = "0.6.0-beta.1"
+version = "0.7.0-beta.1"
 dependencies = [
  "anyhow",
  "bookx-audio",
