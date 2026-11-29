@@ -125,20 +125,24 @@ fn boolean(v: &Value) -> Option<bool> {
     }
 }
 
+/// A body field that should have been a number or a flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BadNumber;
+
 /// The update an app's progress or sync body describes. `Err` for a number that is not a number.
-pub fn update_from(body: &Value, device: &str) -> Result<Update, ()> {
+pub fn update_from(body: &Value, device: &str) -> Result<Update, BadNumber> {
     let mut up = Update {
         device: device.chars().take(100).collect(),
         ..Update::default()
     };
     if let Some(v) = body.get("currentTime").filter(|v| !v.is_null()) {
-        up.position_ms = Some(ms_of_secs(num(v).ok_or(())?).ok_or(())?);
+        up.position_ms = Some(ms_of_secs(num(v).ok_or(BadNumber)?).ok_or(BadNumber)?);
     }
     if let Some(v) = body.get("isFinished").filter(|v| !v.is_null()) {
-        up.finished = Some(boolean(v).ok_or(())?);
+        up.finished = Some(boolean(v).ok_or(BadNumber)?);
     }
     if let Some(v) = body.get("lastUpdate").filter(|v| !v.is_null()) {
-        let t = num(v).ok_or(())?;
+        let t = num(v).ok_or(BadNumber)?;
         if t.is_finite() && t > 0.0 && t < 1e15 {
             up.stamp_ms = Some(t as i64);
         }
@@ -254,6 +258,10 @@ fn writable(abs: &AbsConfig) -> Option<&dyn ListenStore> {
     abs.listen.as_deref()
 }
 
+/// The listening tables are not there or refused the write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreError;
+
 /// Applies `up` to the place of `u` in item `n`; true when a row was written.
 pub fn apply(
     abs: &AbsConfig,
@@ -262,15 +270,15 @@ pub fn apply(
     n: usize,
     up: &Update,
     mode: Mode,
-) -> Result<bool, ()> {
-    let store = writable(abs).ok_or(())?;
+) -> Result<bool, StoreError> {
+    let store = writable(abs).ok_or(StoreError)?;
     let it = idx.item(n);
     let old = store.state(&u.listen_user, it.book_id);
     match merge(old.as_ref(), it.duration_ms, up, mode, abs.now()) {
         Some(row) => {
             store
                 .put_state(&u.listen_user, it.book_id, &row)
-                .map_err(|_| ())?;
+                .map_err(|_| StoreError)?;
             Ok(true)
         }
         None => Ok(false),
@@ -316,11 +324,11 @@ fn patch_one(
     let Some((idx, n)) = visible_item(abs, u, id) else {
         return Err(not_found());
     };
-    let mut up = update_from(body, device).map_err(|()| bad_request())?;
+    let mut up = update_from(body, device).map_err(|_| bad_request())?;
     if up.position_ms.is_none() {
         up.position_ms = fraction_of(body, idx.item(n).duration_ms);
     }
-    apply(abs, u, &idx, n, &up, Mode::Always).map_err(|()| not_found())?;
+    apply(abs, u, &idx, n, &up, Mode::Always).map_err(|_| not_found())?;
     Ok(())
 }
 
@@ -388,7 +396,7 @@ pub fn delete(abs: &AbsConfig, u: &AbsUser, progress_id_: &str) -> Response {
     };
     match apply(abs, u, &idx, n, &up, Mode::Always) {
         Ok(_) => ok(),
-        Err(()) => server_error(),
+        Err(_) => server_error(),
     }
 }
 
@@ -589,7 +597,7 @@ fn local_session(
     if up.position_ms.is_none() && up.finished.is_none() {
         return Ok(false);
     }
-    apply(abs, u, &idx, n, &up, Mode::IfNotOlder).map_err(|()| LocalError::NotFound)
+    apply(abs, u, &idx, n, &up, Mode::IfNotOlder).map_err(|_| LocalError::NotFound)
 }
 
 enum LocalError {
@@ -734,7 +742,7 @@ mod tests {
         let back = merge(Some(&fin), TOTAL, &at(1_000), Mode::Always, 9).unwrap();
         assert!((back.position_ms, back.finished) == (1_000, false));
         // position 0 is never "finished", whatever the length
-        assert!(!merge(None, 5_000, &at(0), Mode::Always, 1).map_or(false, |r| r.finished));
+        assert!(!merge(None, 5_000, &at(0), Mode::Always, 1).is_some_and(|r| r.finished));
     }
 
     #[test]
