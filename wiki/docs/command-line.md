@@ -30,6 +30,7 @@ Bookx has it open.
 | `device-check MOUNT` | show how a mounted drive was identified (USB ids, device strings, additional storage; never a serial number, UUID or label), validate the folder layout of an e-reader and its books (`--kind`, `--book`, `--all`, `--json`); a drive that is not an identified e-reader needs `--kind`; read-only, for a Kobo it also shows model, firmware and database facts |
 | `library …` | manage the library, see below |
 | `search QUERY` | search the library with the [query language](library.md#search) (`--sort`, `--desc`, `--json`) |
+| `audiobooks list` / `audiobooks progress [ID]` | the audiobooks of the library and where the listener stopped (`--json`, `--user`), read only |
 | `serve` | serve the library over OPDS and the web, with optional Bookx sync accounts |
 
 ### convert
@@ -132,6 +133,21 @@ Bookx sync server received and Bookx’s own sync records are always used when t
 another settings folder). Highlights are matched by their words; nothing is added or deleted, a colour you chose in
 Bookx is left alone, and `--apply` writes one entry in the library’s history so `library undo` takes it back. Running it
 again changes nothing. See [Colours and styles from your e-reader](annotations.md#colours-and-styles-from-your-e-reader).
+
+### audiobooks
+
+```bash
+bookx-cli audiobooks list                 # id, title, authors, length, and how far you are
+bookx-cli audiobooks list --json
+bookx-cli audiobooks progress             # every audiobook you started: position, percent, finished
+bookx-cli audiobooks progress 42 --json   # one book, with its bookmarks
+```
+
+Read only: nothing is changed. The place is the one Bookx saved in the library (the same one the player resumes
+from), so it works on a library folder copied to another computer or a server. `--user NAME` shows the place of
+a server account instead of yours. The lengths and chapters come from the audio files; a book whose audio folder is
+gone is listed as `[audio missing]` and keeps its place. `--data-dir` names the folder of the scan cache (default:
+the one Bookx uses in its settings folder).
 
 ### catalog, polish, fonts, saved-search, fetch-news, plugin
 

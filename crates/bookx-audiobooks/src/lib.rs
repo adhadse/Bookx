@@ -5,6 +5,7 @@
 //! * [`catalogue`]: what makes a book an audiobook, its metadata, the stable key of a source
 //! * [`import`]: a folder, zip or file into the library, and loading it for playback
 //! * [`link`]: the place in the audio and the place in the e-book of the same title
+//! * [`listing`]: the audiobooks of a library as plain data (`bookx-cli audiobooks`, the server)
 //! * [`listen`]: the saved place in the catalogue's listening tables, next to the old JSON file
 //! * [`progress`]: what the catalogue shows after the listener moved
 //!
@@ -14,6 +15,7 @@ pub mod catalogue;
 pub mod import;
 pub mod link;
 pub mod listen;
+pub mod listing;
 pub mod progress;
 
 pub use catalogue::{
