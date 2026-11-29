@@ -104,6 +104,18 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.8.0-beta.1" date="2026-11-29" type="development">
+      <description>
+        <p>An Audiobookshelf-compatible server, books for a Kobo go where Kobo wants them, and large downloads that resume.</p>
+        <ul>
+          <li>Audiobookshelf-compatible server (off until you switch it on): the Audiobookshelf apps (Voice, the official app, Lissen, KOReader's audiobook plugin) can log in, browse and stream your audiobooks and keep your place in step with the Bookx player</li>
+          <li>Books sent to a Kobo go to the top level of the drive, so they appear directly in the library; Folder on the device accepts / for the top level and keeps what you type</li>
+          <li>Your place in an audiobook is kept in the library database; the database moves to a new version, so keep a backup, and an older Bookx cannot open it afterwards</li>
+          <li>Large downloads from the Bookx server are streamed and can resume; bookx-cli can add and list audiobooks</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.8.0-beta.1</url>
+    </release>
     <release version="0.7.0-beta.1" date="2026-11-29" type="development">
       <description>
         <p>A mini player for audiobooks, a fix for a Flatpak library that stayed read-only, and a clearer Library Health.</p>
