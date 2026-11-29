@@ -97,6 +97,7 @@ Inside `docs/`:
 | [backup-notes.md](backup-notes.md) | backup destinations and secret storage: decisions, caveats, untested |
 | [networking-notes.md](networking-notes.md) | listeners and reverse proxy |
 | [audiobook-notes.md](audiobook-notes.md) | audiobooks: design, tests, caveats |
+| [audiobookshelf-research.md](audiobookshelf-research.md) | research and design for an Audiobookshelf-compatible server (issue #64): protocol, clients, phases, security checklist, test strategy |
 | [comic-notes.md](comic-notes.md) | comic reader: design, caveats |
 | [metadata-notes.md](metadata-notes.md) | metadata review, series, works, preflight |
 | [a11y-notes.md](a11y-notes.md) | accessibility, command palette, Preferences search, RTL |

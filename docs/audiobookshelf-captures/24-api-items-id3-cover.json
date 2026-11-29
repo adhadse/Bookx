@@ -1,0 +1,11 @@
+{
+  "request": "GET /api/items/<id3>/cover?width=400&format=jpeg",
+  "request_headers": {},
+  "request_body": null,
+  "status": 404,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "9"
+  },
+  "response_body": "<9 bytes text/plain; charset=utf-8>"
+}

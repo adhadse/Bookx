@@ -1,0 +1,26 @@
+{
+  "request": "GET /api/libraries/<id5>/authors",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "293"
+  },
+  "response_body": {
+    "authors": [
+      {
+        "id": "<id7>",
+        "asin": null,
+        "name": "John Greenleaf Whittier",
+        "description": null,
+        "imagePath": null,
+        "libraryId": "<id5>",
+        "addedAt": 1795926980802,
+        "updatedAt": 1795926980802,
+        "numBooks": 1,
+        "lastFirst": "Whittier, John Greenleaf"
+      }
+    ]
+  }
+}

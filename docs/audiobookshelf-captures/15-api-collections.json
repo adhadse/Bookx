@@ -1,0 +1,13 @@
+{
+  "request": "GET /api/collections",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "18"
+  },
+  "response_body": {
+    "collections": []
+  }
+}

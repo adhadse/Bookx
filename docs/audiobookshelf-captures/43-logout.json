@@ -1,0 +1,16 @@
+{
+  "request": "POST /logout",
+  "request_headers": {},
+  "request_body": {
+    "refreshToken": "<JWT>"
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "21"
+  },
+  "note": "logout",
+  "response_body": {
+    "redirect_url": null
+  }
+}

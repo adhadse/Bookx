@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.7.0-beta.1] - 2026-11-29
+
+A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
+
 ### Added
 
 - **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
@@ -18,12 +22,27 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Changed
 
+- **Library Health says what needs attention.** The number on the sidebar's Library Health row now has a tooltip that names
+  what it counts ("3 items need attention: weak metadata, duplicates"). Inside the window, the list of pages shows the
+  same kind of number next to Needs Attention, Duplicates and Editions, and the Health page starts with an *Attention*
+  group with one row per kind that leads to the page that lists them (or says *Nothing needs attention*). One function
+  computes the numbers, so they always agree. The sidebar number now also includes duplicate groups, editions to review
+  and identifiers to tidy, not only books with weak metadata.
 - The content of the audiobook player is centred in the window.
 - Audiobooks say **Play** instead of *Read* (details panel, selection bar, context menu), and the home card says
   *Continue listening*.
 
 ### Fixed
 
+- **The Devices lists and the annotation History tick books with the library's round check mark.** The lists of books
+  to send and books on the device (grid and list) and the History window had the square default check box; they now look
+  like the check marks on the library's covers. Check boxes that are options in a dialog stay square.
+- **The audiobook (headphones) badge no longer covers the selection check mark.** On the cover tiles the badge now sits
+  in the top corner, in a row with the star of a favourite, and the check mark keeps the bottom corner (mirrored in
+  right-to-left layouts).
+- **Fetch Metadata in Library Health is a normal button again.** On the Needs Attention page it was a large pill in the
+  header of its group; it is now the button of a row, as tall as *Check Now* and centred in the row. The buttons in the
+  headers of the other groups of that page (*Show in Library*, *Cancel*, *Clean Up*) and of the series window are centred too.
 - A book without a picture (an audiobook whose files carry no cover) showed an empty rectangle on the Home card and in the details panel. Both now show the generated cover of the grid: title and author in words, with headphones for an audiobook. The card says *Play from Start* for an audiobook.
 - A generated cover of an audiobook without a picture in the player shows its title in words across the card instead of one syllable per line.
 - **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
@@ -250,7 +269,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.6.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.7.0-beta.1...HEAD
+[0.7.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.7.0-beta.1
 [0.6.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.6.0-beta.1
 [0.5.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.5.0-beta.1
 [0.4.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.4.0-beta.1

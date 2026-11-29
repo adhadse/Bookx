@@ -104,6 +104,19 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.7.0-beta.1" date="2026-11-29" type="development">
+      <description>
+        <p>A mini player for audiobooks, a fix for a Flatpak library that stayed read-only, and a clearer Library Health.</p>
+        <ul>
+          <li>Mini player: minimise the audiobook player to a bar at the bottom of the window and keep listening while you browse, read or edit; click the bar to bring the player back</li>
+          <li>Fixed: after an update or a kill, a Flatpak Bookx could open the library read-only for good, so nothing could be imported; the lock no longer depends on process numbers, and a read-only library now says so on its own view and why an import failed</li>
+          <li>Library Health shows what the number on its row counts, with badges on its pages and an Attention group on the Health page; the Fetch Metadata button has its normal size</li>
+          <li>The audiobook badge no longer covers the selection check mark, and the Devices lists use the round check marks of the library</li>
+          <li>Audiobooks say Play instead of Read, and a book without a picture shows a generated cover on the Home card</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.7.0-beta.1</url>
+    </release>
     <release version="0.6.0-beta.1" date="2026-11-28" type="development">
       <description>
         <p>E-readers are recognised by their hardware, and you choose where books are sent.</p>

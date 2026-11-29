@@ -422,7 +422,7 @@ scenario() {
             rm -f "$d/lib/bookx-library.db" "$d/lib/bookx-library.db-wal" "$d/lib/bookx-library.db-shm"
             cp "$d/legacy.json" "$d/lib/bookx-library.json"
         fi
-        if [ "$name" = duplicates ] || [ "$name" = pain_apart ]; then
+        if [ "$name" = duplicates ] || [ "$name" = pain_apart ] || [ "$name" = health_attention_dups ]; then
             # the same book three times in the library, plus a different one
             for i in 1 2 3; do "$CLI" --library "$d/lib" library add --allow-duplicates "$ROOT/src/book.md" >/dev/null 2>&1; done
             "$CLI" --library "$d/lib" library add "$ROOT/src/second.md" >/dev/null 2>&1
@@ -720,7 +720,7 @@ PY
         case "$name" in
             device_none) rm -rf "$d/mounts" && mkdir -p "$d/mounts" ;;
             device_window|device_options|device_window_hig|device_fit|device_scan_stall) fake_devices "$d/mounts" ;;
-            device_ui|device_ui_job|device_lists|device_sync_ui|device_auto_sync) fake_devices_ui "$d/mounts" ;;
+            device_ui|device_ui_job|device_lists|device_sync_ui|device_auto_sync|device_round_checks) fake_devices_ui "$d/mounts" ;;
             device_grid)
                 fake_devices_ui "$d/mounts"
                 printf 'PK-fake' >"$d/mounts/Boox/Books/Bhagavad-Gita As It Is by A.C. Bhaktivedanta Swami Prabhupada, Complete Edition.epub"
@@ -3489,6 +3489,7 @@ scenario language 'library:language=es,library:menus-tr,library:opds=open,wait:5
 . "$HERE/ui-tests-koannot.sh"
 . "$HERE/ui-tests-sync.sh"
 . "$HERE/ui-tests-lib8.sh"
+. "$HERE/ui-tests-polish.sh"
 . "$HERE/ui-tests-reader8.sh"
 . "$HERE/ui-tests-editor8.sh"
 . "$HERE/ui-tests-prefs8.sh"
