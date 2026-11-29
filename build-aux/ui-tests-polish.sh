@@ -34,3 +34,13 @@ scenario health_attention_dups "library:healthbadge,library:health=open,wait:800
     [ "$(grep "^health_tab:" <<<"$OUT" | tail -1)" = "health_tab: duplicates" ]; check "its row leads to the Duplicates section" $?
     ! has "panicked|CRITICAL"; check "no errors" $?'
 
+# Fetch Metadata is a normal button in a row, as tall as Check Now and Show in Library (it used to stretch
+# to the height of a group header).
+scenario health_buttons 'library:health=open,wait:800,library:health=buttons,library:health=tab=attention,wait:1500,library:health=buttons,library:health=tab=backups,wait:500,library:health=buttons,library:health=tab=duplicates,wait:500,library:health=buttons,quit' '
+    hgt() { sed -n "s/^health_button: $1 h=\\([0-9]*\\) .*/\\1/p" <<<"$OUT" | head -1; }
+    C=$(hgt "Check Now"); F=$(hgt "Fetch Metadata"); S=$(hgt "Show in Library")
+    [ -n "$C" ] && [ -n "$F" ] && [ -n "$S" ]; check "the three buttons are found (Check Now $C, Fetch Metadata $F, Show in Library $S)" $?
+    [ "${F:-0}" -ge 1 ] && [ "$((F > C ? F - C : C - F))" -le 2 ]; check "Fetch Metadata is as tall as Check Now (+/- 2 px)" $?
+    [ "$((F > S ? F - S : S - F))" -le 2 ]; check "and as tall as Show in Library (+/- 2 px)" $?
+    has "^health_button: Fetch Metadata .* row_offset=[0-2]$"; check "Fetch Metadata is a suffix of a row, centred in it (+/- 2 px)" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'

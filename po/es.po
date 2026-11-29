@@ -12470,3 +12470,6 @@ msgid "{} item needs attention"
 msgid_plural "{} items need attention"
 msgstr[0] "{} elemento necesita atención"
 msgstr[1] "{} elementos necesitan atención"
+
+msgid "Missing details"
+msgstr "Datos que faltan"

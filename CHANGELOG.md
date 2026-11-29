@@ -15,6 +15,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   and identifiers to tidy, not only books with weak metadata.
 
 ### Fixed
+- **Fetch Metadata in Library Health is a normal button again.** On the Needs Attention page it was a large pill in the
+  header of its group; it is now the button of a row, as tall as *Check Now* and centred in the row. The buttons in the
+  headers of the other groups of that page (*Show in Library*, *Cancel*, *Clean Up*) and of the series window are centred too.
 - **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
   named the Bookx process by number, and inside a Flatpak every Bookx has the same number; after an update or a kill the
   next start took the leftover lock for another running Bookx. The lock is now the operating system's file lock, which

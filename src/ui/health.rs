@@ -1036,6 +1036,42 @@ impl Ctx {
     }
 }
 
+/// Prints `health_button: <label> h=<px> w=<px> y=<px>` for every labelled button below `w`, with `y`
+/// the top edge relative to `page`.
+fn buttons_of(page: &gtk::Widget, w: &gtk::Widget) {
+    if let Some(b) = w.downcast_ref::<gtk::Button>() {
+        if let Some(l) = b.label().filter(|l| !l.is_empty()) {
+            let y = b
+                .compute_point(page, &gtk::graphene::Point::new(0.0, 0.0))
+                .map(|p| p.y())
+                .unwrap_or(-1.0);
+            // how far the middle of the button is from the middle of the row it is a suffix of
+            let off = b
+                .ancestor(adw::ActionRow::static_type())
+                .and_then(|r| {
+                    let top = b
+                        .compute_point(&r, &gtk::graphene::Point::new(0.0, 0.0))?
+                        .y();
+                    Some((top + b.height() as f32 / 2.0 - r.height() as f32 / 2.0).abs())
+                })
+                .map(|o| format!("{o:.0}"))
+                .unwrap_or_else(|| "none".into());
+            eprintln!(
+                "health_button: {l} h={} w={} y={:.0} row_offset={off}",
+                b.height(),
+                b.width(),
+                y
+            );
+        }
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        buttons_of(page, &x);
+        c = x.next_sibling();
+    }
+}
+
 /// The action rows of a group, in order.
 fn rows_of(g: &adw::PreferencesGroup) -> Vec<adw::ActionRow> {
     let mut v = Vec::new();
@@ -1577,12 +1613,17 @@ pub fn show_tab(
                     links.fetch.clone(),
                     changed.clone(),
                 );
+                // a row with the button as its suffix, like Check Now: the button keeps its normal
+                // height and sits in the middle of the row
                 let g = adw::PreferencesGroup::new();
                 g.set_title(&tr("Look Up Online"));
-                g.set_description(Some(&tr(
-                    "Fill in the missing details of these books from online sources",
-                )));
-                g.set_header_suffix(Some(&fetch_btn));
+                let r = row(
+                    &tr("Missing details"),
+                    &tr("Fill in the missing details of these books from online sources"),
+                );
+                fetch_btn.set_valign(gtk::Align::Center);
+                r.add_suffix(&fetch_btn);
+                g.add(&r);
                 page.add(&g);
                 page.upcast()
             }
@@ -1871,6 +1912,13 @@ pub fn dev(parent: &gtk::Widget, shared: &SharedRef, notify: Notify, cmd: &str) 
                 .unwrap_or_default();
             eprintln!("health_tab: {tab}");
             ctx.dump()
+        }
+        // `buttons`: every labelled button of the visible section with its size and place, one line each
+        "buttons" => {
+            let page = ctx.tabs.borrow().as_ref().and_then(|t| t.visible_child());
+            if let Some(p) = page {
+                buttons_of(&p, &p);
+            }
         }
         // `attention-go=<section>`: presses the row of the Attention group that leads to that section
         c if c.starts_with("attention-go=") => {

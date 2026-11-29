@@ -12397,3 +12397,6 @@ msgid "{} item needs attention"
 msgid_plural "{} items need attention"
 msgstr[0] "{} आइटम पर ध्यान देना है"
 msgstr[1] "{} आइटमों पर ध्यान देना है"
+
+msgid "Missing details"
+msgstr "अधूरी जानकारी"
