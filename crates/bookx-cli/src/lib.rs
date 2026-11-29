@@ -421,6 +421,27 @@ struct ServeArgs {
     /// Serve HTTPS: PEM private key (needs --tls-cert)
     #[arg(long, requires = "tls_cert")]
     tls_key: Option<PathBuf>,
+    /// Also speak the Audiobookshelf-compatible API, so Audiobookshelf apps (Voice, the official app,
+    /// Lissen, KOReader plugins, Home Assistant) can use the audiobooks. Needs a login (`--user` or
+    /// `--account`); the user `bookx` shares the listening place of the desktop player
+    #[arg(long)]
+    abs: bool,
+    /// Let `--abs` listen on an address other than this computer without HTTPS (the Android apps accept
+    /// plain http on the home network; anybody on that network can see the traffic)
+    #[arg(long, requires = "abs")]
+    allow_cleartext: bool,
+    /// An account (`--user` or `--account` name) that may get an Audiobookshelf token that never expires,
+    /// for apps that cannot refresh one (the KOReader audiobook plugin); repeatable
+    #[arg(long = "abs-legacy-token", requires = "abs")]
+    abs_legacy_token: Vec<String>,
+}
+
+/// True for an address that only this computer can reach.
+fn is_loopback_bind(bind: &str) -> bool {
+    let b = bind.trim().trim_start_matches('[').trim_end_matches(']');
+    b.eq_ignore_ascii_case("localhost")
+        || b.parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Runs the command line. Returns the process exit code.
@@ -1314,6 +1335,29 @@ fn library(cmd: LibCmd, root: &Path, out: &mut dyn Write, err: &mut dyn Write) -
 
 fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i32> {
     let _ = existing_library(root)?;
+    if a.abs {
+        if a.user.is_empty() && a.account.is_empty() {
+            bail!("--abs needs a login: add --user name:password or --account name:password");
+        }
+        if !is_loopback_bind(&a.bind) && a.tls_cert.is_none() && !a.allow_cleartext {
+            bail!(
+                "--abs on {} would send passwords and tokens in the clear: add --tls-cert/--tls-key, bind to 127.0.0.1 behind a reverse proxy, or pass --allow-cleartext if you accept that on this network",
+                a.bind
+            );
+        }
+        for n in &a.abs_legacy_token {
+            let known = a
+                .user
+                .iter()
+                .any(|u| u.split(':').next() == Some(n.as_str()))
+                || a.account
+                    .iter()
+                    .any(|u| u.split(':').next() == Some(n.as_str()));
+            if !known {
+                bail!("--abs-legacy-token {n}: there is no such --user or --account");
+            }
+        }
+    }
     let mut users = Vec::new();
     for u in &a.user {
         let (name, password) = u
@@ -1353,6 +1397,14 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
     }
     if let (Some(cert), Some(key)) = (&a.tls_cert, &a.tls_key) {
         cfg.tls = Some(bookx_serve::net::tls_config(cert, key)?);
+    }
+    if a.abs {
+        let opened = bookx_store::open_library(root)?;
+        let secret = bookx_serve::abs::ids::load_or_create_secret(&root.join(".bookx-abs-secret"))
+            .context("cannot keep the Audiobookshelf id secret in the library folder")?;
+        let mut abs = bookx_serve::abs::AbsConfig::new(opened.store.clone(), secret);
+        abs.legacy_accounts = a.abs_legacy_token.clone();
+        cfg.abs = Some(Arc::new(abs));
     }
     if let Some(path) = a.kosync {
         let store = bookx_serve::kosync::JsonFileStore::open(&path)?;

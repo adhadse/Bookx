@@ -195,6 +195,95 @@ pub trait ListenStore: Send + Sync {
     fn session(&self, user: &str, id: &str) -> Option<ListenSession>;
 }
 
+/// What a token of the Audiobookshelf-compatible API is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenKind {
+    /// Short lived, sent with every request.
+    Access,
+    /// Long lived, only used to get a new access token; rotated on every use.
+    Refresh,
+    /// Never expires: for apps written before the access/refresh scheme. Off unless the account opted in.
+    Legacy,
+}
+
+impl TokenKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TokenKind::Access => "access",
+            TokenKind::Refresh => "refresh",
+            TokenKind::Legacy => "legacy",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<TokenKind> {
+        match s {
+            "access" => Some(TokenKind::Access),
+            "refresh" => Some(TokenKind::Refresh),
+            "legacy" => Some(TokenKind::Legacy),
+            _ => None,
+        }
+    }
+}
+
+/// Where a token is in its life.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenState {
+    Live,
+    /// Revoked by the user, a logout or a detected reuse.
+    Revoked,
+    /// A refresh token that was exchanged for a new one; presenting it again means it was copied.
+    Rotated,
+}
+
+/// One token of the Audiobookshelf-compatible API. Only a hash of the secret is ever stored. The
+/// `id` starts with the id of its family (`family/rest`): a refresh token and the tokens it produced
+/// share it, so one reuse or one logout can end all of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenRecord {
+    pub id: String,
+    /// The server account name.
+    pub user: String,
+    pub kind: TokenKind,
+    /// Hex SHA-256 of the secret.
+    pub hash: String,
+    pub created_ms: i64,
+    pub last_used_ms: i64,
+    /// `0`: never expires.
+    pub expires_ms: i64,
+    /// What the app called itself at login (never a title or a path).
+    pub device: String,
+    pub state: TokenState,
+}
+
+impl TokenRecord {
+    /// The family part of the id.
+    pub fn family(&self) -> &str {
+        self.id.split_once('/').map_or(&self.id, |(f, _)| f)
+    }
+
+    pub fn expired(&self, now_ms: i64) -> bool {
+        self.expires_ms != 0 && self.expires_ms <= now_ms
+    }
+}
+
+/// Persistence of the tokens of the Audiobookshelf-compatible API. Implementations must be safe to call
+/// from several threads. Secrets are random 256-bit values, so the lookup key is their plain SHA-256.
+pub trait TokenStore: Send + Sync {
+    fn put(&self, t: &TokenRecord) -> Result<()>;
+    fn find(&self, hash: &str) -> Option<TokenRecord>;
+    /// Notes that the token was used (does not change anything else).
+    fn touch(&self, id: &str, now_ms: i64) -> Result<()>;
+    fn set_state(&self, id: &str, state: TokenState) -> Result<bool>;
+    /// Revokes every token of a family; returns how many were live.
+    fn revoke_family(&self, family: &str) -> Result<usize>;
+    /// Revokes every token of an account ("log out everywhere"); returns how many were live.
+    fn revoke_user(&self, user: &str) -> Result<usize>;
+    /// Live tokens, newest first, of one account or of all (`None`).
+    fn list(&self, user: Option<&str>) -> Vec<TokenRecord>;
+    /// Forgets tokens that expired or were revoked before `before_ms`; returns how many.
+    fn purge(&self, now_ms: i64, before_ms: i64) -> Result<usize>;
+}
+
 /// Runs transforms in order, stopping at the first error.
 pub fn run_pipeline(
     book: &mut OpenBook,

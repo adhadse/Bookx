@@ -23,8 +23,17 @@ from aioaudiobookshelf.schema.calls_session import SyncOpenSessionParameters
 from aioaudiobookshelf.schema.session import DeviceInfo
 
 
+STAGES = ["login", "libraries", "items", "item", "play", "stream", "sync", "progress", "bookmark", "close", "inprogress", "patch"]
+THROUGH = STAGES[-1]
+
+
 def step(name, detail=""):
     print("ok  %-34s %s" % (name, detail))
+
+
+def last(stage):
+    """True when the run is limited with --through and this was the last stage to run."""
+    return stage == THROUGH
 
 
 async def main(a):
@@ -32,18 +41,29 @@ async def main(a):
         cfg = SessionConfiguration(session=http, url=a.url)
         client = await get_user_client(session_config=cfg, username=a.user, password=a.password)
         step("login + authorize", "user=%s" % client.user.username)
+        me = await client.get_my_user() if hasattr(client, "get_my_user") else None
+        if me is not None:
+            step("GET /api/me", "user=%s" % me.username)
+        if last("login"):
+            return 0
 
         libs = await client.get_all_libraries()
         step("GET /api/libraries", "%d library(ies)" % len(libs))
+        if last("libraries"):
+            return 0
         lib = libs[0]
         items = []
         async for page in client.get_library_items(library_id=lib.id_):
             items.extend(page.results)
         step("GET /api/libraries/:id/items", "%d item(s)" % len(items))
+        if last("items"):
+            return 0
         item = (await client.get_library_item_batch_book(item_ids=[items[0].id_]))[0]
         step("POST /api/items/batch/get", item.media.metadata.title)
         full = await client.get_library_item_book(book_id=items[0].id_, expanded=True)
         step("GET /api/items/:id?expanded=1", "%d tracks, %d chapters" % (len(full.media.tracks), len(full.media.chapters)))
+        if last("item"):
+            return 0
 
         params = PlaybackSessionParameters(
             device_info=DeviceInfo(client_name="abs-client-smoke", device_id="smoke-1"),
@@ -53,32 +73,46 @@ async def main(a):
         )
         sess = await client.get_playback_session(session_parameters=params, item_id=items[0].id_)
         step("POST /api/items/:id/play", "session %s, %d track(s)" % ("<id>", len(sess.audio_tracks)))
+        if last("play"):
+            return 0
 
         track = sess.audio_tracks[0]
         async with http.get(
             a.url.rstrip("/") + track.content_url,
-            headers={"Authorization": "Bearer " + client.session_config.access_token or client.session_config.token, "Range": "bytes=0-99"},
+            headers={"Authorization": "Bearer " + (client.session_config.access_token or client.session_config.token), "Range": "bytes=0-99"},
         ) as r:
             body = await r.read()
             assert r.status == 206 and len(body) == 100, (r.status, len(body))
             step("GET %s (Range)" % "<contentUrl>", "206 %s" % r.headers.get("Content-Range"))
+        if last("stream"):
+            return 0
 
         await client.sync_open_session(
             session_id=sess.id_,
             parameters=SyncOpenSessionParameters(current_time=42.0, time_listened=5.0, duration=sess.duration),
         )
         step("POST /api/session/:id/sync")
+        if last("sync"):
+            return 0
         prog = await client.get_my_media_progress(item_id=items[0].id_)
         assert prog is not None and abs(prog.current_time - 42.0) < 0.01, prog
         step("GET /api/me/progress/:id", "currentTime=%.1f" % prog.current_time)
+        if last("progress"):
+            return 0
         bm = await client.create_my_bookmark(item_id=items[0].id_, time=12.0, title="smoke")
         step("POST /api/me/item/:id/bookmark", "time=%s" % bm.time)
         await client.remove_my_bookmark(item_id=items[0].id_, time=12.0)
         step("DELETE /api/me/item/:id/bookmark/:t")
+        if last("bookmark"):
+            return 0
         await client.close_open_session(session_id=sess.id_)
         step("POST /api/session/:id/close")
+        if last("close"):
+            return 0
         mine = await client.get_my_items_in_progress()
         step("GET /api/me/items-in-progress", "%d" % len(mine))
+        if last("inprogress"):
+            return 0
         await client.update_my_media_progress(
             item_id=items[0].id_, duration_seconds=sess.duration, progress_seconds=100.0, is_finished=False
         )
@@ -91,4 +125,7 @@ if __name__ == "__main__":
     ap.add_argument("--url", required=True)
     ap.add_argument("--user", required=True)
     ap.add_argument("--password", required=True)
-    sys.exit(asyncio.run(main(ap.parse_args())))
+    ap.add_argument("--through", choices=STAGES, default=STAGES[-1], help="stop after this stage (a server that implements only part of the API)")
+    args = ap.parse_args()
+    THROUGH = args.through
+    sys.exit(asyncio.run(main(args)))

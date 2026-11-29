@@ -216,6 +216,11 @@ collections: all books; repeatable); the password is kept only as a salted hash.
 without a login read, never change, the books of that collection. `--trusted-proxy 127.0.0.1` and `--public-prefix /books`
 are for a reverse proxy (see below). The web client at `/app/` (login of the server needed) lists and searches the library and keeps books on
 the device for offline reading.
+`--abs` also speaks the Audiobookshelf-compatible API, so apps made for Audiobookshelf can log in with one of the server's
+accounts (`--user` or `--account`; the user `bookx` is you at this computer). It is off unless you give the flag. On an
+address other than `127.0.0.1` it needs `--tls-cert`/`--tls-key`, or `--allow-cleartext` if you accept that passwords
+and tokens cross your home network unencrypted (the Android apps allow plain `http`). `--abs-legacy-token NAME` lets
+that account get a token that never expires, only for apps that cannot refresh a login (the KOReader audiobook plugin).
 To publish it (or `mcp --http`) under a name such as `https://bookx.lan/bookx`, see
 [Put Bookx behind a reverse proxy](reverse-proxy.md).
 

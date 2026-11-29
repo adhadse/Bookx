@@ -943,3 +943,14 @@ podman rm -f abs && podman rmi ghcr.io/advplyr/audiobookshelf:latest && rm -rf ~
 
 Gotchas found: a library created through the API is not scanned until `POST /api/libraries/:id/scan`; the capture tool exits with "library
 has no items yet" until then; the login route is rate limited (`RateLimit-Limit: 40` per 600 s in the response headers, settings say 10 per 600 s), so loops of logins must be avoided.
+
+## 17. Corrections and decisions found while implementing
+
+* **Step 1 (login):** `/api/authorize` is a `POST` on the real server (section 3.4 is right; the task text said `GET`). Bookx answers both.
+  A token that is only stored as a hash cannot be "shown once from a settings page and fetched again": the legacy token of an opted-in
+  account is therefore created at **login** (a new one per login by an app that did not send `x-return-tokens: true`, at most 10 per account,
+  oldest revoked), not looked up. The settings page (step 5) lists and revokes them. Section 10.1 item 6 stands otherwise.
+* A bad `x-refresh-token` answers `401 {"error":"Invalid refresh token"}` (as recorded); a missing or malformed login body is `400`
+  (not recorded from the real server: passport-local behaviour assumed, **not verified**).
+* The failed-login limit counts 401s of `/login`, `/auth/refresh`, bad bearer tokens; **not** an access token that merely expired (an app
+  with ten parallel requests after the hour would otherwise block itself).

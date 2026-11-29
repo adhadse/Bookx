@@ -198,4 +198,20 @@ pub fn eventually(max: Duration, mut cond: impl FnMut() -> bool) -> bool {
     }
     cond()
 }
+pub mod conformance;
 pub mod zoo;
+
+impl Client {
+    /// `POST path` with a JSON (or any) body and extra header lines (each ending in `\r\n`).
+    pub fn post(&mut self, path: &str, extra: &str, body: &str) -> Resp {
+        self.send(
+            format!(
+                "POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        self.read_response(false).expect("response")
+    }
+}

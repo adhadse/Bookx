@@ -1413,8 +1413,10 @@ async fn handle(
             .map_err(|_| err(400, "Bad request body"))?;
         request.body = collected.to_bytes().to_vec();
     }
-    let presented =
-        request.header("authorization").is_some() || request.header("x-auth-key").is_some();
+    let presented = request.header("authorization").is_some()
+        || request.header("x-auth-key").is_some()
+        || request.header("x-refresh-token").is_some()
+        || is_login_path(&request.path);
     let permit = sh
         .slots
         .clone()
@@ -1430,7 +1432,10 @@ async fn handle(
     .ok()
     .and_then(|r| r.ok())
     .unwrap_or_else(|| Response::text(500, "Internal error"));
-    if resp.status == 401 && presented {
+    // an access token that only ran out is the normal way an app asks for a refresh: not a guess
+    let mut resp = resp;
+    let uncounted = take_header(&mut resp, crate::abs::auth::NO_THROTTLE);
+    if resp.status == 401 && presented && !uncounted {
         lock(&sh.throttle).record_failure(ip, Instant::now());
     }
     let big = resp
@@ -1444,6 +1449,19 @@ async fn handle(
         });
     }
     Ok((resp, None))
+}
+
+/// The two routes of the Audiobookshelf-compatible API where a wrong secret has no `Authorization`
+/// header to show for it.
+fn is_login_path(path: &str) -> bool {
+    path.ends_with("/login") || path.ends_with("/auth/refresh")
+}
+
+/// Removes a header from the response; true when it was there.
+fn take_header(resp: &mut Response, name: &str) -> bool {
+    let before = resp.headers.len();
+    resp.headers.retain(|(k, _)| !k.eq_ignore_ascii_case(name));
+    resp.headers.len() != before
 }
 
 #[cfg(test)]
