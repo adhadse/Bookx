@@ -256,3 +256,23 @@ fn aioaudiobookshelf_keeps_progress_and_bookmarks_without_playing() {
         assert!(text.contains(step), "{step}: {text}");
     }
 }
+
+#[test]
+fn aioaudiobookshelf_plays_streams_syncs_and_closes() {
+    let Some(py) = python() else {
+        println!("skipped: no Python with aioaudiobookshelf (or NET=0)");
+        return;
+    };
+    let srv = boot(&[]);
+    let (ok, text) = smoke(&py, &srv, "patch");
+    assert!(ok, "{text}");
+    for step in [
+        "POST /api/items/:id/play",
+        "(Range)",
+        "POST /api/session/:id/sync",
+        "POST /api/session/:id/close",
+        "PATCH /api/me/progress/:id",
+    ] {
+        assert!(text.contains(step), "{step}: {text}");
+    }
+}

@@ -285,6 +285,20 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: Audiobookshelf-compatible API, step 4 (playback sessions and audio files), issue #64
+
+Capability widened: a logged-in app can **read the audio files** of the audiobooks its account may see. Checklist: *Path from the network:* the route takes an item id and a
+file id, never a path; both are looked up in the catalogue (`Index::track_of`), the stored relative path is opened with `stream::open_contained` inside the audiobook's folder
+(canonical path inside the folder, final symlink refused, regular files only, descriptor checked), and the opened file must have the recorded size and modification time, else 404.
+Tests: `nothing_outside_the_book_can_be_reached_and_a_changed_file_is_not_served` (`..`, absolute path, a folder, a sibling secret, hostile file ids),
+`a_file_swapped_for_a_link_or_changed_after_the_scan_is_not_served` (symlink swapped in after the scan, longer file, other time, deleted file and folder).
+*IDOR:* `another_account_cannot_use_a_session_or_an_item_it_may_not_see` (sessions, files, downloads of a hidden item; an id of one item with another item's file id).
+*Range abuse and DoS:* single range only (existing `parse_range`), per-account limit of 4 transfers (`StreamCounter`, held by a guard in the response body until it has been sent) next to the
+transport's 64 streams / 16 per address; open sessions are memory-only, 50 per account, 1000 in all, idle ones forgotten after 24 h (`the_number_of_sessions_is_bounded...`);
+`hostile_ids_bodies_and_ranges_on_the_playback_routes`; a 3 GiB sparse file read in 100 ranges (`a_huge_file_is_read_in_ranges_without_loading_it`). *No process:* no ffmpeg, no HLS
+(`tests/abs_source_rules.rs` fails if the module starts a process, deletes or writes a library file, or opens a file other than through the contained open). No new dependency.
+Not done: the token-less `/public/session/:id/track/:index` URL (a session id would be a bearer secret in a URL); `?token=` in a URL (the app's player) is accepted on the file and cover routes only.
+
 ### 2026-11-29: Audiobookshelf-compatible API, step 3 (progress, bookmarks, local sessions), issue #64
 
 Capability widened: a logged-in app may now **write** the listening place, bookmarks and session log of its own account (`audio_state`,

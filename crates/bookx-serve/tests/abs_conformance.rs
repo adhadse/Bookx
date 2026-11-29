@@ -28,13 +28,8 @@ impl Bench {
         let mut abs = AbsConfig::new(Arc::new(MemoryTokens::new()), b"conformance".to_vec());
         let dir = common::audio::tmp();
         std::fs::write(dir.join("cover.png"), common::audio::PNG).unwrap();
-        let mut it = common::audio::item(
-            7,
-            "LibriVox Weekly Poetry",
-            &["John Greenleaf Whittier"],
-            &[],
-            4,
-        );
+        let mut it = common::audio::real_item(&dir, 7, "LibriVox Weekly Poetry", &[], &[3000; 4]);
+        it.authors = vec!["John Greenleaf Whittier".into()];
         it.narrator = String::new();
         it.cover = None;
         let cat = common::audio::catalogue(&dir, vec![it]);
@@ -354,4 +349,72 @@ fn progress_sessions_and_bookmarks_match_a_real_server() {
     run("40", &[]);
     run("41", &[]);
     run("42", &[]); // DELETE of an unknown progress id: 404 plain text
+}
+
+/// Playing: the session, the ranged file reads, sync and close, as recorded.
+#[test]
+fn play_sessions_and_file_ranges_match_a_real_server() {
+    let b = Bench::new();
+    let t = b.token();
+    let (lib, item) = b.ids(&t);
+    let tracks = {
+        let r = handle(
+            &b.cfg,
+            &Request::new("GET", &format!("/api/items/{item}?expanded=1"))
+                .with_header("authorization", &format!("Bearer {t}")),
+        );
+        let v: Value = serde_json::from_slice(&r.body).unwrap();
+        v["media"]["tracks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["ino"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let base = [
+        ("<id5>", lib.as_str()),
+        ("<id3>", item.as_str()),
+        ("117827246", tracks[0].as_str()),
+    ];
+    let c = capture("25");
+    let r = b.replay_ids(&c, &t, &base);
+    check(
+        &c,
+        &r,
+        &[
+            "libraryItem.media.audioFiles[].trackNumFromFilename",
+            "libraryItem.media.audioFiles[].metaTags.tagAlbum",
+            "libraryItem.media.audioFiles[].metaTags.tagArtist",
+            "libraryItem.media.audioFiles[].metaTags.tagTitle",
+            "libraryItem.media.audioFiles[].metaTags.tagEncoder",
+            "libraryItem.media.tracks[].trackNumFromFilename",
+            "libraryItem.media.tracks[].metaTags.tagAlbum",
+            "libraryItem.media.tracks[].metaTags.tagArtist",
+            "libraryItem.media.tracks[].metaTags.tagTitle",
+            "libraryItem.media.tracks[].metaTags.tagEncoder",
+            "audioTracks[].trackNumFromFilename",
+            "audioTracks[].metaTags.tagAlbum",
+            "audioTracks[].metaTags.tagArtist",
+            "audioTracks[].metaTags.tagTitle",
+            "audioTracks[].metaTags.tagEncoder",
+            "deviceInfo.ipAddress",
+        ],
+    );
+    let sid = serde_json::from_slice::<Value>(&r.body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let with_session = [base[0], base[1], base[2], ("<id8>", sid.as_str())];
+    for n in ["27", "28"] {
+        let c = capture(n);
+        let r = b.replay_ids(&c, &t, &with_session);
+        assert_eq!(r.status, 206, "{}", c.file);
+        assert_eq!(r.header("content-type"), Some("audio/mpeg"));
+        assert_eq!(r.header("accept-ranges"), Some("bytes"));
+        assert!(r.header("content-range").is_some());
+    }
+    for n in ["29", "31"] {
+        let c = capture(n);
+        check(&c, &b.replay_ids(&c, &t, &with_session), &[]);
+    }
 }
