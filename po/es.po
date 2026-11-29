@@ -12456,3 +12456,6 @@ msgstr "Cerrar el reproductor y detener la reproducción"
 
 msgid "Stops playback, saves your place and returns to the library"
 msgstr "Detiene la reproducción, guarda tu posición y vuelve a la biblioteca"
+
+msgid "Play from Start"
+msgstr "Reproducir desde el principio"

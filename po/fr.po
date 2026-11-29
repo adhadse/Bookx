@@ -12463,3 +12463,6 @@ msgstr "Fermer le lecteur et arrêter la lecture"
 
 msgid "Stops playback, saves your place and returns to the library"
 msgstr "Arrête la lecture, enregistre votre position et revient à la bibliothèque"
+
+msgid "Play from Start"
+msgstr "Lire depuis le début"

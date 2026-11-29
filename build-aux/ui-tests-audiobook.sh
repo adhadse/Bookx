@@ -302,3 +302,18 @@ scenario audio_play_not_read "audio:add=$AUD/Tale,wait:500,library:search=-audio
     sed -n 2p <<<"$P" | grep -q "details=\"Play\" bar=\"Play\" menu=\"Play\""; check "an audiobook has Play in the details panel, the selection bar and the menu" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 mkdir -p "$ROOT/audio_lv/LibriVox Weekly Poetry" && cp "$AUD/Tale/"*.wav "$ROOT/audio_lv/LibriVox Weekly Poetry/"
+
+# an audiobook without a picture: the Home banner shows the generated cover of the grid (it used to show an
+# empty rectangle) and its buttons say Play where a book says Open
+scenario audio_banner_cover "audio:add=$ROOT/audio_lv/LibriVox Weekly Poetry,audio:open=3,wait:600,audio:seek=25000,audio:close,wait:900,library:nav=home,wait:1500,library:viewport=1330x2400,wait:1200,library:banner,library:select1,wait:800,library:primary,quit" '
+    B=$(grep "^banner: shown=true" <<<"$OUT" | tail -1)
+    grep -q " cover=placeholder " <<<"$B"; check "the banner cover of an audiobook without a picture is the generated cover, not an empty rectangle" $?
+    grep -q "actions=\"Continue|Details|Play from Start|Mark as Finished| <<<"$B"; check "the banner buttons of an audiobook say Play from Start" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# and a book keeps Open from Start and its own cover rules
+scenario book_banner_labels 'read:1,wait:3500,reader:next,wait:800,close:,wait:1500,library:viewport=1330x2400,wait:1200,library:banner,quit' '
+    B=$(grep "^banner: shown=true" <<<"$OUT" | tail -1)
+    grep -q "actions=\"Continue|Details|Open from Start|Mark as Finished| <<<"$B"; check "a book keeps Open from Start" $?
+    ! grep -q " cover=none " <<<"$B"; check "and its banner cover is not empty" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'

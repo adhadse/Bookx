@@ -2890,14 +2890,27 @@ impl LibraryView {
                     return;
                 };
                 let id = b.id;
-                let pic = gtk::Picture::new();
-                pic.set_size_request(-1, 260);
-                pic.set_content_fit(gtk::ContentFit::Contain);
-                pic.add_css_class("details-cover");
-                if let Some(t) = lib.cover_path(b).and_then(|p| covers::thumbnail(&p, 300)) {
-                    pic.set_paintable(Some(&t));
+                match lib.cover_path(b).and_then(|p| covers::thumbnail(&p, 300)) {
+                    Some(t) => {
+                        let pic = gtk::Picture::new();
+                        pic.set_size_request(-1, 260);
+                        pic.set_content_fit(gtk::ContentFit::Contain);
+                        pic.add_css_class("details-cover");
+                        pic.set_paintable(Some(&t));
+                        d.append(&pic);
+                    }
+                    None => {
+                        let card = covers::placeholder_card(
+                            &b.meta.title,
+                            &b.meta.authors_display(),
+                            crate::audiobook::is_own(b),
+                            Some((173, 260)),
+                        );
+                        card.set_halign(gtk::Align::Center);
+                        card.add_css_class("details-cover");
+                        d.append(&card);
+                    }
                 }
-                d.append(&pic);
 
                 let title = gtk::Label::new(Some(&b.meta.title));
                 title.add_css_class("title-2");

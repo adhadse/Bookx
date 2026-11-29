@@ -12383,3 +12383,6 @@ msgstr "Player schließen und Wiedergabe beenden"
 
 msgid "Stops playback, saves your place and returns to the library"
 msgstr "Beendet die Wiedergabe, merkt sich die Stelle und kehrt zur Bibliothek zurück"
+
+msgid "Play from Start"
+msgstr "Von vorn abspielen"

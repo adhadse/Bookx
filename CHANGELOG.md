@@ -24,6 +24,7 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Fixed
 
+- A book without a picture (an audiobook whose files carry no cover) showed an empty rectangle on the Home card and in the details panel. Both now show the generated cover of the grid: title and author in words, with headphones for an audiobook. The card says *Play from Start* for an audiobook.
 - A generated cover of an audiobook without a picture in the player shows its title in words across the card instead of one syllable per line.
 - **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
   named the Bookx process by number, and inside a Flatpak every Bookx has the same number; after an update or a kill the

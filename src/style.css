@@ -8,6 +8,7 @@
 }
 .details-cover { border-radius: 6px; }
 .cover-title { color: white; font-weight: 700; font-size: 11pt; }
+.cover-author { color: alpha(white, .85); font-size: 9pt; }
 .cover-0 { background: linear-gradient(160deg, #3584e4, #1c4f94); }
 .cover-1 { background: linear-gradient(160deg, #e66100, #a34100); }
 .cover-2 { background: linear-gradient(160deg, #26a269, #17633f); }

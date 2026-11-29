@@ -70,6 +70,16 @@ pub fn primary_action_label(audio: bool, progress: f64) -> &'static str {
     }
 }
 
+/// The banner's "start again" action (the msgid): an audiobook is played from the start, a book opened.
+pub fn from_start_label(audio: bool) -> &'static str {
+    use crate::i18n::N_;
+    if audio {
+        N_("Play from Start")
+    } else {
+        N_("Open from Start")
+    }
+}
+
 /// The entry that opens the book in its context menu and in the selection bar (the msgid).
 pub fn open_action_label(audio: bool) -> &'static str {
     use crate::i18n::N_;
@@ -787,6 +797,8 @@ mod tests {
         assert_eq!(primary_action_label(false, 0.4), "Continue");
         assert_eq!(open_action_label(true), "Play");
         assert_eq!(open_action_label(false), "Read");
+        assert_eq!(from_start_label(true), "Play from Start");
+        assert_eq!(from_start_label(false), "Open from Start");
     }
 
     use super::*;

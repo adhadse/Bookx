@@ -449,6 +449,16 @@ impl BannerCtl {
             self.clamp.width(),
             self.card.height()
         ) + self.describe_chips().as_str()
+            + {
+                let mut labels = Vec::new();
+                action_labels(self.card.upcast_ref(), &mut labels);
+                format!(
+                    " cover={} actions={:?}",
+                    cover_kind(self.card.upcast_ref()),
+                    labels.join("|")
+                )
+            }
+            .as_str()
     }
 
     fn chip_buttons(&self) -> Vec<gtk::Widget> {
@@ -516,6 +526,59 @@ fn cover_picture(tex: Option<&gdk::Texture>) -> gtk::Picture {
     pic
 }
 
+/// The big cover of the card: the picture, or the generated cover of the grid.
+fn cover_widget(d: &BannerData) -> gtk::Widget {
+    match &d.cover {
+        Some(t) => cover_picture(Some(t)).upcast(),
+        None => super::covers::placeholder_card(&d.title, &d.authors, d.audio, None).upcast(),
+    }
+}
+
+/// What the big cover shows, for the dev line: `picture`, `placeholder` or `none` (an empty rectangle).
+fn cover_kind(w: &gtk::Widget) -> &'static str {
+    fn find(w: &gtk::Widget, out: &mut Option<&'static str>) {
+        if !w.is_mapped() {
+            return;
+        }
+        if w.has_css_class("placeholder-cover") {
+            *out = Some("placeholder");
+            return;
+        }
+        if let Some(p) = w.downcast_ref::<gtk::Picture>() {
+            if p.has_css_class("book-cover") && p.paintable().is_some() && out.is_none() {
+                *out = Some("picture");
+            }
+        }
+        let mut c = w.first_child();
+        while let Some(ch) = c {
+            find(&ch, out);
+            c = ch.next_sibling();
+        }
+    }
+    let mut out = None;
+    find(w, &mut out);
+    out.unwrap_or("none")
+}
+
+/// The labels of the mapped action buttons of the card, for the dev line.
+fn action_labels(w: &gtk::Widget, out: &mut Vec<String>) {
+    if !w.is_mapped() {
+        return;
+    }
+    if let Some(b) = w.downcast_ref::<gtk::Button>() {
+        if b.has_css_class("banner-continue") || b.has_css_class("banner-secondary") {
+            if let Some(l) = b.label() {
+                out.push(l.to_string());
+            }
+        }
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        action_labels(&ch, out);
+        c = ch.next_sibling();
+    }
+}
+
 /// A widget limited to `w` x `h` pixels (a picture would otherwise ask for its own size).
 fn sized(child: &impl IsA<gtk::Widget>, w: i32, h: i32) -> adw::Clamp {
     let v = adw::Clamp::builder()
@@ -548,7 +611,7 @@ fn button(
 }
 
 /// The more actions of the medium layout in one menu button.
-fn more_menu(act: &Rc<dyn Fn(u64, BannerAct)>, id: u64) -> gtk::MenuButton {
+fn more_menu(act: &Rc<dyn Fn(u64, BannerAct)>, id: u64, audio: bool) -> gtk::MenuButton {
     let m = gtk::MenuButton::new();
     m.set_icon_name("view-more-symbolic");
     m.add_css_class("banner-secondary");
@@ -560,7 +623,11 @@ fn more_menu(act: &Rc<dyn Fn(u64, BannerAct)>, id: u64) -> gtk::MenuButton {
     let menu = gtk::gio::Menu::new();
     for (name, label, what) in [
         ("details", tr("Details"), BannerAct::Details),
-        ("from-start", tr("Open from Start"), BannerAct::FromStart),
+        (
+            "from-start",
+            tr(crate::audiobook::from_start_label(audio)),
+            BannerAct::FromStart,
+        ),
         ("finish", tr("Mark as Finished"), BannerAct::Finish),
     ] {
         let a = gtk::gio::SimpleAction::new(name, None);
@@ -609,7 +676,7 @@ fn page(
             row.set_spacing(if wide { 28 } else { 20 });
             row.set_valign(gtk::Align::Fill);
             let frame = gtk::AspectFrame::new(0.5, 0.5, 2.0 / 3.0, false);
-            frame.set_child(Some(&cover_picture(d.cover.as_ref())));
+            frame.set_child(Some(&cover_widget(d)));
             frame.set_vexpand(true);
             frame.set_halign(gtk::Align::Start);
             frame.set_margin_top(2);
@@ -667,7 +734,10 @@ fn page(
             if wide {
                 for (l, w) in [
                     (tr("Details"), BannerAct::Details),
-                    (tr("Open from Start"), BannerAct::FromStart),
+                    (
+                        tr(crate::audiobook::from_start_label(d.audio)),
+                        BannerAct::FromStart,
+                    ),
                     (tr("Mark as Finished"), BannerAct::Finish),
                 ] {
                     let b = button(&l, "banner-secondary", act, d.id, w);
@@ -675,7 +745,7 @@ fn page(
                     actions.append(&b);
                 }
             } else {
-                actions.append(&more_menu(act, d.id));
+                actions.append(&more_menu(act, d.id, d.audio));
             }
             text.append(&actions);
             row.append(&text);

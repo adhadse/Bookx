@@ -12383,3 +12383,6 @@ msgstr "प्लेयर बंद करें और प्लेबैक �
 
 msgid "Stops playback, saves your place and returns to the library"
 msgstr "प्लेबैक रोकता है, आपकी जगह सहेजता है और लाइब्रेरी पर लौटता है"
+
+msgid "Play from Start"
+msgstr "शुरू से चलाएँ"

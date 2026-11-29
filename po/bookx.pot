@@ -6934,6 +6934,9 @@ msgstr ""
 msgid "Play a test sentence"
 msgstr ""
 
+msgid "Play from Start"
+msgstr ""
+
 msgid "Play in Bookx"
 msgstr ""
 
