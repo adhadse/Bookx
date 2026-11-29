@@ -15,7 +15,7 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 - **Audiobookshelf-compatible server, step 1: logging in** (#64): `bookx-cli serve --abs` answers `GET /ping`, `GET /status`,
   `POST /login`, `POST /auth/refresh`, `POST /logout`, `/api/authorize` and `GET /api/me` the way Audiobookshelf 2.38 does, so the
   apps made for it can log in with a Bookx account (the account `bookx` shares the place of the desktop player). Tokens are random,
-  kept only as a hash, expire (1 hour, refresh 30 days, rotated on every use; a reused refresh token ends that login) and can be
+  kept only as a hash, expire (1 hour, refresh 30 days, rotated on every use; a reused refresh token ends that login, after a 60 s grace in which a repeat gets the same answer) and can be
   revoked. `--abs-legacy-token NAME` lets one account get a token that never expires for apps that cannot refresh. On any address other
   than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; libraries, playback and progress follow in the next steps.
 

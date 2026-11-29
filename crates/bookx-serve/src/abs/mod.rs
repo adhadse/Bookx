@@ -59,6 +59,11 @@ pub struct AbsConfig {
     pub created_ms: i64,
     /// Serialises refresh-token rotation so one token cannot be exchanged twice at once.
     pub(crate) rotate: Mutex<()>,
+    /// How long a refresh token that was just exchanged may be presented again and get the same answer
+    /// (a client that lost the response retries). Zero switches it off.
+    pub grace_ms: i64,
+    /// The answers of the last exchanges, in memory only, newest last (see [`auth::Grace`]).
+    pub(crate) grace: Mutex<auth::Grace>,
 }
 
 impl AbsConfig {
@@ -71,6 +76,8 @@ impl AbsConfig {
             created_ms: clock(),
             clock,
             rotate: Mutex::new(()),
+            grace_ms: auth::GRACE_MS,
+            grace: Mutex::new(auth::Grace::default()),
         }
     }
 

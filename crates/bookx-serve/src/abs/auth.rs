@@ -36,6 +36,53 @@ const TOUCH_EVERY_MS: i64 = 60_000;
 /// Dead tokens are forgotten after this long.
 const KEEP_DEAD_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
+/// A refresh token that was exchanged may be presented again for this long and gets the same answer.
+pub const GRACE_MS: i64 = 60_000;
+/// Answers kept for that; the oldest go first.
+pub const GRACE_MAX: usize = 256;
+
+/// The answers of recent refresh exchanges, kept in memory only (they hold working tokens, which are
+/// never stored in clear), bounded in number and in time. A restart empties it: then a repeat is a reuse.
+#[derive(Default)]
+pub struct Grace {
+    /// (hash of the exchanged refresh token, when, the JSON answer)
+    entries: std::collections::VecDeque<(String, i64, Vec<u8>)>,
+}
+
+impl Grace {
+    fn prune(&mut self, now: i64, window: i64) {
+        self.entries
+            .retain(|(_, at, _)| now - at < window && now >= *at);
+        while self.entries.len() > GRACE_MAX {
+            self.entries.pop_front();
+        }
+    }
+
+    fn remember(&mut self, hash: String, now: i64, window: i64, body: Vec<u8>) {
+        self.prune(now, window);
+        self.entries.push_back((hash, now, body));
+        while self.entries.len() > GRACE_MAX {
+            self.entries.pop_front();
+        }
+    }
+
+    fn recall(&mut self, hash: &str, now: i64, window: i64) -> Option<Vec<u8>> {
+        self.prune(now, window);
+        self.entries
+            .iter()
+            .find(|(h, _, _)| h == hash)
+            .map(|(_, _, b)| b.clone())
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
 /// Header an answer carries so the transport does not count it as a failed login (an access token
 /// that merely ran out is the normal case, not a guess). The transport removes it.
 pub const NO_THROTTLE: &str = "X-Bookx-No-Throttle";
@@ -346,7 +393,15 @@ pub fn refresh(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     match rec.state {
         TokenState::Live => {}
         TokenState::Rotated => {
-            // used a second time: somebody has a copy, so the whole login ends
+            // a repeat right after the exchange is a client that lost the answer: same answer again
+            let now = abs.now();
+            let mut grace = abs.grace.lock().unwrap_or_else(|e| e.into_inner());
+            if abs.grace_ms > 0 {
+                if let Some(body) = grace.recall(&rec.hash, now, abs.grace_ms) {
+                    return Response::new(200, "application/json; charset=utf-8", body);
+                }
+            }
+            // later (or after a restart): somebody has a copy, so the whole login ends
             let _ = abs.tokens.revoke_family(rec.family());
             return invalid_refresh();
         }
@@ -366,7 +421,15 @@ pub fn refresh(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     {
         return Response::text(500, "Internal error");
     }
-    session_payload(abs, &u, &access.raw, Some(&next.raw), &access.raw)
+    let resp = session_payload(abs, &u, &access.raw, Some(&next.raw), &access.raw);
+    if abs.grace_ms > 0 {
+        let now = abs.now();
+        abs.grace
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remember(rec.hash.clone(), now, abs.grace_ms, resp.body.clone());
+    }
+    resp
 }
 
 pub fn logout(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
@@ -392,6 +455,28 @@ pub fn logout(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_grace_memory_is_bounded_and_forgets() {
+        let mut g = Grace::default();
+        for i in 0..(GRACE_MAX + 50) {
+            g.remember(format!("h{i}"), 1000, 60_000, vec![1]);
+        }
+        assert_eq!(g.len(), GRACE_MAX, "the oldest are dropped");
+        assert!(g.recall("h0", 1001, 60_000).is_none());
+        assert!(
+            g.recall(&format!("h{}", GRACE_MAX + 49), 1001, 60_000)
+                .is_some()
+        );
+        assert!(
+            g.recall(&format!("h{}", GRACE_MAX + 49), 61_000, 60_000)
+                .is_none()
+        );
+        assert!(g.is_empty(), "everything expired and was pruned");
+        // a clock that went backwards does not keep an entry alive
+        g.remember("x".into(), 5000, 60_000, vec![]);
+        assert!(g.recall("x", 4000, 60_000).is_none());
+    }
 
     #[test]
     fn a_token_hash_is_hex_sha256_and_tokens_differ() {

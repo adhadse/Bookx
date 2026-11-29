@@ -304,7 +304,13 @@ A second protocol on the existing listener (`crates/bookx-serve/src/abs/`), off 
 * **Capability:** a phone can log in and, in later steps, read audio and write listening places; no route changes books (`the_route_list_is_closed`).
 * **Throttle:** wrong passwords, unknown bearer tokens and bad refresh tokens count in the failed-login limit of the other servers; an
   access token that only ran out does not (it is how an app asks for a refresh), see `an_expired_access_token_is_refused_and_not_counted_as_a_failed_login`.
-* **Refresh reuse** revokes the whole login (`refresh_rotates_and_a_reused_token_ends_the_whole_login`); removing an account ends its tokens at once.
+* **Refresh reuse** revokes the whole login, except for a 60 s grace window (owner decision): a refresh token that was just exchanged and is
+  presented again within 60 s gets the same new token pair back (a client that lost the answer retries). The answer is kept in memory only
+  (it holds working tokens, which are never stored in clear), at most 256 answers, dropped after the window and on restart; after the
+  window or after a restart a repeat revokes the login (`a_refresh_repeated_inside_the_grace_window_gets_the_same_answer`,
+  `a_reuse_after_the_grace_window_ends_the_login_and_others_are_unaffected`, `after_a_restart_a_repeat_is_a_reuse`,
+  `the_grace_memory_is_bounded_and_forgets`). Residual risk: someone who copied the old token within 60 s gets the pair too; the copy needs the
+  old refresh token, which only crossed the network once. Removing an account ends its tokens at once.
 * **Query-string tokens** exist only for cover and audio URLs (`accepts_query_token`); they are never accepted on `/api/me`. Logs: the transport does not log requests.
 
 ### 2026-11-29: streamed file responses and `Range` (ABS blocker 1)

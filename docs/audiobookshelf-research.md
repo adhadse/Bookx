@@ -954,3 +954,4 @@ has no items yet" until then; the login route is rate limited (`RateLimit-Limit:
   (not recorded from the real server: passport-local behaviour assumed, **not verified**).
 * The failed-login limit counts 401s of `/login`, `/auth/refresh`, bad bearer tokens; **not** an access token that merely expired (an app
   with ten parallel requests after the hour would otherwise block itself).
+* Refresh reuse has a 60 s grace window (owner decision 2026-11-29): see `docs/security.md` section 10.

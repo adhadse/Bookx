@@ -318,7 +318,8 @@ fn an_expired_access_token_is_refused_and_not_counted_as_a_failed_login() {
 
 #[test]
 fn refresh_rotates_and_a_reused_token_ends_the_whole_login() {
-    let f = start();
+    // strict rule: no grace window
+    let f = start_with(|_, abs| abs.grace_ms = 0);
     let mut c = f.client();
     let (a0, r0) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
     let h = |t: &str| format!("x-refresh-token: {t}\r\n");
@@ -674,5 +675,81 @@ fn the_token_states_are_visible_to_the_settings_page() {
             .dump()
             .iter()
             .any(|t| t.state == TokenState::Revoked)
+    );
+}
+
+#[test]
+fn a_refresh_repeated_inside_the_grace_window_gets_the_same_answer() {
+    let f = start();
+    let mut c = f.client();
+    let (_, r0) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    let (_, other_r) = tokens_of(&login(&mut c, "kid", "kidpw", MOBILE));
+    let h = |t: &str| format!("x-refresh-token: {t}\r\n");
+    let first = c.post("/auth/refresh", &h(&r0), "");
+    assert_eq!(first.status, 200);
+    f.advance(59_000);
+    let again = c.post("/auth/refresh", &h(&r0), "");
+    assert_eq!(again.status, 200, "a client that lost the answer retries");
+    assert_eq!(first.body, again.body, "the same pair");
+    let (a1, r1) = tokens_of(&first);
+    assert_eq!(c.get("/api/me", &bearer(&a1)).status, 200);
+    // the new refresh token still works, and nothing was revoked
+    let next = c.post("/auth/refresh", &h(&r1), "");
+    assert_eq!(next.status, 200);
+    // another login's token is not affected by any of it
+    assert_eq!(c.post("/auth/refresh", &h(&other_r), "").status, 200);
+}
+
+#[test]
+fn a_reuse_after_the_grace_window_ends_the_login_and_others_are_unaffected() {
+    let f = start();
+    let mut c = f.client();
+    let (_, r0) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    let (other_a, _) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    let h = |t: &str| format!("x-refresh-token: {t}\r\n");
+    let first = c.post("/auth/refresh", &h(&r0), "");
+    let (a1, r1) = tokens_of(&first);
+    f.advance(60_001);
+    let late = c.post("/auth/refresh", &h(&r0), "");
+    assert_eq!(late.status, 401);
+    assert_eq!(
+        c.get("/api/me", &bearer(&a1)).status,
+        401,
+        "the login is revoked"
+    );
+    assert_eq!(c.post("/auth/refresh", &h(&r1), "").status, 401);
+    assert_eq!(
+        c.get("/api/me", &bearer(&other_a)).status,
+        200,
+        "another device is untouched"
+    );
+    // and a repeat inside the window does not keep working forever either
+    let (_, r2) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    assert_eq!(c.post("/auth/refresh", &h(&r2), "").status, 200);
+    f.advance(61_000);
+    assert_eq!(c.post("/auth/refresh", &h(&r2), "").status, 401);
+}
+
+#[test]
+fn after_a_restart_a_repeat_is_a_reuse() {
+    let tokens = Arc::new(MemoryTokens::new());
+    let mk = || {
+        let mut cfg = ServerConfig::new(Arc::new(LibrarySnapshot::default));
+        cfg.accounts = vec![Account::new("ann", "annpw", &[])];
+        cfg.abs = Some(Arc::new(AbsConfig::new(tokens.clone(), b"s".to_vec())));
+        Server::start(cfg).unwrap()
+    };
+    let a = mk();
+    let mut c = Client::connect(a.addr());
+    let (_, r0) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    let h = format!("x-refresh-token: {r0}\r\n");
+    assert_eq!(c.post("/auth/refresh", &h, "").status, 200);
+    a.shutdown();
+    let b = mk();
+    let mut c = Client::connect(b.addr());
+    assert_eq!(
+        c.post("/auth/refresh", &h, "").status,
+        401,
+        "the answer was only in memory"
     );
 }

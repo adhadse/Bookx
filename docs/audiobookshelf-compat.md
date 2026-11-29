@@ -37,5 +37,5 @@ Verification levels used below:
   `x-return-tokens: true`: then it is a token that never expires, a new one for every such login (only a hash is stored, so a
   token cannot be shown again; up to 10 per account, the oldest is revoked).
 * No cookies, no Socket.IO, no web client, no OpenID. `/status` has no `ConfigPath`/`MetadataPath`.
-* A reused (already exchanged) refresh token revokes the whole login. A client that loses the answer of a refresh must log in again.
+* A refresh token that was just exchanged may be sent again for 60 seconds and gets the same new tokens (a client that lost the answer retries). A repeat after that, or after Bookx restarted, revokes the whole login and the app has to log in again.
 * Rate limit: the failed-login limit of the other Bookx servers (10 failures per minute per address, then 429), not Audiobookshelf's.
