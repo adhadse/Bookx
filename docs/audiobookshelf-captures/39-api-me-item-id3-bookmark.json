@@ -1,0 +1,19 @@
+{
+  "request": "POST /api/me/item/<id3>/bookmark",
+  "request_headers": {},
+  "request_body": {
+    "time": 42,
+    "title": "capture"
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "110"
+  },
+  "response_body": {
+    "libraryItemId": "<id3>",
+    "time": 42,
+    "title": "capture",
+    "createdAt": 1795927562414
+  }
+}
