@@ -285,6 +285,16 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: Audiobookshelf-compatible API, step 3 (progress, bookmarks, local sessions), issue #64
+
+Capability widened: a logged-in app may now **write** the listening place, bookmarks and session log of its own account (`audio_state`,
+`audio_bookmark`, `audio_session`); nothing else (no book, no file, no other account). Untrusted bytes: JSON bodies of `PATCH me/progress`,
+`batch/update` (500 entries), `session/local` and `local-all` (500 sessions), bookmarks; every number must be finite and is clamped to the book
+(`merge`, `update_from`), ids and titles are length-capped (`LISTEN_MAX_KEY`, 2000 characters), a batch is validated completely before it is written.
+IDOR: every route resolves the item through the account's visible items and the place through the account's own listen user, so another account's
+place, bookmark or progress id answers 404 (`one_account_never_reads_or_writes_anothers_places_or_items_it_may_not_see`). `--read-only` refuses the
+writes (405). No new dependency, no path, no process. Tests: `tests/abs_progress.rs`, `abs::progress` unit tests, `tests/abs_conformance.rs`.
+
 ### 2026-11-29: Audiobookshelf-compatible API, step 1 (login and tokens), issue #64
 
 A second protocol on the existing listener (`crates/bookx-serve/src/abs/`), off unless `ServerConfig.abs` is set

@@ -232,6 +232,11 @@ pub fn authenticate(
     })
 }
 
+/// What the app calls itself (its `User-Agent`, cleaned and shortened), for lists of logins and sessions.
+pub fn device_label(req: &Request) -> String {
+    device_of(req)
+}
+
 fn device_of(req: &Request) -> String {
     let ua = req.header("user-agent").unwrap_or("");
     let clean: String = ua.chars().filter(|c| !c.is_control()).take(80).collect();

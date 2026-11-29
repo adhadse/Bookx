@@ -9,15 +9,16 @@ use crate::http::Response;
 
 /// The user object. `token` is the string the client authenticates with.
 pub fn user_json(abs: &AbsConfig, u: &AbsUser, token: &str) -> Value {
+    let (media_progress, bookmarks) = super::progress::user_extras(abs, u);
     json!({
         "id": u.id(abs),
         "username": u.name,
         "email": null,
         "type": "user",
         "token": token,
-        "mediaProgress": [],
+        "mediaProgress": media_progress,
         "seriesHideFromContinueListening": [],
-        "bookmarks": [],
+        "bookmarks": bookmarks,
         "isActive": true,
         "isLocked": false,
         "lastSeen": null,

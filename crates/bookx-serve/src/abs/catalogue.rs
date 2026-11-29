@@ -552,6 +552,8 @@ enum Filter {
     Narrator(String),
     Tag(String),
     Language(String),
+    /// `finished`, `not-finished`, `in-progress` or `not-started` of the asking account.
+    Progress(String),
     /// A group that exists in Audiobookshelf but not here (genres, progress, ...): selects nothing,
     /// so a screen for it is empty rather than wrong.
     Nothing,
@@ -588,13 +590,30 @@ fn parse_filter(raw: Option<&String>) -> Filter {
                 _ => Filter::Nothing,
             }
         }
-        "progress" | "issues" | "missing" | "invalid" | "ebooks" | "publishers"
-        | "publishedDecades" => Filter::Nothing,
+        "progress" => match decode(value) {
+            Some(v)
+                if matches!(
+                    v.as_str(),
+                    "finished" | "not-finished" | "in-progress" | "not-started"
+                ) =>
+            {
+                Filter::Progress(v)
+            }
+            _ => Filter::Nothing,
+        },
+        "issues" | "missing" | "invalid" | "ebooks" | "publishers" | "publishedDecades" => {
+            Filter::Nothing
+        }
         _ => Filter::None,
     }
 }
 
-fn filter_matches(f: &Filter, idx: &Index, n: usize) -> bool {
+fn filter_matches(
+    f: &Filter,
+    idx: &Index,
+    n: usize,
+    states: &HashMap<usize, bookx_core::contracts::ListenState>,
+) -> bool {
     let it = idx.item(n);
     match f {
         Filter::None => true,
@@ -604,6 +623,15 @@ fn filter_matches(f: &Filter, idx: &Index, n: usize) -> bool {
         Filter::Narrator(name) => it.narrator.eq_ignore_ascii_case(name),
         Filter::Tag(name) => it.tags.iter().any(|t| t.eq_ignore_ascii_case(name)),
         Filter::Language(l) => it.language.eq_ignore_ascii_case(l),
+        Filter::Progress(kind) => {
+            let s = states.get(&n);
+            match kind.as_str() {
+                "finished" => s.is_some_and(|s| s.finished),
+                "not-finished" => !s.is_some_and(|s| s.finished),
+                "in-progress" => s.is_some_and(|s| !s.finished && s.position_ms > 0),
+                _ => !s.is_some_and(|s| s.finished || s.position_ms > 0),
+            }
+        }
     }
 }
 
@@ -685,10 +713,18 @@ pub fn library_items(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) ->
     let desc = flag(&q, "desc");
     let minified = flag(&q, "minified");
     let filter = parse_filter(q.get("filter"));
+    let states: HashMap<usize, bookx_core::contracts::ListenState> =
+        if matches!(filter, Filter::Progress(_)) {
+            super::progress::states_of(abs, who, &idx)
+                .into_iter()
+                .collect()
+        } else {
+            HashMap::new()
+        };
     let mut vis: Vec<usize> = idx
         .visible(&who.access)
         .into_iter()
-        .filter(|&n| filter_matches(&filter, &idx, n))
+        .filter(|&n| filter_matches(&filter, &idx, n, &states))
         .collect();
     sort_items(&idx, &mut vis, &sort, desc);
     let total = vis.len();
@@ -780,10 +816,19 @@ pub fn item(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Response
         return not_found();
     };
     let q = req.query_params();
-    json_response(
-        200,
-        &item_full(abs, idx.item(n), &idx.ids[n], flag(&q, "expanded")),
-    )
+    let mut v = item_full(abs, idx.item(n), &idx.ids[n], flag(&q, "expanded"));
+    if q.get("include")
+        .is_some_and(|i| i.split(',').any(|p| p == "progress"))
+    {
+        let state = abs
+            .listen
+            .as_ref()
+            .and_then(|l| l.state(&who.listen_user, idx.item(n).book_id));
+        if let Some(st) = state {
+            v["userMediaProgress"] = super::progress::progress_json(abs, who, &idx, n, &st);
+        }
+    }
+    json_response(200, &v)
 }
 
 /// What the first bytes say the image is.
@@ -838,7 +883,7 @@ pub fn library_sub(abs: &AbsConfig, who: &AbsUser, id: &str, sub: &str, req: &Re
     let q = req.query_params();
     let vis = idx.visible(&who.access);
     match sub {
-        "personalized" => json_response(200, &personalized(abs, &idx, &vis)),
+        "personalized" => json_response(200, &personalized(abs, who, &idx, &vis)),
         "series" | "collections" | "playlists" => json_response(200, &empty_list(&q)),
         "authors" => json_response(200, &json!({"authors": authors_of(abs, &idx, &vis)})),
         "narrators" => json_response(200, &json!({"narrators": narrators_of(&idx, &vis)})),
@@ -861,9 +906,40 @@ fn shelf(
 }
 
 /// The shelves of the home screen of a library that has items; an empty library has none.
-fn personalized(abs: &AbsConfig, idx: &Index, vis: &[usize]) -> Value {
+fn personalized(abs: &AbsConfig, who: &AbsUser, idx: &Index, vis: &[usize]) -> Value {
     if vis.is_empty() {
         return json!([]);
+    }
+    let mut states = super::progress::states_of(abs, who, idx);
+    states.sort_by_key(|(n, s)| std::cmp::Reverse((s.updated_ms, *n)));
+    let with_progress = |n: usize, at: i64| {
+        let mut v = item_min(abs, idx.item(n), &idx.ids[n]);
+        v["progressLastUpdate"] = json!(at);
+        v
+    };
+    let going: Vec<Value> = states
+        .iter()
+        .filter(|(_, s)| !s.finished && s.position_ms > 0)
+        .take(SHELF)
+        .map(|(n, s)| with_progress(*n, s.updated_ms))
+        .collect();
+    let again: Vec<Value> = states
+        .iter()
+        .filter(|(_, s)| s.finished)
+        .take(SHELF)
+        .map(|(n, s)| with_progress(*n, s.updated_ms))
+        .collect();
+    let mut shelves: Vec<Value> = Vec::new();
+    if !going.is_empty() {
+        let total = going.len();
+        shelves.push(shelf(
+            "continue-listening",
+            "Continue Listening",
+            "LabelContinueListening",
+            "book",
+            going,
+            total,
+        ));
     }
     let book = |n: usize| item_min(abs, idx.item(n), &idx.ids[n]);
     let mut recent = vis.to_vec();
@@ -878,32 +954,43 @@ fn personalized(abs: &AbsConfig, idx: &Index, vis: &[usize]) -> Value {
     let mut newest = authors;
     newest.sort_by_key(|a| std::cmp::Reverse(a["addedAt"].as_i64().unwrap_or(0)));
     newest.truncate(SHELF);
-    json!([
-        shelf(
-            "recently-added",
-            "Recently Added",
-            "LabelRecentlyAdded",
+    let n_recent = vis.len().min(SHELF);
+    shelves.push(shelf(
+        "recently-added",
+        "Recently Added",
+        "LabelRecentlyAdded",
+        "book",
+        recent,
+        n_recent,
+    ));
+    shelves.push(shelf(
+        "discover",
+        "Discover",
+        "LabelDiscover",
+        "book",
+        disc,
+        n_recent,
+    ));
+    if !again.is_empty() {
+        let total = again.len();
+        shelves.push(shelf(
+            "listen-again",
+            "Listen Again",
+            "LabelListenAgain",
             "book",
-            recent,
-            vis.len().min(SHELF)
-        ),
-        shelf(
-            "discover",
-            "Discover",
-            "LabelDiscover",
-            "book",
-            disc,
-            vis.len().min(SHELF)
-        ),
-        shelf(
-            "newest-authors",
-            "Newest Authors",
-            "LabelNewestAuthors",
-            "authors",
-            newest,
-            total_authors.min(SHELF)
-        ),
-    ])
+            again,
+            total,
+        ));
+    }
+    shelves.push(shelf(
+        "newest-authors",
+        "Newest Authors",
+        "LabelNewestAuthors",
+        "authors",
+        newest,
+        total_authors.min(SHELF),
+    ));
+    Value::Array(shelves)
 }
 
 fn ids_hash(id: &str) -> u64 {

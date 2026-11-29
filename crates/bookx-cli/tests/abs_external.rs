@@ -67,13 +67,13 @@ fn boot(extra: &[&str]) -> Running {
         default_library: lib.clone(),
         stop: Arc::new(AtomicBool::new(false)),
     };
-    // an audiobook of two parts of 3 s
+    // an audiobook of two parts of 2 minutes
     let book = dir.join("A Generated Tale");
     std::fs::create_dir_all(&book).unwrap();
     for i in 1..=2 {
         std::fs::write(
             book.join(format!("0{i} - Part.wav")),
-            bookx_audio::testgen::wav_silence(8000, 3000),
+            bookx_audio::testgen::wav_silence(8000, 120_000),
         )
         .unwrap();
     }
@@ -220,7 +220,6 @@ fn the_koreader_plugin_client_logs_in_with_a_legacy_token_and_lists_items() {
         .env("ABS_URL", format!("http://{}", srv.addr))
         .env("ABS_USER", "bookx")
         .env("ABS_PASS", "pw")
-        .env("ABS_THROUGH", "item")
         .output()
         .expect("luajit runs");
     let text = format!(
@@ -231,4 +230,29 @@ fn the_koreader_plugin_client_logs_in_with_a_legacy_token_and_lists_items() {
     println!("{text}");
     assert!(o.status.success(), "{text}");
     assert!(text.contains("GET /api/items/:id?expanded=1"), "{text}");
+    // the plugin's own sync calls: a local session moves the place, its bare-array batch changes nothing
+    assert!(text.contains("POST /api/session/local (as sent)"), "{text}");
+    assert!(
+        text.contains("progress after both syncs: currentTime=77.5"),
+        "{text}"
+    );
+}
+
+#[test]
+fn aioaudiobookshelf_keeps_progress_and_bookmarks_without_playing() {
+    let Some(py) = python() else {
+        println!("skipped: no Python with aioaudiobookshelf (or NET=0)");
+        return;
+    };
+    let srv = boot(&[]);
+    let (ok, text) = smoke(&py, &srv, "mine");
+    assert!(ok, "{text}");
+    for step in [
+        "PATCH + GET /api/me/progress/:id",
+        "POST + PATCH /api/me/item/:id/bookmark",
+        "GET /api/me/items-in-progress",
+        "DELETE /api/me/progress/:id",
+    ] {
+        assert!(text.contains(step), "{step}: {text}");
+    }
 }

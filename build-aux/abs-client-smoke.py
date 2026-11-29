@@ -23,7 +23,7 @@ from aioaudiobookshelf.schema.calls_session import SyncOpenSessionParameters
 from aioaudiobookshelf.schema.session import DeviceInfo
 
 
-STAGES = ["login", "libraries", "items", "item", "play", "stream", "sync", "progress", "bookmark", "close", "inprogress", "patch"]
+STAGES = ["login", "libraries", "items", "item", "mine", "play", "stream", "sync", "progress", "bookmark", "close", "inprogress", "patch"]
 THROUGH = STAGES[-1]
 
 
@@ -63,6 +63,32 @@ async def main(a):
         full = await client.get_library_item_book(book_id=items[0].id_, expanded=True)
         step("GET /api/items/:id?expanded=1", "%d tracks, %d chapters" % (len(full.media.tracks), len(full.media.chapters)))
         if last("item"):
+            return 0
+
+        # progress, bookmarks and the lists of "my" things, without a playback session
+        dur = full.media.duration
+        await client.update_my_media_progress(item_id=items[0].id_, duration_seconds=dur, progress_seconds=33.0, is_finished=False)
+        mp = await client.get_my_media_progress(item_id=items[0].id_)
+        assert mp is not None and abs(mp.current_time - 33.0) < 0.01, mp
+        step("PATCH + GET /api/me/progress/:id", "currentTime=%.1f" % mp.current_time)
+        bm = await client.create_my_bookmark(item_id=items[0].id_, time=5.0, title="mine")
+        bm = await client.update_my_bookmark(item_id=items[0].id_, time=5.0, title="renamed")
+        assert bm.title == "renamed", bm
+        step("POST + PATCH /api/me/item/:id/bookmark", bm.title)
+        await client.remove_my_bookmark(item_id=items[0].id_, time=5.0)
+        me = await client.get_my_user()
+        assert me.media_progress and not me.bookmarks, me
+        step("GET /api/me (mediaProgress, bookmarks)", "%d progress" % len(me.media_progress))
+        inprog = await client.get_my_items_in_progress()
+        assert [i.id_ for i in inprog] == [items[0].id_], inprog
+        step("GET /api/me/items-in-progress", "%d" % len(inprog))
+        async for _page in client.get_my_listening_sessions():
+            break
+        step("GET /api/me/listening-sessions")
+        await client.remove_my_media_progress(media_progress_id=mp.id_)
+        assert await client.get_my_media_progress(item_id=items[0].id_) is not None
+        step("DELETE /api/me/progress/:id")
+        if last("mine"):
             return 0
 
         params = PlaybackSessionParameters(

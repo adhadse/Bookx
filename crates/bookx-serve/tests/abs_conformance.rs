@@ -13,6 +13,10 @@ use bookx_serve::server::{LibrarySnapshot, ServerConfig, handle};
 use common::conformance::{Capture, capture, superset};
 use serde_json::Value;
 
+fn common_listen() -> bookx_serve::abs::memory::MemoryListen {
+    bookx_serve::abs::memory::MemoryListen::new()
+}
+
 struct Bench {
     cfg: ServerConfig,
 }
@@ -35,6 +39,7 @@ impl Bench {
         it.cover = None;
         let cat = common::audio::catalogue(&dir, vec![it]);
         abs.audio = Some(Arc::new(move || cat.clone()));
+        abs.listen = Some(Arc::new(common_listen()));
         cfg.abs = Some(Arc::new(abs));
         Bench { cfg }
     }
@@ -50,6 +55,10 @@ impl Bench {
         let mut c = c.clone();
         for (k, v) in ids {
             c.path = c.path.replace(k, v);
+            if !c.request_body.is_null() {
+                c.request_body =
+                    serde_json::from_str(&c.request_body.to_string().replace(k, v)).unwrap();
+            }
         }
         self.replay(&c, Some(token), None)
     }
@@ -309,4 +318,40 @@ fn the_expanded_item_has_every_field_aioaudiobookshelf_requires() {
     }
     assert!(track["duration"].is_f64() || track["duration"].is_number());
     assert!(v["media"]["chapters"][0]["id"].is_number());
+}
+
+/// The progress, session and bookmark exchanges, in the order they were recorded.
+#[test]
+fn progress_sessions_and_bookmarks_match_a_real_server() {
+    let b = Bench::new();
+    let t = b.token();
+    let (lib, item) = b.ids(&t);
+    let ids = [("<id5>", lib.as_str()), ("<id3>", item.as_str())];
+    let run = |n: &str, skip: &[&str]| {
+        let c = capture(n);
+        let r = b.replay_ids(&c, &t, &ids);
+        check(&c, &r, skip);
+        r
+    };
+    run("18", &[]); // nothing in progress yet
+    assert_eq!(
+        b.replay_ids(&capture("30"), &t, &ids).status,
+        404,
+        "no place yet is a 404 as on a real server"
+    );
+    // set a place, then read it back in every shape the real server answered
+    run("34", &[]); // PATCH progress: 200 with the text OK
+    run("30", &[]);
+    run("33", &[]);
+    run("19", &[]);
+    run("17", &[]);
+    run("35", &[]); // mark finished
+    run("32", &[]);
+    run("36", &[]); // batch update
+    run("37", &[]); // a local session
+    run("38", &[]); // local-all with no sessions
+    run("39", &[]); // a bookmark
+    run("40", &[]);
+    run("41", &[]);
+    run("42", &[]); // DELETE of an unknown progress id: 404 plain text
 }
