@@ -87,9 +87,7 @@ pub struct Listening {
     pub state: State,
     pub book_id: u64,
     pub sleep: SleepTimer,
-    data: PathBuf,
-    source: PathBuf,
-    store: Option<Arc<dyn ListenStore>>,
+    store: Arc<dyn ListenStore>,
     stats_path: PathBuf,
     stats: StatsStore,
     session: Option<ActiveSession>,
@@ -115,13 +113,9 @@ impl Listening {
         sink: Box<dyn AudioSink>,
         on_progress: Box<dyn FnMut(Progress)>,
         catalogue_pos: Option<ReadPos>,
-        store: Option<Arc<dyn ListenStore>>,
+        store: Arc<dyn ListenStore>,
     ) -> Listening {
-        let mut state = bookx_audiobooks::listen::load_state(
-            store.as_deref().map(|s| (s, book_id)),
-            data,
-            &loaded.source,
-        );
+        let mut state = bookx_audiobooks::listen::load_state(&*store, book_id);
         let a = loaded.book.clone();
         // the catalogue's position wins when the saved state is older than it never is: use the
         // state, and the catalogue's chapter position only when there is no state
@@ -142,8 +136,6 @@ impl Listening {
             state,
             book_id,
             sleep: SleepTimer::Off,
-            data: data.to_path_buf(),
-            source: loaded.source.clone(),
             store,
             stats_path,
             stats,
@@ -269,14 +261,9 @@ impl Listening {
         std::mem::take(&mut self.slept)
     }
 
-    /// The file an older Bookx reads and the catalogue's listening tables.
+    /// The place goes into the catalogue's listening tables (the only place it is kept).
     fn persist(&self) {
-        let _ = bookx_audiobooks::listen::save_state(
-            self.store.as_deref().map(|s| (s, self.book_id)),
-            &self.data,
-            &self.source,
-            &self.state,
-        );
+        let _ = bookx_audiobooks::listen::save_state(&*self.store, self.book_id, &self.state);
     }
 
     fn save_state(&mut self, wall: DateTime<Utc>) {
@@ -432,7 +419,7 @@ mod tests {
     use super::*;
     use bookx_audio::player::{MemorySink, NullSink};
     use bookx_audio::testgen::*;
-    use bookx_audiobooks::{load_book_at, state_file};
+    use bookx_audiobooks::load_book_at;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -484,14 +471,16 @@ mod tests {
         data: &Path,
         sink: Box<dyn AudioSink>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
-        listening_with(src, data, sink, None)
+        let store: Arc<dyn ListenStore> =
+            Arc::new(bookx_store::SqliteStore::open(&data.join("test.db")).unwrap());
+        listening_with(src, data, sink, store)
     }
 
     fn listening_with(
         src: &Path,
         data: &Path,
         sink: Box<dyn AudioSink>,
-        store: Option<Arc<dyn ListenStore>>,
+        store: Arc<dyn ListenStore>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
         let (b, root) = load_book_at(src, data).unwrap();
         let seen = Rc::new(RefCell::new(Vec::new()));
@@ -540,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn the_place_goes_to_the_file_and_the_store_and_the_store_alone_resumes_it() {
+    fn the_place_is_kept_only_in_the_store_and_no_state_file_appears() {
         let store: Arc<dyn ListenStore> =
             Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap());
         let data = tmp();
@@ -549,28 +538,24 @@ mod tests {
             &src,
             &data,
             Box::new(NullSink { speedup: 0.0 }),
-            Some(store.clone()),
+            store.clone(),
         );
         l.seek(12_345);
         l.set_speed(1.5);
         let bm = l.add_bookmark("kept", Utc::now()).unwrap();
         l.close(Utc::now());
         drop(l);
-        // the file an older Bookx reads and the table say the same
-        let file = State::load(&state_file(&data, &src));
         let row = store.state("", 7).unwrap();
-        assert_eq!((row.position_ms, row.speed), (file.position_ms, file.speed));
-        assert_eq!(file.position_ms, 12_345);
+        assert_eq!((row.position_ms, row.speed), (12_345, 1.5));
         assert_eq!(store.bookmarks("", 7)[0].id, bm);
-        assert_eq!(file.bookmarks[0].id, bm);
-        // without the file the store still resumes
-        std::fs::remove_file(state_file(&data, &src)).unwrap();
-        let (l2, _) = listening_with(
-            &src,
-            &data,
-            Box::new(NullSink { speedup: 0.0 }),
-            Some(store),
+        assert!(
+            !std::fs::read_dir(&data)
+                .unwrap()
+                .flatten()
+                .any(|e| e.file_name().to_string_lossy().contains("state.json")),
+            "nothing is written next to the scan cache any more"
         );
+        let (l2, _) = listening_with(&src, &data, Box::new(NullSink { speedup: 0.0 }), store);
         assert_eq!(l2.state.bookmarks.len(), 1);
         assert_eq!(l2.state.speed, 1.5);
         assert_eq!(l2.position_ms(), 10_345);
@@ -616,7 +601,7 @@ mod tests {
                 spine: 1,
                 frac: 0.5,
             }),
-            None,
+            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap()),
         );
         assert_eq!(l.position_ms(), 13_000);
     }

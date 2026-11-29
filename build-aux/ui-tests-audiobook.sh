@@ -79,22 +79,20 @@ scenario audio_sleep "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:sleep=chap
     [ "${P:-60000}" -lt 59000 ]; check "...before the end of the book" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-scenario audio_bookmarks "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=5000,audio:bookmark=First note,audio:seek=30000,audio:bookmark=,audio:dump,audio:gobookmark=0,audio:dump,audio:rmbookmark=1,audio:dump,audio:close,quit" '
+scenario audio_bookmarks "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=5000,audio:bookmark=First note,audio:seek=30000,audio:bookmark=,audio:dump,audio:gobookmark=0,audio:dump,audio:rmbookmark=1,audio:dump,audio:close,wait:300,audio:store=3,quit" '
     A=$(grep "^audio: state" <<<"$OUT")
     sed -n 1p <<<"$A" | grep -q "bookmarks=2"; check "two bookmarks, one with a note and one without" $?
     sed -n 2p <<<"$A" | grep -q "pos=5000 "; check "a bookmark jumps to its position" $?
     sed -n 3p <<<"$A" | grep -q "bookmarks=1"; check "a bookmark is deleted" $?
-    S=$(cat "$d"/cfg/bookx/audiobooks/*.state.json 2>/dev/null)
-    grep -q "First note" <<<"$S" && grep -q "\"position_ms\": 5000" <<<"$S"; check "the bookmark and its note are saved" $?
+    has "^audio_store: .*marks=\[5000:First note\]"; check "the bookmark and its note are saved in the library" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-scenario audio_bookmark_undo "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=5000,audio:bookmark=First note,audio:dump,audio:rmbookmark=0,audio:dump,audio:undo,audio:dump,audio:close,quit" '
+scenario audio_bookmark_undo "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=5000,audio:bookmark=First note,audio:dump,audio:rmbookmark=0,audio:dump,audio:undo,audio:dump,audio:close,wait:300,audio:store=3,quit" '
     A=$(grep "^audio: state" <<<"$OUT")
     sed -n 1p <<<"$A" | grep -q "bookmarks=1"; check "one bookmark with a note" $?
     sed -n 2p <<<"$A" | grep -q "bookmarks=0"; check "deleting it removes it at once, without a question" $?
     sed -n 3p <<<"$A" | grep -q "bookmarks=1"; check "Undo of the Bookmark deleted toast puts it back" $?
-    S=$(cat "$d"/cfg/bookx/audiobooks/*.state.json 2>/dev/null)
-    grep -q "First note" <<<"$S" && grep -q "\"position_ms\": 5000" <<<"$S"; check "with its note and position, saved" $?
+    has "^audio_store: .*marks=\[5000:First note\]"; check "with its note and position, saved in the library" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 
@@ -106,15 +104,15 @@ scenario audio_resume "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=3300
 
 scenario audio_state_tables "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=33000,audio:speed=1.5,audio:bookmark=kept,wait:300,audio:close,wait:800,audio:store=3,quit" '
     L=$(grep "^audio_store:" <<<"$OUT")
-    grep -q "table_pos=33000 table_speed=1.5 table_bookmarks=1 file_pos=33000 file_speed=1.5 file_bookmarks=1" <<<"$L"; check "the listening tables and the state file an older Bookx reads say the same" $?
+    grep -q "table_pos=33000 table_speed=1.5 table_bookmarks=1 state_files=0 migrated=0" <<<"$L"; check "the place is in the library tables and no state file appears" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 scenario audio_state_import "audio:add=$AUD/Tale,audio:legacy-state=3:44000,audio:store=3,audio:import,audio:store=3,audio:import,quit" '
     A=$(grep "^audio_store:" <<<"$OUT")
-    sed -n 1p <<<"$A" | grep -q "table_pos=-1 .*file_pos=44000"; check "an old state file is not in the tables before the import" $?
-    sed -n 2p <<<"$A" | grep -q "table_pos=44000 .*file_pos=44000"; check "the start-up import copies it into the tables and leaves the file" $?
-    has "audio: import .*imported: 1, file_newer"; check "the first import reports one book" $?
-    has "audio: import .*imported: 0, file_newer: 0, kept: 1"; check "a second import changes nothing" $?
+    sed -n 1p <<<"$A" | grep -q "table_pos=-1 .*state_files=1 migrated=0"; check "an old state file is not in the tables before the import" $?
+    sed -n 2p <<<"$A" | grep -q "table_pos=44000 .*state_files=0 migrated=1"; check "the start-up import copies it into the tables and renames the file to .migrated" $?
+    has "audio: import .*imported: 1, renamed: 1"; check "the first import reports one book and one renamed file" $?
+    has "audio: import .*imported: 0, renamed: 0"; check "a second import changes nothing" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 scenario audio_stats "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:play,wait:600,stats:skew:600,audio:pause,wait:600,audio:close,wait:300,audio:stats,quit" '
