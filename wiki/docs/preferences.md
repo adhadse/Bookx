@@ -98,7 +98,7 @@ reading from the reader's **Appearance** menu; this page sets what a book starts
 The Sync page walks you through four steps in its **Setup checklist** (turn on the Bookx sync server, create your sync
 account, install the plugin on KOReader, test on the device). The server switch in step 1 is remembered, so the server
 starts again by itself when you open Bookx; once you have registered or logged in, step 2 reads *Logged in as* your user
-name. Below the checklist come *What Bookx sync does*, USB device sync and *OPDS server*. The
+name. Below the checklist come *What Bookx sync does*, USB device sync, *OPDS server* and the [Audiobookshelf-compatible server](audiobookshelf.md). The
 **Always sync when connected** switch for a USB e-reader is in [Devices → Settings](devices-and-sharing.md#settings-page),
 off by default; the library banner's **Sync** button only syncs once. The last row, **Advanced**, is collapsed; open it for
 the server address, port and firewall, HTTPS and certificates, how books are matched, the status lines, the request limits,

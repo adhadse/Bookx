@@ -152,3 +152,24 @@ scenario accounts_win11_fit 'prefs:,wait:900,prefs:pick=Sync,wait:300,prefs:sync
     ! grep "^dialog_fit: " <<<"$OUT" | grep -q "fits=false"; check "at 900x600 and 1.5 times the text both dialogs fit the window" $?
     ! has "^a11y-problem:"; check "every control has a name at 1.5 times the text" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# ---- Audiobookshelf-compatible server (Preferences -> Sync, src/ui/abs_share.rs) ---------------------------------
+# Dev commands: `prefs:abs=on|off|-dump` as `prefs:abs=on`, `prefs:abs-dump`, `prefs:abs-legacy=NAME;on|off`, `prefs:abs-qr`,
+# `prefs:abs-manage`, `prefs:abs-mint=NAME`, `prefs:abs-logout=NAME`
+# (`prefs_abs: switch=B running=B setting=B address=.. cleartext_note=B accounts=.. legacy=.. logins=N legacy_logins=N window_rows=N`).
+
+scenario abs_prefs 'share:port0,prefs:,wait:900,prefs:pick=Sync,wait:400,prefs:abs-dump,prefs:abs=on,wait:900,prefs:abs-dump,prefs:abs-qr,wait:500,prefs:sync-qr-dump,dialog:close,wait:300,prefs:abs-manage,wait:600,prefs:abs-dump,prefs:abs-mint=bookx,prefs:abs-legacy=bookx;on,wait:800,prefs:abs-mint=bookx,wait:300,prefs:abs-dump,a11y-audit:,prefs:abs-logout=bookx,wait:300,prefs:abs-dump,dialog:close,wait:300,prefs:abs=off,wait:900,prefs:abs-dump,quit' '
+    A=$(grep "^prefs_abs: " <<<"$OUT")
+    sed -n 1p <<<"$A" | grep -q "^prefs_abs: switch=false running=false setting=false address=Appears here when the server is on\. cleartext_note=false accounts= legacy= logins=0 legacy_logins=0 window_rows=none$"; check "the Audiobookshelf-compatible server starts off, with no address and no accounts" $?
+    sed -n 2p <<<"$A" | grep -qE "^prefs_abs: switch=true running=true setting=true address=http://[0-9.]+:[0-9]+ cleartext_note=true accounts=bookx legacy= "; check "switching it on starts the server with the API, shows the address without a path, and warns that plain http on the network is not encrypted; the library password user bookx is the account" $?
+    has "^qr: text=http://[0-9.]+:[0-9]+ version=[1-3] size=(21|25|29) dark=[0-9]{3,}"; check "the address has a QR code" $?
+    sed -n 3p <<<"$A" | grep -q "logins=0 legacy_logins=0 window_rows=2$"; check "the accounts and apps window lists the account and says no app is logged in" $?
+    has "^prefs_abs_mint: made=false"; check "no token for an older app is made before the account is allowed it" $?
+    has "^prefs_abs_mint: made=true prefix=bxl_ length_ok=true"; check "once allowed, a token for an older app is made (and never printed)" $?
+    sed -n 4p <<<"$A" | grep -q "legacy=bookx logins=1 legacy_logins=1 window_rows=2$"; check "it is listed as a login that never expires" $?
+    has "^prefs_abs_logout: ended=1"; check "log out everywhere ends it" $?
+    sed -n 5p <<<"$A" | grep -q "logins=0 legacy_logins=0"; check "and the list is empty again" $?
+    sed -n 6p <<<"$A" | grep -q "^prefs_abs: switch=false running=false setting=false address=Appears here"; check "switching it off removes the API again" $?
+    ! has "bxl_[A-Za-z0-9_-]{20}"; check "no token is ever printed" $?
+    has "^a11y: controls=[0-9]+ problems=0"; check "every control of the window has a name" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'

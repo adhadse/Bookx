@@ -46,6 +46,7 @@ other devices connect to it, only while it is on and only with the password. The
 | Cloud folders (WebDAV) for devices and backups | the WebDAV address you enter | book files; backups of your books, covers, catalogue and notes (encrypted if you chose to) | not stopped |
 | Bookx sync (reading position, highlights, notes) | the sync server you enter, or your own Bookx | a book fingerprint and your position | not stopped |
 | Sync: OPDS server and Bookx sync | nothing: other devices connect to this computer | the books you share | not stopped |
+| Audiobookshelf-compatible server (apps that play your audiobooks) | nothing: apps connect to this computer, only while it is switched on and only with a login | your audiobooks and where you stopped listening | not stopped |
 | Readwise upload | readwise.io | your highlights, when you press Upload | not stopped |
 
 The same list is on the Privacy page of Preferences. Translate sends the selected text to Google's translation service; if that

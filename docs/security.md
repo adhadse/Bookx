@@ -285,6 +285,17 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: Audiobookshelf-compatible API, step 5 (the in-app switch, tokens in the UI, diagnostics), issue #64
+
+* **Listener / capability:** the app's own server (`src/sharing.rs`) can now serve the API (`ShareSettings.abs`, off by default, saved in the settings file as a switch and a list of
+  account names; no token and no password is saved there). Switching it on makes the library server open to the network and creates a library password when there is none (the same steps as the Bookx
+  sync switch); the user is told in the page that plain http is not encrypted (Android apps allow it), and HTTPS stays one switch away.
+* **Secret:** the tokens live in `abs_token` of the library database as hashes; the settings window can list them (user, device label, last use), end one, end all of an account, and make
+  a token that never expires for an account the owner allowed (shown once in a dialog, never stored in clear, never printed by the test hooks: `abs_prefs` checks that no token text appears).
+* **Diagnostics:** the recorder area `abs` keeps only the route class and the status; the triage rules `abs-login` and `abs-file` read it. No id, token, title, user name or path
+  reaches it (`record_abs_request`, `the_request_hook_gets_only_a_class_and_a_status`).
+* **Tests:** `sharing::tests::the_app_serves_audiobooks_to_an_audiobookshelf_app_and_shares_the_place_with_the_player` (the app's server code with a real library), the Broadway scenario `abs_prefs`.
+
 ### 2026-11-29: Audiobookshelf-compatible API, step 4 (playback sessions and audio files), issue #64
 
 Capability widened: a logged-in app can **read the audio files** of the audiobooks its account may see. Checklist: *Path from the network:* the route takes an item id and a
