@@ -5,11 +5,12 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use bookx_audio::model::AudioBook;
-use bookx_audio::state::State;
+use bookx_core::contracts::ListenStore;
 use bookx_core::library::{Library, ReadPos};
 use chrono::Utc;
 
-use crate::import::{load, state_file};
+use crate::import::load;
+use crate::listen::{load_state, save_state};
 
 /// The chapters of an e-book for [`bookx_audio::link`]: one per spine item, titled from the table
 /// of contents (the first entry that points into the item) and weighted by the size of its text.
@@ -57,26 +58,36 @@ pub fn audio_to_ebook(book: &bookx_core::book::OpenBook, audio: &AudioBook, ms: 
 
 /// "Continue in audiobook": moves the saved listening position of the e-book `id` to where the
 /// reader is and returns it (milliseconds). The player then opens there.
-pub fn continue_in_audiobook(lib: &Library, id: u64, data: &Path) -> Result<u64> {
+pub fn continue_in_audiobook(
+    lib: &Library,
+    id: u64,
+    data: &Path,
+    store: Option<&dyn ListenStore>,
+) -> Result<u64> {
     let b = lib.get(id).context("no such book")?;
     let pos = b.position.context("this book has not been opened yet")?;
     let loaded = load(&lib.root, b, data)?;
     let ebook = lib.open_book(id)?;
     let ms = ebook_to_audio_ms(&ebook, pos, &loaded.book);
-    let path = state_file(data, &loaded.source);
-    let mut st = State::load(&path);
+    let keyed = store.map(|s| (s, id));
+    let mut st = load_state(keyed, data, &loaded.source);
     st.position_ms = ms;
     st.updated = Utc::now().timestamp();
-    st.save(&path)?;
+    save_state(keyed, data, &loaded.source, &st)?;
     Ok(ms)
 }
 
 /// "Continue reading": moves the reading place of the e-book `id` to where the listener is.
-pub fn continue_reading(lib: &mut Library, id: u64, data: &Path) -> Result<ReadPos> {
+pub fn continue_reading(
+    lib: &mut Library,
+    id: u64,
+    data: &Path,
+    store: Option<&dyn ListenStore>,
+) -> Result<ReadPos> {
     let (pos, share) = {
         let b = lib.get(id).context("no such book")?;
         let loaded = load(&lib.root, b, data)?;
-        let st = State::load(&state_file(data, &loaded.source));
+        let st = load_state(store.map(|s| (s, id)), data, &loaded.source);
         let ebook = lib.open_book(id)?;
         let pos = audio_to_ebook(&ebook, &loaded.book, st.position_ms);
         let weights = ebook.spine_weights();

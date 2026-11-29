@@ -240,6 +240,7 @@ impl SimpleComponent for App {
             guard: RefCell::new(guard),
         });
         shared.start_indexing();
+        shared.start_listen_import();
         crate::ui::stall_watch::install();
         crate::trace::set_active(crate::trace::Area::Library);
         crate::trace::register(
@@ -1152,6 +1153,7 @@ impl SimpleComponent for App {
                         *self.shared.lib.borrow_mut() = lib;
                         *self.shared.guard.borrow_mut() = guard;
                         self.shared.start_indexing();
+                        self.shared.start_listen_import();
                         self.shared.cfg.borrow_mut().library_dir = p.clone();
                         self.shared.cfg.borrow().save();
                         crate::ui::library_switcher::note_current(&p);
@@ -1358,6 +1360,7 @@ impl SimpleComponent for App {
                                         &self.shared.lib.borrow(),
                                         id,
                                         &d,
+                                        Some(&*self.shared.listen_store()),
                                     )
                                 });
                                 match r {
@@ -1375,6 +1378,7 @@ impl SimpleComponent for App {
                                         &mut self.shared.lib.borrow_mut(),
                                         id,
                                         &d,
+                                        Some(&*self.shared.listen_store()),
                                     )
                                 });
                                 match r {
@@ -1387,6 +1391,42 @@ impl SimpleComponent for App {
                                     }
                                     None => eprintln!("audio: no data folder"),
                                 }
+                            }
+                            // `audio:store=ID` prints what the listening tables and the old state file say;
+                            // `audio:legacy-state=ID:MS` writes only the state file (what an older Bookx
+                            // leaves); `audio:import` runs the start-up import now
+                            "store" => {
+                                let id: u64 = val.parse().unwrap_or(0);
+                                eprintln!("{}", self.audio_store_line(id));
+                            }
+                            "legacy-state" => {
+                                let (id, ms) = val.split_once(':').unwrap_or(("0", "0"));
+                                let id: u64 = id.parse().unwrap_or(0);
+                                let ms: u64 = ms.parse().unwrap_or(0);
+                                let src = crate::audiobook::data_dir().zip(
+                                    self.shared.lib.borrow().get(id).and_then(|b| {
+                                        crate::audiobook::audio_path(
+                                            &self.shared.lib.borrow().root,
+                                            b,
+                                        )
+                                    }),
+                                );
+                                match src {
+                                    Some((d, p)) => {
+                                        let st = bookx_audio::state::State {
+                                            position_ms: ms,
+                                            updated: chrono::Utc::now().timestamp() + 60,
+                                            ..Default::default()
+                                        };
+                                        let _ = st.save(&crate::audiobook::state_file(&d, &p));
+                                        eprintln!("audio: legacy-state written id={id}");
+                                    }
+                                    None => eprintln!("audio: legacy-state failed"),
+                                }
+                            }
+                            "import" => {
+                                let r = self.shared.import_listen_now();
+                                eprintln!("audio: import {r:?}");
                             }
                             "stats" => eprintln!(
                                 "{}",
@@ -2175,6 +2215,30 @@ impl App {
     }
 
     /// Test hook: prints what the statistics window would show.
+    /// `audio_store: ...` for the dev hook `audio:store=ID`: the listening tables and the state file side by side.
+    fn audio_store_line(&self, id: u64) -> String {
+        let store = self.shared.listen_store();
+        let row = store.state("", id);
+        let file = crate::audiobook::data_dir().zip(
+            self.shared
+                .lib
+                .borrow()
+                .get(id)
+                .and_then(|b| crate::audiobook::audio_path(&self.shared.lib.borrow().root, b)),
+        );
+        let file = file
+            .map(|(d, p)| bookx_audio::state::State::load(&crate::audiobook::state_file(&d, &p)));
+        format!(
+            "audio_store: id={id} table_pos={} table_speed={} table_bookmarks={} file_pos={} file_speed={} file_bookmarks={}",
+            row.as_ref().map_or(-1, |r| r.position_ms as i64),
+            row.as_ref().map_or(0.0, |r| r.speed),
+            store.bookmarks("", id).len(),
+            file.as_ref().map_or(-1, |f| f.position_ms as i64),
+            file.as_ref().map_or(0.0, |f| f.speed),
+            file.as_ref().map_or(0, |f| f.bookmarks.len()),
+        )
+    }
+
     fn dump_stats(&self) {
         let now = self.shared.now();
         let hub = self.shared.stats.borrow();

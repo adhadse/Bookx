@@ -5,6 +5,7 @@
 //! * [`catalogue`]: what makes a book an audiobook, its metadata, the stable key of a source
 //! * [`import`]: a folder, zip or file into the library, and loading it for playback
 //! * [`link`]: the place in the audio and the place in the e-book of the same title
+//! * [`listen`]: the saved place in the catalogue's listening tables, next to the old JSON file
 //! * [`progress`]: what the catalogue shows after the listener moved
 //!
 //! The playing session (`Listening`) and the player page stay in the app.
@@ -12,6 +13,7 @@
 pub mod catalogue;
 pub mod import;
 pub mod link;
+pub mod listen;
 pub mod progress;
 
 pub use catalogue::{
@@ -158,7 +160,7 @@ mod tests {
         after_import(&mut l, aid, &source, &data).unwrap();
         // no reading place yet: an error that says so, nothing written
         l.get_mut(aid).unwrap().position = None;
-        assert!(continue_in_audiobook(&l, aid, &data).is_err());
+        assert!(continue_in_audiobook(&l, aid, &data, None).is_err());
         l.set_progress(
             aid,
             ReadPos {
@@ -167,12 +169,12 @@ mod tests {
             },
             0.1,
         );
-        let ms = continue_in_audiobook(&l, aid, &data).unwrap();
+        let ms = continue_in_audiobook(&l, aid, &data, None).unwrap();
         assert!(ms > 0);
         let st = State::load(&state_file(&data, &source));
         assert_eq!(st.position_ms, ms);
         // and back: the reading place follows the listening place
-        let pos = continue_reading(&mut l, aid, &data).unwrap();
+        let pos = continue_reading(&mut l, aid, &data, None).unwrap();
         assert_eq!(l.get(aid).unwrap().position, Some(pos));
     }
 

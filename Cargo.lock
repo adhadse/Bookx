@@ -563,6 +563,7 @@ dependencies = [
  "anyhow",
  "bookx-audio",
  "bookx-core",
+ "bookx-store",
  "chrono",
  "sha2",
  "uuid",

@@ -104,6 +104,19 @@ scenario audio_resume "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=3300
     audio_book "$LIB" 3 "abs(b[\"progress\"]-0.55)<0.01 and b[\"position\"][\"spine\"]==1"; check "the library shows 55 percent and the chapter" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
+scenario audio_state_tables "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=33000,audio:speed=1.5,audio:bookmark=kept,wait:300,audio:close,wait:800,audio:store=3,quit" '
+    L=$(grep "^audio_store:" <<<"$OUT")
+    grep -q "table_pos=33000 table_speed=1.5 table_bookmarks=1 file_pos=33000 file_speed=1.5 file_bookmarks=1" <<<"$L"; check "the listening tables and the state file an older Bookx reads say the same" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+scenario audio_state_import "audio:add=$AUD/Tale,audio:legacy-state=3:44000,audio:store=3,audio:import,audio:store=3,audio:import,quit" '
+    A=$(grep "^audio_store:" <<<"$OUT")
+    sed -n 1p <<<"$A" | grep -q "table_pos=-1 .*file_pos=44000"; check "an old state file is not in the tables before the import" $?
+    sed -n 2p <<<"$A" | grep -q "table_pos=44000 .*file_pos=44000"; check "the start-up import copies it into the tables and leaves the file" $?
+    has "audio: import .*imported: 1, file_newer"; check "the first import reports one book" $?
+    has "audio: import .*imported: 0, file_newer: 0, kept: 1"; check "a second import changes nothing" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
 scenario audio_stats "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:play,wait:600,stats:skew:600,audio:pause,wait:600,audio:close,wait:300,audio:stats,quit" '
     T=$(grep "^audio_stats:" <<<"$OUT" | sed -E "s/.* total=([0-9]+) .*/\1/")
     [ "${T:-0}" -ge 590 ]; check "the listening time is recorded as a session" $?

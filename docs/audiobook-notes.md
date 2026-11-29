@@ -171,5 +171,14 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
   `audio_chapter` and `abs_token` have no code yet (the token trait comes with the server auth). Tests:
   `crates/bookx-store/tests/listen_migration.rs` (v10 library keeps books, search indexes and state files; one copy; rollback
   on failure; second open does nothing; a newer database is refused) and unit tests in `listen.rs`.
-* Next: the app writes through the store and keeps the JSON files (step 3, with the import of the JSON files), the CLI reads
-  audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.
+* Step 3 (done): `bookx_audiobooks::listen` (`load_state`, `save_state`, `reconcile`, `import_json_states`). `Listening`
+  reads the place from the store and writes **both** the table and the old JSON file on every save (`Listening::persist`), so a
+  downgrade finds its file. Rules: the store is read first; the file wins only when it is newer **and** different (a downgraded
+  Bookx listened in between) and is then copied in; a write of an identical position, speed and finished flag keeps the stored
+  `updated_ms` (no ping-pong between devices); bookmarks the state no longer lists are removed from the table, a position is
+  never deleted. `continue_in_audiobook` / `continue_reading` take the store too. At start-up (and on a library switch) a worker
+  thread copies every state file of an audiobook into the tables (`Shared::start_listen_import`); files are never moved or
+  changed, and a second run changes nothing. The JSON files stay for one release; dropping them is a later step.
+  Tests: unit tests in `listen.rs`, `Listening` writes file and store and the store alone resumes (`audiobook.rs`), UI scenarios
+  `audio_state_tables` and `audio_state_import`.
+* Next: the CLI reads audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.

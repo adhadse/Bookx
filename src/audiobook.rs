@@ -10,6 +10,7 @@
 //! chapters does not scan it again.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Instant;
 
 use bookx_audio::model::AudioBook;
@@ -19,13 +20,14 @@ use bookx_lookup::stats::{ActiveSession, StatsConfig, StatsStore};
 use bookx_tts::SleepTimer;
 use chrono::{DateTime, Utc};
 
+use crate::core::contracts::ListenStore;
 use crate::core::library::ReadPos;
 
 // The catalogue side (import, loading, the link to the e-book) lives in `bookx-audiobooks`, shared
 // with `bookx-cli`; these re-exports keep the paths the app uses.
 pub use bookx_audiobooks::{
-    Loaded, MARKER, Progress, after_import, continue_in_audiobook, continue_reading, import_now,
-    is_audio_source, is_audiobook, is_own, key_of, load, prepare, state_file,
+    Loaded, MARKER, Progress, after_import, audio_path, continue_in_audiobook, continue_reading,
+    import_now, is_audio_source, is_audiobook, is_own, key_of, load, prepare, state_file,
 };
 
 /// Skip lengths of the buttons.
@@ -85,7 +87,9 @@ pub struct Listening {
     pub state: State,
     pub book_id: u64,
     pub sleep: SleepTimer,
-    state_path: PathBuf,
+    data: PathBuf,
+    source: PathBuf,
+    store: Option<Arc<dyn ListenStore>>,
     stats_path: PathBuf,
     stats: StatsStore,
     session: Option<ActiveSession>,
@@ -111,9 +115,13 @@ impl Listening {
         sink: Box<dyn AudioSink>,
         on_progress: Box<dyn FnMut(Progress)>,
         catalogue_pos: Option<ReadPos>,
+        store: Option<Arc<dyn ListenStore>>,
     ) -> Listening {
-        let state_path = state_file(data, &loaded.source);
-        let mut state = State::load(&state_path);
+        let mut state = bookx_audiobooks::listen::load_state(
+            store.as_deref().map(|s| (s, book_id)),
+            data,
+            &loaded.source,
+        );
         let a = loaded.book.clone();
         // the catalogue's position wins when the saved state is older than it never is: use the
         // state, and the catalogue's chapter position only when there is no state
@@ -134,7 +142,9 @@ impl Listening {
             state,
             book_id,
             sleep: SleepTimer::Off,
-            state_path,
+            data: data.to_path_buf(),
+            source: loaded.source.clone(),
+            store,
             stats_path,
             stats,
             session: None,
@@ -259,12 +269,22 @@ impl Listening {
         std::mem::take(&mut self.slept)
     }
 
+    /// The file an older Bookx reads and the catalogue's listening tables.
+    fn persist(&self) {
+        let _ = bookx_audiobooks::listen::save_state(
+            self.store.as_deref().map(|s| (s, self.book_id)),
+            &self.data,
+            &self.source,
+            &self.state,
+        );
+    }
+
     fn save_state(&mut self, wall: DateTime<Utc>) {
         if self.moved || self.is_playing() {
             self.state.position_ms = self.position_ms();
         }
         self.state.updated = wall.timestamp();
-        let _ = self.state.save(&self.state_path);
+        self.persist();
     }
 
     fn progress(&self, finished: bool) -> Progress {
@@ -293,7 +313,7 @@ impl Listening {
                     self.end_session(wall);
                     self.state.position_ms = 0;
                     self.state.updated = wall.timestamp();
-                    let _ = self.state.save(&self.state_path);
+                    self.persist();
                     let mut p = self.progress(true);
                     p.position_ms = self.book.total_ms;
                     (self.on_progress)(p);
@@ -412,7 +432,7 @@ mod tests {
     use super::*;
     use bookx_audio::player::{MemorySink, NullSink};
     use bookx_audio::testgen::*;
-    use bookx_audiobooks::load_book_at;
+    use bookx_audiobooks::{load_book_at, state_file};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
@@ -464,6 +484,15 @@ mod tests {
         data: &Path,
         sink: Box<dyn AudioSink>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
+        listening_with(src, data, sink, None)
+    }
+
+    fn listening_with(
+        src: &Path,
+        data: &Path,
+        sink: Box<dyn AudioSink>,
+        store: Option<Arc<dyn ListenStore>>,
+    ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
         let (b, root) = load_book_at(src, data).unwrap();
         let seen = Rc::new(RefCell::new(Vec::new()));
         let s2 = seen.clone();
@@ -478,6 +507,7 @@ mod tests {
             sink,
             Box::new(move |p| s2.borrow_mut().push(p)),
             None,
+            store,
         );
         (l, seen)
     }
@@ -507,6 +537,43 @@ mod tests {
         assert_eq!(l2.state.bookmarks.len(), 1);
         assert_eq!(l2.state.bookmarks[0].id, bm);
         assert_eq!(l2.state.bookmarks[0].note, "the good part");
+    }
+
+    #[test]
+    fn the_place_goes_to_the_file_and_the_store_and_the_store_alone_resumes_it() {
+        let store: Arc<dyn ListenStore> =
+            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap());
+        let data = tmp();
+        let src = folder(&[10, 10]);
+        let (mut l, _) = listening_with(
+            &src,
+            &data,
+            Box::new(NullSink { speedup: 0.0 }),
+            Some(store.clone()),
+        );
+        l.seek(12_345);
+        l.set_speed(1.5);
+        let bm = l.add_bookmark("kept", Utc::now()).unwrap();
+        l.close(Utc::now());
+        drop(l);
+        // the file an older Bookx reads and the table say the same
+        let file = State::load(&state_file(&data, &src));
+        let row = store.state("", 7).unwrap();
+        assert_eq!((row.position_ms, row.speed), (file.position_ms, file.speed));
+        assert_eq!(file.position_ms, 12_345);
+        assert_eq!(store.bookmarks("", 7)[0].id, bm);
+        assert_eq!(file.bookmarks[0].id, bm);
+        // without the file the store still resumes
+        std::fs::remove_file(state_file(&data, &src)).unwrap();
+        let (l2, _) = listening_with(
+            &src,
+            &data,
+            Box::new(NullSink { speedup: 0.0 }),
+            Some(store),
+        );
+        assert_eq!(l2.state.bookmarks.len(), 1);
+        assert_eq!(l2.state.speed, 1.5);
+        assert_eq!(l2.position_ms(), 10_345);
     }
 
     #[test]
@@ -549,6 +616,7 @@ mod tests {
                 spine: 1,
                 frac: 0.5,
             }),
+            None,
         );
         assert_eq!(l.position_ms(), 13_000);
     }

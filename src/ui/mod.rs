@@ -155,6 +155,37 @@ impl Shared {
         });
     }
 
+    /// The listening tables of the catalogue (positions, bookmarks, sessions of audiobooks).
+    pub fn listen_store(&self) -> std::sync::Arc<dyn crate::core::contracts::ListenStore> {
+        self.guard.borrow().store.clone()
+    }
+
+    /// Copies the audiobook state files into the listening tables on a worker thread (the files stay).
+    pub fn start_listen_import(&self) {
+        let Some(data) = crate::audiobook::data_dir() else {
+            return;
+        };
+        let sources = bookx_audiobooks::listen::audio_sources(&self.lib.borrow());
+        if sources.is_empty() {
+            return;
+        }
+        let store = self.listen_store();
+        std::thread::spawn(move || {
+            bookx_audiobooks::listen::import_json_states(&*store, &sources, &data);
+        });
+    }
+
+    /// The same import, now (dev hooks and tests).
+    pub fn import_listen_now(&self) -> Option<bookx_audiobooks::listen::ImportReport> {
+        let data = crate::audiobook::data_dir()?;
+        let sources = bookx_audiobooks::listen::audio_sources(&self.lib.borrow());
+        Some(bookx_audiobooks::listen::import_json_states(
+            &*self.listen_store(),
+            &sources,
+            &data,
+        ))
+    }
+
     /// The current time as the statistics see it.
     pub fn now(&self) -> chrono::DateTime<chrono::Utc> {
         chrono::Utc::now() + chrono::Duration::seconds(self.clock_skew.get())
