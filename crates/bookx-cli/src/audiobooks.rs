@@ -34,7 +34,7 @@ pub struct CommonArgs {
     json: bool,
 }
 
-fn default_data_dir() -> PathBuf {
+pub(crate) fn default_data_dir() -> PathBuf {
     directories::ProjectDirs::from("com", "adhadse", "Bookx")
         .map(|d| d.config_dir().join("audiobooks"))
         .unwrap_or_else(|| PathBuf::from("audiobooks"))
