@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.7.0-beta.1] - 2026-11-29
+
+A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
+
 ### Added
 
 - **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
@@ -284,7 +288,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.6.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.7.0-beta.1...HEAD
+[0.7.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.7.0-beta.1
 [0.6.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.6.0-beta.1
 [0.5.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.5.0-beta.1
 [0.4.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.4.0-beta.1
