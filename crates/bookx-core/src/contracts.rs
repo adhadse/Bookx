@@ -322,31 +322,36 @@ pub fn pick_reader<'a>(
 }
 
 #[cfg(test)]
-#[test]
-fn token_kinds_round_trip_and_a_token_knows_its_family_and_expiry() {
-    for k in [TokenKind::Access, TokenKind::Refresh, TokenKind::Legacy] {
-        assert_eq!(TokenKind::parse(k.as_str()), Some(k));
+mod token_tests {
+    use super::*;
+
+    #[test]
+    fn token_kinds_round_trip_and_a_token_knows_its_family_and_expiry() {
+        for k in [TokenKind::Access, TokenKind::Refresh, TokenKind::Legacy] {
+            assert_eq!(TokenKind::parse(k.as_str()), Some(k));
+        }
+        assert_eq!(TokenKind::parse("other"), None);
+        let mut t = TokenRecord {
+            id: "fam/xyz".into(),
+            user: "u".into(),
+            kind: TokenKind::Access,
+            hash: "h".into(),
+            created_ms: 0,
+            last_used_ms: 0,
+            expires_ms: 100,
+            device: String::new(),
+            state: TokenState::Live,
+        };
+        assert_eq!(t.family(), "fam");
+        assert!(!t.expired(99) && t.expired(100));
+        t.expires_ms = 0;
+        assert!(!t.expired(i64::MAX), "0 means it never expires");
+        t.id = "alone".into();
+        assert_eq!(t.family(), "alone");
     }
-    assert_eq!(TokenKind::parse("other"), None);
-    let mut t = TokenRecord {
-        id: "fam/xyz".into(),
-        user: "u".into(),
-        kind: TokenKind::Access,
-        hash: "h".into(),
-        created_ms: 0,
-        last_used_ms: 0,
-        expires_ms: 100,
-        device: String::new(),
-        state: TokenState::Live,
-    };
-    assert_eq!(t.family(), "fam");
-    assert!(!t.expired(99) && t.expired(100));
-    t.expires_ms = 0;
-    assert!(!t.expired(i64::MAX), "0 means it never expires");
-    t.id = "alone".into();
-    assert_eq!(t.family(), "alone");
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::convert::{Chapter, create_epub};
