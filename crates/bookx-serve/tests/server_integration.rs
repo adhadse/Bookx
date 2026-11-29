@@ -483,10 +483,7 @@ fn range_requests() {
     for bad in [
         format!("bytes={len}-"),
         "bytes=9999999-".into(),
-        "bytes=5-2".into(),
-        "bytes=abc".into(),
         "bytes=-0".into(),
-        "bytes=-".into(),
     ] {
         let r = ranged(&bad);
         assert_eq!(r.status, 416, "{bad}");
@@ -498,7 +495,11 @@ fn range_requests() {
         assert!(r.text().contains("not satisfiable"));
     }
 
-    // multiple ranges and unknown units are ignored: full body
+    // malformed values (RFC 9110: ignore the header), multiple ranges and unknown units: full body
+    for junk in ["bytes=5-2", "bytes=abc", "bytes=-"] {
+        let r = ranged(junk);
+        assert_eq!((r.status, r.body.len()), (200, len), "{junk}");
+    }
     let r = ranged("bytes=0-1,5-6");
     assert_eq!((r.status, r.body.len()), (200, len));
     let r = ranged("items=0-5");

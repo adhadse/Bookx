@@ -23,6 +23,11 @@
 //!   [`Limits::max_requests_per_connection`], HTTP/1.0 always closes, `nosniff` on every response.
 //! * connection admission ([`Limits::max_connections`], [`Limits::max_connections_per_ip`]) happens in
 //!   the accept loop; excess peers get `503` and are closed.
+//! * file bodies ([`crate::stream`]) are read 64 KiB at a time as the peer drains them, never loaded
+//!   whole. They need a slot: [`Limits::max_streams`] (`503`) and [`Limits::max_streams_per_ip`]
+//!   (`429`), taken after the login and the routing succeeded and released when the body ends, fails
+//!   or the client disconnects. The write deadline applies to every chunk; a file that shrinks ends
+//!   the connection short, one that grows is never sent past the length already announced.
 //! * failed credentials are throttled per peer address ([`AuthThrottle`], pure, injected clock).
 //!
 //! Known gaps: the bare-LF check covers the head of every request that starts a read burst (all
@@ -48,8 +53,8 @@ use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
-use http_body_util::{BodyExt, Full};
-use hyper::body::{Bytes, Incoming};
+use http_body_util::BodyExt;
+use hyper::body::{Body as HttpBody, Bytes, Frame, Incoming, SizeHint};
 use hyper::header::{HeaderName, HeaderValue};
 use hyper::service::service_fn;
 use hyper::{StatusCode, Version};
@@ -62,6 +67,7 @@ use tokio::time::Sleep;
 use tokio_rustls::TlsAcceptor;
 
 use crate::http::{Request, Response};
+use crate::stream::{self, FileBody};
 
 /// Everything the transport limits. All fields are public so callers (and tests) can tighten them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +106,10 @@ pub struct Limits {
     pub auth_window: Duration,
     /// How long a peer is answered with `429` after too many failures.
     pub auth_block: Duration,
+    /// Files being streamed at the same time (downloads and `Range` reads); the next gets `503`.
+    pub max_streams: usize,
+    /// Streams one client address may hold; the next gets `429`.
+    pub max_streams_per_ip: usize,
     /// Reverse proxies whose `X-Forwarded-For` is believed, so the throttle counts the real
     /// client instead of the proxy. Empty (the default) trusts no header at all.
     pub trusted_proxies: Vec<ProxyNet>,
@@ -124,6 +134,8 @@ impl Default for Limits {
             auth_max_failures: 10,
             auth_window: Duration::from_secs(60),
             auth_block: Duration::from_secs(60),
+            max_streams: 32,
+            max_streams_per_ip: 8,
             trusted_proxies: Vec::new(),
         }
     }
@@ -394,18 +406,35 @@ fn wants_close(headers: &hyper::HeaderMap) -> bool {
 
 /// `close`: `Some(true)` asks for `Connection: close`, `Some(false)` for `keep-alive`, `None`
 /// leaves the header to hyper (HTTP/1.0 peers, where hyper manages it itself).
-fn to_hyper(resp: Response, head_only: bool, close: Option<bool>) -> hyper::Response<Full<Bytes>> {
+#[cfg(test)]
+fn to_hyper(resp: Response, head_only: bool, close: Option<bool>) -> hyper::Response<Body> {
+    to_hyper_with(resp, head_only, close, None, None)
+}
+
+fn to_hyper_with(
+    resp: Response,
+    head_only: bool,
+    close: Option<bool>,
+    permit: Option<StreamPermit>,
+    serving: Option<Serving>,
+) -> hyper::Response<Body> {
     let status = StatusCode::from_u16(resp.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let bodyless = status.is_informational()
         || status == StatusCode::NO_CONTENT
         || status == StatusCode::NOT_MODIFIED;
-    let len = resp.body.len();
-    let body = if bodyless || head_only {
-        Bytes::new()
-    } else {
-        Bytes::from(resp.body)
+    let len = match &resp.stream {
+        Some(s) => s.len() as usize,
+        None => resp.body.len(),
     };
-    let mut out = hyper::Response::new(Full::new(body));
+    let body = match resp.stream {
+        Some(s) if !bodyless && !head_only => match permit {
+            Some(permit) => Body::file(&s, permit, serving),
+            None => Body::empty(),
+        },
+        _ if bodyless || head_only => Body::empty(),
+        _ => Body::bytes(Bytes::from(resp.body)),
+    };
+    let mut out = hyper::Response::new(body);
     *out.status_mut() = status;
     let headers = out.headers_mut();
     let mut nosniff = false;
@@ -753,6 +782,8 @@ struct State {
     total: usize,
     rejecting: usize,
     per_ip: HashMap<IpAddr, usize>,
+    streams: usize,
+    streams_per_ip: HashMap<IpAddr, usize>,
     /// The accept loop is still running (its listener is open).
     accepting: bool,
 }
@@ -881,6 +912,11 @@ impl Running {
     /// Number of connections currently open (for tests and diagnostics).
     pub fn open_connections(&self) -> usize {
         lock(&self.shared.state).total
+    }
+
+    /// Files being streamed right now (for tests and diagnostics).
+    pub fn open_streams(&self) -> usize {
+        lock(&self.shared.state).streams
     }
 
     /// Stops accepting (the port is free when this returns), lets a request being answered finish,
@@ -1151,14 +1187,156 @@ impl Drop for Serving {
     }
 }
 
+/// One of the streams counted against [`Limits::max_streams`] and
+/// [`Limits::max_streams_per_ip`]; released when the body is dropped (finished, failed or the
+/// client went away).
+struct StreamPermit {
+    shared: Arc<Shared>,
+    ip: IpAddr,
+}
+
+impl Drop for StreamPermit {
+    fn drop(&mut self) {
+        let mut st = lock(&self.shared.state);
+        st.streams = st.streams.saturating_sub(1);
+        if let Some(n) = st.streams_per_ip.get_mut(&self.ip) {
+            *n -= 1;
+            if *n == 0 {
+                st.streams_per_ip.remove(&self.ip);
+            }
+        }
+    }
+}
+
+/// `Err` carries the refusal to send instead of the file.
+fn take_stream(sh: &Arc<Shared>, ip: IpAddr) -> Result<StreamPermit, Response> {
+    let lim = &sh.limits;
+    let mut st = lock(&sh.state);
+    if st.streams >= lim.max_streams {
+        return Err(
+            Response::text(503, "Too many downloads at the moment").with_header("Retry-After", "5")
+        );
+    }
+    let mine = st.streams_per_ip.get(&ip).copied().unwrap_or(0);
+    if mine >= lim.max_streams_per_ip {
+        return Err(Response::text(429, "Too many downloads from your address")
+            .with_header("Retry-After", "5"));
+    }
+    st.streams += 1;
+    *st.streams_per_ip.entry(ip).or_insert(0) += 1;
+    drop(st);
+    Ok(StreamPermit {
+        shared: sh.clone(),
+        ip,
+    })
+}
+
+type ReadTask = tokio::task::JoinHandle<io::Result<Vec<u8>>>;
+
+struct FileStream {
+    file: Arc<std::fs::File>,
+    pos: u64,
+    left: u64,
+    pending: Option<ReadTask>,
+    _permit: StreamPermit,
+    /// Keeps the connection in its "request" phase while the body is written; dropped as soon as
+    /// the body ends so the idle timer can start.
+    serving: Option<Serving>,
+}
+
+/// A response body: bytes in memory, or a file read one chunk at a time as the peer drains it.
+enum Inner {
+    Bytes(Option<Bytes>),
+    File(Box<FileStream>),
+}
+
+pub struct Body(Inner);
+
+impl Body {
+    fn empty() -> Body {
+        Body(Inner::Bytes(None))
+    }
+
+    fn bytes(b: Bytes) -> Body {
+        Body(Inner::Bytes(Some(b).filter(|b| !b.is_empty())))
+    }
+
+    fn file(s: &FileBody, permit: StreamPermit, serving: Option<Serving>) -> Body {
+        Body(Inner::File(Box::new(FileStream {
+            file: s.file(),
+            pos: s.start(),
+            left: s.len(),
+            pending: None,
+            _permit: permit,
+            serving,
+        })))
+    }
+}
+
+impl HttpBody for Body {
+    type Data = Bytes;
+    type Error = io::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, io::Error>>> {
+        let s = match &mut self.get_mut().0 {
+            Inner::Bytes(b) => return Poll::Ready(b.take().map(|b| Ok(Frame::data(b)))),
+            Inner::File(s) => s,
+        };
+        loop {
+            if let Some(task) = &mut s.pending {
+                let done = match Pin::new(task).poll(cx) {
+                    Poll::Pending => return Poll::Pending,
+                    Poll::Ready(r) => r,
+                };
+                s.pending = None;
+                return Poll::Ready(Some(match done {
+                    Ok(Ok(chunk)) => {
+                        s.pos += chunk.len() as u64;
+                        s.left -= chunk.len() as u64;
+                        Ok(Frame::data(Bytes::from(chunk)))
+                    }
+                    Ok(Err(e)) => Err(e),
+                    Err(_) => Err(io::Error::other("the file read was cancelled")),
+                }));
+            }
+            if s.left == 0 {
+                s.serving = None;
+                return Poll::Ready(None);
+            }
+            let (file, pos) = (s.file.clone(), s.pos);
+            let want = s.left.min(stream::CHUNK as u64) as usize;
+            s.pending = Some(tokio::task::spawn_blocking(move || {
+                stream::read_chunk(&file, pos, want)
+            }));
+        }
+    }
+
+    fn is_end_stream(&self) -> bool {
+        match &self.0 {
+            Inner::Bytes(b) => b.is_none(),
+            Inner::File(s) => s.left == 0,
+        }
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        match &self.0 {
+            Inner::Bytes(b) => SizeHint::with_exact(b.as_ref().map_or(0, |b| b.len() as u64)),
+            Inner::File(s) => SizeHint::with_exact(s.left),
+        }
+    }
+}
+
 async fn respond(
     sh: Arc<Shared>,
     ctl: Arc<Ctl>,
     ip: IpAddr,
     req: hyper::Request<Incoming>,
-) -> hyper::Response<Full<Bytes>> {
+) -> hyper::Response<Body> {
     ctl.serving.store(true, Ordering::Release);
-    let _serving = Serving(ctl.clone());
+    let serving = Serving(ctl.clone());
     let served = ctl.served.fetch_add(1, Ordering::Relaxed) + 1;
     let lim = &sh.limits;
     let head_only = req.method() == hyper::Method::HEAD;
@@ -1166,22 +1344,31 @@ async fn respond(
     let close_wanted = wants_close(req.headers())
         || served >= lim.max_requests_per_connection
         || sh.stopping.load(Ordering::SeqCst);
-    let (resp, fatal) = match handle(&sh, ip, req).await {
-        Ok(resp) => (resp, false),
-        Err(e) => (Response::text(e.status, e.message), true),
+    let (resp, permit, fatal) = match handle(&sh, ip, req, head_only).await {
+        Ok((resp, permit)) => (resp, permit, false),
+        Err(e) => (Response::text(e.status, e.message), None, true),
     };
     let cut = fatal || resp.status == 429;
     if cut {
         ctl.linger.store(true, Ordering::Release);
     }
-    to_hyper(resp, head_only, (!http10).then_some(cut || close_wanted))
+    // a file body keeps the request phase alive until it has been written
+    let serving = permit.is_some().then_some(serving);
+    to_hyper_with(
+        resp,
+        head_only,
+        (!http10).then_some(cut || close_wanted),
+        permit,
+        serving,
+    )
 }
 
 async fn handle(
     sh: &Arc<Shared>,
     ip: IpAddr,
     req: hyper::Request<Incoming>,
-) -> Result<Response, HttpError> {
+    head_only: bool,
+) -> Result<(Response, Option<StreamPermit>), HttpError> {
     let lim = &sh.limits;
     let (parts, body) = req.into_parts();
     let target = check_head(&parts, lim)?;
@@ -1197,10 +1384,11 @@ async fn handle(
         client_ip(ip, &xff, &lim.trusted_proxies)
     };
     if let Some(wait) = lock(&sh.throttle).check(ip, Instant::now()) {
-        return Ok(
+        return Ok((
             Response::text(429, "Too many failed logins; try again later")
                 .with_header("Retry-After", &wait.as_secs().max(1).to_string()),
-        );
+            None,
+        ));
     }
     let mut request = Request::new(parts.method.as_str(), &target);
     for (k, v) in &parts.headers {
@@ -1242,7 +1430,13 @@ async fn handle(
     if resp.status == 401 && presented {
         lock(&sh.throttle).record_failure(ip, Instant::now());
     }
-    Ok(resp)
+    if resp.stream.is_some() && !head_only {
+        return Ok(match take_stream(sh, ip) {
+            Ok(permit) => (resp, Some(permit)),
+            Err(busy) => (busy, None),
+        });
+    }
+    Ok((resp, None))
 }
 
 #[cfg(test)]
@@ -1553,6 +1747,7 @@ mod tests {
         assert_eq!(l.max_header_bytes, 16384);
         assert_eq!(l.max_headers, 100);
         assert_eq!(l.max_body, 1024 * 1024);
+        assert_eq!((l.max_streams, l.max_streams_per_ip), (32, 8));
         assert_eq!(l.max_connections, 64);
         assert_eq!(l.max_connections_per_ip, 32);
         assert_eq!(l.max_requests_per_connection, 1000);

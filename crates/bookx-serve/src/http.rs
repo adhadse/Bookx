@@ -106,6 +106,8 @@ pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// A file sent in bounded chunks instead of `body` (see [`crate::stream`]); `body` is empty then.
+    pub stream: Option<crate::stream::FileBody>,
 }
 
 impl Response {
@@ -114,6 +116,7 @@ impl Response {
             status,
             headers: vec![("Content-Type".into(), content_type.into())],
             body,
+            stream: None,
         }
     }
 
@@ -142,6 +145,7 @@ impl Response {
             status,
             headers: Vec::new(),
             body: Vec::new(),
+            stream: None,
         }
     }
 
@@ -158,46 +162,64 @@ impl Response {
     }
 
     pub fn body_str(&self) -> String {
-        String::from_utf8_lossy(&self.body).into_owned()
+        String::from_utf8_lossy(&self.body_bytes()).into_owned()
+    }
+
+    /// The whole body, reading a streamed file completely. For tests and small bodies: the
+    /// transport never calls this.
+    pub fn body_bytes(&self) -> Vec<u8> {
+        match &self.stream {
+            Some(s) => s.read_all(),
+            None => self.body.clone(),
+        }
     }
 }
 
 /// Result of interpreting a `Range` header against a resource of known length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RangeSpec {
-    /// No usable header (absent, other unit, or several ranges): send the whole resource.
+    /// No usable header: send the whole resource with `200`. This covers an absent header, another
+    /// unit than `bytes`, a syntactically invalid value (RFC 9110 §14.2: ignore it), a header longer
+    /// than [`MAX_RANGE_HEADER`], and several ranges (a server may ignore `Range`; Bookx does not
+    /// build `multipart/byteranges`).
     Full,
-    /// Inclusive byte range to send.
+    /// Inclusive byte range to send (`206`).
     Bytes { start: u64, end: u64 },
-    /// Syntactically wrong or outside the resource: answer 416.
+    /// Well formed but outside the resource: answer `416` with `Content-Range: bytes */len`.
     Unsatisfiable,
 }
 
-/// Parses `bytes=a-b`, `bytes=a-`, `bytes=-n`.
+/// Longest `Range` value looked at; longer ones are ignored (a list of thousands of ranges is an
+/// attack, not a player).
+pub const MAX_RANGE_HEADER: usize = 256;
+
+/// Parses `bytes=a-b`, `bytes=a-`, `bytes=-n` (see [`RangeSpec`] for what each outcome means).
+/// Numbers beyond `u64` are not errors: a huge `a` is past the end, a huge `b` or `n` is clamped.
 pub fn parse_range(header: Option<&str>, len: u64) -> RangeSpec {
     let Some(h) = header else {
         return RangeSpec::Full;
     };
     let h = h.trim();
-    let Some(spec) = h.strip_prefix("bytes=") else {
-        return RangeSpec::Full;
-    };
-    if spec.contains(',') {
+    if h.len() > MAX_RANGE_HEADER {
         return RangeSpec::Full;
     }
-    let Some((a, b)) = spec.trim().split_once('-') else {
-        return RangeSpec::Unsatisfiable;
+    let Some((unit, spec)) = h.split_once('=') else {
+        return RangeSpec::Full;
     };
-    let (a, b) = (a.trim(), b.trim());
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return RangeSpec::Full;
+    }
+    let Some((a, b)) = spec.split_once('-') else {
+        return RangeSpec::Full;
+    };
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    // an all-digit string that does not fit u64 counts as "huge"
+    let num = |s: &str| s.parse::<u64>().unwrap_or(u64::MAX);
     if a.is_empty() {
-        // suffix range: last n bytes
         if !digits(b) {
-            return RangeSpec::Unsatisfiable;
+            return RangeSpec::Full;
         }
-        let Ok(n) = b.parse::<u64>() else {
-            return RangeSpec::Unsatisfiable;
-        };
+        let n = num(b);
         if n == 0 || len == 0 {
             return RangeSpec::Unsatisfiable;
         }
@@ -207,20 +229,14 @@ pub fn parse_range(header: Option<&str>, len: u64) -> RangeSpec {
         };
     }
     if !digits(a) || !(b.is_empty() || digits(b)) {
-        return RangeSpec::Unsatisfiable;
+        return RangeSpec::Full;
     }
-    let Ok(start) = a.parse::<u64>() else {
-        return RangeSpec::Unsatisfiable;
-    };
-    let end = if b.is_empty() {
-        u64::MAX
-    } else {
-        match b.parse::<u64>() {
-            Ok(e) => e,
-            Err(_) => return RangeSpec::Unsatisfiable,
-        }
-    };
-    if start >= len || end < start {
+    let start = num(a);
+    let end = if b.is_empty() { u64::MAX } else { num(b) };
+    if end < start {
+        return RangeSpec::Full;
+    }
+    if start >= len {
         return RangeSpec::Unsatisfiable;
     }
     RangeSpec::Bytes {
@@ -269,6 +285,15 @@ pub fn mime_for_extension(ext: &str) -> &'static str {
         "mobi" => "application/x-mobipocket-ebook",
         "azw3" => "application/vnd.amazon.ebook",
         "txt" => "text/plain",
+        "bmp" => "image/bmp",
+        "avif" => "image/avif",
+        "mp3" => "audio/mpeg",
+        "m4b" | "m4a" => "audio/mp4",
+        "ogg" | "oga" => "audio/ogg",
+        "opus" => "audio/opus",
+        "flac" => "audio/flac",
+        "wav" => "audio/wav",
+        "aac" => "audio/aac",
         _ => "application/octet-stream",
     }
 }
@@ -341,69 +366,61 @@ mod tests {
     }
 
     #[test]
-    fn range_none_and_other_units_mean_full() {
-        assert_eq!(parse_range(None, 10), RangeSpec::Full);
-        assert_eq!(parse_range(Some("items=0-1"), 10), RangeSpec::Full);
-        assert_eq!(parse_range(Some("bytes=0-1,3-4"), 10), RangeSpec::Full);
-    }
-
-    #[test]
-    fn range_single() {
-        assert_eq!(
-            parse_range(Some("bytes=2-5"), 10),
-            RangeSpec::Bytes { start: 2, end: 5 }
-        );
-        assert_eq!(
-            parse_range(Some("bytes=0-0"), 10),
-            RangeSpec::Bytes { start: 0, end: 0 }
-        );
-        assert_eq!(
-            parse_range(Some("bytes=5-"), 10),
-            RangeSpec::Bytes { start: 5, end: 9 }
-        );
-        // end past the resource is clamped
-        assert_eq!(
-            parse_range(Some("bytes=5-999"), 10),
-            RangeSpec::Bytes { start: 5, end: 9 }
-        );
-        assert_eq!(
-            parse_range(Some("bytes=0-99999999999999999999999"), 10),
-            RangeSpec::Unsatisfiable
-        );
-    }
-
-    #[test]
-    fn range_suffix() {
-        assert_eq!(
-            parse_range(Some("bytes=-3"), 10),
-            RangeSpec::Bytes { start: 7, end: 9 }
-        );
-        // longer than the file: whole file
-        assert_eq!(
-            parse_range(Some("bytes=-30"), 10),
-            RangeSpec::Bytes { start: 0, end: 9 }
-        );
-        assert_eq!(parse_range(Some("bytes=-0"), 10), RangeSpec::Unsatisfiable);
-        assert_eq!(parse_range(Some("bytes=-5"), 0), RangeSpec::Unsatisfiable);
-    }
-
-    #[test]
-    fn range_unsatisfiable() {
-        for h in [
-            "bytes=10-",
-            "bytes=10-12",
-            "bytes=5-2",
-            "bytes=abc",
-            "bytes=a-b",
-            "bytes=-",
-            "bytes=",
-            "bytes=-x",
-            "bytes=1-x",
-            "bytes=+1-2",
-        ] {
-            assert_eq!(parse_range(Some(h), 10), RangeSpec::Unsatisfiable, "{h}");
+    fn range_table() {
+        use RangeSpec::{Bytes, Full, Unsatisfiable};
+        let b = |start, end| Bytes { start, end };
+        let big = "9".repeat(40);
+        let long = format!("bytes=0-1{}", ",2-3".repeat(200));
+        let cases: Vec<(String, u64, RangeSpec)> = vec![
+            ("bytes=2-5".into(), 10, b(2, 5)),
+            ("bytes=0-0".into(), 10, b(0, 0)),
+            ("bytes=9-9".into(), 10, b(9, 9)),
+            ("bytes=5-".into(), 10, b(5, 9)),
+            ("bytes=5-999".into(), 10, b(5, 9)),
+            ("  bytes=1-2 ".into(), 10, b(1, 2)),
+            ("BYTES=1-2".into(), 10, b(1, 2)),
+            ("bytes=-3".into(), 10, b(7, 9)),
+            ("bytes=-30".into(), 10, b(0, 9)),
+            ("bytes=-1".into(), 10, b(9, 9)),
+            (format!("bytes=-{big}"), 10, b(0, 9)),
+            (format!("bytes=0-{big}"), 10, b(0, 9)),
+            (format!("bytes={}-", u64::MAX), 10, Unsatisfiable),
+            (format!("bytes={big}-"), 10, Unsatisfiable),
+            (format!("bytes=0-{}", u64::MAX), 10, b(0, 9)),
+            ("bytes=-0".into(), 10, Unsatisfiable),
+            ("bytes=-5".into(), 0, Unsatisfiable),
+            ("bytes=0-0".into(), 0, Unsatisfiable),
+            ("bytes=10-".into(), 10, Unsatisfiable),
+            ("bytes=10-12".into(), 10, Unsatisfiable),
+            // ignored: wrong unit, several ranges, malformed, too long
+            ("items=0-1".into(), 10, Full),
+            ("bytes=0-1,3-4".into(), 10, Full),
+            ("bytes=0-1, 3-4".into(), 10, Full),
+            (long, 10, Full),
+            ("bytes=5-2".into(), 10, Full),
+            ("bytes=abc".into(), 10, Full),
+            ("bytes=a-b".into(), 10, Full),
+            ("bytes=-".into(), 10, Full),
+            ("bytes=".into(), 10, Full),
+            ("bytes".into(), 10, Full),
+            ("".into(), 10, Full),
+            ("=1-2".into(), 10, Full),
+            ("bytes=-x".into(), 10, Full),
+            ("bytes=1-x".into(), 10, Full),
+            ("bytes=+1-2".into(), 10, Full),
+            ("bytes=-1-2".into(), 10, Full),
+            ("bytes=--1".into(), 10, Full),
+            ("bytes=1--2".into(), 10, Full),
+            ("bytes = 1-2".into(), 10, Full),
+            ("bytes=1 -2".into(), 10, Full),
+            ("bytes=0x1-2".into(), 10, Full),
+            ("bytes=1.5-2".into(), 10, Full),
+            ("bytes=\u{661}-2".into(), 10, Full),
+        ];
+        for (h, len, want) in cases {
+            assert_eq!(parse_range(Some(&h), len), want, "{h:?} on {len}");
         }
-        assert_eq!(parse_range(Some("bytes=0-0"), 0), RangeSpec::Unsatisfiable);
+        assert_eq!(parse_range(None, 10), Full);
     }
 
     #[test]

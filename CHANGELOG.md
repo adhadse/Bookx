@@ -18,6 +18,12 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Changed
 
+- **Large downloads are streamed and can resume.** The Bookx server (OPDS, web page, `bookx-cli serve`) no longer loads a
+  whole file into memory to send it: books and covers are read in small pieces as the device or app takes them, so any
+  size works with flat memory. Interrupted downloads continue where they stopped (HTTP `Range`, `If-Range`), and
+  readers that revalidate get `304 Not Modified`. At most 32 files are sent at once (8 per client address); the rest are
+  asked to try again. A `Range` header that is malformed or lists several ranges is ignored (the whole file is sent)
+  instead of answered with an error.
 - The content of the audiobook player is centred in the window.
 - Audiobooks say **Play** instead of *Read* (details panel, selection bar, context menu), and the home card says
   *Continue listening*.

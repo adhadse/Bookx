@@ -285,6 +285,38 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: streamed file responses and `Range` (ABS blocker 1)
+
+`Response.body` used to be a `Vec<u8>` and `serve_file` did `std::fs::read`, so a book was read whole into memory per request
+(and a 24 h audio file could not be served at all). Files are now `Response.stream` (`stream::FileBody`) and the transport reads
+64 KiB chunks as the peer drains them (`net::Body`).
+
+* **Range behaviour** (`http::parse_range`, RFC 9110 §14): one `bytes=a-b`, `a-`, `-n` is `206` with `Content-Range`; end past the file is
+  clamped; numbers beyond `u64` are "huge", not errors (start huge: `416`, end or suffix huge: clamped); a start at or past the end, `-0` or an
+  empty file: `416` with `Content-Range: bytes */len`; **ignored (`200` whole file)**: no header, another unit, malformed (spaces, signs, `a>b`,
+  hex, non-ASCII digits), a header over 256 bytes and **several ranges** (a server may ignore `Range`; no `multipart/byteranges` is built, so there is
+  no amplification and no range-count to bound). `If-Range` (strong `ETag` or exact `Last-Modified`) else `200`; `If-None-Match`
+  (weak compare, `*`) then `If-Modified-Since` give `304`. `HEAD` answers the same head with no body.
+* **Limits** (`Limits`, all configurable): `max_streams` 32 (`503`, `Retry-After`), `max_streams_per_ip` 8 (`429`; the address is the one after the
+  trusted-proxy resolution); the existing write deadline (`write_timeout` + bytes/`write_min_rate`, 30 s + 128 KiB/s) applies to every chunk, so a client
+  that stops reading loses the stream; the permit is released when the body is dropped (end, error or disconnect). `max_body` is the *request* limit and is
+  unchanged: a file is not bounded by it.
+
+Checklist (§8):
+
+* **Untrusted bytes?** Request headers `Range`, `If-Range`, `If-None-Match`, `If-Modified-Since`: parsed without allocation proportional to input
+  (256 byte cap for `Range`, hyper's header limits above it). Tests: `http::tests::range_table`, `tests/evil_range.rs` (about 2000 generated and 50 hand-made hostile values), `tests/streaming.rs`.
+* **Path from a file or the network?** `stream::open_contained`: canonicalise root and target, require the prefix, **open** with `O_NOFOLLOW|O_NONBLOCK` (a FIFO swapped in
+  cannot block), then check the *opened* handle is a regular file, still the inode the path names (dev/ino) and, on Linux, that `/proc/self/fd/N` is inside the root. Remaining window:
+  a directory component swapped to a symlink between `canonicalize` and `open` by someone who can already write the library; on Linux the `/proc` check closes it, elsewhere it is
+  accepted (an attacker with write access to the library folder owns it anyway). Tests: `symlinks_traversal_and_special_files_are_refused`.
+* **Executes something?** No. **Listener?** No new one; the layers before a file is opened are unchanged: host guard, login, read-only/collection access, routing, auth throttle. The stream slot is taken after the handler decided to send a file.
+* **New dependency?** None (`tokio` task spawning and `hyper::body` were already in use; `nix::libc` for the open flags).
+* **Denial of service:** memory is `streams x 64 KiB` (measured: 200 MB file, peak RSS growth under 2 MB, `tests/streaming_memory.rs`); concurrency capped globally and per address; slow reader cut by the write deadline
+  (`a_client_that_stops_reading_is_cut_off_by_the_write_deadline`); disconnects release the slot and the handle (`client_disconnect_mid_stream_releases_everything`); a file that shrinks ends the connection short, one that
+  grows is not sent past the announced length. Known limits: a stream's disk reads use the blocking pool (`handler_threads` wide), so a stalled network file system can hold those threads; `Serving` now lasts until the body is written so the idle timer does not start mid-download (`a_long_download_outlives_the_idle_timeout…`).
+* **Regression test:** the old path read the whole file (`streaming_memory` fails on it by about 200 MB).
+
 ### 2026-11-21: trusted proxies, sub-path, web client, accounts, QR code, Wallabag, Wikipedia, Hardcover (T6/T8)
 
 Checklist (§8):

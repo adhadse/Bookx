@@ -10,7 +10,6 @@
 //!
 //! Read-only mode answers only `GET`/`HEAD` (405 otherwise), which also switches off KOSync writes.
 
-use std::io::{Read, Seek, SeekFrom};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,13 +23,11 @@ use serde_json::json;
 use crate::accounts::{self, Access, Account};
 use crate::annotation_sync::{self, AnnotationSync};
 use crate::devices::sanitize_file_name;
-use crate::http::{
-    RangeSpec, Request, Response, constant_time_eq, mime_for_extension, parse_basic_auth,
-    parse_range,
-};
+use crate::http::{Request, Response, constant_time_eq, mime_for_extension, parse_basic_auth};
 use crate::kosync::KoSync;
 use crate::net::{self, Limits};
 use crate::opds::{self, OpdsConfig};
+use crate::stream::{self, open_contained};
 use crate::xml::escape;
 
 /// A consistent view of the library for one request.
@@ -246,50 +243,6 @@ pub fn render_index_at(base: &str, title: &str, q: &str, books: &[&Book], total:
     s
 }
 
-fn read_range(path: &Path, start: u64, len: u64) -> std::io::Result<Vec<u8>> {
-    let mut f = std::fs::File::open(path)?;
-    f.seek(SeekFrom::Start(start))?;
-    let mut buf = Vec::with_capacity(len.min(64 * 1024 * 1024) as usize);
-    f.take(len).read_to_end(&mut buf)?;
-    Ok(buf)
-}
-
-/// Resolves `rel` below `root`, refusing anything that ends up outside it (symlinks, `..`).
-fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
-    let root = std::fs::canonicalize(root).ok()?;
-    let p = std::fs::canonicalize(root.join(rel)).ok()?;
-    (p.starts_with(&root) && p.is_file()).then_some(p)
-}
-
-fn serve_file(req: &Request, path: &Path, mime: &str, disposition: Option<String>) -> Response {
-    let Ok(meta) = std::fs::metadata(path) else {
-        return error(404, "Not found");
-    };
-    let len = meta.len();
-    let resp = |status: u16, body: Vec<u8>| {
-        let mut r = Response::new(status, mime, body).with_header("Accept-Ranges", "bytes");
-        if let Some(d) = &disposition {
-            r = r.with_header("Content-Disposition", d);
-        }
-        r.with_header("X-Content-Type-Options", "nosniff")
-    };
-    match parse_range(req.header("range"), len) {
-        RangeSpec::Full => match std::fs::read(path) {
-            Ok(b) => resp(200, b),
-            Err(_) => error(404, "Not found"),
-        },
-        RangeSpec::Bytes { start, end } => match read_range(path, start, end - start + 1) {
-            Ok(b) => {
-                resp(206, b).with_header("Content-Range", &format!("bytes {start}-{end}/{len}"))
-            }
-            Err(_) => error(404, "Not found"),
-        },
-        RangeSpec::Unsatisfiable => error(416, "Range not satisfiable")
-            .with_header("Content-Range", &format!("bytes */{len}"))
-            .with_header("Accept-Ranges", "bytes"),
-    }
-}
-
 fn parse_id(s: &str) -> Option<u64> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) || s.len() > 19 {
         return None;
@@ -304,7 +257,7 @@ fn route_download(req: &Request, snap: &LibrarySnapshot, file: &str) -> Response
     let Some(book) = snap.books.iter().find(|b| b.id == id) else {
         return error(404, "Not found");
     };
-    let Some(path) = safe_join(&snap.root, &book.file) else {
+    let Some(file) = open_contained(&snap.root, &book.file) else {
         return error(404, "Not found");
     };
     let author = book
@@ -314,11 +267,11 @@ fn route_download(req: &Request, snap: &LibrarySnapshot, file: &str) -> Response
         .map(|s| s.as_str())
         .unwrap_or("Unknown");
     let name = sanitize_file_name(&format!("{} - {}.epub", book.meta.title, author));
-    serve_file(
+    stream::respond(
         req,
-        &path,
+        file,
         "application/epub+zip",
-        Some(content_disposition(&name)),
+        Some(&content_disposition(&name)),
     )
 }
 
@@ -335,17 +288,20 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     let Some(cover) = &book.cover else {
         return error(404, "Not found");
     };
-    let Some(path) = safe_join(&snap.root, cover) else {
+    let Some(file) = open_contained(&snap.root, cover) else {
         return error(404, "Not found");
     };
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
+    let ext = Path::new(cover)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("jpg");
     let mime = mime_for_extension(ext);
     let mime = if mime.starts_with("image/") {
         mime
     } else {
         "image/jpeg"
     };
-    serve_file(req, &path, mime, None)
+    stream::respond(req, file, mime, None)
 }
 
 fn route_index(cfg: &ServerConfig, snap: &LibrarySnapshot, req: &Request) -> Response {
@@ -586,6 +542,11 @@ impl ServerHandle {
         self.running.open_connections()
     }
 
+    /// Files being streamed right now.
+    pub fn open_streams(&self) -> usize {
+        self.running.open_streams()
+    }
+
     /// Stops accepting, finishes requests being answered, closes the rest and waits for the
     /// connection threads.
     pub fn shutdown(mut self) {
@@ -754,7 +715,8 @@ mod tests {
         let cfg = cfg_with(&root, vec![book(1, "Dune", "a.epub")]);
         let r = handle(&cfg, &Request::new("GET", "/download/1.epub"));
         assert_eq!(r.status, 200);
-        assert_eq!(r.body, b"0123456789");
+        assert_eq!(r.body_bytes(), b"0123456789");
+        assert!(r.body.is_empty(), "the file is streamed, not copied");
         assert_eq!(r.header("content-type"), Some("application/epub+zip"));
         assert_eq!(r.header("accept-ranges"), Some("bytes"));
         assert!(
@@ -766,13 +728,13 @@ mod tests {
             &cfg,
             &Request::new("GET", "/download/1.epub").with_header("Range", "bytes=2-4"),
         );
-        assert_eq!((r.status, r.body.as_slice()), (206, &b"234"[..]));
+        assert_eq!((r.status, r.body_bytes().as_slice()), (206, &b"234"[..]));
         assert_eq!(r.header("content-range"), Some("bytes 2-4/10"));
         let r = handle(
             &cfg,
             &Request::new("GET", "/download/1.epub").with_header("Range", "bytes=-3"),
         );
-        assert_eq!((r.status, r.body.as_slice()), (206, &b"789"[..]));
+        assert_eq!((r.status, r.body_bytes().as_slice()), (206, &b"789"[..]));
         let r = handle(
             &cfg,
             &Request::new("GET", "/download/1.epub").with_header("Range", "bytes=50-"),
@@ -830,7 +792,10 @@ mod tests {
         let nocover = book(2, "B", "b.epub");
         let cfg = cfg_with(&root, vec![b, nocover]);
         let r = handle(&cfg, &Request::new("GET", "/cover/1"));
-        assert_eq!((r.status, r.body.as_slice()), (200, &b"PNGDATA"[..]));
+        assert_eq!(
+            (r.status, r.body_bytes().as_slice()),
+            (200, &b"PNGDATA"[..])
+        );
         assert_eq!(r.header("content-type"), Some("image/png"));
         assert_eq!(
             handle(&cfg, &Request::new("GET", "/cover/1/thumbnail")).status,
@@ -1441,11 +1406,14 @@ mod tests {
         let root = tmp();
         std::fs::create_dir_all(root.join("d")).unwrap();
         std::fs::write(root.join("d/f.epub"), b"x").unwrap();
-        assert!(safe_join(&root, "d/f.epub").is_some());
-        assert!(safe_join(&root, "d").is_none(), "directories are not files");
-        assert!(safe_join(&root, "missing").is_none());
-        assert!(safe_join(&root, "../").is_none());
-        assert!(safe_join(&root.join("nonexistent"), "x").is_none());
+        assert!(open_contained(&root, "d/f.epub").is_some());
+        assert!(
+            open_contained(&root, "d").is_none(),
+            "directories are not files"
+        );
+        assert!(open_contained(&root, "missing").is_none());
+        assert!(open_contained(&root, "../").is_none());
+        assert!(open_contained(&root.join("nonexistent"), "x").is_none());
         std::fs::remove_dir_all(root).ok();
     }
 
