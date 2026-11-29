@@ -343,7 +343,7 @@ The same accounts exist on the command line: `bookx-cli serve --account name:pas
 the search, downloads and covers; a book outside them simply does not exist for it.
 
 Downloads are sent in small pieces, so even a very large file does not take memory in Bookx, and a download that was
-interrupted can **resume** (apps and browsers do this by themselves). Bookx sends at most 32 files at the same time and 8 to
+interrupted can **resume** (apps and browsers do this by themselves). Bookx sends at most 64 large files (over 1 MiB) at the same time and 16 to
 one device or address; when a limit is reached the app is told to try again in a few seconds.
 
 Click **QR code** next to an address (the Bookx sync address, the OPDS address) to show it as a QR code that a phone or an

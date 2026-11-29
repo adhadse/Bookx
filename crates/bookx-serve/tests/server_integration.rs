@@ -689,7 +689,12 @@ fn oversized_request_body_is_refused() {
 #[test]
 fn sixteen_concurrent_clients() {
     let (fx, books) = fixture();
-    let srv = start(books, &fx.dir, |c| c.threads = 8);
+    // one stream slot only: small files take none, so no thread may ever see 429/503
+    let srv = start(books, &fx.dir, |c| {
+        c.threads = 8;
+        c.limits.max_streams = 1;
+        c.limits.max_streams_per_ip = 1;
+    });
     let addr = srv.addr();
     let files = Arc::new(fx.files.clone());
     let failures = Arc::new(Mutex::new(Vec::<String>::new()));

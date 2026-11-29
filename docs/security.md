@@ -297,10 +297,17 @@ process, a secret or a dependency.
   hex, non-ASCII digits), a header over 256 bytes and **several ranges** (a server may ignore `Range`; no `multipart/byteranges` is built, so there is
   no amplification and no range-count to bound). `If-Range` (strong `ETag` or exact `Last-Modified`) else `200`; `If-None-Match`
   (weak compare, `*`) then `If-Modified-Since` give `304`. `HEAD` answers the same head with no body.
-* **Limits** (`Limits`, all configurable): `max_streams` 32 (`503`, `Retry-After`), `max_streams_per_ip` 8 (`429`; the address is the one after the
+* **Limits** (`Limits`, all configurable): `max_streams` 64 (`503`, `Retry-After`), `max_streams_per_ip` 16 (`429`; the address is the one after the
   trusted-proxy resolution); the existing write deadline (`write_timeout` + bytes/`write_min_rate`, 30 s + 128 KiB/s) applies to every chunk, so a client
-  that stops reading loses the stream; the permit is released when the body is dropped (end, error or disconnect). `max_body` is the *request* limit and is
+  that stops reading loses the stream (the deadline grants `bytes written since the last flush / write_min_rate` extra, so with the defaults the socket buffer of a few MB adds up to about 50 s; tests that need a fast cut-off set `write_min_rate` high); the permit is released when the body is dropped (end, error or disconnect). `max_body` is the *request* limit and is
   unchanged: a file is not bounded by it.
+* **Slot threshold** (`stream_slot_min_bytes`, default 1 MiB): bodies of at most that many bytes (covers, small books, short ranges) take **no** slot, because a
+  client fetching a page of covers or several clients behind one NAT or proxy address (no trusted proxy configured) would otherwise be refused for no reason. Worst
+  case for small files: each needs a connection, so at most `max_connections` (64) x 1 MiB in flight, each still under the write deadline (30 s + 1 MiB at 128 KiB/s
+  = 38 s) and one 64 KiB chunk of memory per body, so at most about 4 MiB of buffers and 64 connections held for at most 38 s per request; per address
+  `max_connections_per_ip` (32) bounds it further. Larger bodies are the ones that can hold a connection for hours, so only they are capped. Defaults 64 / 16 (research
+  doc: Voice and the official app open one direct-play stream plus a few parallel downloads and covers; the research gives no larger figure, so these leave room for several
+  devices behind one address).
 
 Checklist (§8):
 

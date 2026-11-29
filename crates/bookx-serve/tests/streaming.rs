@@ -410,6 +410,52 @@ fn global_stream_cap_answers_503_and_frees_on_disconnect() {
 }
 
 #[test]
+fn small_files_never_take_a_slot_even_from_one_address() {
+    let root = tmp();
+    std::fs::write(root.join("c.jpg"), pattern(30_000)).unwrap();
+    // zero slots: any body that needed one would be refused
+    let srv = library(&root, vec![book(1, "c.jpg", Some("c.jpg"))], |l| {
+        l.max_streams = 0;
+        l.max_streams_per_ip = 0;
+        // 40 parallel connections are fine; only the stream caps are under test
+        l.max_connections = 128;
+        l.max_connections_per_ip = 128;
+    });
+    let a = srv.addr();
+    let bad: Vec<_> = (0..40)
+        .map(|_| std::thread::spawn(move || get(a, "/cover/1", "").status))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|h| h.join().unwrap())
+        .filter(|s| *s != 200)
+        .collect();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(srv.open_streams(), 0);
+    std::fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn the_slot_threshold_is_exact() {
+    let root = tmp();
+    std::fs::write(root.join("at.mp3"), pattern(5000)).unwrap();
+    std::fs::write(root.join("over.mp3"), pattern(5001)).unwrap();
+    let srv = library(
+        &root,
+        vec![book(1, "at.mp3", None), book(2, "over.mp3", None)],
+        |l| {
+            l.stream_slot_min_bytes = 5000;
+            l.max_streams_per_ip = 0;
+        },
+    );
+    assert_eq!(get(srv.addr(), "/download/1.epub", "").status, 200);
+    assert_eq!(get(srv.addr(), "/download/2.epub", "").status, 429);
+    // a ranged read of the big file is judged by the bytes it sends
+    let r = get(srv.addr(), "/download/2.epub", "Range: bytes=0-99\r\n");
+    assert_eq!((r.status, r.body.len()), (206, 100));
+    std::fs::remove_dir_all(root).ok();
+}
+
+#[test]
 fn per_client_stream_cap_answers_429() {
     let root = tmp();
     sparse(&root.join("big.mp3"), 400 * 1024 * 1024);
@@ -455,7 +501,9 @@ fn a_client_that_stops_reading_is_cut_off_by_the_write_deadline() {
     sparse(&root.join("big.mp3"), 400 * 1024 * 1024);
     let srv = file_server(root.join("big.mp3"), |l| {
         l.write_timeout = Duration::from_millis(400);
-        l.write_min_rate = 1024;
+        // no credit for bytes the kernel already accepted: the deadline is the 400 ms alone
+        // (credit = bytes / min rate would be minutes for a few MB of socket buffer)
+        l.write_min_rate = 1_000_000_000;
     });
     let (mut s, st) = open_stream(srv.addr(), "/");
     assert_eq!(st, 200);

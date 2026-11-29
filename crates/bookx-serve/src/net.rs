@@ -24,7 +24,8 @@
 //! * connection admission ([`Limits::max_connections`], [`Limits::max_connections_per_ip`]) happens in
 //!   the accept loop; excess peers get `503` and are closed.
 //! * file bodies ([`crate::stream`]) are read 64 KiB at a time as the peer drains them, never loaded
-//!   whole. They need a slot: [`Limits::max_streams`] (`503`) and [`Limits::max_streams_per_ip`]
+//!   whole. Bodies above [`Limits::stream_slot_min_bytes`] (1 MiB) need a slot (smaller ones, such
+//!   as covers, are bounded by the connection and write limits and take none): [`Limits::max_streams`] (`503`) and [`Limits::max_streams_per_ip`]
 //!   (`429`), taken after the login and the routing succeeded and released when the body ends, fails
 //!   or the client disconnects. The write deadline applies to every chunk; a file that shrinks ends
 //!   the connection short, one that grows is never sent past the length already announced.
@@ -110,6 +111,10 @@ pub struct Limits {
     pub max_streams: usize,
     /// Streams one client address may hold; the next gets `429`.
     pub max_streams_per_ip: usize,
+    /// Bodies up to this many bytes (covers, small books) are written without taking a stream
+    /// slot: the write deadline and `max_connections` bound them. Larger ones count against the
+    /// two stream limits.
+    pub stream_slot_min_bytes: u64,
     /// Reverse proxies whose `X-Forwarded-For` is believed, so the throttle counts the real
     /// client instead of the proxy. Empty (the default) trusts no header at all.
     pub trusted_proxies: Vec<ProxyNet>,
@@ -134,8 +139,9 @@ impl Default for Limits {
             auth_max_failures: 10,
             auth_window: Duration::from_secs(60),
             auth_block: Duration::from_secs(60),
-            max_streams: 32,
-            max_streams_per_ip: 8,
+            max_streams: 64,
+            max_streams_per_ip: 16,
+            stream_slot_min_bytes: 1024 * 1024,
             trusted_proxies: Vec::new(),
         }
     }
@@ -427,10 +433,7 @@ fn to_hyper_with(
         None => resp.body.len(),
     };
     let body = match resp.stream {
-        Some(s) if !bodyless && !head_only => match permit {
-            Some(permit) => Body::file(&s, permit, serving),
-            None => Body::empty(),
-        },
+        Some(s) if !bodyless && !head_only => Body::file(&s, permit, serving),
         _ if bodyless || head_only => Body::empty(),
         _ => Body::bytes(Bytes::from(resp.body)),
     };
@@ -1238,7 +1241,7 @@ struct FileStream {
     pos: u64,
     left: u64,
     pending: Option<ReadTask>,
-    _permit: StreamPermit,
+    _permit: Option<StreamPermit>,
     /// Keeps the connection in its "request" phase while the body is written; dropped as soon as
     /// the body ends so the idle timer can start.
     serving: Option<Serving>,
@@ -1261,7 +1264,7 @@ impl Body {
         Body(Inner::Bytes(Some(b).filter(|b| !b.is_empty())))
     }
 
-    fn file(s: &FileBody, permit: StreamPermit, serving: Option<Serving>) -> Body {
+    fn file(s: &FileBody, permit: Option<StreamPermit>, serving: Option<Serving>) -> Body {
         Body(Inner::File(Box::new(FileStream {
             file: s.file(),
             pos: s.start(),
@@ -1353,7 +1356,7 @@ async fn respond(
         ctl.linger.store(true, Ordering::Release);
     }
     // a file body keeps the request phase alive until it has been written
-    let serving = permit.is_some().then_some(serving);
+    let serving = (resp.stream.is_some() && !head_only).then_some(serving);
     to_hyper_with(
         resp,
         head_only,
@@ -1430,7 +1433,11 @@ async fn handle(
     if resp.status == 401 && presented {
         lock(&sh.throttle).record_failure(ip, Instant::now());
     }
-    if resp.stream.is_some() && !head_only {
+    let big = resp
+        .stream
+        .as_ref()
+        .is_some_and(|s| s.len() > lim.stream_slot_min_bytes);
+    if big && !head_only {
         return Ok(match take_stream(sh, ip) {
             Ok(permit) => (resp, Some(permit)),
             Err(busy) => (busy, None),
@@ -1747,7 +1754,8 @@ mod tests {
         assert_eq!(l.max_header_bytes, 16384);
         assert_eq!(l.max_headers, 100);
         assert_eq!(l.max_body, 1024 * 1024);
-        assert_eq!((l.max_streams, l.max_streams_per_ip), (32, 8));
+        assert_eq!((l.max_streams, l.max_streams_per_ip), (64, 16));
+        assert_eq!(l.stream_slot_min_bytes, 1024 * 1024);
         assert_eq!(l.max_connections, 64);
         assert_eq!(l.max_connections_per_ip, 32);
         assert_eq!(l.max_requests_per_connection, 1000);
