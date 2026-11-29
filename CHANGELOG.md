@@ -18,6 +18,13 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Changed
 
+- **Where an audiobook keeps your place:** position, speed, finished and bookmarks are now stored in the library database
+  (backups and a copied library carry them) instead of one small file per book in Bookx's settings folder. On the first start the
+  old files (`~/.config/bookx/audiobooks/*.state.json`) are imported and renamed to `*.state.json.migrated`; nothing is deleted,
+  and you can delete the `.migrated` files once you have seen that your places are there. A file that cannot be read is left as
+  it is. The library database moves to schema version 11 (a copy of the old one, `bookx-library.db.pre-v10-…`, is kept first);
+  an older Bookx refuses it.
+
 - The content of the audiobook player is centred in the window.
 - Audiobooks say **Play** instead of *Read* (details panel, selection bar, context menu), and the home card says
   *Continue listening*.

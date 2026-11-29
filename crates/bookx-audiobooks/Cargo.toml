@@ -17,4 +17,5 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+bookx-store = { path = "../bookx-store" }
 zip = { version = "9", default-features = false, features = ["deflate"] }
