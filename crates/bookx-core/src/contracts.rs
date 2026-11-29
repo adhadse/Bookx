@@ -134,6 +134,67 @@ pub trait Store: Send + Sync {
     fn remove(&self, id: u64) -> Result<bool>;
 }
 
+/// Where a listener stopped in one audiobook (Audiobookshelf work, phase 0). One per user and book.
+/// `updated_ms` is Unix milliseconds of the last accepted write; a read never changes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListenState {
+    pub position_ms: u64,
+    pub speed: f32,
+    pub finished: bool,
+    pub updated_ms: i64,
+    /// Which device wrote it (empty: unknown or the desktop app).
+    pub device: String,
+}
+
+/// A bookmark of a listener. `id` is unique per user and book.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListenBookmark {
+    pub id: String,
+    pub position_ms: u64,
+    pub note: String,
+    pub created_ms: i64,
+}
+
+/// One listening session (a log entry; also what a client names a session so a repeat is not counted twice).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListenSession {
+    pub id: String,
+    pub book_id: u64,
+    pub started_ms: i64,
+    pub updated_ms: i64,
+    pub listened_ms: u64,
+    pub start_pos_ms: u64,
+    pub end_pos_ms: u64,
+    pub device: String,
+    pub source: String,
+}
+
+/// Bookmarks per user and book (the same cap as the per-book state file).
+pub const LISTEN_MAX_BOOKMARKS: usize = 1000;
+/// Longest bookmark note kept, in characters.
+pub const LISTEN_MAX_NOTE: usize = 2000;
+/// Longest user name, bookmark id, session id or device name accepted, in bytes.
+pub const LISTEN_MAX_KEY: usize = 256;
+
+/// Persistence of listening positions, bookmarks and sessions, per user. The user `""` is the person at
+/// this computer. Implementations must be safe to call from several threads and never delete anything
+/// but a bookmark on request: a position is replaced, never dropped. The caller applies the merge rule
+/// (newest write wins, an identical position does not bump `updated_ms`); the store just writes.
+pub trait ListenStore: Send + Sync {
+    fn state(&self, user: &str, book: u64) -> Option<ListenState>;
+    fn put_state(&self, user: &str, book: u64, s: &ListenState) -> Result<()>;
+    /// Every book the user has a state for, by book id.
+    fn all_states(&self, user: &str) -> Vec<(u64, ListenState)>;
+    /// By position.
+    fn bookmarks(&self, user: &str, book: u64) -> Vec<ListenBookmark>;
+    /// Adds the bookmark, or replaces the one with the same id. Fails when the list is full.
+    fn put_bookmark(&self, user: &str, book: u64, b: &ListenBookmark) -> Result<()>;
+    fn remove_bookmark(&self, user: &str, book: u64, id: &str) -> Result<bool>;
+    /// Adds the session, or updates the one of this user with the same id (a repeat is never a duplicate).
+    fn put_session(&self, user: &str, s: &ListenSession) -> Result<()>;
+    fn session(&self, user: &str, id: &str) -> Option<ListenSession>;
+}
+
 /// Runs transforms in order, stopping at the first error.
 pub fn run_pipeline(
     book: &mut OpenBook,

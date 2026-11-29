@@ -54,7 +54,7 @@ signature there is a cross-track change: say so in the change description.
 | Path | Contents | Roadmap tracks |
 |---|---|---|
 | `crates/bookx-core` | GTK-free engine: EPUB, editing, conversion, library, query, contracts | core |
-| `crates/bookx-store` | the library catalogue in SQLite (`open_library`, `CatalogBackend`, JSON migration), FTS5 search incl. book text, Calibre import, collections, backup, library registry | T3 |
+| `crates/bookx-store` | the library catalogue in SQLite (`open_library`, `CatalogBackend`, JSON migration), FTS5 search incl. book text, the listening tables (`listen.rs`, implements `ListenStore`: positions, bookmarks, sessions per user), Calibre import, collections, backup, library registry | T3 |
 | `crates/bookx-formats` | input readers: FB2/FBZ, RTF, DOCX, ODT, HTMLZ/TXTZ, CBZ/CBT, MOBI/AZW3 | T4 |
 | `crates/bookx-convert` | writers (EPUB, KEPUB, FB2, MOBI, ...), transforms, pipeline, presets | T5 |
 | `crates/bookx-text` | hyphenation, Knuth-Plass, CSS subset, highlights, typography settings, page numbering | T1 |
