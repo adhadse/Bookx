@@ -28,6 +28,11 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 
 ### Added
 
+- **Audiobookshelf-compatible server, step 3: your place** (#64): apps keep where you stopped (progress, finished, bookmarks, offline
+  listening uploaded later) in the same place as the Bookx player; the account `bookx` is you at this computer, so the phone and the
+  desktop continue each other. A newer place always wins, an offline session that is older than the stored place never moves it, and
+  a finished book is not un-finished by a stale upload. Other accounts have their own places.
+
 - **Audiobookshelf-compatible server, step 2: the catalogue** (#64): the apps see one library, `Audiobooks`, with your imported
   audiobooks: list (paging, sorting, filters), details with tracks and chapters, covers (the original image), authors, narrators,
   search and the home-screen shelves. An account limited to collections sees only those books. No filesystem path is ever sent.

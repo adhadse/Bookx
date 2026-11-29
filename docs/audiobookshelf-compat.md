@@ -47,6 +47,29 @@ Facts about the answers: ids are derived (SHA-256 of the catalogue id and a per-
 at most 5000 items (the answer says which `limit` was applied; Audiobookshelf has no cap). An account limited to collections sees only books
 with one of those tags in every route; others answer 404. Only imported audiobooks are served (not e-books with a linked audiobook).
 
+## Step 3: progress, bookmarks and local sessions
+
+| Route | Replay | Fake | External | Notes |
+|---|---|---|---|---|
+| `GET /api/me/progress/:id`, `GET /api/me/progress`, `mediaProgress` in `login`/`me`/`authorize`, `?include=progress` | yes (17, 19, 30, 32, 34, 35) | yes | aioaudiobookshelf, KOReader plugin | a missing place is 404 as on a real server |
+| `PATCH /api/me/progress/:id`, `PATCH /api/me/progress/batch/update` | yes (34-36) | yes | aioaudiobookshelf | overwrites, no timestamp rule; the batch is checked completely before anything is written (max 500) |
+| `DELETE /api/me/progress/:progressId` | yes (42, unknown id) | yes | aioaudiobookshelf | the book starts over (position 0, not finished); the row stays so other devices learn of it |
+| `GET /api/me/items-in-progress` | yes (18, 33) | yes | aioaudiobookshelf | latest first, `limit` up to 200 |
+| bookmarks: `POST`/`PATCH`/`DELETE /api/me/item/:id/bookmark[/:time]`, `GET /api/me/bookmarks` | yes (39-41) | yes | aioaudiobookshelf | keyed by the rounded second like Audiobookshelf's `time`; bookmarks made in the Bookx app are listed and can be removed |
+| `POST /api/session/local`, `POST /api/session/local-all` | yes (37, 38) | yes | KOReader plugin (its own calls), aioaudiobookshelf (not exercised) | applied only if the session is not older than the stored place; the session is always kept (a repeated id is not a second row); a bare array to `local-all` changes nothing and answers `{"results":[]}` like the real server |
+| `GET /api/me/listening-stats`, `/listening-sessions` | no | yes | aioaudiobookshelf (sessions) | valid and empty: Bookx does not keep listening statistics for the apps yet |
+
+Rules (all in `abs::progress::merge`, unit tested): a sync/PATCH write stamps the place with the time of the write (or the app's own
+`lastUpdate` if it is not more than a minute in the future); the same place again changes nothing and does not move `lastUpdate`, so two
+devices do not pass a place back and forth and Voice's "newest `lastUpdate` wins" stays stable; reads never change anything; a position is clamped to the
+book; less than 10 s left, or `isFinished: true`, is finished; finished stays until a later write puts the position away from the end or says
+`isFinished: false` (which starts over, as Audiobookshelf does). The account `bookx` is the place of the desktop player (the same table row), so a phone and the app share it; every other
+account has its own. A server started with `--read-only` refuses these writes with 405 (logging in and reading work).
+
+Not exact: `startedAt` is the time of the last write and `finishedAt` is that time for a finished book (Bookx keeps no first-start time yet);
+`hideFromContinueListening` is always false and cannot be set; `ebookLocation`/`ebookProgress` are empty; the catalogue's own reading
+position (`Book.position`, the progress bar in the library) is not updated by the server, only when the app next opens the book.
+
 ## Differences from Audiobookshelf that clients may notice
 
 * Every account is a plain `user`: `permissions.update/delete/upload` are false. There is no admin, no `root`.

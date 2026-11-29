@@ -1408,6 +1408,7 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
             .context("cannot keep the Audiobookshelf id secret in the library folder")?;
         let mut abs = bookx_serve::abs::AbsConfig::new(opened.store.clone(), secret);
         abs.legacy_accounts = a.abs_legacy_token.clone();
+        abs.listen = Some(opened.store.clone());
         let data = a
             .data_dir
             .clone()

@@ -18,6 +18,7 @@ pub mod auth;
 pub mod catalogue;
 pub mod ids;
 pub mod memory;
+pub mod progress;
 pub mod user;
 
 use std::sync::{Arc, Mutex};
@@ -67,6 +68,8 @@ pub struct AbsConfig {
     pub(crate) grace: Mutex<auth::Grace>,
     /// Where the audiobooks come from; without it the library is empty.
     pub audio: Option<catalogue::AudioProvider>,
+    /// Where listening places, bookmarks and sessions are kept; without it progress is not kept.
+    pub listen: Option<Arc<dyn bookx_core::contracts::ListenStore>>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -83,6 +86,7 @@ impl AbsConfig {
             grace_ms: auth::GRACE_MS,
             grace: Mutex::new(auth::Grace::default()),
             audio: None,
+            listen: None,
             index_cache: Mutex::new(None),
         }
     }
@@ -167,6 +171,36 @@ pub enum Route {
     Cover(String),
     Author(String),
     AuthorImage,
+    MeProgress,
+    ProgressGet(String),
+    ProgressPatch(String),
+    ProgressBatch,
+    ProgressDelete(String),
+    ItemsInProgress,
+    MeBookmarks,
+    /// `POST` (add) and `PATCH` (change) of a bookmark of an item.
+    BookmarkPut(String),
+    BookmarkDelete(String, String),
+    ListeningStats,
+    ListeningSessions,
+    SessionLocal,
+    SessionLocalAll,
+}
+
+impl Route {
+    /// Does this route change a listening place, bookmark or session (so a read-only server refuses it)?
+    pub fn writes_progress(&self) -> bool {
+        matches!(
+            self,
+            Route::ProgressPatch(_)
+                | Route::ProgressBatch
+                | Route::ProgressDelete(_)
+                | Route::BookmarkPut(_)
+                | Route::BookmarkDelete(..)
+                | Route::SessionLocal
+                | Route::SessionLocalAll
+        )
+    }
 }
 
 /// Screens of a library the apps open (each answers a valid list, possibly empty).
@@ -207,6 +241,23 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         (_, ["api", "items", id, "cover"]) if get => Some(Route::Cover((*id).into())),
         (_, ["api", "authors", id]) if get => Some(Route::Author((*id).into())),
         (_, ["api", "authors", _, "image"]) if get => Some(Route::AuthorImage),
+        (_, ["api", "me", "progress"]) if get => Some(Route::MeProgress),
+        ("PATCH", ["api", "me", "progress", "batch", "update"]) => Some(Route::ProgressBatch),
+        (_, ["api", "me", "progress", id]) if get => Some(Route::ProgressGet((*id).into())),
+        ("PATCH", ["api", "me", "progress", id]) => Some(Route::ProgressPatch((*id).into())),
+        ("DELETE", ["api", "me", "progress", id]) => Some(Route::ProgressDelete((*id).into())),
+        (_, ["api", "me", "items-in-progress"]) if get => Some(Route::ItemsInProgress),
+        (_, ["api", "me", "bookmarks"]) if get => Some(Route::MeBookmarks),
+        ("POST" | "PATCH", ["api", "me", "item", id, "bookmark"]) => {
+            Some(Route::BookmarkPut((*id).into()))
+        }
+        ("DELETE", ["api", "me", "item", id, "bookmark", time]) => {
+            Some(Route::BookmarkDelete((*id).into(), (*time).into()))
+        }
+        (_, ["api", "me", "listening-stats"]) if get => Some(Route::ListeningStats),
+        (_, ["api", "me", "listening-sessions"]) if get => Some(Route::ListeningSessions),
+        ("POST", ["api", "session", "local"]) => Some(Route::SessionLocal),
+        ("POST", ["api", "session", "local-all"]) => Some(Route::SessionLocalAll),
         _ => None,
     }
 }
@@ -248,6 +299,10 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
         Route::Refresh => auth::refresh(cfg, abs, &inner),
         Route::Logout => auth::logout(cfg, abs, &inner),
         other => {
+            if cfg.read_only && other.writes_progress() {
+                return Response::text(405, "Server is read-only")
+                    .with_header("Allow", "GET, HEAD");
+            }
             let query_ok = accepts_query_token(&req.method, &segs);
             match auth::authenticate(cfg, abs, &inner, query_ok) {
                 Ok(who) => authed(abs, &who, other, &inner),
@@ -277,6 +332,19 @@ fn authed(abs: &AbsConfig, who: &auth::Who, route: Route, req: &Request) -> Resp
         Route::Cover(id) => catalogue::cover(abs, u, &id, req),
         Route::Author(id) => catalogue::author(abs, u, &id, req),
         Route::AuthorImage => not_found(),
+        Route::MeProgress => progress::all(abs, u),
+        Route::ProgressGet(id) => progress::get(abs, u, &id),
+        Route::ProgressPatch(id) => progress::patch(abs, u, &id, req),
+        Route::ProgressBatch => progress::patch_batch(abs, u, req),
+        Route::ProgressDelete(id) => progress::delete(abs, u, &id),
+        Route::ItemsInProgress => progress::in_progress(abs, u, req),
+        Route::MeBookmarks => progress::bookmarks(abs, u),
+        Route::BookmarkPut(id) => progress::put_bookmark(abs, u, &id, req),
+        Route::BookmarkDelete(id, time) => progress::delete_bookmark(abs, u, &id, &time),
+        Route::ListeningStats => progress::listening_stats(),
+        Route::ListeningSessions => progress::listening_sessions(),
+        Route::SessionLocal => progress::session_local(abs, u, req),
+        Route::SessionLocalAll => progress::session_local_all(abs, u, req),
         Route::Ping | Route::Status | Route::Login | Route::Refresh | Route::Logout => not_found(),
     }
 }
