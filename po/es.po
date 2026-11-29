@@ -12398,8 +12398,8 @@ msgstr "{}, tarjeta de memoria ({})"
 msgid "Folder on the device"
 msgstr "Carpeta en el dispositivo"
 
-msgid "Kobo (empty: Bookx)"
-msgstr "Kobo (vacío: Bookx)"
+msgid "Kobo (empty: top level)"
+msgstr "Kobo (vacío: nivel superior)"
 
 msgid "Kindle (empty: documents)"
 msgstr "Kindle (vacío: documents)"

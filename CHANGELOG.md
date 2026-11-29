@@ -6,6 +6,15 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- **Books sent to a Kobo go to the top level of the drive**, not into a `Bookx` folder: that is where Kobo's own help
+  says to put books, so they show up directly in *My Books* (and in KOReader's home folder) instead of as a folder.
+  Books an earlier version put in `Bookx` are not moved and are still listed in the Devices window; the wiki says how
+  to move them. Write `Bookx` in *Folder on the device* to keep using that folder. The default folder of every kind of
+  reader was looked up again and written down; Kindle (`documents`), PocketBook, Tolino, Boox and other readers
+  (`Books`) are unchanged.
+
 ## [0.7.0-beta.1] - 2026-11-29
 
 A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.

@@ -159,24 +159,30 @@ pub fn file_stem(name: &str) -> &str {
 const SKIPPED_DIRS: &[&str] = &["system", "android", "lost.dir", "trash", ".trash"];
 const MAX_DEPTH: usize = 6;
 const MAX_BOOKS: usize = 20_000;
+/// Directory entries one listing looks at, whatever they are: the top level of a device can hold a whole library.
+const MAX_ENTRIES: usize = 200_000;
 
 /// Every book file below `mount`, sorted by path. Hidden folders (the Kobo's `.kobo`, KOReader's
 /// `.sdr`), system folders and symbolic links are skipped, depth and count are bounded.
 pub fn list_books(mount: &Path) -> Vec<DeviceBook> {
     let mut out = Vec::new();
-    walk(mount, mount, 0, &mut out);
+    walk(mount, mount, 0, &mut out, &mut 0);
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out
 }
 
-fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<DeviceBook>) {
-    if depth > MAX_DEPTH || out.len() >= MAX_BOOKS {
+fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<DeviceBook>, seen: &mut usize) {
+    if depth > MAX_DEPTH || out.len() >= MAX_BOOKS || *seen > MAX_ENTRIES {
         return;
     }
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in rd.flatten() {
+        *seen += 1;
+        if *seen > MAX_ENTRIES {
+            return;
+        }
         let Ok(ft) = entry.file_type() else { continue };
         if ft.is_symlink() {
             continue;
@@ -185,10 +191,13 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<DeviceBook>) {
         let path = entry.path();
         if ft.is_dir() {
             let lower = name.to_ascii_lowercase();
-            if name.starts_with('.') || SKIPPED_DIRS.contains(&lower.as_str()) {
+            if name.starts_with('.')
+                || lower.ends_with(".sdr")
+                || SKIPPED_DIRS.contains(&lower.as_str())
+            {
                 continue;
             }
-            walk(root, &path, depth + 1, out);
+            walk(root, &path, depth + 1, out, seen);
         } else if ft.is_file() && is_book_file(&name) {
             let meta = entry.metadata().ok();
             let modified = meta
@@ -451,6 +460,29 @@ mod tests {
             series_index: Some(1.0),
             language: "en".into(),
         }
+    }
+
+    #[test]
+    fn a_kobo_at_the_top_level_lists_books_not_system_files_and_removes_only_book_files() {
+        let t = Tmp::new();
+        t.file("Top.epub", b"1");
+        t.file("Top.sdr/metadata.epub.lua", b"1");
+        t.file("Author/Below.kepub.epub", b"1");
+        t.file("Skipped.sdr/Inside.epub", b"1");
+        t.file(".kobo/KoboReader.sqlite", b"SQLite format 3\0");
+        t.file(".kobo/kepub/Bought.epub", b"1");
+        t.file(".adds/koreader/koreader.epub", b"1");
+        t.file("notes.docx", b"1");
+        let rels: Vec<String> = list_books(&t.0).into_iter().map(|b| b.rel).collect();
+        assert_eq!(rels, vec!["Author/Below.kepub.epub", "Top.epub"]);
+        // Remove from Device reaches a book at the top level and its notes folder, nothing else
+        let r = remove_book(&t.0, &t.0.join("Top.epub")).unwrap();
+        assert_eq!(r.files.len(), 2);
+        assert!(!t.0.join("Top.sdr").exists());
+        assert!(remove_book(&t.0, &t.0.join(".kobo/KoboReader.sqlite")).is_err());
+        assert!(remove_book(&t.0, &t.0.join("notes.docx")).is_err());
+        assert!(t.0.join(".kobo/KoboReader.sqlite").exists());
+        assert!(t.0.join("notes.docx").exists());
     }
 
     #[test]

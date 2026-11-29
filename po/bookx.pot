@@ -4760,7 +4760,7 @@ msgstr ""
 msgid "Knuth-Plass breaks in justified text; off uses the basic breaking"
 msgstr ""
 
-msgid "Kobo (empty: Bookx)"
+msgid "Kobo (empty: top level)"
 msgstr ""
 
 msgid "Kobo shelf for sent books (empty: leave the Kobo alone)"

@@ -12405,8 +12405,8 @@ msgstr "{}, carte mémoire ({})"
 msgid "Folder on the device"
 msgstr "Dossier sur l'appareil"
 
-msgid "Kobo (empty: Bookx)"
-msgstr "Kobo (vide : Bookx)"
+msgid "Kobo (empty: top level)"
+msgstr "Kobo (vide : niveau supérieur)"
 
 msgid "Kindle (empty: documents)"
 msgstr "Kindle (vide : documents)"

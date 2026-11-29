@@ -1602,11 +1602,12 @@ mod tests {
             "{:?}",
             sent.path
         );
-        // the others keep their folder
+        // the others keep their folder (a Kobo's is the top level of the drive)
         let kobo = find(&drv, "KOBO");
         let sent = send_full(&drv, &kobo, &epub(&src), &meta_fields(), &opts, None).unwrap();
-        assert!(
-            sent.path.starts_with(root.join("KOBOeReader/Bookx")),
+        assert_eq!(
+            sent.path.parent().unwrap(),
+            std::fs::canonicalize(root.join("KOBOeReader")).unwrap(),
             "{:?}",
             sent.path
         );
@@ -1629,7 +1630,7 @@ mod tests {
         let sent = send_full(&drv, &dev, &epub(&src), &meta_fields(), &opts, None).unwrap();
         assert!(
             sent.path
-                .ends_with("Bookx/Ann Author/Saga/02 - Sent Book.epub"),
+                .ends_with("KOBOeReader/Ann Author/Saga/02 - Sent Book.epub"),
             "{:?}",
             sent.path
         );
@@ -1663,13 +1664,10 @@ mod tests {
         assert_eq!(shelves.len(), 1);
         assert_eq!(
             shelves[0].content_ids,
-            vec!["file:///mnt/onboard/Bookx/Sent Book.kepub.epub"]
+            vec!["file:///mnt/onboard/Sent Book.kepub.epub"]
         );
         let map = drv.shelf_map(&dev);
-        assert_eq!(
-            map[&dev.mount.join("Bookx/Sent Book.kepub.epub")],
-            vec!["Bookx"]
-        );
+        assert_eq!(map[&dev.mount.join("Sent Book.kepub.epub")], vec!["Bookx"]);
         // a database that is not a Kobo's: the book is still sent, the user is told
         fs::write(&db, b"not a database").unwrap();
         let again = send_full(&drv, &dev, &epub(&src), &meta_fields(), &opts, None).unwrap();

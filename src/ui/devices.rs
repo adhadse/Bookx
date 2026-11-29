@@ -442,7 +442,7 @@ impl DevWin {
         folders_group.set_description(Some(&tr(FOLDERS_DESCRIPTION)));
         let mut folder_rows = Vec::new();
         for (slug, title) in [
-            ("kobo", tr("Kobo (empty: Bookx)")),
+            ("kobo", tr("Kobo (empty: top level)")),
             ("kindle", tr("Kindle (empty: documents)")),
             ("pocketbook", tr("PocketBook (empty: Books)")),
             ("generic", tr("Other e-readers (empty: Books)")),

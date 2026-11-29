@@ -12325,8 +12325,8 @@ msgstr "{}, मेमोरी कार्ड ({})"
 msgid "Folder on the device"
 msgstr "डिवाइस पर फ़ोल्डर"
 
-msgid "Kobo (empty: Bookx)"
-msgstr "Kobo (खाली: Bookx)"
+msgid "Kobo (empty: top level)"
+msgstr "Kobo (खाली: शीर्ष स्तर)"
 
 msgid "Kindle (empty: documents)"
 msgstr "Kindle (खाली: documents)"
