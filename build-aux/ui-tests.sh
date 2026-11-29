@@ -1035,7 +1035,7 @@ PY
             [[ "$name" == report_beta* ]] && export BOOKX_TEST_VERSION=0.3.0-beta.1
             [[ "$name" == report_stable* ]] && export BOOKX_TEST_VERSION=0.3.0
             [[ "$name" == device_scan_stall ]] && export BOOKX_DEVICE_SCAN_DELAY_MS=1500
-            [[ "$name" == device_scan_stall || "$name" == grid_stalls_* || "$name" == big_book_* || "$name" == scale_library_* ]] && export BOOKX_STALL_WATCH=${STALL_WATCH_MS:-100}
+            [[ "$name" == device_scan_stall || "$name" == grid_stalls_* || "$name" == big_book_* || "$name" == scale_library_* || "$name" == audio_mini_stall ]] && export BOOKX_STALL_WATCH=${STALL_WATCH_MS:-100}
             # automatic dictionary downloads are off in every scenario but the ones that test them
             if [ -n "${dictauto-off}" ]; then export BOOKX_DICT_AUTO=${dictauto-off}; fi
             [ -n "${dictcat:-}" ] && export BOOKX_DICT_CATALOG=$dictcat

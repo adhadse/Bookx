@@ -50,6 +50,7 @@ pub mod mcp_settings;
 pub mod meta_edit;
 pub mod metadata;
 pub mod metadata_settings;
+pub mod mini_player;
 pub mod news;
 pub mod news_recipes;
 pub mod note_row;

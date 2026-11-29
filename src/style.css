@@ -8,6 +8,7 @@
 }
 .details-cover { border-radius: 6px; }
 .cover-title { color: white; font-weight: 700; font-size: 11pt; }
+.cover-author { color: alpha(white, .85); font-size: 9pt; }
 .cover-0 { background: linear-gradient(160deg, #3584e4, #1c4f94); }
 .cover-1 { background: linear-gradient(160deg, #e66100, #a34100); }
 .cover-2 { background: linear-gradient(160deg, #26a269, #17633f); }
@@ -270,3 +271,14 @@ list.problems-list > row:not(:last-child) { border-bottom: none; }
 
 /* Report a Problem: the beta notice and the "closed unexpectedly" notice above the library */
 .report-notice { padding: 10px 12px; background-color: alpha(@accent_bg_color, .16); border-bottom: 1px solid alpha(currentColor, .12); }
+
+/* ---- mini player (issue #63) ----------------------------------------- */
+.mini-player { background: @headerbar_bg_color; border-top: 1px solid @borders; }
+.mini-player scale.mini-progress { min-height: 0; margin: 0; padding: 0; }
+.mini-player scale.mini-progress trough { min-height: 4px; border-radius: 0; }
+.mini-player scale.mini-progress trough highlight { border-radius: 0; }
+.mini-player scale.mini-progress slider { min-width: 10px; min-height: 10px; margin: -3px; }
+/* the whole bar opens the player: a tint under the pointer and under the keyboard focus */
+.mini-player.clickable:hover { background-image: linear-gradient(alpha(currentColor, .06), alpha(currentColor, .06)); }
+.mini-player.clickable:focus-visible { outline: 2px solid @accent_color; outline-offset: -2px; }
+window.eink .mini-player { background: #ffffff; color: #000000; border-top: 2px solid #000000; }

@@ -2256,6 +2256,21 @@ impl LibraryView {
         let (inline, more) = nav::split_bulk(n, compact);
         let has = |a: nav::BulkAction| inline.contains(&a);
         self.w.sel_read.set_visible(has(nav::BulkAction::Read));
+        let audio = n == 1
+            && self
+                .selected
+                .first()
+                .and_then(|id| {
+                    self.shared
+                        .lib
+                        .borrow()
+                        .get(*id)
+                        .map(crate::audiobook::is_own)
+                })
+                .unwrap_or(false);
+        self.w
+            .sel_read
+            .set_label(&tr(crate::audiobook::open_action_label(audio)));
         self.w
             .sel_edit
             .set_visible(has(nav::BulkAction::EditMetadata));
@@ -2436,6 +2451,7 @@ impl LibraryView {
             cover: cover_path
                 .as_deref()
                 .and_then(|p| covers::thumbnail(p, 200)),
+            audio: crate::audiobook::is_own(b),
             chapter: b
                 .position
                 .map(|p| trf("Chapter {}", &[&(p.spine + 1)]))
@@ -2874,14 +2890,27 @@ impl LibraryView {
                     return;
                 };
                 let id = b.id;
-                let pic = gtk::Picture::new();
-                pic.set_size_request(-1, 260);
-                pic.set_content_fit(gtk::ContentFit::Contain);
-                pic.add_css_class("details-cover");
-                if let Some(t) = lib.cover_path(b).and_then(|p| covers::thumbnail(&p, 300)) {
-                    pic.set_paintable(Some(&t));
+                match lib.cover_path(b).and_then(|p| covers::thumbnail(&p, 300)) {
+                    Some(t) => {
+                        let pic = gtk::Picture::new();
+                        pic.set_size_request(-1, 260);
+                        pic.set_content_fit(gtk::ContentFit::Contain);
+                        pic.add_css_class("details-cover");
+                        pic.set_paintable(Some(&t));
+                        d.append(&pic);
+                    }
+                    None => {
+                        let card = covers::placeholder_card(
+                            &b.meta.title,
+                            &b.meta.authors_display(),
+                            crate::audiobook::is_own(b),
+                            Some((173, 260)),
+                        );
+                        card.set_halign(gtk::Align::Center);
+                        card.add_css_class("details-cover");
+                        d.append(&card);
+                    }
                 }
-                d.append(&pic);
 
                 let title = gtk::Label::new(Some(&b.meta.title));
                 title.add_css_class("title-2");
@@ -2913,13 +2942,11 @@ impl LibraryView {
                 let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
                 buttons.set_halign(gtk::Align::Center);
                 buttons.set_margin_top(6);
-                let read = gtk::Button::with_label(
-                    &(if b.progress > 0.0 && b.progress < 0.98 {
-                        tr("Continue")
-                    } else {
-                        tr("Read")
-                    }),
-                );
+                let read = gtk::Button::with_label(&tr(crate::audiobook::primary_action_label(
+                    crate::audiobook::is_own(b),
+                    b.progress,
+                )));
+                read.set_widget_name("details-primary");
                 read.add_css_class("suggested-action");
                 read.add_css_class("pill");
                 let edit = gtk::Button::with_label(&tr("Edit Metadata"));
@@ -4361,7 +4388,21 @@ impl LibraryView {
         let menu = gio::Menu::new();
         if !multi {
             let s = gio::Menu::new();
-            s.append(Some(&tr("Read")), Some("book.read"));
+            let audio = self
+                .selected
+                .first()
+                .and_then(|id| {
+                    self.shared
+                        .lib
+                        .borrow()
+                        .get(*id)
+                        .map(crate::audiobook::is_own)
+                })
+                .unwrap_or(false);
+            s.append(
+                Some(&tr(crate::audiobook::open_action_label(audio))),
+                Some("book.read"),
+            );
             menu.append_section(None, &s);
         }
 
@@ -7316,6 +7357,24 @@ impl SimpleComponent for LibraryView {
                         } else {
                             eprintln!("send_to_device: disabled");
                         }
+                    }
+                    // `library:primary` prints the text of the main button of the details panel, of the
+                    // selection bar and of the first entry of the context menu
+                    "primary" => {
+                        let details = super::audiobook_player::find_named(
+                            self.w.details.upcast_ref(),
+                            "details-primary",
+                        )
+                        .and_then(|w| w.downcast::<gtk::Button>().ok())
+                        .and_then(|b| b.label())
+                        .unwrap_or_default();
+                        let mut labels = Vec::new();
+                        menu_labels(self.book_menu(false).upcast_ref(), &mut labels);
+                        eprintln!(
+                            "primary: details={details:?} bar={:?} menu={:?}",
+                            self.w.sel_read.label().unwrap_or_default(),
+                            labels.first().cloned().unwrap_or_default()
+                        );
                     }
                     "ctxmenu" => {
                         let mut labels = Vec::new();

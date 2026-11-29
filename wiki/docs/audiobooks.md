@@ -49,8 +49,10 @@ entry: you can edit its metadata, add it to shelves, fetch metadata, and so on.
 </figure>
 
 
-Open an audiobook (double-click, **Read**, or **Play in Bookx** in the details panel) and the player opens over the
-library. Press the back arrow to return to the library: playback stops and your place is saved.
+Open an audiobook (double-click, **Play**, or **Play in Bookx** in the details panel) and the player opens over the
+library, with its content in the middle of the window. Press the back arrow to return to the library: the audiobook
+keeps playing in the [mini player](#mini-player). The **Close** button (the cross next to the back arrow) stops
+playback, saves your place and returns to the library.
 
 * the **cover**, the title, the author and narrator, the current **chapter** and *Chapter 3 of 12*;
 * a **seek bar** for the whole book with the time listened and the time left;
@@ -65,6 +67,45 @@ library. Press the back arrow to return to the library: playback stops and your 
 * **Bookmarks** (bookmark icon): type an optional note and press *Add* to keep the current position; pick a bookmark to
   jump to it, or delete it.
 
+### Mini player
+
+Press the **back arrow** of the player (or ++escape++ or ++ctrl+m++) to keep listening while you do something else.
+The player closes into a slim bar at the bottom of the window and the audio does not stop. The bar takes its own row
+under the page, so nothing is covered; it stays there while you move through the library (Home, Notes & Highlights,
+Online Catalogues, shelves and so on), open another book to read, or work in the book editor, which has the same bar at
+the bottom of its window.
+
+From left to right the bar shows:
+
+* the **cover**, the **title** and the **author and chapter**;
+* **previous chapter**, **back 15 s**, **play/pause**, **forward 30 s**, **next chapter**, with the time listened on
+  one side and the time left on the other (the two seek buttons show the same icons as in the player; their tooltips
+  say 15 and 30 seconds);
+* the **speed** (a menu of presets) and a **volume** slider;
+* **Close**, which stops playback, saves your place and removes the bar.
+
+**Click anywhere on the bar** that is not one of its buttons, the progress line or the sliders (the cover, the title,
+the empty space, the times) to bring the full player back on the same place. The bar can also be reached with the
+keyboard: with the focus on the bar itself, ++enter++ or ++space++ opens the player.
+
+Along the top edge of the bar runs a thin **progress line** for the whole book. Click or drag it to jump. With the
+keyboard, put the focus on it: ++left++ and ++right++ move by 15 seconds, ++page-up++ and ++page-down++ by a minute and
+++space++ plays or pauses.
+
+On narrow windows, or with large text, the bar drops what it can spare, in this order: volume, speed, the times,
+previous and next chapter, back and forward. Play/pause and **Close** always stay, and the bar itself always opens the
+player. The bar is hidden while the full player is open in the main window.
+
+Good to know:
+
+* Bookx never minimises by itself: it happens when you press the back arrow, ++escape++ or ++ctrl+m++ in the player.
+* Choosing **Play** on the book that is in the bar opens its full player. Choosing another audiobook replaces the one
+  in the bar (the first one's place is saved).
+* If the book is removed from the library, or its audio files go missing, the bar closes with a message.
+* Media keys, the sleep timer, bookmarks and the listening statistics work the same in the bar and in the full player:
+  they are two views of one session.
+* The bar stays visible in a fullscreen reader.
+
 ### Keyboard and media keys
 
 | Key | Action |
@@ -72,6 +113,7 @@ library. Press the back arrow to return to the library: playback stops and your 
 | ++space++ | play / pause |
 | ++left++ / ++right++ | back 15 s / forward 15 s (with ++shift++ 30 s) |
 | ++page-up++ / ++page-down++ | previous / next chapter |
+| ++escape++ / ++ctrl+m++ | minimise to the mini player (playback goes on); the back arrow does the same |
 
 Bookx registers as a media player with the desktop (MPRIS): the **play/pause**, **next** and **previous** keys of your
 keyboard, the GNOME shell media controls and `playerctl` work while the player is open. Next and previous move by
@@ -122,8 +164,9 @@ few paragraphs or minutes. The two places are not kept in step by themselves: ch
     *Choose File* (an `.m4b`, a long `.mp3` or a `.zip`). You can also drag the folder or file onto the library.
 
 ??? question "How do I play it?"
-    Double-click the audiobook, or select it and press *Read* (for a linked e-book, *Play in Bookx* in the details
-    panel). The back arrow returns to the library and saves your place.
+    Double-click the audiobook, or select it and press *Play* (for a linked e-book, *Play in Bookx* in the details
+    panel). The back arrow returns to the library and the audiobook keeps playing in the mini player; *Close* in the
+    player stops it and saves your place.
 
 ??? question "How do I set a sleep timer or change the speed?"
     Both are in the player: the speed button (0.5× to 3×) and the clock button (5 minutes to 1 hour, or end of chapter).

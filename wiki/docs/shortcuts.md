@@ -96,7 +96,7 @@ wheel scrolls the map and ++ctrl++ + wheel changes how much of the book it shows
 | Back 15 seconds / forward 15 seconds | ++left++ / ++right++ |
 | Back / forward 30 seconds | ++shift+left++ / ++shift+right++ |
 | Previous / next chapter | ++page-up++ / ++page-down++ |
-| Back to the library | ++escape++ |
+| Minimise to the mini player, back to the library (keeps playing) | ++escape++ or ++ctrl+m++ |
 | Play / pause, next, previous (any application) | the media keys of your keyboard |
 
 ## Book editor
