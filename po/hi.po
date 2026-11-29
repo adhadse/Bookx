@@ -12337,8 +12337,8 @@ msgstr "PocketBook (खाली: Books)"
 msgid "Other e-readers (empty: Books)"
 msgstr "अन्य ई-रीडर (खाली: Books)"
 
-msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Empty uses the usual folder."
-msgstr "डिवाइस पर भेजें किताबें डिवाइस के भीतर कहाँ रखता है, जैसे koreader/books जब KOReader का होम फ़ोल्डर सामान्य न हो। खाली होने पर सामान्य फ़ोल्डर उपयोग होता है।"
+msgid "Where Send to Device puts books, below the device, for example koreader/books when KOReader's home folder is not the usual one. Write / for the top level of the device. Empty uses the usual folder."
+msgstr "डिवाइस पर भेजें किताबें डिवाइस के भीतर कहाँ रखता है, जैसे koreader/books जब KOReader का होम फ़ोल्डर सामान्य न हो। डिवाइस के शीर्ष स्तर के लिए / लिखें। खाली होने पर सामान्य फ़ोल्डर उपयोग होता है।"
 
 msgid "The folder must stay on the device: no .. and no drive letter"
 msgstr "फ़ोल्डर डिवाइस पर ही रहना चाहिए: न .. और न ड्राइव अक्षर"

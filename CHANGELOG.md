@@ -15,6 +15,13 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   reader was looked up again and written down; Kindle (`documents`), PocketBook, Tolino, Boox and other readers
   (`Books`) are unchanged.
 
+### Fixed
+
+- **Folder on the device** (Devices → Settings): `/` (or `.`) now means the top level of the device and is kept, for
+  any kind of reader. Before, `/` was dropped and `.` was refused, which also stopped the other settings in the window
+  (format, template, shelf, the other folders) from being saved. A wrong folder is marked and keeps its last good value
+  instead. The rows are also saved when you press Enter, leave a row, change page or close the window.
+
 ## [0.7.0-beta.1] - 2026-11-29
 
 A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
