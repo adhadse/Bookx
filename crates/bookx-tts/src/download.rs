@@ -1960,23 +1960,35 @@ mod seg_tests {
 
     #[test]
     fn parallel_is_faster_than_one_stream_when_the_server_limits_each_connection() {
+        // A wall-clock comparison: on a loaded CI runner one attempt can be skewed by scheduling
+        // noise (it failed there once with nothing wrong in the code). Four streams really being
+        // faster must show in the best of three attempts; a real regression fails all three.
         let body = data(2 << 20);
         let d = dir();
         let srv = serve(body.clone(), Mode::Ranges, 6);
-        let t = Instant::now();
-        run(&small(1), &srv, &d.join("one.bin"), &body, &Cancel::new())
-            .0
-            .unwrap();
-        let single = t.elapsed();
-        let t = Instant::now();
-        run(&small(4), &srv, &d.join("four.bin"), &body, &Cancel::new())
-            .0
-            .unwrap();
-        let four = t.elapsed();
-        assert!(
-            four.as_secs_f64() < single.as_secs_f64() * 0.6,
-            "single {single:?}, four segments {four:?}"
-        );
+        let mut best = f64::MAX;
+        let mut seen = Vec::new();
+        for attempt in 0..3 {
+            let t = Instant::now();
+            run(&small(1), &srv, &d.join("one.bin"), &body, &Cancel::new())
+                .0
+                .unwrap();
+            let single = t.elapsed();
+            let t = Instant::now();
+            run(&small(4), &srv, &d.join("four.bin"), &body, &Cancel::new())
+                .0
+                .unwrap();
+            let four = t.elapsed();
+            let ratio = four.as_secs_f64() / single.as_secs_f64();
+            seen.push(format!("#{attempt}: single {single:?}, four {four:?}"));
+            best = best.min(ratio);
+            if best < 0.6 {
+                break;
+            }
+            fs::remove_file(d.join("one.bin")).ok();
+            fs::remove_file(d.join("four.bin")).ok();
+        }
+        assert!(best < 0.6, "four segments are not faster: {seen:?}");
         fs::remove_dir_all(&d).ok();
     }
 
