@@ -1,0 +1,14 @@
+{
+  "request": "PATCH /api/me/progress/<id3>",
+  "request_headers": {},
+  "request_body": {
+    "isFinished": true
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "2"
+  },
+  "note": "mark finished",
+  "response_body": "<2 bytes text/plain; charset=utf-8>"
+}

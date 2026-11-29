@@ -1,0 +1,19 @@
+{
+  "request": "PATCH /api/me/progress/batch/update",
+  "request_headers": {},
+  "request_body": [
+    {
+      "libraryItemId": "<id3>",
+      "isFinished": false,
+      "currentTime": 10,
+      "duration": 828.184672,
+      "progress": 0.012074601641504422
+    }
+  ],
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "2"
+  },
+  "response_body": "<2 bytes text/plain; charset=utf-8>"
+}

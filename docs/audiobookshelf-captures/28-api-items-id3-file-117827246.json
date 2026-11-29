@@ -1,0 +1,17 @@
+{
+  "request": "GET /api/items/<id3>/file/117827246",
+  "request_headers": {
+    "Range": "bytes=0-9"
+  },
+  "request_body": null,
+  "status": 206,
+  "response_headers": {
+    "Content-Type": "audio/mpeg",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=0",
+    "Content-Range": "bytes 0-9/1629749",
+    "Content-Length": "10"
+  },
+  "note": "library file by ino (needs Bearer)",
+  "response_body": "<10 bytes audio/mpeg>"
+}

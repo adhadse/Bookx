@@ -30,7 +30,7 @@ What Bookx reads from the files (tags, no network):
   MP3, `CHAPTERnnn` comments of an Ogg or FLAC file; without marks every file is one chapter;
 * the **cover**: the picture inside the file, else a `cover.jpg`/`folder.png` in the folder.
 
-The book in the library has a small headphones badge on its cover, the tag *Audiobook*, the format (`m4b`, `mp3`, …)
+The book in the library has a small headphones badge in the top corner of its cover (next to the star of a favourite, and away from the selection check mark in the bottom corner), the tag *Audiobook*, the format (`m4b`, `mp3`, …)
 as a format of the book, and the length and narrator in the details panel. An audiobook is also a normal catalogue
 entry: you can edit its metadata, add it to shelves, fetch metadata, and so on.
 

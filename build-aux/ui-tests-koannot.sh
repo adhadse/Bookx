@@ -295,7 +295,7 @@ scenario koreader_annotations_live_ahead_off "koannot:start,wait:600,read:1,unti
 
 # Annotation history: a highlight the e-reader deleted is gone from the library (that rule stays), the toast says so, the History
 # dialog lists it, Restore paints it again on the open page, and the next sync event does not delete it again.
-scenario annotation_history_restore_after_device_delete "koannot:start,wait:600,read:1,until:page-ready:30000,wait:300,koannot:push=1|$LT3|purple|first,until:sync-repaint>=1:20000,wait:400,koannot:pushdel=1|$LT3,until:sync-repaint>=2:20000,wait:400,reader:live-state,history:toast,history:open=1,wait:500,history:filter=deleted,history:state,history:restore-all,until:sync-repaint>=3:20000,wait:400,history:state,reader:live-state,koannot:push=1|$LT5|green|,wait:2500,reader:live-state,history:filter=deleted,history:state,history:close,history:count,quit" '
+scenario annotation_history_restore_after_device_delete "koannot:start,wait:600,read:1,until:page-ready:30000,wait:300,koannot:push=1|$LT3|purple|first,until:sync-repaint>=1:20000,wait:400,koannot:pushdel=1|$LT3,until:sync-repaint>=2:20000,wait:400,reader:live-state,history:toast,history:open=1,wait:500,history:filter=deleted,history:state,history:select,wait:400,history:checks,history:restore-all,until:sync-repaint>=3:20000,wait:400,history:state,reader:live-state,koannot:push=1|$LT5|green|,wait:2500,reader:live-state,history:filter=deleted,history:state,history:close,history:count,quit" '
     L=$(grep "^live_state: " <<<"$OUT")
     sed -n 1p <<<"$L" | grep -q "highlights=0 .*painted=0 "; check "the device deletion still removes the highlight from the library" $?
     grep -q "^history_toast: Some((\"Kobo Libra removed 1 note from UI Test Book\", 1))" <<<"$OUT"; check "the toast names the device, what was removed and the book" $?
@@ -306,4 +306,5 @@ scenario annotation_history_restore_after_device_delete "koannot:start,wait:600,
     sed -n 3p <<<"$L" | grep -q "highlights=2 .*colours=green+purple "; check "the next sync event does not delete the restored highlight again" $?
     sed -n 3p <<<"$S" | grep -q "entries=1 "; check "the next sync deleted nothing new (still one deletion in the history)" $?
     grep -q "^history_first: deleted note by device:Kobo Libra " <<<"$OUT"; check "the entry says who deleted it" $?
+    grep -q "^history_checks: round=[1-9][0-9]* square=0$" <<<"$OUT"; check "the History list ticks entries with the library'"'"'s round check mark (none square)" $?
     ! has "panicked|CRITICAL|Gtk-WARNING|history_error"; check "no errors or GTK warnings" $?'

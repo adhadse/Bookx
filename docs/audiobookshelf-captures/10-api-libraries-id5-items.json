@@ -1,0 +1,73 @@
+{
+  "request": "GET /api/libraries/<id5>/items?limit=40&page=0&sort=media.metadata.title&minified=1&collapseseries=0",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "1226"
+  },
+  "response_body": {
+    "results": [
+      {
+        "id": "<id3>",
+        "ino": "117827245",
+        "oldLibraryItemId": null,
+        "libraryId": "<id5>",
+        "folderId": "<id6>",
+        "path": "/audiobooks/Whittier/Barbara Frietchie",
+        "relPath": "Whittier/Barbara Frietchie",
+        "isFile": false,
+        "mtimeMs": 1795926883549,
+        "ctimeMs": 1795926883549,
+        "birthtimeMs": 1795926883547,
+        "addedAt": 1795926980799,
+        "updatedAt": 1795926980799,
+        "isMissing": false,
+        "isInvalid": false,
+        "mediaType": "book",
+        "media": {
+          "id": "<id4>",
+          "metadata": {
+            "title": "LibriVox Weekly Poetry",
+            "titleIgnorePrefix": "LibriVox Weekly Poetry",
+            "subtitle": null,
+            "authorName": "John Greenleaf Whittier",
+            "authorNameLF": "Whittier, John Greenleaf",
+            "narratorName": "",
+            "seriesName": "",
+            "genres": [],
+            "publishedYear": null,
+            "publishedDate": null,
+            "publisher": null,
+            "description": null,
+            "isbn": null,
+            "asin": null,
+            "language": null,
+            "explicit": false,
+            "abridged": false
+          },
+          "coverPath": null,
+          "tags": [],
+          "numTracks": 4,
+          "numAudioFiles": 4,
+          "numChapters": 4,
+          "duration": 828.184672,
+          "size": 6629480
+        },
+        "numFiles": 4,
+        "size": 6629480
+      }
+    ],
+    "total": 1,
+    "limit": 40,
+    "page": 0,
+    "sortBy": "media.metadata.title",
+    "sortDesc": false,
+    "mediaType": "book",
+    "minified": true,
+    "collapseseries": false,
+    "include": "",
+    "offset": 0
+  }
+}

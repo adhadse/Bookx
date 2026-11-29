@@ -1,0 +1,55 @@
+{
+  "request": "GET /api/libraries",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "875"
+  },
+  "response_body": {
+    "libraries": [
+      {
+        "id": "<id5>",
+        "name": "Audiobooks",
+        "folders": [
+          {
+            "id": "<id6>",
+            "fullPath": "/audiobooks",
+            "libraryId": "<id5>",
+            "addedAt": 1795926963088
+          }
+        ],
+        "displayOrder": 1,
+        "icon": "database",
+        "mediaType": "book",
+        "provider": "audible",
+        "settings": {
+          "coverAspectRatio": 1,
+          "disableWatcher": false,
+          "autoScanCronExpression": null,
+          "skipMatchingMediaWithAsin": false,
+          "skipMatchingMediaWithIsbn": false,
+          "audiobooksOnly": false,
+          "epubsAllowScriptedContent": false,
+          "hideSingleBookSeries": false,
+          "onlyShowLaterBooksInContinueSeries": false,
+          "metadataPrecedence": [
+            "folderStructure",
+            "audioMetatags",
+            "nfoFile",
+            "txtFiles",
+            "opfFile",
+            "absMetadata"
+          ],
+          "markAsFinishedPercentComplete": null,
+          "markAsFinishedTimeRemaining": 10
+        },
+        "lastScan": 1795926980814,
+        "lastScanVersion": "2.38.0",
+        "createdAt": 1795926963085,
+        "lastUpdate": 1795926980814
+      }
+    ]
+  }
+}

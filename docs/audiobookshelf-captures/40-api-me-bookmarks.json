@@ -1,0 +1,20 @@
+{
+  "request": "GET /api/me/bookmarks",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "126"
+  },
+  "response_body": {
+    "bookmarks": [
+      {
+        "libraryItemId": "<id3>",
+        "time": 42,
+        "title": "capture",
+        "createdAt": 1795927562414
+      }
+    ]
+  }
+}

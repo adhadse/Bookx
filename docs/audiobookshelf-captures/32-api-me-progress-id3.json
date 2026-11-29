@@ -1,0 +1,28 @@
+{
+  "request": "GET /api/me/progress/<id3>",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "474"
+  },
+  "response_body": {
+    "id": "<id2>",
+    "userId": "<id1>",
+    "libraryItemId": "<id3>",
+    "episodeId": null,
+    "mediaItemId": "<id4>",
+    "mediaItemType": "book",
+    "duration": 828.184672,
+    "progress": 0.07365507001317696,
+    "currentTime": 61,
+    "isFinished": false,
+    "hideFromContinueListening": false,
+    "ebookLocation": null,
+    "ebookProgress": 0,
+    "lastUpdate": 1795927562372,
+    "startedAt": 1795926989270,
+    "finishedAt": null
+  }
+}

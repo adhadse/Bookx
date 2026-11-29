@@ -1,0 +1,15 @@
+{
+  "request": "POST /api/session/<id8>/sync",
+  "request_headers": {},
+  "request_body": {
+    "currentTime": 30.5,
+    "timeListened": 10,
+    "duration": 828.184672
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "2"
+  },
+  "response_body": "<2 bytes text/plain; charset=utf-8>"
+}
