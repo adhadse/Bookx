@@ -1,0 +1,19 @@
+{
+  "request": "GET /api/libraries/<id5>/collections",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "90"
+  },
+  "response_body": {
+    "results": [],
+    "total": 0,
+    "limit": 0,
+    "page": 0,
+    "sortDesc": false,
+    "minified": false,
+    "include": ""
+  }
+}

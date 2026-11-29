@@ -1,0 +1,32 @@
+{
+  "request": "POST /api/session/local",
+  "request_headers": {},
+  "request_body": {
+    "id": "local-capture-1",
+    "libraryItemId": "<id3>",
+    "episodeId": null,
+    "mediaType": "book",
+    "timeListening": 20,
+    "currentTime": 200.0,
+    "duration": 828.184672,
+    "startedAt": 1700000000000,
+    "updatedAt": 1700000020000,
+    "startTime": 180.0,
+    "dayOfWeek": "Tuesday",
+    "date": "2023-11-14",
+    "displayTitle": "t",
+    "displayAuthor": "a",
+    "deviceInfo": {
+      "clientName": "abs-capture",
+      "deviceId": "capture-1"
+    },
+    "mediaPlayer": "capture"
+  },
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "2"
+  },
+  "note": "offline listening synced later by mobile apps",
+  "response_body": "<2 bytes text/plain; charset=utf-8>"
+}

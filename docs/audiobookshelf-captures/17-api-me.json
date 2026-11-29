@@ -1,0 +1,57 @@
+{
+  "request": "GET /api/me",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "1169"
+  },
+  "response_body": {
+    "id": "<id1>",
+    "username": "root",
+    "email": null,
+    "type": "root",
+    "token": "<JWT>",
+    "mediaProgress": [
+      {
+        "id": "<id2>",
+        "userId": "<id1>",
+        "libraryItemId": "<id3>",
+        "episodeId": null,
+        "mediaItemId": "<id4>",
+        "mediaItemType": "book",
+        "duration": 828.184672,
+        "progress": 0,
+        "currentTime": 0,
+        "isFinished": false,
+        "hideFromContinueListening": false,
+        "ebookLocation": null,
+        "ebookProgress": 0,
+        "lastUpdate": 1795927556804,
+        "startedAt": 1795926989270,
+        "finishedAt": null
+      }
+    ],
+    "seriesHideFromContinueListening": [],
+    "bookmarks": [],
+    "isActive": true,
+    "isLocked": false,
+    "lastSeen": null,
+    "createdAt": 1795926934863,
+    "permissions": {
+      "download": true,
+      "update": true,
+      "delete": true,
+      "upload": true,
+      "createEreader": true,
+      "accessAllLibraries": true,
+      "accessAllTags": true,
+      "accessExplicitContent": true,
+      "selectedTagsNotAccessible": false
+    },
+    "librariesAccessible": [],
+    "itemTagsSelected": [],
+    "hasOpenIDLink": false
+  }
+}
