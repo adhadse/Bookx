@@ -1397,3 +1397,121 @@ fn a_certificate_without_a_key_is_refused_and_a_bad_file_is_reported() {
     assert_ne!(code, 0);
     assert!(err.contains("/no/such.pem"), "{err}");
 }
+
+// -- serve --abs -----------------------------------------------------------------------------------
+
+fn http_post_json(addr: &str, path: &str, extra: &str, body: &str) -> (u16, String) {
+    let mut s = TcpStream::connect(addr).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    write!(
+        s,
+        "POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut buf = String::new();
+    let _ = s.read_to_string(&mut buf);
+    let code = buf
+        .split_whitespace()
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0);
+    (code, buf)
+}
+
+#[test]
+fn serve_abs_is_off_by_default_and_on_with_the_flag() {
+    let sb = Sandbox::new("serve-abs");
+    sb.cli(&["library", "add", s(&sb.epub("a.epub", "B", "Ann", "text."))]);
+    let (addr, stop, h) = start_server(&sb, &["--user", "bookx:pw"]);
+    let auth = "Ym9va3g6cHc="; // bookx:pw
+    assert_eq!(
+        http_get(&addr, "/status", Some(auth)).0,
+        404,
+        "off without --abs"
+    );
+    stop.store(true, Ordering::SeqCst);
+    assert_eq!(h.join().unwrap(), 0);
+
+    let (addr, stop, h) = start_server(&sb, &["--abs", "--user", "bookx:pw"]);
+    let (code, body) = http_get(&addr, "/status", None);
+    assert_eq!(code, 200);
+    assert!(body.contains("\"app\":\"audiobookshelf\""), "{body}");
+    let (code, body) = http_post_json(
+        &addr,
+        "/login",
+        "x-return-tokens: true\r\n",
+        r#"{"username":"bookx","password":"pw"}"#,
+    );
+    assert_eq!(code, 200, "{body}");
+    assert!(body.contains("accessToken"));
+    let (code, _) = http_post_json(
+        &addr,
+        "/login",
+        "",
+        r#"{"username":"bookx","password":"no"}"#,
+    );
+    assert_eq!(code, 401);
+    stop.store(true, Ordering::SeqCst);
+    assert_eq!(h.join().unwrap(), 0);
+    // the ids secret lives in the library folder, hidden, and the tokens in its catalogue
+    assert!(sb.lib().join(".bookx-abs-secret").exists());
+}
+
+#[test]
+fn serve_abs_refuses_what_would_be_unsafe_or_useless() {
+    let sb = Sandbox::new("serve-abs-refuse");
+    sb.cli(&["library", "add", s(&sb.epub("a.epub", "B", "Ann", "text."))]);
+    let cases: [(&[&str], &str); 5] = [
+        (&["--abs"], "needs a login"),
+        (
+            &["--abs", "--user", "a:b", "--bind", "0.0.0.0"],
+            "in the clear",
+        ),
+        (
+            &["--abs", "--user", "a:b", "--bind", "192.168.1.5"],
+            "in the clear",
+        ),
+        (
+            &["--abs", "--user", "a:b", "--bind", "my-laptop"],
+            "in the clear",
+        ),
+        (
+            &["--abs", "--user", "a:b", "--abs-legacy-token", "zed"],
+            "no such",
+        ),
+    ];
+    for (args, word) in cases {
+        let mut full = vec!["serve", "--port", "0"];
+        full.extend_from_slice(args);
+        let (code, _, err) = sb.cli(&full);
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(err.contains(word), "{args:?}: {err}");
+    }
+    // the flags that only make sense with --abs say so
+    let (code, _, err) = sb.cli(&["serve", "--port", "0", "--allow-cleartext"]);
+    assert_eq!(code, 2, "{err}");
+}
+
+#[test]
+fn serve_abs_may_listen_on_the_network_when_the_owner_says_so() {
+    let sb = Sandbox::new("serve-abs-clear");
+    sb.cli(&["library", "add", s(&sb.epub("a.epub", "B", "Ann", "text."))]);
+    let (addr, stop, h) = start_server(
+        &sb,
+        &[
+            "--abs",
+            "--user",
+            "a:b",
+            "--bind",
+            "0.0.0.0",
+            "--allow-cleartext",
+            "--abs-legacy-token",
+            "a",
+        ],
+    );
+    let port = addr.rsplit(':').next().unwrap();
+    assert_eq!(http_get(&format!("127.0.0.1:{port}"), "/ping", None).0, 200);
+    stop.store(true, Ordering::SeqCst);
+    assert_eq!(h.join().unwrap(), 0);
+}

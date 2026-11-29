@@ -83,6 +83,8 @@ pub struct ServerConfig {
     pub accounts: Vec<Account>,
     /// Collections a visitor without a login may read; `None` means no guest access.
     pub guest: Option<Vec<String>>,
+    /// The Audiobookshelf-compatible API (see [`crate::abs`]); `None` switches it off.
+    pub abs: Option<Arc<crate::abs::AbsConfig>>,
 }
 
 /// Normalises a user-typed prefix to `/name` or `/a/b` (`"books/"` becomes `/books`); `None` for
@@ -128,6 +130,7 @@ impl ServerConfig {
             public_prefix: String::new(),
             accounts: Vec::new(),
             guest: None,
+            abs: None,
         }
     }
 }
@@ -429,6 +432,11 @@ fn sync_info(cfg: &ServerConfig, req: &Request) -> Response {
 }
 
 fn route(cfg: &ServerConfig, req: &Request) -> Response {
+    if let Some(abs) = &cfg.abs {
+        if crate::abs::owns(&req.path) {
+            return crate::abs::handle(cfg, abs, req);
+        }
+    }
     if crate::pwa::owns(&req.path) {
         // the page needs the login; the files a browser fetches without credentials do not
         if !crate::pwa::is_public(&req.path) && access_of(cfg, req).is_none() {

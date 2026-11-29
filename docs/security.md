@@ -285,6 +285,34 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: Audiobookshelf-compatible API, step 1 (login and tokens), issue #64
+
+A second protocol on the existing listener (`crates/bookx-serve/src/abs/`), off unless `ServerConfig.abs` is set
+(`bookx-cli serve --abs`). Severity when switched on: S1 (opt-in LAN server). Checklist (research §10, this step):
+
+* **Untrusted bytes:** JSON bodies of `/login`, `/auth/refresh`, `/logout` (typed fields, name 256 B, password 1 KiB, token 256 B, body cap =
+  the transport's `max_body`, 1 MiB); `Authorization`, `x-refresh-token`, the query string and path segments. `tests/evil_abs.rs` (deep, huge,
+  NaN, duplicate-key, NUL, lone-surrogate bodies, 900 KB bodies, hostile headers and paths, odd methods, parallel clients).
+* **Path:** none yet (ids are lookup keys; files come with the playback step).
+* **Executes something:** nothing.
+* **Listener:** same listener, same `hostguard`, limits, TLS and trusted proxies; `--abs` needs a login, refuses a non-loopback bind without
+  TLS unless `--allow-cleartext`. No cookies, no CORS headers (`there_are_no_cookies_and_no_cors_headers`).
+* **Dependency:** none new (`sha2`, `getrandom`, `argon2` were there).
+* **Secret:** tokens are 256 random bits (`bxa_`, `bxr_`, `bxl_` prefixes), only the SHA-256 is stored in `abs_token`
+  (`tokens_are_random_and_only_their_hash_is_stored`); account passwords stay Argon2id; the id secret lives in the hidden `.bookx-abs-secret`
+  (0600) of the library and is not a credential (ids are not guessable from it).
+* **Capability:** a phone can log in and, in later steps, read audio and write listening places; no route changes books (`the_route_list_is_closed`).
+* **Throttle:** wrong passwords, unknown bearer tokens and bad refresh tokens count in the failed-login limit of the other servers; an
+  access token that only ran out does not (it is how an app asks for a refresh), see `an_expired_access_token_is_refused_and_not_counted_as_a_failed_login`.
+* **Refresh reuse** revokes the whole login, except for a 60 s grace window (owner decision): a refresh token that was just exchanged and is
+  presented again within 60 s gets the same new token pair back (a client that lost the answer retries). The answer is kept in memory only
+  (it holds working tokens, which are never stored in clear), at most 256 answers, dropped after the window and on restart; after the
+  window or after a restart a repeat revokes the login (`a_refresh_repeated_inside_the_grace_window_gets_the_same_answer`,
+  `a_reuse_after_the_grace_window_ends_the_login_and_others_are_unaffected`, `after_a_restart_a_repeat_is_a_reuse`,
+  `the_grace_memory_is_bounded_and_forgets`). Residual risk: someone who copied the old token within 60 s gets the pair too; the copy needs the
+  old refresh token, which only crossed the network once. Removing an account ends its tokens at once.
+* **Query-string tokens** exist only for cover and audio URLs (`accepts_query_token`); they are never accepted on `/api/me`. Logs: the transport does not log requests.
+
 ### 2026-11-29: streamed file responses and `Range` (ABS blocker 1)
 
 `Response.body` used to be a `Vec<u8>` and `serve_file` did `std::fs::read`, so a book was read whole into memory per request
