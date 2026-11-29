@@ -497,6 +497,7 @@ dependencies = [
  "anyhow",
  "base64 0.23.1",
  "bookx-audio",
+ "bookx-audiobooks",
  "bookx-backup",
  "bookx-comic",
  "bookx-convert",
@@ -551,6 +552,19 @@ dependencies = [
  "serde",
  "serde_json",
  "symphonia",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "bookx-audiobooks"
+version = "0.7.0-beta.1"
+dependencies = [
+ "anyhow",
+ "bookx-audio",
+ "bookx-core",
+ "chrono",
+ "sha2",
  "uuid",
  "zip",
 ]

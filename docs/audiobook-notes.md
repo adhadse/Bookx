@@ -22,7 +22,8 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
 | Speed change with the pitch kept (WSOLA) | `bookx-audio::stretch` |
 | Playback engine (worker thread, sinks: command-line player, null, memory) | `bookx-audio::player` |
 | Generated test audio (WAV, FLAC, Ogg skeleton, MP4 atoms, ID3) | `bookx-audio::testgen` |
-| Import into the catalogue, `Listening` session (sleep timer, stats, saved place, catalogue progress) | `src/audiobook.rs` |
+| Import into the catalogue, loading for playback, the e-book link, `Progress` (GTK-free, shared with `bookx-cli`) | `crates/bookx-audiobooks` (`catalogue`, `import`, `link`, `progress`) |
+| `Listening` session (sleep timer, stats, saved place, catalogue progress), UI labels; re-exports the crate above so call sites did not change | `src/audiobook.rs` |
 | The player page, details group, sidebar row, cover badge, Add Audiobook, stats group | `src/ui/audiobook_player.rs` |
 | App wiring (`Msg::PlayAudio`, `audio:` dev hooks), library wiring (badge, sidebar, details, drop, import hook) | `src/app.rs`, `src/ui/library.rs` (small additive edits), `src/import.rs`, `src/book_formats.rs` |
 
@@ -89,8 +90,9 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
   decoding of generated and real files, seeking, stretching, player engine with the memory sink: order of parts, speed, pause,
   seek, `pause_at`, errors, Opus refused) and 2 performance budgets (`tests/perf_budgets.rs`: a folder of 500 chapters, a
   minute stretched).
-* `src/audiobook.rs`: 13 unit tests (catalogue import, own vs linked, zip, cache, resume, speed and bookmarks surviving a
-  restart, sleep timer, end of chapter, statistics, chapter buttons, progress texts).
+* `crates/bookx-audiobooks`: 8 unit tests (catalogue import, own vs linked, zip, cache, the e-book link both ways, `Progress`).
+* `src/audiobook.rs`: 9 unit tests (resume, speed and bookmarks surviving a restart, sleep timer, end of chapter, statistics,
+  chapter buttons, progress texts, labels).
 * `build-aux/ui-tests-audiobook.sh`: 12 Broadway scenarios (`audio_*`): import of a folder, an M4B and a zip, filters,
   player controls, speed clamps, sleep timers, bookmarks, resume, statistics, finishing, unplayable Opus, a11y/icons, 900x600.
 * `build-aux/session/scenarios_audiobook.py`: 3 real-session scenarios (real double click, space, arrows, page keys, menus,
@@ -147,3 +149,16 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
   read as plain text (the style atoms are ignored).
 * AAC priming (encoder delay) is not trimmed unless the file declares it (gapless metadata): up to ~50 ms of silence at the
   start of a part.
+
+## Audiobookshelf work, phase 0 (issue #64, `docs/audiobookshelf-research.md`)
+
+Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` can serve audiobooks later. Nothing user-visible.
+
+* Step 1 (done): `crates/bookx-audiobooks` (`#![forbid(unsafe_code)]`) holds the catalogue side moved out of `src/audiobook.rs`:
+  `MARKER`, `key_of`, `is_audiobook`/`is_own`/`audio_path`, `metadata_of`, `prepare`/`after_import`/`import_now`, `load`/`Loaded`
+  (the scan cache under a `data` folder that the caller passes), the e-book link (`text_chapters`, `ebook_to_audio_ms`,
+  `audio_to_ebook`, `continue_in_audiobook`, `continue_reading`) and `Progress` (with the new `Progress::of`). The app re-exports
+  them. `Listening`, the labels (`trf`/`N_`) and the player page stay in the app. `src/audiobook_link.rs` (pairing with e-books)
+  was **not** moved: its undo labels use the app's translations and the server does not need it yet.
+* Next: schema v11 and `ListenStore` (step 2), the app writes through the store and keeps the JSON files (step 3), the CLI reads
+  audiobooks and progress (step 4). The streaming body (step 5) is built in `bookx-serve` separately.
