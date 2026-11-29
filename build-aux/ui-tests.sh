@@ -720,7 +720,7 @@ PY
         case "$name" in
             device_none) rm -rf "$d/mounts" && mkdir -p "$d/mounts" ;;
             device_window|device_options|device_window_hig|device_fit|device_scan_stall) fake_devices "$d/mounts" ;;
-            device_ui|device_ui_job|device_lists|device_sync_ui|device_auto_sync) fake_devices_ui "$d/mounts" ;;
+            device_ui|device_ui_job|device_lists|device_sync_ui|device_auto_sync|device_round_checks) fake_devices_ui "$d/mounts" ;;
             device_grid)
                 fake_devices_ui "$d/mounts"
                 printf 'PK-fake' >"$d/mounts/Boox/Books/Bhagavad-Gita As It Is by A.C. Bhaktivedanta Swami Prabhupada, Complete Edition.epub"

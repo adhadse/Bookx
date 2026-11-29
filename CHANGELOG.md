@@ -15,6 +15,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   and identifiers to tidy, not only books with weak metadata.
 
 ### Fixed
+- **The Devices lists and the annotation History tick books with the library's round check mark.** The lists of books
+  to send and books on the device (grid and list) and the History window had the square default check box; they now look
+  like the check marks on the library's covers. Check boxes that are options in a dialog stay square.
 - **The audiobook (headphones) badge no longer covers the selection check mark.** On the cover tiles the badge now sits
   in the top corner, in a row with the star of a favourite, and the check mark keeps the bottom corner (mirrored in
   right-to-left layouts).

@@ -73,3 +73,12 @@ sys.exit(0 if ax + aw > cw // 2 and cx + cwid > cw // 2 and ay < cy else 1)
 PY
     check "the badge is top end and the check box bottom end" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# The Devices lists tick books with the library's round check mark (same style class, same size), in the
+# list view and in the grid view; nothing in them keeps the square default.
+scenario device_round_checks 'library:grid,wait:800,library:select1,wait:1200,library:check-size,library:annotate,library:selectall,wait:600,library:send-to-device,wait:2500,devwin:device=SDCARD,wait:2000,devwin:dump,devwin:view=list,wait:2500,devwin:dump,quit' '
+    has "^library_check: [0-9]+x[0-9]+$"; check "the library has a selection check mark to compare with" $?
+    LC=$(sed -n "s/^library_check: \\([0-9]*x[0-9]*\\)$/\\1/p" <<<"$OUT" | head -1)
+    has "^devwin_checks: view=[a-z]* on_device_round=[1-9][0-9]* on_device_square=0 to_send_round=[1-9][0-9]* to_send_square=0 "; check "every check box of both Devices lists has the round style class (none square)" $?
+    grep -q "^devwin_checks: .*to_send_size=$LC/$LC" <<<"$OUT"; check "its size is the library tile check ($LC) in the list rows and in the tiles" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'

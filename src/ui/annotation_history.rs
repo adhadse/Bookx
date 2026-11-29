@@ -240,6 +240,7 @@ impl Ui {
             ))]);
         if self.select.get() && can {
             let c = gtk::CheckButton::new();
+            super::book_tile::round_check(&c);
             c.set_active(self.selected.borrow().contains(&e.id));
             super::audit::label(&c, &trf("Select {}", &[&e.record.excerpt(40)]));
             let (ui, id) = (self.clone(), e.id);
@@ -315,6 +316,7 @@ impl Ui {
         if !ids.is_empty() {
             if self.select.get() {
                 let c = gtk::CheckButton::new();
+                super::book_tile::round_check(&c);
                 c.set_active(ids.iter().all(|i| self.selected.borrow().contains(i)));
                 super::audit::label(&c, &trf("Select all: {}", &[&name]));
                 let (ui, ids) = (self.clone(), ids.clone());
@@ -740,6 +742,11 @@ pub fn dev_command(shared: &SharedRef, parent: &impl IsA<gtk::Widget>, arg: &str
                 ui.selected.borrow_mut().insert(id);
             }
             ui.rebuild();
+        }
+        // `checks`: how many check boxes of the dialog have the round selection look
+        ("checks", Some(ui)) => {
+            let (round, square) = super::book_tile::count_checks(ui.dialog.upcast_ref());
+            eprintln!("history_checks: round={round} square={square}");
         }
         ("restore-selected", Some(ui)) => ui.restore(ui.selected_ids()),
         ("clear", Some(ui)) => {

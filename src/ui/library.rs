@@ -205,7 +205,7 @@ impl RelmGridItem for BookItem {
         overlay.add_overlay(&corner);
         // the selection check box: on hover and focus, and while the book is selected
         let check = gtk::CheckButton::new();
-        check.add_css_class("selection-mode");
+        super::book_tile::round_check(&check);
         check.set_widget_name("select-check");
         check.set_halign(gtk::Align::Start);
         check.set_valign(gtk::Align::End);
@@ -7055,6 +7055,14 @@ impl SimpleComponent for LibraryView {
                     }
                     // `badge-rects`: where the overlays of an audiobook's cover are (see `print_badge_rects`)
                     "badge-rects" => print_badge_rects(self.grid.view.upcast_ref()),
+                    // `check-size`: the size of the selection check mark of the first selected cover
+                    "check-size" => {
+                        let g: gtk::Widget = self.grid.view.clone().upcast();
+                        match find_mapped(&g, "select-check") {
+                            Some(c) => eprintln!("library_check: {}x{}", c.width(), c.height()),
+                            None => eprintln!("library_check: none"),
+                        }
+                    }
                     // `rtl=on|off`: lay the whole window out right to left (to see the mirrored corners)
                     other if other.starts_with("rtl=") => {
                         gtk::Widget::set_default_direction(if &other[4..] == "on" {
@@ -8351,6 +8359,21 @@ pub(super) fn collect_icons(w: &gtk::Widget, out: &mut Vec<String>) {
         collect_icons(&ch, out);
         c = ch.next_sibling();
     }
+}
+
+/// The first showing widget with this name below `w`.
+fn find_mapped(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+    if w.widget_name() == name && w.is_mapped() && w.width() > 0 {
+        return Some(w.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(f) = find_mapped(&ch, name) {
+            return Some(f);
+        }
+        c = ch.next_sibling();
+    }
+    None
 }
 
 /// A rectangle `(x, y, width, height)`.

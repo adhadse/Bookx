@@ -150,6 +150,31 @@ impl PickList {
         self.cover
     }
 
+    /// `(round, square)`: how many of the check boxes of both views have the library's round look.
+    pub fn check_styles(&self) -> (usize, usize) {
+        let (mut round, mut square) = (0, 0);
+        for r in self.rows.borrow().iter() {
+            for c in [&r.row_check, &r.tile_check] {
+                if c.has_css_class(book_tile::SELECTION_CHECK_CLASS) {
+                    round += 1;
+                } else {
+                    square += 1;
+                }
+            }
+        }
+        (round, square)
+    }
+
+    /// The size of the first row's check box and of the first tile's.
+    pub fn check_sizes(&self) -> Option<((i32, i32), (i32, i32))> {
+        let rows = self.rows.borrow();
+        let r = rows.first()?;
+        Some((
+            (r.row_check.width(), r.row_check.height()),
+            (r.tile_check.width(), r.tile_check.height()),
+        ))
+    }
+
     pub fn has_selection_mode_class(&self) -> bool {
         self.list.has_css_class("selection-mode") && self.grid.has_css_class("selection-mode")
     }
@@ -295,6 +320,7 @@ impl PickList {
         // the check boxes take no clicks themselves: the whole row or tile does
         let check = || {
             let c = gtk::CheckButton::new();
+            book_tile::round_check(&c);
             c.set_can_target(false);
             c.set_opacity(0.0);
             super::audit::label(&c, &crate::i18n::trf("Select {}", &[&it.title]));
@@ -370,7 +396,6 @@ impl PickList {
         tile_check.set_valign(gtk::Align::Start);
         tile_check.set_margin_start(6);
         tile_check.set_margin_top(6);
-        tile_check.add_css_class("osd");
         let tooltip = std::iter::once(it.title.clone())
             .chain(it.lines.iter().cloned())
             .chain(it.warning.clone())
