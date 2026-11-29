@@ -141,7 +141,7 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
         sink,
         on_progress,
         if own { pos } else { None },
-        Some(shared.listen_store()),
+        shared.listen_store(),
     );
 
     let narrator = book.narrator.clone();
@@ -1341,12 +1341,8 @@ pub fn details_group(
                 let (sh, p, t) = (shared.clone(), play.clone(), toast.clone());
                 listen.connect_activated(move |_| {
                     let Some(data) = ab::data_dir() else { return };
-                    let r = ab::continue_in_audiobook(
-                        &sh.lib.borrow(),
-                        id,
-                        &data,
-                        Some(&*sh.listen_store()),
-                    );
+                    let r =
+                        ab::continue_in_audiobook(&sh.lib.borrow(), id, &data, &*sh.listen_store());
                     match r {
                         Ok(_) => p(id),
                         Err(e) => t(trf(
@@ -1368,7 +1364,7 @@ pub fn details_group(
                         &mut sh.lib.borrow_mut(),
                         id,
                         &data,
-                        Some(&*sh.listen_store()),
+                        &*sh.listen_store(),
                     );
                     match res {
                         Ok(_) => {

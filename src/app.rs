@@ -1360,7 +1360,7 @@ impl SimpleComponent for App {
                                         &self.shared.lib.borrow(),
                                         id,
                                         &d,
-                                        Some(&*self.shared.listen_store()),
+                                        &*self.shared.listen_store(),
                                     )
                                 });
                                 match r {
@@ -1378,7 +1378,7 @@ impl SimpleComponent for App {
                                         &mut self.shared.lib.borrow_mut(),
                                         id,
                                         &d,
-                                        Some(&*self.shared.listen_store()),
+                                        &*self.shared.listen_store(),
                                     )
                                 });
                                 match r {
@@ -2215,27 +2215,36 @@ impl App {
     }
 
     /// Test hook: prints what the statistics window would show.
-    /// `audio_store: ...` for the dev hook `audio:store=ID`: the listening tables and the state file side by side.
+    /// `audio_store: ...` for the dev hook `audio:store=ID`: the listening tables, and how many old state files are left or renamed.
     fn audio_store_line(&self, id: u64) -> String {
         let store = self.shared.listen_store();
         let row = store.state("", id);
-        let file = crate::audiobook::data_dir().zip(
-            self.shared
-                .lib
-                .borrow()
-                .get(id)
-                .and_then(|b| crate::audiobook::audio_path(&self.shared.lib.borrow().root, b)),
-        );
-        let file = file
-            .map(|(d, p)| bookx_audio::state::State::load(&crate::audiobook::state_file(&d, &p)));
+        let (files, migrated) = crate::audiobook::data_dir().map_or((0, 0), |d| {
+            let names: Vec<String> = std::fs::read_dir(d)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            (
+                names.iter().filter(|n| n.ends_with(".state.json")).count(),
+                names
+                    .iter()
+                    .filter(|n| n.contains(".state.json.migrated"))
+                    .count(),
+            )
+        });
         format!(
-            "audio_store: id={id} table_pos={} table_speed={} table_bookmarks={} file_pos={} file_speed={} file_bookmarks={}",
+            "audio_store: id={id} table_pos={} table_speed={} table_bookmarks={} state_files={files} migrated={migrated} marks=[{}]",
             row.as_ref().map_or(-1, |r| r.position_ms as i64),
             row.as_ref().map_or(0.0, |r| r.speed),
             store.bookmarks("", id).len(),
-            file.as_ref().map_or(-1, |f| f.position_ms as i64),
-            file.as_ref().map_or(0.0, |f| f.speed),
-            file.as_ref().map_or(0, |f| f.bookmarks.len()),
+            store
+                .bookmarks("", id)
+                .iter()
+                .map(|b| format!("{}:{}", b.position_ms, b.note))
+                .collect::<Vec<_>>()
+                .join(";"),
         )
     }
 

@@ -62,18 +62,17 @@ pub fn continue_in_audiobook(
     lib: &Library,
     id: u64,
     data: &Path,
-    store: Option<&dyn ListenStore>,
+    store: &dyn ListenStore,
 ) -> Result<u64> {
     let b = lib.get(id).context("no such book")?;
     let pos = b.position.context("this book has not been opened yet")?;
     let loaded = load(&lib.root, b, data)?;
     let ebook = lib.open_book(id)?;
     let ms = ebook_to_audio_ms(&ebook, pos, &loaded.book);
-    let keyed = store.map(|s| (s, id));
-    let mut st = load_state(keyed, data, &loaded.source);
+    let mut st = load_state(store, id);
     st.position_ms = ms;
     st.updated = Utc::now().timestamp();
-    save_state(keyed, data, &loaded.source, &st)?;
+    save_state(store, id, &st)?;
     Ok(ms)
 }
 
@@ -82,12 +81,12 @@ pub fn continue_reading(
     lib: &mut Library,
     id: u64,
     data: &Path,
-    store: Option<&dyn ListenStore>,
+    store: &dyn ListenStore,
 ) -> Result<ReadPos> {
     let (pos, share) = {
         let b = lib.get(id).context("no such book")?;
         let loaded = load(&lib.root, b, data)?;
-        let st = load_state(store.map(|s| (s, id)), data, &loaded.source);
+        let st = load_state(store, id);
         let ebook = lib.open_book(id)?;
         let pos = audio_to_ebook(&ebook, &loaded.book, st.position_ms);
         let weights = ebook.spine_weights();
