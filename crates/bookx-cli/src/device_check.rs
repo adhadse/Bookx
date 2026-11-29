@@ -240,7 +240,7 @@ pub fn check_device_using(
         kobo_facts(&mut cx, mount);
     }
 
-    let books_dir = mount.join(kind.target_subdir(mount));
+    let books_dir = bookx_serve::devices::under(mount, &kind.target_subdir(mount));
     let mut files = vec![];
     if let Some(name) = only {
         let direct = mount.join(name);

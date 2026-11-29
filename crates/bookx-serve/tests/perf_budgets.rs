@@ -141,3 +141,31 @@ fn streamed_file_answers_are_cheap() {
     });
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// A Kobo's top level is the folder Bookx sends to: listing it must stay quick with a big library,
+/// KOReader's `.sdr` folders next to the books and the hidden system folders.
+#[test]
+fn listing_the_top_level_of_a_big_kobo_is_quick() {
+    let root = std::env::temp_dir().join(format!("bookx-perf-kobo-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(root.join(".kobo/kepub")).unwrap();
+    for a in 0..100 {
+        let dir = root.join(format!("Author {a}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        for b in 0..30 {
+            std::fs::write(dir.join(format!("Book {b}.epub")), b"x").unwrap();
+            let sdr = dir.join(format!("Book {b}.sdr"));
+            std::fs::create_dir_all(&sdr).unwrap();
+            std::fs::write(sdr.join("metadata.epub.lua"), b"x").unwrap();
+        }
+    }
+    for i in 0..2000 {
+        std::fs::write(root.join(format!(".kobo/kepub/{i}")), b"x").unwrap();
+    }
+    let books = timed(
+        "listing 3000 books below the top level of a Kobo",
+        400,
+        || bookx_serve::devfs::list_books(&root),
+    );
+    assert_eq!(books.len(), 3000);
+    std::fs::remove_dir_all(&root).ok();
+}

@@ -524,3 +524,4 @@ import scenarios_comics  # noqa: E402,F401  (comics: smart zoom, guided view, di
 import scenarios_sync  # noqa: E402,F401  (Sync menu entry, window and Preferences page with real input)
 import scenarios_qa  # noqa: E402,F401  (QA sweeps by eye)
 import scenarios_wave11  # noqa: E402,F401  (live sync updates, master password, custom columns, settings backup, plugin trust, safe mode)
+import scenarios_devices  # noqa: E402,F401  (Folder on the device typed with real keys)
