@@ -83,6 +83,20 @@ impl Grace {
     }
 }
 
+/// A token that never expires for `user`, made on request of the owner (the settings page): shown once
+/// by the caller, stored only as a hash. `None` unless the account is allowed legacy tokens (or the
+/// store refuses it).
+pub fn mint_legacy(abs: &AbsConfig, user: &str, label: &str) -> Option<String> {
+    if !abs.legacy_accounts.iter().any(|a| a == user) {
+        return None;
+    }
+    let label: String = label.chars().filter(|c| !c.is_control()).take(80).collect();
+    let l = issue(abs, user, TokenKind::Legacy, &new_family(), &label);
+    let ok = put(abs, &l);
+    housekeeping(abs, user);
+    ok.then_some(l.raw)
+}
+
 /// Header an answer carries so the transport does not count it as a failed login (an access token
 /// that merely ran out is the normal case, not a guess). The transport removes it.
 pub const NO_THROTTLE: &str = "X-Bookx-No-Throttle";

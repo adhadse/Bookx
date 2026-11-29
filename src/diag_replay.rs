@@ -652,6 +652,42 @@ pub fn cases() -> Vec<Case> {
             },
         },
         Case {
+            name: "abs-app-cannot-log-in",
+            verdict: Yes,
+            why: "the login fails with class unauthorized; nothing of the request (name, address, token) is recorded",
+            area: "Audiobookshelf-compatible server",
+            must: &[r"abs/login FAIL[^\n]*class=unauthorized", r"http=401"],
+            setup: |s| {
+                s.trace.push(ev(
+                    Area::Abs,
+                    "login",
+                    false,
+                    Some(C::Unauthorized),
+                    Some(401),
+                    &[],
+                    None,
+                ));
+            },
+        },
+        Case {
+            name: "abs-audio-file-moved",
+            verdict: Yes,
+            why: "the file request fails with 404 (the file is not the one that was scanned)",
+            area: "Audiobookshelf-compatible server",
+            must: &[r"abs/file FAIL[^\n]*http=404"],
+            setup: |s| {
+                s.trace.push(ev(
+                    Area::Abs,
+                    "file",
+                    false,
+                    Some(C::Missing),
+                    Some(404),
+                    &[],
+                    None,
+                ));
+            },
+        },
+        Case {
             name: "flatpak-without-network",
             verdict: Yes,
             why: "the sandbox section says the network is not shared, next to the failing sync call",

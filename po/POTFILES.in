@@ -64,6 +64,7 @@ src/sync_activity.rs
 src/sync_live.rs
 src/sync_model.rs
 src/tracker_sync.rs
+src/ui/abs_share.rs
 src/ui/accounts.rs
 src/ui/annotation_history.rs
 src/ui/annotations.rs

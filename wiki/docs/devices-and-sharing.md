@@ -480,3 +480,5 @@ reverse proxy in front of it: [Put Bookx behind a reverse proxy](reverse-proxy.m
 
 ??? question "Can I drag books onto the Devices button?"
     No. Select them in the library and use **Send to Device**.
+
+Bookx can also serve audiobooks to Audiobookshelf apps (Voice, the official app, Lissen, KOReader's audiobook plugin): see [Audiobookshelf apps](audiobookshelf.md).

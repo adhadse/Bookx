@@ -12431,3 +12431,108 @@ msgstr "प्लेबैक रोकता है, आपकी जगह स
 
 msgid "Play from Start"
 msgstr "शुरू से चलाएँ"
+
+msgid "Accounts and apps"
+msgstr "खाते और ऐप"
+
+msgid "Address for the app"
+msgstr "ऐप के लिए पता"
+
+msgid "Allow older apps (a login that never expires)"
+msgstr "पुराने ऐप की अनुमति दें (ऐसा लॉगिन जो कभी समाप्त नहीं होता)"
+
+msgid "App"
+msgstr "ऐप"
+
+msgid "Apps log in with the user name bookx and the library password, or with an account made under Advanced. “Older apps” may get a login that never expires, for apps that cannot renew one (such as the KOReader audiobook plugin)."
+msgstr "ऐप उपयोगकर्ता नाम bookx और लाइब्रेरी पासवर्ड से, या «उन्नत» में बनाए खाते से लॉग इन करते हैं। «पुराने ऐप» को ऐसा लॉगिन मिल सकता है जो कभी समाप्त नहीं होता, उन ऐप के लिए जो उसे नवीनीकृत नहीं कर सकते (जैसे KOReader का ऑडियोबुक प्लगइन)।"
+
+msgid "Apps that are logged in"
+msgstr "लॉग इन किए हुए ऐप"
+
+msgid "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything."
+msgstr "Audiobookshelf ऐप आपके Bookx में आयात किए ऑडियोबुक चला सकते हैं और आपकी जगह याद रख सकते हैं, जो Bookx प्लेयर के साथ साझा होती है। वे कुछ भी बदल या हटा नहीं सकते।"
+
+msgid "Audiobookshelf-compatible server"
+msgstr "Audiobookshelf-संगत सर्वर"
+
+msgid "Audiobookshelf-compatible server: accounts and apps"
+msgstr "Audiobookshelf-संगत सर्वर: खाते और ऐप"
+
+msgid "End every login of this account on every app"
+msgstr "इस खाते के सभी ऐप में सभी लॉगिन समाप्त करें"
+
+msgid "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on."
+msgstr "Audiobookshelf ऐप (Voice, Audiobookshelf, Lissen, KOReader प्लगइन, Home Assistant) को आपके आयात किए ऑडियोबुक चलाने और आपकी जगह याद रखने देता है। आप चालू करें, तब तक बंद।"
+
+msgid "Log out"
+msgstr "लॉग आउट"
+
+msgid "Log out everywhere"
+msgstr "हर जगह लॉग आउट करें"
+
+msgid "Log out {}"
+msgstr "{} को लॉग आउट करें"
+
+msgid "Log {} out of every app"
+msgstr "{} को सभी ऐप से लॉग आउट करें"
+
+msgid "Make a login that never expires for an older app; it is shown once"
+msgstr "पुराने ऐप के लिए कभी समाप्त न होने वाला लॉगिन बनाएँ; यह केवल एक बार दिखाया जाता है"
+
+msgid "Make a token for {}"
+msgstr "{} के लिए टोकन बनाएँ"
+
+msgid "Make token"
+msgstr "टोकन बनाएँ"
+
+msgid "No app is logged in."
+msgstr "कोई ऐप लॉग इन नहीं है।"
+
+msgid "Older app (made in Bookx)"
+msgstr "पुराना ऐप (Bookx में बनाया गया)"
+
+msgid "Refresh the list"
+msgstr "सूची ताज़ा करें"
+
+msgid "Set a password (or add an account) before switching on the Audiobookshelf-compatible server."
+msgstr "Audiobookshelf-संगत सर्वर चालू करने से पहले पासवर्ड सेट करें (या खाता जोड़ें)।"
+
+msgid "The apps connect without encryption on your network: the password and the audio can be read by others on it. Use it on a network you trust, or turn on HTTPS under Advanced if your app accepts the certificate."
+msgstr "ऐप आपके नेटवर्क पर बिना एन्क्रिप्शन के जुड़ते हैं: पासवर्ड और ऑडियो नेटवर्क के अन्य लोग पढ़ सकते हैं। इसे भरोसेमंद नेटवर्क पर उपयोग करें, या यदि आपका ऐप प्रमाणपत्र स्वीकार करता है तो «उन्नत» में HTTPS चालू करें।"
+
+msgid "The server is off or older apps are not allowed for this account."
+msgstr "सर्वर बंद है या इस खाते के लिए पुराने ऐप की अनुमति नहीं है।"
+
+msgid "This login for {} never expires. Copy it now: it is shown only once and Bookx keeps only a fingerprint. End it from the list of apps."
+msgstr "{} का यह लॉगिन कभी समाप्त नहीं होता। इसे अभी कॉपी करें: यह केवल एक बार दिखाया जाता है और Bookx केवल उसका फ़िंगरप्रिंट रखता है। इसे ऐप की सूची से समाप्त करें।"
+
+msgid "Token for an older app"
+msgstr "पुराने ऐप के लिए टोकन"
+
+msgid "Who may log in, which apps are logged in, and tokens for older apps."
+msgstr "कौन लॉग इन कर सकता है, कौन से ऐप लॉग इन हैं, और पुराने ऐप के लिए टोकन।"
+
+msgid "logged in"
+msgstr "लॉग इन"
+
+msgid "never expires"
+msgstr "कभी समाप्त नहीं होता"
+
+msgid "never used"
+msgstr "कभी उपयोग नहीं हुआ"
+
+msgid "{} logins ended."
+msgstr "{} लॉगिन समाप्त किए गए।"
+
+msgid "{} · {} · last used {}"
+msgstr "{} · {} · अंतिम उपयोग {}"
+
+msgid "Audiobookshelf-compatible server (apps that play your audiobooks)"
+msgstr "Audiobookshelf-संगत सर्वर (आपके ऑडियोबुक चलाने वाले ऐप)"
+
+msgid "nothing: apps connect to this computer, only while it is switched on and only with a login"
+msgstr "कुछ नहीं: ऐप इस कंप्यूटर से जुड़ते हैं, केवल जब यह चालू हो और केवल लॉगिन के साथ"
+
+msgid "your audiobooks and where you stopped listening"
+msgstr "आपके ऑडियोबुक और जहाँ आपने सुनना छोड़ा"

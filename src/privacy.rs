@@ -20,7 +20,7 @@ pub struct Connection {
 }
 
 /// Every connection Bookx makes, and only when the user uses the feature.
-pub const LEDGER: [Connection; 14] = [
+pub const LEDGER: [Connection; 15] = [
     Connection {
         feature: N_("Fetch Metadata and covers"),
         destination: "openlibrary.org, covers.openlibrary.org, googleapis.com (Google Books), query.wikidata.org",
@@ -99,6 +99,14 @@ pub const LEDGER: [Connection; 14] = [
             "nothing: other devices connect to this computer, only while sharing is on and only with the password",
         ),
         sends: N_("the books you share"),
+        offline_blocks: false,
+    },
+    Connection {
+        feature: N_("Audiobookshelf-compatible server (apps that play your audiobooks)"),
+        destination: N_(
+            "nothing: apps connect to this computer, only while it is switched on and only with a login",
+        ),
+        sends: N_("your audiobooks and where you stopped listening"),
         offline_blocks: false,
     },
     Connection {

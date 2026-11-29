@@ -28,6 +28,12 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 
 ### Added
 
+- **Audiobookshelf-compatible server, step 5: switch it on** (#64): *Preferences → Sync → Audiobookshelf-compatible server* turns
+  the server on for Audiobookshelf apps (Voice, the official app, Lissen, KOReader's audiobook plugin, Home Assistant, Music Assistant),
+  shows the address and a QR code, lists the apps that are logged in and lets you log them out, and can make a login that never expires for
+  older apps (shown once). New wiki page *Audiobookshelf apps*, a row in the privacy list, and diagnostics that count failed logins and
+  missing files without any name, id or title. It is off until you switch it on.
+
 - **Audiobookshelf-compatible server, step 4: playing** (#64): the apps can start a playback session and stream the audio of your
   audiobooks over your network (ranges, seeking, downloads), report where they are, and close the session. Files are read in small pieces, never loaded
   whole, only from the audiobook's own folder, and only for the accounts that may see the book. Bookx always plays the original files (no transcoding).

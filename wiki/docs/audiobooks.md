@@ -34,6 +34,10 @@ The book in the library has a small headphones badge in the top corner of its co
 as a format of the book, and the length and narrator in the details panel. An audiobook is also a normal catalogue
 entry: you can edit its metadata, add it to shelves, fetch metadata, and so on.
 
+### Listening in other apps
+
+Bookx can also serve your audiobooks to Audiobookshelf apps on your phone: see [Audiobookshelf apps](audiobookshelf.md).
+
 ### From the command line
 
 `bookx-cli library add` takes the same things: a folder of chapters, an audio file or a zip, and makes the same book (see

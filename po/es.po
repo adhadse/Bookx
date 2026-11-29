@@ -12504,3 +12504,108 @@ msgstr "Detiene la reproducción, guarda tu posición y vuelve a la biblioteca"
 
 msgid "Play from Start"
 msgstr "Reproducir desde el principio"
+
+msgid "Accounts and apps"
+msgstr "Cuentas y apps"
+
+msgid "Address for the app"
+msgstr "Dirección para la app"
+
+msgid "Allow older apps (a login that never expires)"
+msgstr "Permitir apps antiguas (un inicio de sesión que nunca caduca)"
+
+msgid "App"
+msgstr "App"
+
+msgid "Apps log in with the user name bookx and the library password, or with an account made under Advanced. “Older apps” may get a login that never expires, for apps that cannot renew one (such as the KOReader audiobook plugin)."
+msgstr "Las apps inician sesión con el usuario bookx y la contraseña de la biblioteca, o con una cuenta creada en «Avanzado». Las «apps antiguas» pueden recibir un inicio de sesión que nunca caduca, para apps que no pueden renovarlo (como el complemento de audiolibros de KOReader)."
+
+msgid "Apps that are logged in"
+msgstr "Apps con sesión iniciada"
+
+msgid "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything."
+msgstr "Las apps de Audiobookshelf pueden reproducir los audiolibros que importó en Bookx y recordar su posición, compartida con el reproductor de Bookx. No pueden cambiar ni borrar nada."
+
+msgid "Audiobookshelf-compatible server"
+msgstr "Servidor compatible con Audiobookshelf"
+
+msgid "Audiobookshelf-compatible server: accounts and apps"
+msgstr "Servidor compatible con Audiobookshelf: cuentas y apps"
+
+msgid "End every login of this account on every app"
+msgstr "Cerrar todas las sesiones de esta cuenta en todas las apps"
+
+msgid "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on."
+msgstr "Permite que las apps de Audiobookshelf (Voice, Audiobookshelf, Lissen, complementos de KOReader, Home Assistant) reproduzcan sus audiolibros importados y recuerden su posición. Desactivado hasta que lo active."
+
+msgid "Log out"
+msgstr "Cerrar sesión"
+
+msgid "Log out everywhere"
+msgstr "Cerrar sesión en todas partes"
+
+msgid "Log out {}"
+msgstr "Cerrar sesión de {}"
+
+msgid "Log {} out of every app"
+msgstr "Cerrar la sesión de {} en todas las apps"
+
+msgid "Make a login that never expires for an older app; it is shown once"
+msgstr "Crear un inicio de sesión que nunca caduca para una app antigua; se muestra una sola vez"
+
+msgid "Make a token for {}"
+msgstr "Crear un token para {}"
+
+msgid "Make token"
+msgstr "Crear token"
+
+msgid "No app is logged in."
+msgstr "Ninguna app tiene la sesión iniciada."
+
+msgid "Older app (made in Bookx)"
+msgstr "App antigua (creado en Bookx)"
+
+msgid "Refresh the list"
+msgstr "Actualizar la lista"
+
+msgid "Set a password (or add an account) before switching on the Audiobookshelf-compatible server."
+msgstr "Establezca una contraseña (o añada una cuenta) antes de activar el servidor compatible con Audiobookshelf."
+
+msgid "The apps connect without encryption on your network: the password and the audio can be read by others on it. Use it on a network you trust, or turn on HTTPS under Advanced if your app accepts the certificate."
+msgstr "Las apps se conectan sin cifrado en su red: otras personas de la red pueden leer la contraseña y el audio. Úselo en una red de confianza, o active HTTPS en «Avanzado» si su app acepta el certificado."
+
+msgid "The server is off or older apps are not allowed for this account."
+msgstr "El servidor está apagado o las apps antiguas no están permitidas para esta cuenta."
+
+msgid "This login for {} never expires. Copy it now: it is shown only once and Bookx keeps only a fingerprint. End it from the list of apps."
+msgstr "Este inicio de sesión de {} nunca caduca. Cópielo ahora: solo se muestra una vez y Bookx guarda únicamente una huella. Termínelo desde la lista de apps."
+
+msgid "Token for an older app"
+msgstr "Token para una app antigua"
+
+msgid "Who may log in, which apps are logged in, and tokens for older apps."
+msgstr "Quién puede iniciar sesión, qué apps tienen la sesión iniciada y tokens para apps antiguas."
+
+msgid "logged in"
+msgstr "sesión iniciada"
+
+msgid "never expires"
+msgstr "nunca caduca"
+
+msgid "never used"
+msgstr "nunca usado"
+
+msgid "{} logins ended."
+msgstr "{} sesiones cerradas."
+
+msgid "{} · {} · last used {}"
+msgstr "{} · {} · último uso {}"
+
+msgid "Audiobookshelf-compatible server (apps that play your audiobooks)"
+msgstr "Servidor compatible con Audiobookshelf (apps que reproducen sus audiolibros)"
+
+msgid "nothing: apps connect to this computer, only while it is switched on and only with a login"
+msgstr "nada: las apps se conectan a este equipo, solo mientras está activado y solo con un inicio de sesión"
+
+msgid "your audiobooks and where you stopped listening"
+msgstr "sus audiolibros y dónde dejó de escuchar"

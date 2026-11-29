@@ -78,6 +78,7 @@ areas! {
     News => "news", "News and read later";
     Metadata => "metadata", "Metadata and lookup";
     Mcp => "mcp", "AI assistants (MCP)";
+    Abs => "abs", "Audiobookshelf-compatible server";
     Plugins => "plugins", "Plugins and patches";
     Settings => "settings", "Settings";
     Secrets => "secrets", "Passwords and keyring";

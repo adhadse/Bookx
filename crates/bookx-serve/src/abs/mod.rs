@@ -50,6 +50,9 @@ pub fn system_clock() -> Clock {
     })
 }
 
+/// See [`AbsConfig::on_request`].
+pub type RequestHook = Arc<dyn Fn(&'static str, u16) + Send + Sync>;
+
 /// What the Audiobookshelf-compatible routes need from the host.
 pub struct AbsConfig {
     pub tokens: Arc<dyn TokenStore>,
@@ -77,6 +80,9 @@ pub struct AbsConfig {
     pub streams: Arc<play::StreamCounter>,
     /// Audio transfers one account may have at once.
     pub max_streams_per_account: usize,
+    /// Told after every request of this API: a coarse class of the route (see [`Route::class`]) and the status.
+    /// Never gets an id, a token, a title or a path. The app uses it for its diagnostic recorder.
+    pub on_request: Option<RequestHook>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -97,6 +103,7 @@ impl AbsConfig {
             sessions: play::Sessions::default(),
             streams: Arc::new(play::StreamCounter::default()),
             max_streams_per_account: play::MAX_STREAMS_PER_ACCOUNT,
+            on_request: None,
             index_cache: Mutex::new(None),
         }
     }
@@ -204,6 +211,45 @@ pub enum Route {
 }
 
 impl Route {
+    /// A coarse name of the kind of request, for counters and the diagnostic recorder (never an id).
+    pub fn class(&self) -> &'static str {
+        match self {
+            Route::Ping | Route::Status => "status",
+            Route::Login => "login",
+            Route::Refresh => "refresh",
+            Route::Logout => "logout",
+            Route::Authorize | Route::Me => "me",
+            Route::Libraries
+            | Route::Library(_)
+            | Route::LibraryItems(_)
+            | Route::LibrarySub(..)
+            | Route::Collections
+            | Route::Playlists
+            | Route::BatchGet
+            | Route::Item(_)
+            | Route::Author(_)
+            | Route::AuthorImage => "catalogue",
+            Route::Cover(_) => "cover",
+            Route::MeProgress
+            | Route::ProgressGet(_)
+            | Route::ProgressPatch(_)
+            | Route::ProgressBatch
+            | Route::ProgressDelete(_)
+            | Route::ItemsInProgress
+            | Route::ListeningStats
+            | Route::ListeningSessions
+            | Route::SessionLocal
+            | Route::SessionLocalAll => "progress",
+            Route::MeBookmarks | Route::BookmarkPut(_) | Route::BookmarkDelete(..) => "bookmark",
+            Route::Play(_)
+            | Route::SessionGet(_)
+            | Route::SessionSync(_)
+            | Route::SessionClose(_) => "session",
+            Route::File(..) => "file",
+            Route::FileDownload(..) => "download",
+        }
+    }
+
     /// Does this route change a listening place, bookmark or session (so a read-only server refuses it)?
     pub fn writes_progress(&self) -> bool {
         matches!(
@@ -303,10 +349,22 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
 
 /// Handles a request for which [`owns`] is true.
 pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
+    let (class, resp) = handle_classified(cfg, abs, req);
+    if let Some(hook) = &abs.on_request {
+        hook(class, resp.status);
+    }
+    resp
+}
+
+fn handle_classified(
+    cfg: &ServerConfig,
+    abs: &AbsConfig,
+    req: &Request,
+) -> (&'static str, Response) {
     let mut inner = req.clone();
     inner.path = below_base(&req.path).to_string();
     let Some(segs) = inner.segments() else {
-        return bad_request();
+        return ("unknown", bad_request());
     };
     let segs: Vec<&str> = segs.iter().map(String::as_str).collect();
     let Some(route) = route(&req.method, &segs) else {
@@ -316,11 +374,12 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
             if let Err(d) =
                 auth::authenticate(cfg, abs, &inner, accepts_query_token(&req.method, &segs))
             {
-                return d.response();
+                return ("unknown", d.response());
             }
         }
-        return not_found();
+        return ("unknown", not_found());
     };
+    let class = route.class();
     let mut resp = match route {
         Route::Ping => json_response(200, &json!({"success": true})),
         Route::Status => status(),
@@ -329,8 +388,10 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
         Route::Logout => auth::logout(cfg, abs, &inner),
         other => {
             if cfg.read_only && other.writes_progress() {
-                return Response::text(405, "Server is read-only")
-                    .with_header("Allow", "GET, HEAD");
+                return (
+                    class,
+                    Response::text(405, "Server is read-only").with_header("Allow", "GET, HEAD"),
+                );
             }
             let query_ok = accepts_query_token(&req.method, &segs);
             match auth::authenticate(cfg, abs, &inner, query_ok) {
@@ -342,7 +403,7 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     if req.method == "HEAD" {
         resp.body.clear();
     }
-    resp
+    (class, resp)
 }
 
 fn authed(

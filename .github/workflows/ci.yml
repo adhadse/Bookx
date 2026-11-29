@@ -175,6 +175,21 @@ jobs:
           install -m 755 /tmp/rar/unrar /usr/local/bin/unrar
           unrar > /tmp/unrar.txt || true
           head -2 /tmp/unrar.txt
+      - name: Real Audiobookshelf clients for the Audiobookshelf tests (aioaudiobookshelf, the KOReader plugin)
+        run: |
+          # pinned: the Python client library of Music Assistant, KOReader's own LuaJIT and the audiobook plugin
+          python3 -m venv /opt/abs-venv
+          /opt/abs-venv/bin/pip install --quiet aioaudiobookshelf==0.2.2
+          curl -fsSL --retry 3 -o /tmp/koreader.tar.xz https://github.com/koreader/koreader/releases/download/v2026.07.1/koreader-linux-x86_64-v2026.07.1.tar.xz
+          echo "299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0  /tmp/koreader.tar.xz" | sha256sum -c -
+          mkdir -p /opt/koreader && tar xJf /tmp/koreader.tar.xz -C /opt/koreader
+          git clone --quiet https://github.com/stradichenko/audiobook.koplugin /opt/abs-plugin
+          git -C /opt/abs-plugin checkout --quiet 4e865677ca8849d505073f7d17d07ca66165c5aa
+          {
+            echo "ABS_PYTHON=/opt/abs-venv/bin/python"
+            echo "KOREADER_DIR=/opt/koreader/lib/koreader"
+            echo "ABS_PLUGIN_DIR=/opt/abs-plugin"
+          } >> "$GITHUB_ENV"
       - name: Rust ${{ env.RUST_TOOLCHAIN }} with clippy, rustfmt and the LLVM tools of its compiler
         run: |
           rustup-init -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" -c clippy -c rustfmt -c llvm-tools-preview

@@ -303,6 +303,27 @@ fn servers_group(ctx: &PrefCtx) -> adw::PreferencesGroup {
     g
 }
 
+/// The Audiobookshelf-compatible server: switch, address, accounts and apps.
+fn abs_group(ctx: &PrefCtx) -> adw::PreferencesGroup {
+    let g = adw::PreferencesGroup::new();
+    g.set_title(&tr("Audiobookshelf-compatible server"));
+    g.set_description(Some(&tr(
+        "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything.",
+    )));
+    for w in super::abs_share::rows(&ctx.parent, &ctx.shared) {
+        g.add(&w);
+    }
+    g
+}
+
+/// Test hooks of the group: `prefs:abs=on|off`, `prefs:abs-dump`, ... (see `abs_share::dev`).
+pub fn dev_abs(cmd: &str) {
+    match SHARED.with(|s| s.borrow().clone()) {
+        Some(shared) => super::abs_share::dev(cmd, &shared),
+        None => eprintln!("prefs_abs: no page"),
+    }
+}
+
 // ---- 5. advanced ------------------------------------------------------------------------------
 
 /// One status line (“Wi-Fi sync: on · USB device: connected · OPDS: off”) for the description of
@@ -808,5 +829,6 @@ pub fn register() {
     register_group("sync", o("what"), what_group);
     register_group("sync", o("usb"), usb_group);
     register_group("sync", o("servers"), servers_group);
+    register_group("sync", o("servers") + 1, abs_group);
     register_group("sync", o("advanced"), advanced_group);
 }
