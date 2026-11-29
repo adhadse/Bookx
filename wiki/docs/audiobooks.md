@@ -34,6 +34,11 @@ The book in the library has a small headphones badge on its cover, the tag *Audi
 as a format of the book, and the length and narrator in the details panel. An audiobook is also a normal catalogue
 entry: you can edit its metadata, add it to shelves, fetch metadata, and so on.
 
+### From the command line
+
+`bookx-cli library add` takes the same things: a folder of chapters, an audio file or a zip, and makes the same book (see
+[Command line](command-line.md#library)). It is handy for adding a whole shelf of audiobooks on a server without the window.
+
 ## Finding audiobooks
 
 * The sidebar has an **Audiobooks** entry (it appears when you have one) with the number of books.

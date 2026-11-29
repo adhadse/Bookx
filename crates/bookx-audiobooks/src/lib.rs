@@ -321,21 +321,23 @@ mod tests {
         std::fs::write(&bad, b"not audio at all").unwrap();
         assert!(import_with(&mut l, &bad, &data, false).is_err());
         assert!(l.books.is_empty());
-        let mut b = bookx_audio::AudioBook::default();
-        b.parts = vec![
-            bookx_audio::Part {
-                path: "a.opus".into(),
-                title: "a".into(),
-                duration_ms: 1,
-                format: bookx_audio::Format::Opus,
-            },
-            bookx_audio::Part {
-                path: "b.mp3".into(),
-                title: "b".into(),
-                duration_ms: 1,
-                format: bookx_audio::Format::Mp3,
-            },
-        ];
+        let b = bookx_audio::AudioBook {
+            parts: vec![
+                bookx_audio::Part {
+                    path: "a.opus".into(),
+                    title: "a".into(),
+                    duration_ms: 1,
+                    format: bookx_audio::Format::Opus,
+                },
+                bookx_audio::Part {
+                    path: "b.mp3".into(),
+                    title: "b".into(),
+                    duration_ms: 1,
+                    format: bookx_audio::Format::Mp3,
+                },
+            ],
+            ..Default::default()
+        };
         assert_eq!(unplayable_parts(&b), 1);
     }
 }

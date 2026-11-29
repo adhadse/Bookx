@@ -145,7 +145,7 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
 * No fade-out for the sleep timer, no per-chapter speed, no "trim silence", no volume boost, no equaliser.
 * The details panel's *Play in Bookx* loads the cached scan on the UI thread; a first load of a linked folder of hundreds of
   files without a cache scans on the UI thread (about 0.1 s for 500 WAV parts, more for MP3 files without a Xing header).
-* `bookx-cli library add` does not import audio (the importer is in the app: `Add Audiobook`, drag and drop, `audio:add=`).
+* `bookx-cli library add` imports audio since phase 0 step 5 (the same importer as `Add Audiobook`).
 * A library moved to another machine keeps links to audio paths of the old one (the same as Linked layout books).
 * MP4 chapter text tracks with 32-bit offsets and `co64` are read; QuickTime chapters of the `tx3g` kind with styled text are
   read as plain text (the style atoms are ignored).
@@ -194,7 +194,13 @@ Goal: everything about audiobook data in GTK-free crates so `bookx-cli serve` ca
 * Step 4 (done): `bookx_audiobooks::listing` (`entries`, `bookmarks`: the audiobooks of a library as plain `Entry` data with the
   listener's `ListenState`, progress and chapter; read only) and `bookx-cli audiobooks list|progress [ID] [--user U] [--json]
   [--data-dir D]` (`crates/bookx-cli/src/audiobooks.rs`, tests `crates/bookx-cli/tests/audiobooks.rs`, wiki
-  `command-line.md`). `bookx-cli` needs `--data-dir` only for the scan cache; the places come from the library. Not done: audio
-  import in `bookx-cli library add` (still the app), the server side.
+  `command-line.md`). `bookx-cli` needs `--data-dir` only for the scan cache; the places come from the library. Not done: the server side.
+* Step 5 (done): `bookx-cli library add` imports audio through `bookx_audiobooks::import_with` (one implementation: `prepare` +
+  `commit_import` + `after_import`; a duplicate zip's unpacking and a book whose audio could not be linked are cleaned up) and
+  `bookx_audiobooks::discover` (which paths of a folder are books and which one audiobook, see `wiki/docs/command-line.md`). The
+  app's drop handler keeps its own, simpler rule (a folder with e-books below it is only e-books); the CLI additionally imports a
+  chapter folder next to e-books as an audiobook, as the owner asked. Loose audio next to e-books is reported, not added.
+  `library add` got `--data-dir` and `--json` (rows with `path, kind, status, id, error, notes`). Tests:
+  `crates/bookx-cli/tests/library_add_audio.rs` (13), `discover.rs` and `import.rs` unit tests.
 * Remaining phase 0: the streaming body (step 5, `bookx-serve`, another branch) and the ABS module (step 6, Phase 1); optionally
   later `audio_part`/`audio_chapter` caching in the store and moving `src/audiobook_link.rs` pairing. The streaming body (step 5) is built in `bookx-serve` separately.
