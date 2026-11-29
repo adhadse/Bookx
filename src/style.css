@@ -277,4 +277,7 @@ list.problems-list > row:not(:last-child) { border-bottom: none; }
 .mini-player scale.mini-progress trough { min-height: 4px; border-radius: 0; }
 .mini-player scale.mini-progress trough highlight { border-radius: 0; }
 .mini-player scale.mini-progress slider { min-width: 10px; min-height: 10px; margin: -3px; }
+/* the whole bar opens the player: a tint under the pointer and under the keyboard focus */
+.mini-player.clickable:hover { background-image: linear-gradient(alpha(currentColor, .06), alpha(currentColor, .06)); }
+.mini-player.clickable:focus-visible { outline: 2px solid @accent_color; outline-offset: -2px; }
 window.eink .mini-player { background: #ffffff; color: #000000; border-top: 2px solid #000000; }

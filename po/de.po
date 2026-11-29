@@ -12349,17 +12349,9 @@ msgstr "Verwenden Sie einen Ordner unterhalb des Geräts, geschrieben wie koread
 msgid "Close Mini Player"
 msgstr "Miniplayer schließen"
 
-msgid "Mini player"
-msgstr "Miniplayer"
 
-msgid "Minimise to Mini Player"
-msgstr "Zum Miniplayer verkleinern"
 
-msgid "Minimise to Mini Player (Ctrl+M)"
-msgstr "Zum Miniplayer verkleinern (Strg+M)"
 
-msgid "Open Full Player"
-msgstr "Vollständigen Player öffnen"
 
 msgid "The audio files of {} are missing, so the mini player closed"
 msgstr "Die Audiodateien von {} fehlen, der Miniplayer wurde geschlossen"
@@ -12375,3 +12367,19 @@ msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil {} sie geöffnet 
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Diese Bibliothek ist für diese Sitzung schreibgeschützt geöffnet: Änderungen werden nicht gespeichert."
+
+msgid "Close the player"
+msgstr "Player schließen"
+
+
+msgid "Continue listening"
+msgstr "Weiterhören"
+
+msgid "Open the audiobook player: {}"
+msgstr "Hörbuch-Player öffnen: {}"
+
+msgid "Close Player and Stop Playback"
+msgstr "Player schließen und Wiedergabe beenden"
+
+msgid "Stops playback, saves your place and returns to the library"
+msgstr "Beendet die Wiedergabe, merkt sich die Stelle und kehrt zur Bibliothek zurück"

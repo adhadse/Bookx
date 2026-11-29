@@ -17,7 +17,7 @@ use relm4::adw::{self, prelude::*};
 use relm4::gtk::{self, gdk, glib};
 
 use crate::cover_color::{BannerColors, hex};
-use crate::i18n::{tr, trf};
+use crate::i18n::{N_, tr, trf};
 use crate::library_nav::{self as nav, BannerKind, Variant};
 
 /// What the secondary actions of the banner ask for.
@@ -55,6 +55,8 @@ pub struct BannerData {
     pub progress: f64,
     pub cover: Option<gdk::Texture>,
     pub chapter: String,
+    /// An audiobook of its own: the card says "Continue listening".
+    pub audio: bool,
     pub left: String,
     /// Other books being read: (id, title, cover), at most three.
     pub others: Vec<(u64, String, Option<gdk::Texture>, f64)>,
@@ -617,7 +619,11 @@ fn page(
             text.set_valign(gtk::Align::Center);
             text.set_hexpand(true);
             text.append(&label(
-                &tr("Continue reading"),
+                &tr(if d.audio {
+                    N_("Continue listening")
+                } else {
+                    N_("Continue reading")
+                }),
                 &["caption-heading", "banner-kicker"],
                 gtk::Align::Start,
             ));

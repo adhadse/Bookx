@@ -8,14 +8,23 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Added
 
-- **Mini player for audiobooks** (#63): *Minimise to Mini Player* in the header of the audiobook player (or ++ctrl+m++) turns
-  the player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the
-  library, Notes & Highlights, Online Catalogues and Devices, read another book or work in the editor. It shows the cover,
-  title and chapter, previous chapter, back 15 s, play/pause, forward 30 s, next chapter, a thin progress line you can click
-  or drag, the time listened and left, speed, volume, *Open Full Player* and *Close*. It gets out of the way on narrow
-  windows and at large text. Starting an audiobook never minimises by itself; the back arrow still stops and saves.
+- **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
+  player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the library,
+  Notes & Highlights, Online Catalogues and Devices, read another book or work in the editor. It shows the cover, title
+  and chapter, previous chapter, back, play/pause, forward, next chapter, a thin progress line you can click or drag, the
+  time listened and left, speed, volume and *Close*. Click anywhere on the bar that is not a control to bring the
+  player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
+  playback and saves your place. The seek buttons are icons now, in the bar and in the player.
+
+### Changed
+
+- The content of the audiobook player is centred in the window.
+- Audiobooks say **Play** instead of *Read* (details panel, selection bar, context menu), and the home card says
+  *Continue listening*.
 
 ### Fixed
+
+- A generated cover of an audiobook without a picture in the player shows its title in words across the card instead of one syllable per line.
 - **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
   named the Bookx process by number, and inside a Flatpak every Bookx has the same number; after an update or a kill the
   next start took the leftover lock for another running Bookx. The lock is now the operating system's file lock, which

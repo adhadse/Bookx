@@ -173,7 +173,7 @@ scenario audio_mini_dock "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:play,w
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 # the bar follows the user through the library; opening the full view hides it; the back arrow still stops
-scenario audio_mini_everywhere "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1000,audio:mini-state,library:notes,wait:800,audio:mini-state,library:opds=open,wait:800,audio:mini-state,library:nav=home,wait:600,audio:mini-state,a11y-audit:,audio:play,audio:expand,wait:1200,audio:mini-state,audio:dump,audio:close,wait:900,audio:mini-state,audio:dump,quit" '
+scenario audio_mini_everywhere "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1000,audio:mini-state,library:notes,wait:800,audio:mini-state,library:opds=open,wait:800,audio:mini-state,library:nav=home,wait:600,audio:mini-state,a11y-audit:,audio:play,audio:expand,wait:1200,audio:mini-state,audio:dump,audio:back,wait:1500,audio:mini-state,audio:dump,audio:expand,wait:1500,audio:close,wait:900,audio:mini-state,audio:dump,quit" '
     M=$(grep "^mini:" <<<"$OUT")
     [ "$(grep -c "bar=true mapped=true" <<<"$M")" -ge 4 ]; check "the bar is at the bottom of the library, Notes, Online Catalogues and Home" $?
     ! grep "mapped=true" <<<"$M" | grep -q "overlap=true"; check "it never overlaps the page area" $?
@@ -182,7 +182,9 @@ scenario audio_mini_everywhere "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:
     has "^a11y: controls=[0-9]+ problems=0"; check "every control of the window with the bar has an accessible name" $?
     grep "^mini:" <<<"$OUT" | sed -n 5p | grep -q "bar=true mapped=false"; check "opening the full view hides the bar" $?
     grep "^audio: state" <<<"$OUT" | sed -n 1p | grep -q "state=Playing"; check "and the full view is the same session (still playing)" $?
-    grep "^mini:" <<<"$OUT" | sed -n 6p | grep -q "session=false bar=false mapped=false"; check "the back arrow of the full view stops playback and leaves no bar" $?
+    grep "^mini:" <<<"$OUT" | sed -n 6p | grep -q "bar=true mapped=true"; check "the back arrow of the full view minimises to the bar" $?
+    grep "^audio: state" <<<"$OUT" | sed -n 2p | grep -q "state=Playing"; check "and playback keeps going (the back arrow no longer stops it)" $?
+    grep "^mini:" <<<"$OUT" | sed -n 7p | grep -q "session=false bar=false mapped=false"; check "Close of the player stops the session and leaves no bar" $?
     has "^audio: no player"; check "...and no session" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
@@ -212,12 +214,12 @@ scenario audio_mini_editor "audio:add=$AUD/Tale,audio:open=3,wait:500,audio:mini
     grep "^audio: state" <<<"$OUT" | tail -1 | grep -q "state=Playing"; check "and the same session keeps playing" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-# the narrowest window the app has (about 500 px): the bar keeps play, Open Full Player and Close and drops
+# the narrowest window the app has (about 500 px): the bar keeps play and Close and drops
 # the rest, and none of its controls is outside the window or cuts its label
 scenario audio_mini_narrow_500x640 "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:mini,wait:1800,audio:mini-state,a11y-audit:,app:text-scale=1.5,wait:2500,audio:mini-state,a11y-audit:,quit" '
     B=$(grep "^mini:" <<<"$OUT" | head -1); C=$(grep "^mini:" <<<"$OUT" | tail -1)
-    grep -q " parts=play,skip expected=play,skip " <<<"$B" && grep -q "close=true expand=true" <<<"$B"; check "the bar drops its secondary parts (play, back/forward, Open and Close remain): $B" $?
-    grep -q " parts=play expected=play " <<<"$C" && grep -q "close=true expand=true" <<<"$C"; check "with text 1.5x (333 sp) only play, Open and Close remain: $C" $?
+    grep -q " parts=play,skip expected=play,skip " <<<"$B" && grep -q "close=true" <<<"$B"; check "the bar drops its secondary parts (play, back/forward and Close remain): $B" $?
+    grep -q " parts=play expected=play " <<<"$C" && grep -q "close=true" <<<"$C"; check "with text 1.5x (333 sp) only play and Close remain: $C" $?
     ! grep "^mini:" <<<"$OUT" | grep -v " outside=0 " | grep -q .; check "no control of the bar is outside the window" $?
     grep "^window_fit:" <<<"$OUT" | tail -1 | grep -q "clipped_buttons=0"; check "no button cuts its label" $?
     has "^a11y: controls=[0-9]+ problems=0"; check "every control has an accessible name" $?
@@ -249,12 +251,54 @@ scenario audio_mini_stall "audio:add=$AUD/Tale,audio:open=3,wait:500,audio:play,
     done
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-# the header button minimises (what Ctrl+M does); the bar's Open Full Player button brings the page back
-scenario audio_mini_buttons "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:seek=25000,audio:press-minimise,wait:1500,audio:mini-state,audio:mini-press=expand,wait:1500,audio:mini-state,audio:dump,audio:press-minimise,wait:1500,audio:mini-state,audio:close,wait:800,audio:mini-state,quit" '
-    M=$(grep "^mini:" <<<"$OUT")
-    sed -n 1p <<<"$M" | grep -q "bar=true mapped=true"; check "the Minimise button of the full player shows the bar" $?
-    sed -n 2p <<<"$M" | grep -q "mapped=false"; check "Open Full Player of the bar hides it and shows the full player" $?
-    grep "^audio: state" <<<"$OUT" | head -1 | grep -q "pos=25000 chapter=2/3"; check "on the same place" $?
-    sed -n 3p <<<"$M" | grep -q "bar=true mapped=true"; check "the full player can be minimised again after it was opened from the bar" $?
-    sed -n 4p <<<"$M" | grep -q "session=false"; check "closing from the minimised state ends the session" $?
+# the back arrow minimises (so does Ctrl+M); a click on the bar, but not on its controls, brings the page back;
+# the Close of the full player stops and saves
+scenario audio_mini_buttons "audio:add=$AUD/Tale,audio:open=3,wait:600,audio:seek=25000,audio:back,wait:1500,audio:mini-state,audio:dump,audio:mini-press=click-play,audio:mini-press=click-progress,audio:mini-press=click-speed,audio:mini-press=click-volume,audio:mini-press=click-close,audio:mini-press=click-cover,wait:1500,audio:mini-state,audio:dump,audio:back,wait:1500,audio:mini-state,audio:mini-press=click-title,wait:1500,audio:mini-state,audio:press-close,wait:1500,audio:mini-state,audio:dump,quit" '
+    M=$(grep "^mini:" <<<"$OUT"); C=$(grep "^mini_click:" <<<"$OUT")
+    sed -n 1p <<<"$M" | grep -q "bar=true mapped=true"; check "the back arrow of the full player shows the bar and keeps the session" $?
+    sed -n 1p <<<"$M" | grep -q "close=true" && ! sed -n 1p <<<"$M" | grep -q "expand="; check "the bar has Close and no Open Full Player button" $?
+    for p in play progress speed volume close; do
+        grep -q "^mini_click: $p opens=false" <<<"$C"; check "a click on the $p control does not open the player" $?
+    done
+    grep -q "^mini_click: cover opens=true" <<<"$C"; check "a click on the cover opens the player" $?
+    sed -n 2p <<<"$M" | grep -q "mapped=false"; check "and the bar gives way to the full player" $?
+    A=$(grep "^audio: state" <<<"$OUT")
+    sed -n 1p <<<"$A" | grep -q "pos=25000 chapter=2/3"; check "the first dump is on the place we left" $?
+    sed -n 2p <<<"$A" | grep -q "pos=25000 chapter=2/3 .*play_icon=media-playback-start"; check "clicking the controls did not play or move (and the page opened on the same place)" $?
+    sed -n 3p <<<"$M" | grep -q "bar=true mapped=true"; check "the back arrow minimises again" $?
+    grep -q "^mini_click: title opens=true" <<<"$C" && sed -n 4p <<<"$M" | grep -q "mapped=false"; check "a click on the title opens the player" $?
+    sed -n 5p <<<"$M" | grep -q "session=false bar=false"; check "Close in the header of the full player ends the session" $?
+    has "^audio: no player"; check "...and returns to the library" $?
+    audio_book "$LIB" 3 "abs(b[\"progress\"]-0.416)<0.02"; check "the place was saved (42 %)" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# the generated cover (no picture): the title is wider than 60 % of the card and no taller than half of it
+cover_title_ok() { # an audio_layout line
+    local c t
+    c=$(sed -E "s/.* cover=([0-9]+)x([0-9]+) .*/\1 \2/" <<<"$1"); t=$(sed -E "s/.* cover_title=([0-9]+)x([0-9]+).*/\1 \2/" <<<"$1")
+    awk -v c="$c" -v t="$t" 'BEGIN { split(c, a, " "); split(t, b, " "); exit !(b[1] * 10 >= a[1] * 6 && b[2] * 2 <= a[2]) }'
+}
+
+# the block of the full player floats in the middle of the window, on a tall one and on the scale cases
+scenario audio_player_centred_1024x900 "audio:add=$ROOT/audio_lv/LibriVox Weekly Poetry,audio:open=3,wait:1500,audio:layout,wait:1500,audio:layout,quit" '
+    L=$(grep "^audio_layout:" <<<"$OUT" | tail -1)
+    D=$(sed -E "s/.*centre_delta=([0-9]+).*/\1/" <<<"$L")
+    grep -q "scrolls=false" <<<"$L" && [ "$D" -le 4 ]; check "the player block is centred in the window body: $L" $?
+    cover_title_ok "$L"; check "the title of a cover without a picture wraps in words across the card, not a column of syllables" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+scenario audio_player_scale_900x600 "audio:add=$ROOT/audio_lv/LibriVox Weekly Poetry,audio:open=3,wait:800,app:text-scale=1.5,wait:3000,audio:layout,a11y-audit:,app:text-scale=1,wait:3000,audio:layout,quit" '
+    L1=$(grep "^audio_layout:" <<<"$OUT" | head -1); L2=$(grep "^audio_layout:" <<<"$OUT" | tail -1)
+    grep -q "scrolls=true" <<<"$L1" || [ "$(sed -E "s/.*centre_delta=([0-9]+).*/\1/" <<<"$L1")" -le 4 ]; check "with large text the block is centred or scrolls, never clipped: $L1" $?
+    [ "$(sed -E "s/.*centre_delta=([0-9]+).*/\1/" <<<"$L2")" -le 4 ] || grep -q "scrolls=true" <<<"$L2"; check "at 900x600 it is centred or scrolls: $L2" $?
+    ! grep "^window_fit:" <<<"$OUT" | grep -q "offscreen=[1-9]\|clipped_buttons=[1-9]"; check "no control is outside the window or cuts its label" $?
+    has "^a11y: controls=[0-9]+ problems=0"; check "every control of the player has a name" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# audiobooks say Play, books say Read (details button, selection bar, context menu)
+scenario audio_play_not_read "audio:add=$AUD/Tale,wait:500,library:search=-audiobook:yes,wait:600,library:select1,wait:600,library:primary,library:search=audiobook:yes,wait:700,library:select1,wait:600,library:primary,quit" '
+    P=$(grep "^primary:" <<<"$OUT")
+    sed -n 1p <<<"$P" | grep -q "details=\"Read\" bar=\"Read\" menu=\"Read\""; check "an e-book has Read in the details panel, the selection bar and the menu" $?
+    sed -n 2p <<<"$P" | grep -q "details=\"Play\" bar=\"Play\" menu=\"Play\""; check "an audiobook has Play in the details panel, the selection bar and the menu" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+mkdir -p "$ROOT/audio_lv/LibriVox Weekly Poetry" && cp "$AUD/Tale/"*.wav "$ROOT/audio_lv/LibriVox Weekly Poetry/"

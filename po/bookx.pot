@@ -1982,6 +1982,9 @@ msgstr ""
 msgid "Close Other Tabs"
 msgstr ""
 
+msgid "Close Player and Stop Playback"
+msgstr ""
+
 msgid "Close Read Aloud"
 msgstr ""
 
@@ -2007,6 +2010,9 @@ msgid "Close the comparison"
 msgstr ""
 
 msgid "Close the comparison and go back to the code"
+msgstr ""
+
+msgid "Close the player"
 msgstr ""
 
 msgid "Close the problems"
@@ -2217,6 +2223,9 @@ msgid "Continue from {} at {}%?"
 msgstr ""
 
 msgid "Continue in Audiobook"
+msgstr ""
+
+msgid "Continue listening"
 msgstr ""
 
 msgid "Continue reading"
@@ -5383,19 +5392,10 @@ msgstr ""
 msgid "Mine"
 msgstr ""
 
-msgid "Mini player"
-msgstr ""
-
 msgid "Minimal"
 msgstr ""
 
 msgid "Minimap of the file"
-msgstr ""
-
-msgid "Minimise to Mini Player"
-msgstr ""
-
-msgid "Minimise to Mini Player (Ctrl+M)"
 msgstr ""
 
 msgid "Minutes a day"
@@ -6517,9 +6517,6 @@ msgstr ""
 msgid "Open Folder as Library"
 msgstr ""
 
-msgid "Open Full Player"
-msgstr ""
-
 msgid "Open GitHub Issue"
 msgstr ""
 
@@ -6620,6 +6617,9 @@ msgid "Open plugins folder"
 msgstr ""
 
 msgid "Open setup guide"
+msgstr ""
+
+msgid "Open the audiobook player: {}"
 msgstr ""
 
 msgid "Open the book at this bookmark"
@@ -9305,6 +9305,9 @@ msgid "Stop using as an e-reader"
 msgstr ""
 
 msgid "Stopped"
+msgstr ""
+
+msgid "Stops playback, saves your place and returns to the library"
 msgstr ""
 
 msgid "StoryGraph"

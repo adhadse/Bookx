@@ -107,7 +107,11 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
   a separate `adw::Window`, so it calls `dock` too and gets its own bar bound to the same session (`Host::Editor`: it stays
   while a session exists; the main window's bar is hidden while the full player page is open).
 * **Minimising** pops the page from the navigation view with `audio_minimising` set, so `AudioPopped` keeps the session
-  (`audio_min`); expanding pushes the same page again. A plain pop (back arrow, Escape) ends the session as before.
+  (`audio_min`); expanding pushes the same page again. Every pop of the page (back arrow, Escape, Ctrl+M) minimises; only *Close* (header button of the page, the bar's Close, `Action::Close`) sets `audio_closing` first so that `AudioPopped` ends the session. The back arrow used to stop playback; the owner changed that ("clicking on the player brings back the view, clicking back minimises").
+* **The bar is the button.** A `GestureClick` on the bar opens the full player unless `opens_player` finds a button, menu button, range or popover between the hit widget and the bar; the bar is focusable (Enter/Space on the bar itself, not on a focused button) and has a pointer cursor and a hover tint. There is no Open button any more.
+* **Seek icons** are `media-seek-backward-symbolic` / `media-seek-forward-symbolic` (stock Adwaita, with RTL variants) in the bar and in the full player; the tooltips keep the numbers.
+* **Centred player and cover.** The block of the full player is `valign=Center` in its scrolled window (a short window scrolls). The generated cover of a book without a picture used a `CenterBox` that gave the title its smallest width (a column of syllables, hyphenated by Pango); it is a vertical box with a headphones glyph now. `audio:layout` measures both.
+* Audiobooks of their own say *Play* where books say *Read* (`audiobook::primary_action_label`, `open_action_label`): details button, selection bar, context menu; the banner kicker says *Continue listening*.
 * **Narrow widths** use an `adw::BreakpointBin` in `sp` (so large text drops parts earlier). libadwaita applies only the
   last matching breakpoint, so each breakpoint hides its part and every part before it.
 * Starting the book in the bar expands; another book replaces it (`play_request`). The book's presence and its files are

@@ -146,19 +146,10 @@ fn icon_button(icon: &str, name: &str) -> gtk::Button {
     b
 }
 
-fn text_button(text: &str, name: &str) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    b.set_tooltip_text(Some(name));
-    audit::label(&b, name);
-    b.update_property(&[gtk::accessible::Property::Description(name)]);
-    b.add_css_class("flat");
-    b.add_css_class("circular");
-    b
-}
-
 /// One bar: the widgets of a window's view of the session.
 pub struct Bar {
     root: adw::BreakpointBin,
+    bar: gtk::Box,
     session: Session,
     progress: gtk::Scale,
     title: gtk::Label,
@@ -170,7 +161,6 @@ pub struct Bar {
     next: gtk::Button,
     back: gtk::Button,
     fwd: gtk::Button,
-    expand: gtk::Button,
     close: gtk::Button,
     speed: gtk::MenuButton,
     speed_pop: gtk::Popover,
@@ -231,11 +221,11 @@ impl Bar {
 
         // the transport
         let prev = icon_button("media-skip-backward-symbolic", &tr("Previous Chapter"));
-        let back = text_button("−15", &tr("Back 15 seconds"));
+        let back = icon_button("media-seek-backward-symbolic", &tr("Back 15 seconds"));
         let play = icon_button("media-playback-start-symbolic", &tr("Play"));
         play.remove_css_class("flat");
         play.add_css_class("suggested-action");
-        let fwd = text_button("+30", &tr("Forward 30 seconds"));
+        let fwd = icon_button("media-seek-forward-symbolic", &tr("Forward 30 seconds"));
         let next = icon_button("media-skip-forward-symbolic", &tr("Next Chapter"));
         let elapsed = gtk::Label::new(Some("0:00"));
         let remaining = gtk::Label::new(Some("-0:00"));
@@ -295,7 +285,6 @@ impl Bar {
         vol_icon.set_accessible_role(gtk::AccessibleRole::Presentation);
         vol_box.append(&vol_icon);
         vol_box.append(&volume);
-        let expand = icon_button("go-up-symbolic", &tr("Open Full Player"));
         let close = icon_button("window-close-symbolic", &tr("Close Mini Player"));
         let right = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         right.set_valign(gtk::Align::Center);
@@ -303,7 +292,6 @@ impl Bar {
         for w in [
             speed.upcast_ref::<gtk::Widget>(),
             vol_box.upcast_ref(),
-            expand.upcast_ref(),
             close.upcast_ref(),
         ] {
             right.append(w);
@@ -329,8 +317,12 @@ impl Bar {
         let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
         bar.add_css_class("mini-player");
         bar.set_widget_name("mini-player");
-        audit::label(&bar, &tr("Mini player"));
+        // the whole bar opens the full player; the label names that
+        audit::label(&bar, &trf("Open the audiobook player: {}", &[&title_text]));
         bar.set_accessible_role(gtk::AccessibleRole::Group);
+        bar.set_focusable(true);
+        bar.set_cursor_from_name(Some("pointer"));
+        bar.add_css_class("clickable");
         bar.append(&progress);
         bar.append(&row);
 
@@ -365,6 +357,7 @@ impl Bar {
 
         let me = Rc::new(Bar {
             root,
+            bar: bar.clone(),
             session: session.clone(),
             progress,
             title,
@@ -376,7 +369,6 @@ impl Bar {
             next,
             back,
             fwd,
-            expand,
             close,
             speed,
             speed_pop,
@@ -419,7 +411,6 @@ impl Bar {
             let s = s.clone();
             move |_| s.skip(crate::audiobook::SKIP_FORWARD_MS)
         });
-        self.expand.connect_clicked(|_| act(Action::Expand));
         self.close.connect_clicked(|_| act(Action::Close));
         let w = Rc::downgrade(self);
         self.progress.connect_change_value(move |_, _, v| {
@@ -438,6 +429,31 @@ impl Bar {
                 }
             }
         });
+        // a click anywhere on the bar that is not a control opens the full player
+        let click = gtk::GestureClick::new();
+        click.set_button(gtk::gdk::BUTTON_PRIMARY);
+        let bar = self.bar.clone();
+        click.connect_released(move |_, _, x, y| {
+            if let Some(hit) = bar.pick(x, y, gtk::PickFlags::DEFAULT) {
+                if opens_player(&hit, bar.upcast_ref()) {
+                    act(Action::Expand);
+                }
+            }
+        });
+        self.bar.add_controller(click);
+        // Enter or Space with the focus on the bar itself (a focused button keeps its own Space)
+        let open = gtk::EventControllerKey::new();
+        let bar = self.bar.clone();
+        open.connect_key_pressed(move |_, k, _, _| {
+            use gtk::gdk::Key;
+            if bar.is_focus() && matches!(k, Key::Return | Key::KP_Enter | Key::space) {
+                act(Action::Expand);
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        });
+        self.bar.add_controller(open);
         // space on the progress line plays and pauses (arrows seek by 15 s, Page Up/Down by a minute)
         let key = gtk::EventControllerKey::new();
         let s2 = s.clone();
@@ -463,6 +479,10 @@ impl Bar {
         };
         self.updating.set(true);
         if changed(&|s| s.title.clone()) {
+            audit::label(
+                &self.bar,
+                &trf("Open the audiobook player: {}", &[&st.title]),
+            );
             self.title.set_label(&st.title);
             self.title.set_tooltip_text(Some(&st.title));
         }
@@ -515,6 +535,26 @@ impl Bar {
         }
         self.updating.set(false);
     }
+}
+
+/// Does a click that landed on `hit` (a widget of the bar `root`) open the full player? Not when it
+/// landed on a control: a button, the progress line, the volume slider or the speed menu.
+pub fn opens_player(hit: &gtk::Widget, root: &gtk::Widget) -> bool {
+    let mut w = Some(hit.clone());
+    while let Some(x) = w {
+        if &x == root {
+            return true;
+        }
+        if x.is::<gtk::Button>()
+            || x.is::<gtk::MenuButton>()
+            || x.is::<gtk::Range>()
+            || x.is::<gtk::Popover>()
+        {
+            return false;
+        }
+        w = x.parent();
+    }
+    true
 }
 
 // ---- dev hooks ------------------------------------------------------------------------------------
@@ -579,7 +619,6 @@ pub fn state_lines() -> String {
                         b.next.upcast_ref(),
                         b.back.upcast_ref(),
                         b.fwd.upcast_ref(),
-                        b.expand.upcast_ref(),
                         b.close.upcast_ref(),
                         b.speed.upcast_ref(),
                         b.vol_box.upcast_ref(),
@@ -606,7 +645,7 @@ pub fn state_lines() -> String {
                             .collect::<String>()
                     );
                     line.push_str(&format!(
-                        " bar_rect={bw}x{bh}@{bx},{by} overlap={overlap} outside={outside} parts={} expected={expected} title={:?} sub={:?} elapsed={:?} remaining={:?} play={:?} progress={:.0} speed={:?} close={} expand={}",
+                        " bar_rect={bw}x{bh}@{bx},{by} overlap={overlap} outside={outside} parts={} expected={expected} title={:?} sub={:?} elapsed={:?} remaining={:?} play={:?} progress={:.0} speed={:?} close={}",
                         parts.join(","),
                         b.title.label(),
                         b.subtitle.label(),
@@ -616,7 +655,6 @@ pub fn state_lines() -> String {
                         b.progress.value(),
                         b.speed.label().unwrap_or_default(),
                         b.close.is_mapped(),
-                        b.expand.is_mapped(),
                     ));
                 }
                 Some(line)
@@ -631,8 +669,12 @@ pub fn state_lines() -> String {
 }
 
 /// `audio:mini-press=NAME` presses a button of the bar in the main window (play, prev, next, back,
-/// fwd, expand, close, or `speed=X`). Returns whether there was such a button.
+/// fwd, close, `speed=X`, or `click-PART` for a click on a part of the bar). Returns whether there was such a
+/// button.
 pub fn press(name: &str) -> bool {
+    if let Some(part) = name.strip_prefix("click-") {
+        return click_part(part);
+    }
     let bar = REG.with(|r| {
         r.borrow()
             .hosts
@@ -647,7 +689,6 @@ pub fn press(name: &str) -> bool {
         "next" => &b.next,
         "back" => &b.back,
         "fwd" => &b.fwd,
-        "expand" => &b.expand,
         "close" => &b.close,
         n if n.starts_with("speed=") => {
             let want = speed_text(n[6..].parse().unwrap_or(1.0));
@@ -668,5 +709,40 @@ pub fn press(name: &str) -> bool {
         _ => return false,
     };
     btn.emit_clicked();
+    true
+}
+
+/// `audio:mini-press=click-NAME`: a click on a part of the bar through the same test as a real
+/// click (`opens_player`): cover, title, subtitle, elapsed, remaining, progress, play, close, speed,
+/// volume. Prints whether the click opened the player and does what it would do.
+fn click_part(part: &str) -> bool {
+    let bar = REG.with(|r| {
+        r.borrow()
+            .hosts
+            .iter()
+            .find(|h| h.host == Host::Main)
+            .and_then(|h| h.bar.clone())
+    });
+    let Some(b) = bar else { return false };
+    let w: gtk::Widget = match part {
+        "cover" => b.title.parent().and_then(|p| p.prev_sibling()),
+        "title" => Some(b.title.clone().upcast()),
+        "subtitle" => Some(b.subtitle.clone().upcast()),
+        "elapsed" => Some(b.elapsed.clone().upcast()),
+        "remaining" => Some(b.remaining.clone().upcast()),
+        "progress" => Some(b.progress.clone().upcast()),
+        "play" => Some(b.play.clone().upcast()),
+        "close" => Some(b.close.clone().upcast()),
+        "speed" => Some(b.speed.clone().upcast()),
+        "volume" => Some(b.volume.clone().upcast()),
+        "empty" => Some(b.bar.clone().upcast()),
+        _ => None,
+    }
+    .unwrap_or_else(|| b.bar.clone().upcast());
+    let opens = opens_player(&w, b.bar.upcast_ref());
+    eprintln!("mini_click: {part} opens={opens}");
+    if opens {
+        act(Action::Expand);
+    }
     true
 }

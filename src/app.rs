@@ -34,8 +34,9 @@ pub struct App {
     audio: Option<crate::ui::audiobook_player::Page>,
     /// The audiobook plays on in the mini player bar: its page is not in the navigation.
     audio_min: bool,
-    /// The full player is being popped to become the bar (so `AudioPopped` keeps the session).
-    audio_minimising: bool,
+    /// The full player is being popped to end the session (Close); any other pop (the back arrow,
+    /// Escape, Ctrl+M) minimises it to the bar.
+    audio_closing: bool,
     /// The page shown while a book opens (it turns into the error page when opening fails).
     loading_page: Option<adw::NavigationPage>,
     /// The Undo of the toast shown last (`app:toast-undo-press` runs it in tests).
@@ -576,7 +577,7 @@ impl SimpleComponent for App {
             editors: Rc::new(RefCell::new(Vec::new())),
             audio: None,
             audio_min: false,
-            audio_minimising: false,
+            audio_closing: false,
             loading_page: None,
             last_undo: None,
             dev_fail_open: false,
@@ -896,12 +897,12 @@ impl SimpleComponent for App {
                 }
             }
             Msg::AudioPopped => {
-                if std::mem::take(&mut self.audio_minimising) && self.audio.is_some() {
-                    // minimised: the session lives on in the bar
+                if std::mem::take(&mut self.audio_closing) {
+                    self.end_audio();
+                } else if self.audio.is_some() {
+                    // the back arrow minimises: the session lives on in the bar
                     self.audio_min = true;
                     crate::ui::mini_player::set_full_open(false);
-                } else {
-                    self.end_audio();
                 }
                 let _ = self.shared.lib.borrow().save();
                 // the library may already be gone when the window closes while the reader is open
@@ -911,8 +912,7 @@ impl SimpleComponent for App {
                 use crate::ui::mini_player::Action;
                 match a {
                     Action::Minimise => {
-                        if self.audio.is_some() && !self.audio_min && !self.audio_minimising {
-                            self.audio_minimising = true;
+                        if self.audio.is_some() && !self.audio_min {
                             self.nav.pop();
                         }
                     }
@@ -927,7 +927,8 @@ impl SimpleComponent for App {
                                 let _ = self.shared.lib.borrow().save();
                                 let _ = self.library.sender().send(library::Input::Requery);
                             } else {
-                                // the page is open: leaving it stops and saves, as the back arrow does
+                                // the page is open: leaving it for good stops and saves
+                                self.audio_closing = true;
                                 self.nav.pop();
                             }
                         }
@@ -938,6 +939,7 @@ impl SimpleComponent for App {
                                 self.end_audio();
                                 let _ = self.library.sender().send(library::Input::Requery);
                             } else {
+                                self.audio_closing = true;
                                 self.nav.pop();
                             }
                             sender.input(Msg::Toast(msg));
@@ -1390,10 +1392,13 @@ impl SimpleComponent for App {
                                 "{}",
                                 crate::ui::audiobook_player::dev_stats(&self.shared)
                             ),
+                            // `audio:close` is the Close of the player (stops and saves), `audio:back`
+                            // the back arrow (minimises)
                             "close" => {
-                                if self.audio_min {
-                                    sender.input(Msg::Mini(crate::ui::mini_player::Action::Close));
-                                } else if self.audio.is_some() {
+                                sender.input(Msg::Mini(crate::ui::mini_player::Action::Close))
+                            }
+                            "back" => {
+                                if self.audio.is_some() && !self.audio_min {
                                     self.nav.pop();
                                 }
                             }
@@ -2222,7 +2227,7 @@ impl App {
             p.close();
         }
         self.audio_min = false;
-        self.audio_minimising = false;
+        self.audio_closing = false;
         crate::ui::mini_player::set_session(None);
     }
 

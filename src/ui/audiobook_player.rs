@@ -81,6 +81,8 @@ struct Inner {
     /// The views of the mini player: called on every refresh, dropped when they return `false`.
     listeners: RefCell<Vec<Box<dyn Fn(&MiniState) -> bool>>>,
     ticks: Cell<u32>,
+    scroll: gtk::ScrolledWindow,
+    card: gtk::Box,
 }
 
 fn icon_button(icon: &str, name: &str) -> gtk::Button {
@@ -92,15 +94,10 @@ fn icon_button(icon: &str, name: &str) -> gtk::Button {
     b
 }
 
-fn text_button(text: &str, name: &str) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    b.set_tooltip_text(Some(name));
-    audit::label(&b, name);
-    // the visible text is the name a screen reader gets; this says what it means
-    b.update_property(&[gtk::accessible::Property::Description(name)]);
-    b.add_css_class("flat");
-    b.add_css_class("circular");
-    b
+/// The back and forward buttons: an icon, and the tooltip names the seconds (it is a sentence, not a
+/// header-caps tooltip).
+fn seek_button(icon: &str, name: &str) -> gtk::Button {
+    icon_button(icon, name)
 }
 
 pub(super) fn speed_text(s: f32) -> String {
@@ -165,17 +162,30 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     cover_box.set_valign(gtk::Align::Start);
     cover_box.add_css_class("card");
     cover_box.set_overflow(gtk::Overflow::Hidden);
-    let fallback = gtk::CenterBox::new();
+    // a CenterBox gave the title its smallest width (a column of syllables); a box lets it fill the card
+    let fallback = gtk::Box::new(gtk::Orientation::Vertical, 6);
     fallback.set_size_request(180, 270);
+    fallback.set_valign(gtk::Align::Fill);
     fallback.add_css_class(&covers::placeholder_class(&title));
+    let glyph = gtk::Image::from_icon_name("audio-headphones-symbolic");
+    glyph.set_pixel_size(32);
+    glyph.set_valign(gtk::Align::End);
+    glyph.set_vexpand(true);
+    glyph.add_css_class("cover-title");
+    glyph.set_accessible_role(gtk::AccessibleRole::Presentation);
     let fallback_title = gtk::Label::new(Some(&title));
     fallback_title.set_wrap(true);
     fallback_title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     fallback_title.set_justify(gtk::Justification::Center);
-    fallback_title.set_margin_all(12);
+    fallback_title.set_valign(gtk::Align::Start);
+    fallback_title.set_vexpand(true);
+    fallback_title.set_margin_start(12);
+    fallback_title.set_margin_end(12);
+    fallback_title.set_margin_bottom(12);
     fallback_title.set_max_width_chars(14);
     fallback_title.add_css_class("cover-title");
-    fallback.set_center_widget(Some(&fallback_title));
+    fallback.append(&glyph);
+    fallback.append(&fallback_title);
     cover_box.set_child(Some(&fallback));
     cover_box.set_accessible_role(gtk::AccessibleRole::Presentation);
     if let Some(t) = cover_path
@@ -221,12 +231,12 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     progress.add_css_class("dim-label");
 
     let prev_ch = icon_button("media-skip-backward-symbolic", &tr("Previous Chapter"));
-    let back = text_button("−15", &tr("Back 15 seconds"));
+    let back = seek_button("media-seek-backward-symbolic", &tr("Back 15 seconds"));
     let play = icon_button("media-playback-start-symbolic", &tr("Play"));
     play.remove_css_class("flat");
     play.add_css_class("suggested-action");
     play.set_size_request(56, 56);
-    let fwd = text_button("+30", &tr("Forward 30 seconds"));
+    let fwd = seek_button("media-seek-forward-symbolic", &tr("Forward 30 seconds"));
     let next_ch = icon_button("media-skip-forward-symbolic", &tr("Next Chapter"));
     for b in [&back, &fwd] {
         b.set_size_request(44, 44);
@@ -390,14 +400,16 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     header.set_title_widget(Some(&wt));
     header.pack_end(&bm_btn);
     header.pack_end(&chapters_btn);
-    // keeps playing: the page closes into the mini player bar (the back arrow stops and saves)
-    let mini_btn = gtk::Button::from_icon_name("go-down-symbolic");
-    mini_btn.set_tooltip_text(Some(&tr("Minimise to Mini Player (Ctrl+M)")));
-    audit::label(&mini_btn, &tr("Minimise to Mini Player"));
-    mini_btn.update_property(&[gtk::accessible::Property::KeyShortcuts("Control+M")]);
-    mini_btn.set_widget_name("audio-minimise");
-    mini_btn.connect_clicked(|_| super::mini_player::act(super::mini_player::Action::Minimise));
-    header.pack_start(&mini_btn);
+    // the back arrow (and Escape, Ctrl+M) minimise to the mini player and playback goes on; this stops it
+    let close_btn = gtk::Button::from_icon_name("window-close-symbolic");
+    close_btn.set_tooltip_text(Some(&tr("Close Player and Stop Playback")));
+    close_btn.update_property(&[gtk::accessible::Property::Description(&tr(
+        "Stops playback, saves your place and returns to the library",
+    ))]);
+    audit::label(&close_btn, &tr("Close the player"));
+    close_btn.set_widget_name("audio-close");
+    close_btn.connect_clicked(|_| super::mini_player::act(super::mini_player::Action::Close));
+    header.pack_start(&close_btn);
     let card = gtk::Box::new(gtk::Orientation::Vertical, 14);
     card.set_margin_top(18);
     card.set_margin_bottom(18);
@@ -415,6 +427,8 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     card.append(&error);
     let clamp = adw::Clamp::new();
     clamp.set_maximum_size(560);
+    // the block floats in the middle of the window; a short window scrolls it
+    clamp.set_valign(gtk::Align::Center);
     clamp.set_child(Some(&card));
     let scroll = gtk::ScrolledWindow::new();
     scroll.set_child(Some(&clamp));
@@ -487,6 +501,8 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
         source,
         listeners: RefCell::new(Vec::new()),
         ticks: Cell::new(0),
+        scroll: scroll.clone(),
+        card: card.clone(),
     });
 
     // sleep entries
@@ -1154,9 +1170,9 @@ impl Page {
                 }
             }
             "tick" => i.tick(),
-            // `audio:press-minimise` presses the Minimise button of the header
-            "press-minimise" => {
-                if let Some(b) = find_named(self.page.upcast_ref(), "audio-minimise")
+            // `audio:press-close` presses the Close button of the header
+            "press-close" => {
+                if let Some(b) = find_named(self.page.upcast_ref(), "audio-close")
                     .and_then(|w| w.downcast::<gtk::Button>().ok())
                 {
                     b.emit_clicked();
@@ -1172,6 +1188,8 @@ impl Page {
         i.refresh();
         if name == "dump" {
             i.dump()
+        } else if name == "layout" {
+            i.layout()
         } else {
             String::new()
         }
@@ -1179,6 +1197,25 @@ impl Page {
 }
 
 impl Inner {
+    /// `audio:layout`: where the block of the full player sits in the body of the page.
+    fn layout(&self) -> String {
+        let (bw, bh) = (self.scroll.width(), self.scroll.height());
+        let (y, h) = self.card.compute_bounds(&self.scroll).map_or((0, 0), |r| {
+            (r.y().round() as i32, r.height().round() as i32)
+        });
+        let (cw, ch, lw, lh) = find_class(self.card.upcast_ref(), "cover-title")
+            .and_then(|l| {
+                let c = l.parent()?;
+                Some((c.width(), c.height(), l.width(), l.height()))
+            })
+            .unwrap_or_default();
+        format!(
+            "audio_layout: body={bw}x{bh} content_h={h} content_y={y} centre_delta={} scrolls={} cover={cw}x{ch} cover_title={lw}x{lh}",
+            (y + h / 2 - bh / 2).abs(),
+            h > bh
+        )
+    }
+
     fn dump(&self) -> String {
         let l = self.l.borrow();
         let st = l.player.status();
@@ -1502,13 +1539,27 @@ pub fn audio_badges(w: &gtk::Widget, n: &mut usize) {
 }
 
 /// The first widget with this name at or below `w`.
-fn find_named(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
+pub(super) fn find_named(w: &gtk::Widget, name: &str) -> Option<gtk::Widget> {
     if w.widget_name() == name {
         return Some(w.clone());
     }
     let mut c = w.first_child();
     while let Some(ch) = c {
         if let Some(f) = find_named(&ch, name) {
+            return Some(f);
+        }
+        c = ch.next_sibling();
+    }
+    None
+}
+
+fn find_class(w: &gtk::Widget, class: &str) -> Option<gtk::Widget> {
+    if w.is::<gtk::Label>() && w.has_css_class(class) {
+        return Some(w.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(f) = find_class(&ch, class) {
             return Some(f);
         }
         c = ch.next_sibling();

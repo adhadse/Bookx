@@ -12422,17 +12422,9 @@ msgstr "Use una carpeta dentro del dispositivo, escrita como koreader/books"
 msgid "Close Mini Player"
 msgstr "Cerrar el minirreproductor"
 
-msgid "Mini player"
-msgstr "Minirreproductor"
 
-msgid "Minimise to Mini Player"
-msgstr "Minimizar al minirreproductor"
 
-msgid "Minimise to Mini Player (Ctrl+M)"
-msgstr "Minimizar al minirreproductor (Ctrl+M)"
 
-msgid "Open Full Player"
-msgstr "Abrir el reproductor completo"
 
 msgid "The audio files of {} are missing, so the mini player closed"
 msgstr "Faltan los archivos de audio de {}, así que se cerró el minirreproductor"
@@ -12448,3 +12440,19 @@ msgstr "Esta biblioteca está abierta en solo lectura porque {} la tiene abierta
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Esta biblioteca está abierta en solo lectura en esta sesión: los cambios no se guardan."
+
+msgid "Close the player"
+msgstr "Cerrar el reproductor"
+
+
+msgid "Continue listening"
+msgstr "Seguir escuchando"
+
+msgid "Open the audiobook player: {}"
+msgstr "Abrir el reproductor de audiolibros: {}"
+
+msgid "Close Player and Stop Playback"
+msgstr "Cerrar el reproductor y detener la reproducción"
+
+msgid "Stops playback, saves your place and returns to the library"
+msgstr "Detiene la reproducción, guarda tu posición y vuelve a la biblioteca"
