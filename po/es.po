@@ -12441,6 +12441,51 @@ msgstr "Esta biblioteca está abierta en solo lectura porque {} la tiene abierta
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Esta biblioteca está abierta en solo lectura en esta sesión: los cambios no se guardan."
 
+msgid "Attention"
+msgstr "Atención"
+
+msgid "No weak metadata, duplicates or editions to review."
+msgstr "No hay metadatos débiles, duplicados ni ediciones que revisar."
+
+msgid "duplicates"
+msgstr "duplicados"
+
+msgid "editions to review"
+msgstr "ediciones por revisar"
+
+msgid "identifiers to tidy"
+msgstr "identificadores por ordenar"
+
+msgid "weak metadata"
+msgstr "metadatos débiles"
+
+msgid "{} book has identifiers to tidy"
+msgid_plural "{} books have identifiers to tidy"
+msgstr[0] "{} libro tiene identificadores por ordenar"
+msgstr[1] "{} libros tienen identificadores por ordenar"
+
+msgid "{} book has weak metadata"
+msgid_plural "{} books have weak metadata"
+msgstr[0] "{} libro tiene metadatos débiles"
+msgstr[1] "{} libros tienen metadatos débiles"
+
+msgid "{} group of duplicates"
+msgid_plural "{} groups of duplicates"
+msgstr[0] "{} grupo de duplicados"
+msgstr[1] "{} grupos de duplicados"
+
+msgid "{} group of editions to review"
+msgid_plural "{} groups of editions to review"
+msgstr[0] "{} grupo de ediciones por revisar"
+msgstr[1] "{} grupos de ediciones por revisar"
+
+msgid "{} item needs attention"
+msgid_plural "{} items need attention"
+msgstr[0] "{} elemento necesita atención"
+msgstr[1] "{} elementos necesitan atención"
+
+msgid "Missing details"
+msgstr "Datos que faltan"
 msgid "Close the player"
 msgstr "Cerrar el reproductor"
 

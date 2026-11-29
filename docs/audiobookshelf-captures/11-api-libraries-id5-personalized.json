@@ -1,0 +1,148 @@
+{
+  "request": "GET /api/libraries/<id5>/personalized",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": "2704"
+  },
+  "response_body": [
+    {
+      "id": "recently-added",
+      "label": "Recently Added",
+      "labelStringKey": "LabelRecentlyAdded",
+      "type": "book",
+      "entities": [
+        {
+          "id": "<id3>",
+          "ino": "117827245",
+          "oldLibraryItemId": null,
+          "libraryId": "<id5>",
+          "folderId": "<id6>",
+          "path": "/audiobooks/Whittier/Barbara Frietchie",
+          "relPath": "Whittier/Barbara Frietchie",
+          "isFile": false,
+          "mtimeMs": 1795926883549,
+          "ctimeMs": 1795926883549,
+          "birthtimeMs": 1795926883547,
+          "addedAt": 1795926980799,
+          "updatedAt": 1795926980799,
+          "isMissing": false,
+          "isInvalid": false,
+          "mediaType": "book",
+          "media": {
+            "id": "<id4>",
+            "metadata": {
+              "title": "LibriVox Weekly Poetry",
+              "titleIgnorePrefix": "LibriVox Weekly Poetry",
+              "subtitle": null,
+              "authorName": "John Greenleaf Whittier",
+              "authorNameLF": "Whittier, John Greenleaf",
+              "narratorName": "",
+              "seriesName": "",
+              "genres": [],
+              "publishedYear": null,
+              "publishedDate": null,
+              "publisher": null,
+              "description": null,
+              "isbn": null,
+              "asin": null,
+              "language": null,
+              "explicit": false,
+              "abridged": false
+            },
+            "coverPath": null,
+            "tags": [],
+            "numTracks": 4,
+            "numAudioFiles": 4,
+            "numChapters": 4,
+            "duration": 828.184672,
+            "size": 6629480
+          },
+          "numFiles": 4,
+          "size": 6629480
+        }
+      ],
+      "total": 1
+    },
+    {
+      "id": "discover",
+      "label": "Discover",
+      "labelStringKey": "LabelDiscover",
+      "type": "book",
+      "entities": [
+        {
+          "id": "<id3>",
+          "ino": "117827245",
+          "oldLibraryItemId": null,
+          "libraryId": "<id5>",
+          "folderId": "<id6>",
+          "path": "/audiobooks/Whittier/Barbara Frietchie",
+          "relPath": "Whittier/Barbara Frietchie",
+          "isFile": false,
+          "mtimeMs": 1795926883549,
+          "ctimeMs": 1795926883549,
+          "birthtimeMs": 1795926883547,
+          "addedAt": 1795926980799,
+          "updatedAt": 1795926980799,
+          "isMissing": false,
+          "isInvalid": false,
+          "mediaType": "book",
+          "media": {
+            "id": "<id4>",
+            "metadata": {
+              "title": "LibriVox Weekly Poetry",
+              "titleIgnorePrefix": "LibriVox Weekly Poetry",
+              "subtitle": null,
+              "authorName": "John Greenleaf Whittier",
+              "authorNameLF": "Whittier, John Greenleaf",
+              "narratorName": "",
+              "seriesName": "",
+              "genres": [],
+              "publishedYear": null,
+              "publishedDate": null,
+              "publisher": null,
+              "description": null,
+              "isbn": null,
+              "asin": null,
+              "language": null,
+              "explicit": false,
+              "abridged": false
+            },
+            "coverPath": null,
+            "tags": [],
+            "numTracks": 4,
+            "numAudioFiles": 4,
+            "numChapters": 4,
+            "duration": 828.184672,
+            "size": 6629480
+          },
+          "numFiles": 4,
+          "size": 6629480
+        }
+      ],
+      "total": 1
+    },
+    {
+      "id": "newest-authors",
+      "label": "Newest Authors",
+      "labelStringKey": "LabelNewestAuthors",
+      "type": "authors",
+      "entities": [
+        {
+          "id": "<id7>",
+          "asin": null,
+          "name": "John Greenleaf Whittier",
+          "description": null,
+          "imagePath": null,
+          "libraryId": "<id5>",
+          "addedAt": 1795926980802,
+          "updatedAt": 1795926980802,
+          "numBooks": 1
+        }
+      ],
+      "total": 1
+    }
+  ]
+}

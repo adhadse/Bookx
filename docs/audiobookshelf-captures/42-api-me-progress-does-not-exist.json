@@ -1,0 +1,12 @@
+{
+  "request": "DELETE /api/me/progress/does-not-exist",
+  "request_headers": {},
+  "request_body": null,
+  "status": 404,
+  "response_headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Length": "9"
+  },
+  "note": "remove progress (unknown id)",
+  "response_body": "<9 bytes text/plain; charset=utf-8>"
+}

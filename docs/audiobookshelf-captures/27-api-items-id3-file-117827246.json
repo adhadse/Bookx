@@ -1,0 +1,17 @@
+{
+  "request": "GET /api/items/<id3>/file/117827246",
+  "request_headers": {
+    "Range": "bytes=1000-1999"
+  },
+  "request_body": null,
+  "status": 206,
+  "response_headers": {
+    "Content-Type": "audio/mpeg",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=0",
+    "Content-Range": "bytes 1000-1999/1629749",
+    "Content-Length": "1000"
+  },
+  "note": "same through the contentUrl as given",
+  "response_body": "<1000 bytes audio/mpeg>"
+}

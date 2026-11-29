@@ -100,6 +100,7 @@ mod goto;
 mod grid_columns;
 mod grid_fill;
 mod hardcover_sync;
+mod health_attention;
 mod highlight_goto;
 mod highlight_repair;
 mod i18n;

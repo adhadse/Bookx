@@ -137,7 +137,10 @@ pub fn show_series(parent: &gtk::Window, shared: &SharedRef, search: Search, fet
         fetch_btn.set_tooltip_text(Some(&tr(
             "Look these books up online; series names and numbers appear in the review",
         )));
+        show.set_valign(gtk::Align::Center);
+        fetch_btn.set_valign(gtk::Align::Center);
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        b.set_valign(gtk::Align::Center);
         b.append(&show);
         b.append(&fetch_btn);
         g.set_header_suffix(Some(&b));
@@ -307,6 +310,7 @@ pub fn attention_page(
     };
     let fetch_all = gtk::Button::with_label(&tr("Fetch Metadata"));
     fetch_all.add_css_class("suggested-action");
+    fetch_all.set_valign(gtk::Align::Center);
     let att_selected: RefCell<Option<Rc<RefCell<HashSet<u64>>>>> = RefCell::new(None);
     {
         let g = adw::PreferencesGroup::new();
@@ -321,7 +325,10 @@ pub fn attention_page(
         let cancel = gtk::Button::with_label(&tr("Cancel"));
         cancel.add_css_class("flat");
         cancel.set_visible(false);
+        show.set_valign(gtk::Align::Center);
+        cancel.set_valign(gtk::Align::Center);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        head.set_valign(gtk::Align::Center);
         head.append(&cancel);
         head.append(&show);
         g.set_header_suffix(Some(&head));
@@ -437,6 +444,7 @@ pub fn attention_page(
         )));
         let clean = gtk::Button::with_label(&tr("Clean Up"));
         clean.add_css_class("flat");
+        clean.set_valign(gtk::Align::Center);
         g.set_header_suffix(Some(&clean));
         for (_, title, sugg) in ids.iter().take(200) {
             for s in sugg {

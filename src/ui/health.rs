@@ -3,7 +3,7 @@
 //! PP-G-1/2/3/32/33). The logic is in `library_health.rs`, `bookx-store` and `bookx-core`; this file
 //! only shows it and wires the buttons. Long work runs on worker threads.
 
-use crate::i18n::{tr, trf};
+use crate::i18n::{ntr, tr, trf};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -21,6 +21,7 @@ use relm4::gtk::{self, gio, glib};
 
 use super::{SharedRef, window_of};
 use crate::backups as bk;
+use crate::health_attention::Attention;
 use crate::i18n::N_;
 use crate::library_health as lh;
 
@@ -123,6 +124,12 @@ struct Ctx {
     series: Dynamic,
     /// The tabs of the window (set once they are built).
     tabs: RefCell<Option<adw::ViewStack>>,
+    /// What needs attention, as the badges and the Attention group show it.
+    attention: Attention,
+    /// The count badges of the section list, by section id.
+    badges: RefCell<Vec<(&'static str, gtk::Label)>>,
+    /// The Attention group of the Health page.
+    attention_group: adw::PreferencesGroup,
 }
 
 thread_local! {
@@ -173,6 +180,32 @@ pub(super) fn reload_library(shared: &SharedRef) -> anyhow::Result<()> {
 }
 
 impl Ctx {
+    /// The Attention group of the Health page: one row per kind of thing that needs a look, each
+    /// leading to the section that lists them, or one row saying that nothing does.
+    fn fill_attention(&self, stack: &adw::ViewStack) {
+        let lines = self.attention.lines();
+        if lines.is_empty() {
+            let r = row(
+                &tr("Nothing needs attention"),
+                &tr("No weak metadata, duplicates or editions to review."),
+            );
+            r.set_widget_name("attention-none");
+            self.attention_group.add(&r);
+            return;
+        }
+        for l in lines {
+            let r = row(&l.text, "");
+            r.set_subtitle("");
+            r.set_widget_name(&format!("attention-{}", l.tab));
+            r.set_activatable(true);
+            r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+            let stack = stack.clone();
+            let tab = l.tab;
+            r.connect_activated(move |_| stack.set_visible_child_name(tab));
+            self.attention_group.add(&r);
+        }
+    }
+
     fn changed(&self, msg: impl Into<String>) {
         (self.notify)(msg.into());
     }
@@ -962,12 +995,104 @@ impl Ctx {
                 .collect::<Vec<_>>()
                 .join("|")
         );
+        let a = &self.attention;
+        eprintln!(
+            "health_attention: total={} weak={} identifiers={} duplicates={} editions={}",
+            a.total(),
+            a.weak,
+            a.identifiers,
+            a.duplicates,
+            a.editions
+        );
+        eprintln!(
+            "health_badges: {}",
+            self.badges
+                .borrow()
+                .iter()
+                .map(|(id, l)| format!(
+                    "{id}={}",
+                    if l.is_visible() {
+                        l.label()
+                    } else {
+                        "-".into()
+                    }
+                ))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        eprintln!(
+            "health_attention_rows: {}",
+            rows_of(&self.attention_group)
+                .iter()
+                .map(|r| format!("{}={}", r.widget_name(), r.title()))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
         eprintln!("health_auto: {}", self.auto_switch.is_active());
         eprintln!("health_keep: {}", self.keep_spin.value());
         if let Some(p) = self.panel.borrow().clone() {
             p.dev("backup-dump");
         }
     }
+}
+
+/// Prints `health_button: <label> h=<px> w=<px> y=<px>` for every labelled button below `w`, with `y`
+/// the top edge relative to `page`.
+fn buttons_of(page: &gtk::Widget, w: &gtk::Widget) {
+    if let Some(b) = w.downcast_ref::<gtk::Button>() {
+        if let Some(l) = b.label().filter(|l| !l.is_empty()) {
+            let y = b
+                .compute_point(page, &gtk::graphene::Point::new(0.0, 0.0))
+                .map(|p| p.y())
+                .unwrap_or(-1.0);
+            // how far the middle of the button is from the middle of the row it is a suffix of
+            let off = b
+                .ancestor(adw::ActionRow::static_type())
+                .and_then(|r| {
+                    let top = b
+                        .compute_point(&r, &gtk::graphene::Point::new(0.0, 0.0))?
+                        .y();
+                    Some((top + b.height() as f32 / 2.0 - r.height() as f32 / 2.0).abs())
+                })
+                .map(|o| format!("{o:.0}"))
+                .unwrap_or_else(|| "none".into());
+            eprintln!(
+                "health_button: {l} h={} w={} y={:.0} row_offset={off}",
+                b.height(),
+                b.width(),
+                y
+            );
+        }
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        buttons_of(page, &x);
+        c = x.next_sibling();
+    }
+}
+
+/// The action rows of a group, in order.
+fn rows_of(g: &adw::PreferencesGroup) -> Vec<adw::ActionRow> {
+    let mut v = Vec::new();
+    let mut cur = g.first_child();
+    // the group's rows sit in a list box below its header
+    fn walk(w: &gtk::Widget, v: &mut Vec<adw::ActionRow>) {
+        if let Some(r) = w.downcast_ref::<adw::ActionRow>() {
+            v.push(r.clone());
+            return;
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            walk(&x, v);
+            c = x.next_sibling();
+        }
+    }
+    while let Some(w) = cur {
+        walk(&w, &mut v);
+        cur = w.next_sibling();
+    }
+    v
 }
 
 /// Finds the new books in the watched folder, on a worker thread.
@@ -1025,7 +1150,11 @@ impl Links {
 
 /// The window as a sidebar of destinations and the page of the chosen one (LIB-L1). Narrow windows show the
 /// sidebar as an overlay that a header button opens.
-fn sidebar_layout(dialog: &adw::Dialog, stack: &adw::ViewStack) -> adw::OverlaySplitView {
+fn sidebar_layout(
+    dialog: &adw::Dialog,
+    stack: &adw::ViewStack,
+    att: &Attention,
+) -> (adw::OverlaySplitView, Vec<(&'static str, gtk::Label)>) {
     let split = adw::OverlaySplitView::new();
     split.set_min_sidebar_width(170.0);
     split.set_max_sidebar_width(230.0);
@@ -1036,12 +1165,23 @@ fn sidebar_layout(dialog: &adw::Dialog, stack: &adw::ViewStack) -> adw::OverlayS
     list.set_selection_mode(gtk::SelectionMode::Single);
     super::audit::label(&list, &tr("Library Health sections"));
     let mut rows = Vec::new();
+    let mut badges = Vec::new();
     for (id, title, icon) in TABS {
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         b.append(&gtk::Image::from_icon_name(icon));
         let l = gtk::Label::new(Some(&tr(title)));
         l.set_xalign(0.0);
+        l.set_hexpand(true);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
         b.append(&l);
+        // the same pill as the counts of the library sidebar
+        let badge = gtk::Label::new(None);
+        badge.add_css_class("dim-label");
+        badge.add_css_class("numeric");
+        badge.add_css_class("warning");
+        set_badge(&badge, att.for_tab(id));
+        b.append(&badge);
+        badges.push((id, badge));
         let row = gtk::ListBoxRow::new();
         row.set_child(Some(&b));
         row.set_widget_name(id);
@@ -1115,7 +1255,18 @@ fn sidebar_layout(dialog: &adw::Dialog, stack: &adw::ViewStack) -> adw::OverlayS
     };
     sync(stack);
     stack.connect_visible_child_name_notify(sync);
-    split
+    (split, badges)
+}
+
+/// The count of a section's badge; hidden when there is nothing to look at.
+fn set_badge(badge: &gtk::Label, n: usize) {
+    badge.set_label(&n.to_string());
+    badge.set_visible(n > 0);
+    badge.set_tooltip_text(Some(&ntr(
+        "{} item needs attention",
+        "{} items need attention",
+        n,
+    )));
 }
 
 /// The heading of the confirmation before the trash is emptied: it names how many books go.
@@ -1162,6 +1313,12 @@ pub fn show_tab(
     dialog.set_width_request(360);
     dialog.set_height_request(400);
 
+    let attention = {
+        let lib = shared.lib.borrow();
+        Attention::compute(&lib.books, &lib.root)
+    };
+    let attention_group = adw::PreferencesGroup::new();
+    attention_group.set_title(&tr("Attention"));
     let status = Dynamic::new(&tr("Library"), "");
     // backups
     let backups = adw::PreferencesGroup::new();
@@ -1325,6 +1482,9 @@ pub fn show_tab(
         tidy_apply: tidy_apply.clone(),
         series: series.clone(),
         tabs: RefCell::new(None),
+        attention,
+        badges: RefCell::new(Vec::new()),
+        attention_group: attention_group.clone(),
     });
 
     macro_rules! wire {
@@ -1404,7 +1564,7 @@ pub fn show_tab(
     ctx.refresh_all();
 
     let panel_groups = panel.groups();
-    let page_health = page_of(&[&status.group, &check, &findings.group]);
+    let page_health = page_of(&[&attention_group, &status.group, &check, &findings.group]);
     for g in [&calibre, &inbox_group, &inbox.group, &names, &series.group] {
         page_health.add(g);
     }
@@ -1453,12 +1613,17 @@ pub fn show_tab(
                     links.fetch.clone(),
                     changed.clone(),
                 );
+                // a row with the button as its suffix, like Check Now: the button keeps its normal
+                // height and sits in the middle of the row
                 let g = adw::PreferencesGroup::new();
                 g.set_title(&tr("Look Up Online"));
-                g.set_description(Some(&tr(
-                    "Fill in the missing details of these books from online sources",
-                )));
-                g.set_header_suffix(Some(&fetch_btn));
+                let r = row(
+                    &tr("Missing details"),
+                    &tr("Fill in the missing details of these books from online sources"),
+                );
+                fetch_btn.set_valign(gtk::Align::Center);
+                r.add_suffix(&fetch_btn);
+                g.add(&r);
                 page.add(&g);
                 page.upcast()
             }
@@ -1467,7 +1632,10 @@ pub fn show_tab(
         p.set_icon_name(Some(icon));
     }
     stack.set_visible_child_name(tab);
-    dialog.set_child(Some(&sidebar_layout(&dialog, &stack)));
+    let (split, badges) = sidebar_layout(&dialog, &stack, &attention);
+    dialog.set_child(Some(&split));
+    ctx.badges.replace(badges);
+    ctx.fill_attention(&stack);
     ctx.tabs.replace(Some(stack.clone()));
     OPEN.with(|o| *o.borrow_mut() = Some(ctx.clone()));
     dialog.connect_closed(move |_| {
@@ -1744,6 +1912,26 @@ pub fn dev(parent: &gtk::Widget, shared: &SharedRef, notify: Notify, cmd: &str) 
                 .unwrap_or_default();
             eprintln!("health_tab: {tab}");
             ctx.dump()
+        }
+        // `buttons`: every labelled button of the visible section with its size and place, one line each
+        "buttons" => {
+            let page = ctx.tabs.borrow().as_ref().and_then(|t| t.visible_child());
+            if let Some(p) = page {
+                buttons_of(&p, &p);
+            }
+        }
+        // `attention-go=<section>`: presses the row of the Attention group that leads to that section
+        c if c.starts_with("attention-go=") => {
+            let name = format!("attention-{}", &c["attention-go=".len()..]);
+            match rows_of(&ctx.attention_group)
+                .into_iter()
+                .find(|r| r.widget_name() == name)
+            {
+                Some(r) => {
+                    r.emit_activate();
+                }
+                None => eprintln!("health: no attention row {name}"),
+            }
         }
         "trash-heading" => eprintln!(
             "health_trash_heading: {}",

@@ -1,0 +1,17 @@
+{
+  "request": "GET /public/session/<id8>/track/1",
+  "request_headers": {
+    "Range": "bytes=0-1023"
+  },
+  "request_body": null,
+  "status": 206,
+  "response_headers": {
+    "Content-Type": "audio/mpeg",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=0",
+    "Content-Range": "bytes 0-1023/1629749",
+    "Content-Length": "1024"
+  },
+  "note": "ranged stream; content_url is relative and carries no token",
+  "response_body": "<1024 bytes audio/mpeg>"
+}

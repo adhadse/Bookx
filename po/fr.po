@@ -12448,6 +12448,51 @@ msgstr "Cette bibliothèque est ouverte en lecture seule parce que {} l'a ouvert
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Cette bibliothèque est ouverte en lecture seule pour cette session : les modifications ne sont pas enregistrées."
 
+msgid "Attention"
+msgstr "À examiner"
+
+msgid "No weak metadata, duplicates or editions to review."
+msgstr "Aucune métadonnée faible, aucun doublon ni aucune édition à examiner."
+
+msgid "duplicates"
+msgstr "doublons"
+
+msgid "editions to review"
+msgstr "éditions à examiner"
+
+msgid "identifiers to tidy"
+msgstr "identifiants à nettoyer"
+
+msgid "weak metadata"
+msgstr "métadonnées faibles"
+
+msgid "{} book has identifiers to tidy"
+msgid_plural "{} books have identifiers to tidy"
+msgstr[0] "{} livre a des identifiants à nettoyer"
+msgstr[1] "{} livres ont des identifiants à nettoyer"
+
+msgid "{} book has weak metadata"
+msgid_plural "{} books have weak metadata"
+msgstr[0] "{} livre a des métadonnées faibles"
+msgstr[1] "{} livres ont des métadonnées faibles"
+
+msgid "{} group of duplicates"
+msgid_plural "{} groups of duplicates"
+msgstr[0] "{} groupe de doublons"
+msgstr[1] "{} groupes de doublons"
+
+msgid "{} group of editions to review"
+msgid_plural "{} groups of editions to review"
+msgstr[0] "{} groupe d’éditions à examiner"
+msgstr[1] "{} groupes d’éditions à examiner"
+
+msgid "{} item needs attention"
+msgid_plural "{} items need attention"
+msgstr[0] "{} élément demande de l’attention"
+msgstr[1] "{} éléments demandent de l’attention"
+
+msgid "Missing details"
+msgstr "Détails manquants"
 msgid "Close the player"
 msgstr "Fermer le lecteur"
 
