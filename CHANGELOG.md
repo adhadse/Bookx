@@ -6,6 +6,29 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.8.0-beta.1] - 2026-11-29
+
+An Audiobookshelf-compatible server, books for a Kobo go where Kobo wants them, and large downloads that resume.
+
+### Added
+
+- **Audiobookshelf-compatible server** (#64, beta): Bookx can now act as a server for the Audiobookshelf apps (Voice, the official
+  Audiobookshelf app, Lissen, KOReader's audiobook plugin, Home Assistant and Music Assistant). It is **off until you switch it on**:
+  *Preferences → Sync → Audiobookshelf-compatible server* (address, QR code, the apps that are logged in and a button to log them out), or
+  `bookx-cli serve --abs`. The apps log in with a Bookx account, see your imported audiobooks with covers and chapters, stream the
+  audio (ranges, seeking, downloads) and keep your place and bookmarks, in the same place as the Bookx player: the account `bookx` is you at
+  this computer, so the phone and the desktop continue each other (the newest place wins, an old offline upload never moves it back).
+  Accounts limited to collections see only those books. Tokens are random, kept only as a hash, expire (1 hour; refresh 30 days,
+  replaced on every use) and can be revoked; a login that never expires, for older apps, is opt-in per account. Without HTTPS the command
+  line refuses any address other than this computer unless you add `--allow-cleartext`. Not supported yet: live updates between
+  devices (Socket.IO), the Audiobookshelf web interface, transcoding, series and collections. New wiki page *Audiobookshelf apps*.
+- **`bookx-cli library add` adds audiobooks**: a folder of chapters (also with `CD1`/`CD2` inside), an audio file or a zip
+  becomes one audiobook, exactly as *Add Audiobook* in the app does; a folder with e-books and a chapter folder imports both;
+  `--data-dir` and `--json` are new.
+- **`bookx-cli audiobooks list` and `audiobooks progress`**: list the audiobooks of a library and where the listener stopped
+  (`--json`, `--user`), read only.
+
+
 ### Changed
 
 - **Books sent to a Kobo go to the top level of the drive**, not into a `Bookx` folder: that is where Kobo's own help
@@ -14,62 +37,6 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   to move them. Write `Bookx` in *Folder on the device* to keep using that folder. The default folder of every kind of
   reader was looked up again and written down; Kindle (`documents`), PocketBook, Tolino, Boox and other readers
   (`Books`) are unchanged.
-
-### Fixed
-
-- **Folder on the device** (Devices → Settings): `/` (or `.`) now means the top level of the device and is kept, for
-  any kind of reader. Before, `/` was dropped and `.` was refused, which also stopped the other settings in the window
-  (format, template, shelf, the other folders) from being saved. A wrong folder is marked and keeps its last good value
-  instead. The rows are also saved when you press Enter, leave a row, change page or close the window.
-
-## [0.7.0-beta.1] - 2026-11-29
-
-A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
-
-### Added
-
-- **Audiobookshelf-compatible server, step 5: switch it on** (#64): *Preferences → Sync → Audiobookshelf-compatible server* turns
-  the server on for Audiobookshelf apps (Voice, the official app, Lissen, KOReader's audiobook plugin, Home Assistant, Music Assistant),
-  shows the address and a QR code, lists the apps that are logged in and lets you log them out, and can make a login that never expires for
-  older apps (shown once). New wiki page *Audiobookshelf apps*, a row in the privacy list, and diagnostics that count failed logins and
-  missing files without any name, id or title. It is off until you switch it on.
-
-- **Audiobookshelf-compatible server, step 4: playing** (#64): the apps can start a playback session and stream the audio of your
-  audiobooks over your network (ranges, seeking, downloads), report where they are, and close the session. Files are read in small pieces, never loaded
-  whole, only from the audiobook's own folder, and only for the accounts that may see the book. Bookx always plays the original files (no transcoding).
-
-- **Audiobookshelf-compatible server, step 3: your place** (#64): apps keep where you stopped (progress, finished, bookmarks, offline
-  listening uploaded later) in the same place as the Bookx player; the account `bookx` is you at this computer, so the phone and the
-  desktop continue each other. A newer place always wins, an offline session that is older than the stored place never moves it, and
-  a finished book is not un-finished by a stale upload. Other accounts have their own places.
-
-- **Audiobookshelf-compatible server, step 2: the catalogue** (#64): the apps see one library, `Audiobooks`, with your imported
-  audiobooks: list (paging, sorting, filters), details with tracks and chapters, covers (the original image), authors, narrators,
-  search and the home-screen shelves. An account limited to collections sees only those books. No filesystem path is ever sent.
-  `bookx-cli serve --abs --data-dir DIR` sets where the scan cache is kept.
-
-- **Audiobookshelf-compatible server, step 1: logging in** (#64): `bookx-cli serve --abs` answers `GET /ping`, `GET /status`,
-  `POST /login`, `POST /auth/refresh`, `POST /logout`, `/api/authorize` and `GET /api/me` the way Audiobookshelf 2.38 does, so the
-  apps made for it can log in with a Bookx account (the account `bookx` shares the place of the desktop player). Tokens are random,
-  kept only as a hash, expire (1 hour, refresh 30 days, rotated on every use; a reused refresh token ends that login, after a 60 s grace in which a repeat gets the same answer) and can be
-  revoked. `--abs-legacy-token NAME` lets one account get a token that never expires for apps that cannot refresh. On any address other
-  than this computer `--abs` needs HTTPS or `--allow-cleartext`. Off by default; playback and progress follow in the next steps.
-
-- **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
-  player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the library,
-  Notes & Highlights, Online Catalogues and Devices, read another book or work in the editor. It shows the cover, title
-  and chapter, previous chapter, back, play/pause, forward, next chapter, a thin progress line you can click or drag, the
-  time listened and left, speed, volume and *Close*. Click anywhere on the bar that is not a control to bring the
-  player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
-  playback and saves your place. The seek buttons are icons now, in the bar and in the player.
-
-- **`bookx-cli library add` adds audiobooks**: a folder of chapters (also with `CD1`/`CD2` inside), an audio file or a zip
-  becomes one audiobook, exactly as *Add Audiobook* in the app does; a folder with e-books and a chapter folder imports both;
-  `--data-dir` and `--json` are new.
-- **`bookx-cli audiobooks list` and `audiobooks progress`**: list the audiobooks of a library and where the listener stopped
-  (`--json`, `--user`), read only.
-
-### Changed
 
 - **Where an audiobook keeps your place:** position, speed, finished and bookmarks are now stored in the library database
   (backups and a copied library carry them) instead of one small file per book in Bookx's settings folder. On the first start the
@@ -84,6 +51,32 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
   readers that revalidate get `304 Not Modified`. At most 64 large files (over 1 MiB) are sent at once (16 per client address); the rest are
   asked to try again. A `Range` header that is malformed or lists several ranges is ignored (the whole file is sent)
   instead of answered with an error.
+
+
+### Fixed
+
+- **Folder on the device** (Devices → Settings): `/` (or `.`) now means the top level of the device and is kept, for
+  any kind of reader. Before, `/` was dropped and `.` was refused, which also stopped the other settings in the window
+  (format, template, shelf, the other folders) from being saved. A wrong folder is marked and keeps its last good value
+  instead. The rows are also saved when you press Enter, leave a row, change page or close the window.
+
+## [0.7.0-beta.1] - 2026-11-29
+
+A mini player for audiobooks, a library that no longer gets stuck read-only in the Flatpak, and a clearer Library Health.
+
+### Added
+
+- **Mini player for audiobooks** (#63): the back arrow of the audiobook player (or ++escape++, ++ctrl+m++) turns the
+  player into a small bar at the bottom of the window and playback goes on. The bar stays while you browse the library,
+  Notes & Highlights, Online Catalogues and Devices, read another book or work in the editor. It shows the cover, title
+  and chapter, previous chapter, back, play/pause, forward, next chapter, a thin progress line you can click or drag, the
+  time listened and left, speed, volume and *Close*. Click anywhere on the bar that is not a control to bring the
+  player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
+  playback and saves your place. The seek buttons are icons now, in the bar and in the player.
+
+
+### Changed
+
 - **Library Health says what needs attention.** The number on the sidebar's Library Health row now has a tooltip that names
   what it counts ("3 items need attention: weak metadata, duplicates"). Inside the window, the list of pages shows the
   same kind of number next to Needs Attention, Duplicates and Editions, and the Health page starts with an *Attention*
@@ -93,6 +86,7 @@ A mini player for audiobooks, a library that no longer gets stuck read-only in t
 - The content of the audiobook player is centred in the window.
 - Audiobooks say **Play** instead of *Read* (details panel, selection bar, context menu), and the home card says
   *Continue listening*.
+
 
 ### Fixed
 
@@ -331,7 +325,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.7.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.8.0-beta.1...HEAD
+[0.8.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.8.0-beta.1
 [0.7.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.7.0-beta.1
 [0.6.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.6.0-beta.1
 [0.5.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.5.0-beta.1
