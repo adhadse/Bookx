@@ -195,6 +195,67 @@ pub trait ListenStore: Send + Sync {
     fn session(&self, user: &str, id: &str) -> Option<ListenSession>;
 }
 
+/// One audio file of an audiobook, as the servers see it (plain data; built by `bookx-audiobooks`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioTrack {
+    /// Relative to [`AudioItem::root`]; never sent to a client, never taken from a request.
+    pub rel_path: String,
+    pub title: String,
+    pub duration_ms: u64,
+    pub size: u64,
+    pub mtime_ms: i64,
+    pub mime: String,
+    /// Extension with the dot (`.mp3`).
+    pub ext: String,
+    /// Where the file starts in the whole book.
+    pub start_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioChapter {
+    pub title: String,
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
+/// An audiobook of the catalogue as the Audiobookshelf-compatible server needs it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AudioItem {
+    pub book_id: u64,
+    pub title: String,
+    pub authors: Vec<String>,
+    pub narrator: String,
+    pub series: String,
+    pub series_index: Option<f64>,
+    /// The tags of the book: they are the collections an account may be limited to.
+    pub tags: Vec<String>,
+    pub language: String,
+    pub description: String,
+    pub publisher: String,
+    pub published_year: Option<i32>,
+    pub isbn: String,
+    pub added_ms: i64,
+    pub updated_ms: i64,
+    pub duration_ms: u64,
+    pub size: u64,
+    /// The folder `AudioTrack::rel_path` is relative to; every file served is opened inside it.
+    pub root: std::path::PathBuf,
+    pub tracks: Vec<AudioTrack>,
+    pub chapters: Vec<AudioChapter>,
+    /// The cover, relative to the library folder.
+    pub cover: Option<String>,
+    /// The audio is not there (moved or deleted).
+    pub missing: bool,
+}
+
+/// The audiobooks of a library at one moment.
+#[derive(Debug, Clone, Default)]
+pub struct AudioCatalogue {
+    /// The library folder (covers are relative to it).
+    pub library_root: std::path::PathBuf,
+    pub items: Vec<AudioItem>,
+}
+
 /// What a token of the Audiobookshelf-compatible API is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
@@ -322,31 +383,36 @@ pub fn pick_reader<'a>(
 }
 
 #[cfg(test)]
-#[test]
-fn token_kinds_round_trip_and_a_token_knows_its_family_and_expiry() {
-    for k in [TokenKind::Access, TokenKind::Refresh, TokenKind::Legacy] {
-        assert_eq!(TokenKind::parse(k.as_str()), Some(k));
+mod token_tests {
+    use super::*;
+
+    #[test]
+    fn token_kinds_round_trip_and_a_token_knows_its_family_and_expiry() {
+        for k in [TokenKind::Access, TokenKind::Refresh, TokenKind::Legacy] {
+            assert_eq!(TokenKind::parse(k.as_str()), Some(k));
+        }
+        assert_eq!(TokenKind::parse("other"), None);
+        let mut t = TokenRecord {
+            id: "fam/xyz".into(),
+            user: "u".into(),
+            kind: TokenKind::Access,
+            hash: "h".into(),
+            created_ms: 0,
+            last_used_ms: 0,
+            expires_ms: 100,
+            device: String::new(),
+            state: TokenState::Live,
+        };
+        assert_eq!(t.family(), "fam");
+        assert!(!t.expired(99) && t.expired(100));
+        t.expires_ms = 0;
+        assert!(!t.expired(i64::MAX), "0 means it never expires");
+        t.id = "alone".into();
+        assert_eq!(t.family(), "alone");
     }
-    assert_eq!(TokenKind::parse("other"), None);
-    let mut t = TokenRecord {
-        id: "fam/xyz".into(),
-        user: "u".into(),
-        kind: TokenKind::Access,
-        hash: "h".into(),
-        created_ms: 0,
-        last_used_ms: 0,
-        expires_ms: 100,
-        device: String::new(),
-        state: TokenState::Live,
-    };
-    assert_eq!(t.family(), "fam");
-    assert!(!t.expired(99) && t.expired(100));
-    t.expires_ms = 0;
-    assert!(!t.expired(i64::MAX), "0 means it never expires");
-    t.id = "alone".into();
-    assert_eq!(t.family(), "alone");
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::convert::{Chapter, create_epub};

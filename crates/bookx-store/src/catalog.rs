@@ -132,6 +132,16 @@ impl CatalogWatcher {
         }
     }
 
+    /// A number that changes when something was committed to the library (`None` while there is no
+    /// readable database). Cheap: it does not read the books.
+    pub fn version(&self) -> Option<i64> {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if st.store.is_none() && self.db.exists() {
+            st.store = SqliteStore::open(&self.db).ok();
+        }
+        st.store.as_ref().map(|s| s.data_version())
+    }
+
     /// The current books. An unreadable or missing database gives the last known list (empty at first).
     pub fn books(&self) -> Vec<Book> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());

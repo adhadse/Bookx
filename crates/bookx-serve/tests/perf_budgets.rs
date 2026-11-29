@@ -141,3 +141,117 @@ fn streamed_file_answers_are_cheap() {
     });
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn abs_item_listing_of_a_10k_library() {
+    use bookx_core::contracts::{AudioCatalogue, AudioChapter, AudioItem, AudioTrack};
+    use bookx_serve::abs::AbsConfig;
+    use bookx_serve::abs::memory::MemoryTokens;
+    use bookx_serve::accounts::Account;
+    use bookx_serve::http::Request;
+    use bookx_serve::server::{LibrarySnapshot, ServerConfig, handle};
+
+    let items: Vec<AudioItem> = (0..10_000u64)
+        .map(|i| AudioItem {
+            book_id: i + 1,
+            title: format!("Audiobook number {i}"),
+            authors: vec![format!("Author {}", i % 500)],
+            narrator: format!("Narrator {}", i % 90),
+            tags: vec!["Audiobook".into(), format!("tag{}", i % 20)],
+            series: format!("Series {}", i % 300),
+            description: "A description. ".repeat(10),
+            added_ms: 1_700_000_000_000 + i as i64,
+            updated_ms: 1_700_000_000_000 + i as i64,
+            duration_ms: 36_000_000,
+            size: 400_000_000,
+            root: "/x".into(),
+            tracks: (0..12)
+                .map(|k| AudioTrack {
+                    rel_path: format!("{k:02}.mp3"),
+                    title: format!("{k:02}.mp3"),
+                    duration_ms: 3_000_000,
+                    size: 30_000_000,
+                    mtime_ms: 1_700_000_000_000,
+                    mime: "audio/mpeg".into(),
+                    ext: ".mp3".into(),
+                    start_ms: k * 3_000_000,
+                })
+                .collect(),
+            chapters: (0..12)
+                .map(|k| AudioChapter {
+                    title: format!("Chapter {k}"),
+                    start_ms: k * 3_000_000,
+                    end_ms: (k + 1) * 3_000_000,
+                })
+                .collect(),
+            ..Default::default()
+        })
+        .collect();
+    let cat = std::sync::Arc::new(AudioCatalogue {
+        library_root: "/x".into(),
+        items,
+    });
+    let mut abs = AbsConfig::new(std::sync::Arc::new(MemoryTokens::new()), b"perf".to_vec());
+    abs.audio = Some(std::sync::Arc::new(move || cat.clone()));
+    let mut cfg = ServerConfig::new(std::sync::Arc::new(LibrarySnapshot::default));
+    cfg.accounts = vec![
+        Account::new("ann", "pw", &[]),
+        Account::new("kid", "pw", &["tag3".into()]),
+    ];
+    cfg.abs = Some(std::sync::Arc::new(abs));
+    let login = |u: &str| {
+        let r = handle(
+            &cfg,
+            &Request::new("POST", "/login")
+                .with_header("x-return-tokens", "true")
+                .with_body(format!(r#"{{"username":"{u}","password":"pw"}}"#).as_bytes()),
+        );
+        let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+        v["user"]["accessToken"].as_str().unwrap().to_string()
+    };
+    let (ann, kid) = (login("ann"), login("kid"));
+    let get = |tok: &str, path: &str| {
+        handle(
+            &cfg,
+            &Request::new("GET", path).with_header("authorization", &format!("Bearer {tok}")),
+        )
+    };
+    let lib = {
+        let r = get(&ann, "/api/libraries");
+        let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+        v["libraries"][0]["id"].as_str().unwrap().to_string()
+    };
+    let base = format!("/api/libraries/{lib}/items");
+    // the first request builds the index of the whole catalogue
+    let r = timed("first page of a 10k library (index built)", 1500, || {
+        get(
+            &ann,
+            &format!("{base}?limit=40&page=0&minified=1&sort=media.metadata.title"),
+        )
+    });
+    assert_eq!(r.status, 200);
+    timed("a later page", 80, || {
+        assert_eq!(
+            get(&ann, &format!("{base}?limit=40&page=100&minified=1")).status,
+            200
+        )
+    });
+    timed("a page sorted by author, descending", 120, || {
+        get(
+            &ann,
+            &format!("{base}?limit=40&page=3&minified=1&sort=media.metadata.authorName&desc=1"),
+        )
+    });
+    timed("a page of an account limited to a collection", 150, || {
+        let r = get(&kid, &format!("{base}?limit=40&minified=1"));
+        let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+        assert_eq!(v["total"], 500);
+    });
+    timed("the home screen shelves", 150, || {
+        get(&ann, &format!("/api/libraries/{lib}/personalized"))
+    });
+    timed("all 10 000 items minified in one answer", 3000, || {
+        let r = get(&ann, &format!("{base}?limit=0&minified=1"));
+        assert!(r.body.len() > 1_000_000);
+    });
+}

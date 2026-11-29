@@ -111,6 +111,8 @@ fn boot(extra: &[&str]) -> Running {
     .map(|s| s.to_string())
     .collect();
     args.extend(extra.iter().map(|s| s.to_string()));
+    args.push("--data-dir".into());
+    args.push(dir.join("data").to_string_lossy().into());
     args.push("--library".into());
     args.push(lib.to_string_lossy().into());
     let out = Shared::default();
@@ -171,4 +173,62 @@ fn aioaudiobookshelf_logs_in_and_reads_the_user() {
     let (ok, text) = smoke(&py, &srv, "login");
     assert!(ok, "{text}");
     assert!(text.contains("login + authorize"), "{text}");
+}
+
+#[test]
+fn aioaudiobookshelf_browses_the_library_and_reads_an_expanded_item() {
+    let Some(py) = python() else {
+        println!("skipped: no Python with aioaudiobookshelf (or NET=0)");
+        return;
+    };
+    let srv = boot(&[]);
+    let (ok, text) = smoke(&py, &srv, "item");
+    assert!(ok, "{text}");
+    for step in [
+        "GET /api/libraries",
+        "GET /api/libraries/:id/items",
+        "POST /api/items/batch/get",
+        "GET /api/items/:id?expanded=1",
+    ] {
+        assert!(text.contains(step), "{step}: {text}");
+    }
+    assert!(text.contains("2 tracks, 2 chapters"), "{text}");
+}
+
+/// The KOReader runtime executing the audiobook plugin's own client module. Needs the KOReader
+/// tarball unpacked (`KOREADER_DIR`, the folder with `luajit`) and the plugin (`ABS_PLUGIN_DIR`).
+#[test]
+fn the_koreader_plugin_client_logs_in_with_a_legacy_token_and_lists_items() {
+    let (Ok(kr), Ok(plugin)) = (
+        std::env::var("KOREADER_DIR"),
+        std::env::var("ABS_PLUGIN_DIR"),
+    ) else {
+        println!("skipped: KOREADER_DIR and ABS_PLUGIN_DIR are not set");
+        return;
+    };
+    if std::env::var("NET").is_ok_and(|v| v == "0") {
+        return;
+    }
+    let srv = boot(&["--abs-legacy-token", "bookx"]);
+    let probe =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build-aux/abs-koreader-probe.lua");
+    let o = Command::new("./luajit")
+        .arg(probe)
+        .current_dir(&kr)
+        .env("LD_LIBRARY_PATH", "./libs")
+        .env("PLUGIN", plugin)
+        .env("ABS_URL", format!("http://{}", srv.addr))
+        .env("ABS_USER", "bookx")
+        .env("ABS_PASS", "pw")
+        .env("ABS_THROUGH", "item")
+        .output()
+        .expect("luajit runs");
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    println!("{text}");
+    assert!(o.status.success(), "{text}");
+    assert!(text.contains("GET /api/items/:id?expanded=1"), "{text}");
 }
