@@ -1,0 +1,36 @@
+# UI polish scenarios: what Library Health says needs attention, the size of its buttons, the audiobook
+# badge next to the selection check, and the round check marks of the Devices and Sync lists. Sourced by
+# ui-tests.sh after ui-tests-audiobook.sh (uses its `scenario`, `check`, `has`, $AUD).
+# Dev commands: `library:healthbadge`, `library:health=dump|buttons|tab=NAME`, `library:audiobadges`.
+
+# An audiobook without a cover or a language is weak metadata; the sidebar badge, its tooltip, the
+# section badges and the Attention group of the Health page all show the same count.
+scenario health_attention "audio:add=$AUD/Tale,wait:800,library:healthbadge,library:health=open,wait:800,library:health=dump,library:health=tab=attention,wait:300,library:health=dump,quit" '
+    has "^healthbadge: visible=true label=\"[1-9][0-9]*\" tooltip=\"[0-9]+ items? needs? attention: .*weak metadata"; check "the sidebar badge has a count and its tooltip names what it counts" $?
+    N=$(sed -n "s/^health_attention: total=\\([0-9]*\\) .*/\\1/p" <<<"$OUT" | head -1)
+    W=$(sed -n "s/^health_attention: .* weak=\\([0-9]*\\) .*/\\1/p" <<<"$OUT" | head -1)
+    [ "${N:-0}" -ge 1 ] && [ "${W:-0}" -ge 1 ]; check "the dialog counts the weak book" $?
+    grep -q "^healthbadge: .*label=\"$N\"" <<<"$OUT"; check "the sidebar badge and the dialog show the same number ($N)" $?
+    has "^health_badges: .*attention=[1-9]"; check "the Needs Attention section has a badge" $?
+    has "^health_badges: health=$N "; check "the Health section shows the total" $?
+    has "^health_badges: .*backups=- history=-"; check "Backups and Trash have no badge: neither is a to-do" $?
+    has "^health_attention_rows: attention-attention=[0-9]+ books? (has|have) weak metadata"; check "the Health page has an Attention row that says what the badge counts" $?
+    has "^health_tab: attention"; check "the dump follows the tab" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
+
+# A library with nothing to look at says so.
+scenario health_attention_none "wait:500,library:selectall,wait:300,library:delete,wait:1200,library:healthbadge,library:health=open,wait:800,library:health=dump,quit" '
+    has "^health_attention: total=0 "; check "nothing to attend to" $?
+    has "^healthbadge: visible=false"; check "the sidebar badge is hidden" $?
+    has "^health_attention_rows: attention-none=Nothing needs attention"; check "the Health page says so" $?
+    has "^health_badges: health=- duplicates=- editions=- attention=- backups=- history=-"; check "no section has a badge" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
+
+# Three copies of one book: one group of duplicates, listed in its own row that leads to the Duplicates page.
+scenario health_attention_dups "library:healthbadge,library:health=open,wait:800,library:health=dump,library:health=attention-go=duplicates,wait:300,library:health=dump,quit" '
+    has "^health_attention: total=[0-9]+ weak=[0-9]+ identifiers=0 duplicates=1 "; check "the three copies are one group of duplicates" $?
+    has "^health_badges: .*duplicates=1 "; check "the Duplicates section has a badge with the group count" $?
+    has "^health_attention_rows: .*attention-duplicates=1 group of duplicates"; check "the Health page lists the group" $?
+    [ "$(grep "^health_tab:" <<<"$OUT" | tail -1)" = "health_tab: duplicates" ]; check "its row leads to the Duplicates section" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
+

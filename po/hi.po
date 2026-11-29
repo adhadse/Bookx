@@ -12354,3 +12354,46 @@ msgstr "यह लाइब्रेरी केवल-पढ़ने के �
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "यह लाइब्रेरी इस सत्र के लिए केवल-पढ़ने के लिए खुली है: बदलाव सहेजे नहीं जाते।"
+
+msgid "Attention"
+msgstr "ध्यान दें"
+
+msgid "No weak metadata, duplicates or editions to review."
+msgstr "कोई कमज़ोर मेटाडेटा, डुप्लिकेट या जाँचने योग्य संस्करण नहीं।"
+
+msgid "duplicates"
+msgstr "डुप्लिकेट"
+
+msgid "editions to review"
+msgstr "जाँचने योग्य संस्करण"
+
+msgid "identifiers to tidy"
+msgstr "साफ़ करने योग्य पहचानकर्ता"
+
+msgid "weak metadata"
+msgstr "कमज़ोर मेटाडेटा"
+
+msgid "{} book has identifiers to tidy"
+msgid_plural "{} books have identifiers to tidy"
+msgstr[0] "{} पुस्तक में साफ़ करने योग्य पहचानकर्ता हैं"
+msgstr[1] "{} पुस्तकों में साफ़ करने योग्य पहचानकर्ता हैं"
+
+msgid "{} book has weak metadata"
+msgid_plural "{} books have weak metadata"
+msgstr[0] "{} पुस्तक का मेटाडेटा कमज़ोर है"
+msgstr[1] "{} पुस्तकों का मेटाडेटा कमज़ोर है"
+
+msgid "{} group of duplicates"
+msgid_plural "{} groups of duplicates"
+msgstr[0] "डुप्लिकेट का {} समूह"
+msgstr[1] "डुप्लिकेट के {} समूह"
+
+msgid "{} group of editions to review"
+msgid_plural "{} groups of editions to review"
+msgstr[0] "जाँचने योग्य संस्करणों का {} समूह"
+msgstr[1] "जाँचने योग्य संस्करणों के {} समूह"
+
+msgid "{} item needs attention"
+msgid_plural "{} items need attention"
+msgstr[0] "{} आइटम पर ध्यान देना है"
+msgstr[1] "{} आइटमों पर ध्यान देना है"

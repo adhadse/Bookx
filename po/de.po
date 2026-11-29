@@ -12354,3 +12354,46 @@ msgstr "Diese Bibliothek ist schreibgeschützt geöffnet, weil {} sie geöffnet 
 
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr "Diese Bibliothek ist für diese Sitzung schreibgeschützt geöffnet: Änderungen werden nicht gespeichert."
+
+msgid "Attention"
+msgstr "Handlungsbedarf"
+
+msgid "No weak metadata, duplicates or editions to review."
+msgstr "Keine unvollständigen Metadaten, Duplikate oder Ausgaben zu prüfen."
+
+msgid "duplicates"
+msgstr "Duplikate"
+
+msgid "editions to review"
+msgstr "zu prüfende Ausgaben"
+
+msgid "identifiers to tidy"
+msgstr "zu bereinigende Kennungen"
+
+msgid "weak metadata"
+msgstr "unvollständige Metadaten"
+
+msgid "{} book has identifiers to tidy"
+msgid_plural "{} books have identifiers to tidy"
+msgstr[0] "{} Buch hat Kennungen zu bereinigen"
+msgstr[1] "{} Bücher haben Kennungen zu bereinigen"
+
+msgid "{} book has weak metadata"
+msgid_plural "{} books have weak metadata"
+msgstr[0] "{} Buch hat unvollständige Metadaten"
+msgstr[1] "{} Bücher haben unvollständige Metadaten"
+
+msgid "{} group of duplicates"
+msgid_plural "{} groups of duplicates"
+msgstr[0] "{} Gruppe von Duplikaten"
+msgstr[1] "{} Gruppen von Duplikaten"
+
+msgid "{} group of editions to review"
+msgid_plural "{} groups of editions to review"
+msgstr[0] "{} Gruppe von Ausgaben zu prüfen"
+msgstr[1] "{} Gruppen von Ausgaben zu prüfen"
+
+msgid "{} item needs attention"
+msgid_plural "{} items need attention"
+msgstr[0] "{} Eintrag braucht Aufmerksamkeit"
+msgstr[1] "{} Einträge brauchen Aufmerksamkeit"

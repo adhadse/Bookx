@@ -422,7 +422,7 @@ scenario() {
             rm -f "$d/lib/bookx-library.db" "$d/lib/bookx-library.db-wal" "$d/lib/bookx-library.db-shm"
             cp "$d/legacy.json" "$d/lib/bookx-library.json"
         fi
-        if [ "$name" = duplicates ] || [ "$name" = pain_apart ]; then
+        if [ "$name" = duplicates ] || [ "$name" = pain_apart ] || [ "$name" = health_attention_dups ]; then
             # the same book three times in the library, plus a different one
             for i in 1 2 3; do "$CLI" --library "$d/lib" library add --allow-duplicates "$ROOT/src/book.md" >/dev/null 2>&1; done
             "$CLI" --library "$d/lib" library add "$ROOT/src/second.md" >/dev/null 2>&1
@@ -3489,6 +3489,7 @@ scenario language 'library:language=es,library:menus-tr,library:opds=open,wait:5
 . "$HERE/ui-tests-koannot.sh"
 . "$HERE/ui-tests-sync.sh"
 . "$HERE/ui-tests-lib8.sh"
+. "$HERE/ui-tests-polish.sh"
 . "$HERE/ui-tests-reader8.sh"
 . "$HERE/ui-tests-editor8.sh"
 . "$HERE/ui-tests-prefs8.sh"

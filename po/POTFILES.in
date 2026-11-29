@@ -32,6 +32,7 @@ src/footer_stats.rs
 src/gestures.rs
 src/goals.rs
 src/goto.rs
+src/health_attention.rs
 src/jobs.rs
 src/libraries.rs
 src/library_add.rs

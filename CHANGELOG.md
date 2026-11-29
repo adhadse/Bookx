@@ -6,6 +6,14 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Changed
+- **Library Health says what needs attention.** The number on the sidebar's Library Health row now has a tooltip that names
+  what it counts ("3 items need attention: weak metadata, duplicates"). Inside the window, the list of pages shows the
+  same kind of number next to Needs Attention, Duplicates and Editions, and the Health page starts with an *Attention*
+  group with one row per kind that leads to the page that lists them (or says *Nothing needs attention*). One function
+  computes the numbers, so they always agree. The sidebar number now also includes duplicate groups, editions to review
+  and identifiers to tidy, not only books with weak metadata.
+
 ### Fixed
 - **A Flatpak Bookx could open the library read-only for good, so nothing could be imported or changed.** The library lock
   named the Bookx process by number, and inside a Flatpak every Bookx has the same number; after an update or a kill the

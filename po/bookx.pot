@@ -907,6 +907,9 @@ msgstr ""
 msgid "At the end of the chapter"
 msgstr ""
 
+msgid "Attention"
+msgstr ""
+
 msgid "Audio"
 msgstr ""
 
@@ -6029,6 +6032,9 @@ msgid "No voice is installed. Download one in Preferences → Text to Speech, th
 msgstr ""
 
 msgid "No voice yet: it is downloaded when you first press Read Aloud (or below)"
+msgstr ""
+
+msgid "No weak metadata, duplicates or editions to review."
 msgstr ""
 
 msgid "No words yet"
@@ -11413,6 +11419,12 @@ msgstr ""
 msgid "done"
 msgstr ""
 
+msgid "duplicates"
+msgstr ""
+
+msgid "editions to review"
+msgstr ""
+
 msgid "favourite"
 msgstr ""
 
@@ -11432,6 +11444,9 @@ msgid "gutenberg.org, standardebooks.org and the catalogues you add"
 msgstr ""
 
 msgid "https://example.com/article"
+msgstr ""
+
+msgid "identifiers to tidy"
 msgstr ""
 
 msgid "just now"
@@ -11554,6 +11569,9 @@ msgstr ""
 msgid "used {} times"
 msgstr ""
 
+msgid "weak metadata"
+msgstr ""
+
 msgid "you"
 msgstr ""
 
@@ -11660,6 +11678,16 @@ msgstr[1] ""
 
 msgid "{} book"
 msgid_plural "{} books"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} book has identifiers to tidy"
+msgid_plural "{} books have identifiers to tidy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} book has weak metadata"
+msgid_plural "{} books have weak metadata"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11834,6 +11862,16 @@ msgstr ""
 msgid "{} free"
 msgstr ""
 
+msgid "{} group of duplicates"
+msgid_plural "{} groups of duplicates"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} group of editions to review"
+msgid_plural "{} groups of editions to review"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} h {} min"
 msgstr ""
 
@@ -11921,6 +11959,11 @@ msgstr ""
 
 msgid "{} item"
 msgid_plural "{} items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} item needs attention"
+msgid_plural "{} items need attention"
 msgstr[0] ""
 msgstr[1] ""
 

@@ -22,6 +22,7 @@ use crate::core::library::{AddOutcome, Book, Category, Prepared, SortKey};
 use crate::core::util::*;
 use crate::grid_columns;
 use crate::grid_fill::{self, Chunker};
+use crate::health_attention::Attention;
 use crate::library_nav::{self as nav, View};
 
 // ---------------------------------------------------------------------------
@@ -931,6 +932,9 @@ struct W {
     /// The pinned Library Health row (hidden when the user hid it).
     health_wrap: gtk::Box,
     health_badge: gtk::Label,
+    health_row: gtk::ListBoxRow,
+    /// Bumped by every recount of what needs attention, so an old answer is dropped.
+    attention_gen: Rc<Cell<u64>>,
     sel_details: gtk::Button,
     sel_del: gtk::Button,
     details_toggle: gtk::ToggleButton,
@@ -2526,13 +2530,36 @@ impl LibraryView {
             };
             r.count.set_label(&n.to_string());
         }
-        let weak = lib
-            .books
-            .iter()
-            .filter(|b| !crate::core::quality::weak_reasons(b).is_empty())
-            .count();
-        self.w.health_badge.set_label(&weak.to_string());
-        self.w.health_badge.set_visible(weak > 0);
+        drop(lib);
+        self.refresh_attention();
+    }
+
+    /// The badge and tooltip of the Library Health row: what [`Attention`] counts, found on a
+    /// worker thread because looking for duplicates is slow on a big library. The Library Health
+    /// window reads the same function.
+    fn refresh_attention(&self) {
+        let (books, root) = {
+            let lib = self.shared.lib.borrow();
+            (lib.books.clone(), lib.root.clone())
+        };
+        let generation = self.w.attention_gen.get() + 1;
+        self.w.attention_gen.set(generation);
+        let (badge, row, gen_now) = (
+            self.w.health_badge.clone(),
+            self.w.health_row.clone(),
+            self.w.attention_gen.clone(),
+        );
+        glib::spawn_future_local(async move {
+            let Ok(found) = gio::spawn_blocking(move || Attention::compute(&books, &root)).await
+            else {
+                return;
+            };
+            // a newer count is on its way
+            if gen_now.get() != generation {
+                return;
+            }
+            apply_attention(&badge, &row, &found);
+        });
     }
 
     /// Marks the sidebar row of the view that is shown.
@@ -5921,6 +5948,8 @@ impl SimpleComponent for LibraryView {
                 nav_rows: RefCell::new(Vec::new()),
                 health_wrap,
                 health_badge,
+                health_row: health_row.clone(),
+                attention_gen: Rc::new(Cell::new(0)),
                 sel_details,
                 sel_del,
                 details_toggle,
@@ -7019,6 +7048,13 @@ impl SimpleComponent for LibraryView {
                             in_panel: false,
                         });
                     }
+                    // `healthbadge`: the count and tooltip of the Library Health row of the sidebar
+                    "healthbadge" => eprintln!(
+                        "healthbadge: visible={} label={:?} tooltip={:?}",
+                        self.w.health_badge.is_visible(),
+                        self.w.health_badge.label(),
+                        self.w.health_row.tooltip_text().unwrap_or_default()
+                    ),
                     // the star badges on the covers and what the selection has
                     // `audiobadges`: the headphones badges on the covers and the sidebar's Audiobooks row
                     "audiobadges" => {
@@ -8183,6 +8219,18 @@ pub fn count_label(n: usize) -> gtk::Label {
 }
 
 /// A sidebar row with an icon, a title and a count.
+/// Shows `a` on the sidebar's Library Health row: the count, and a tooltip that names it.
+fn apply_attention(badge: &gtk::Label, row: &gtk::ListBoxRow, a: &Attention) {
+    let n = a.total();
+    badge.set_label(&n.to_string());
+    badge.set_visible(n > 0);
+    row.set_tooltip_text(Some(&if n > 0 {
+        a.tooltip()
+    } else {
+        tr("Checks, duplicates, editions, books that need attention, backups, trash")
+    }));
+}
+
 fn sidebar_row(title: &str, icon: &str) -> (gtk::ListBoxRow, gtk::Label) {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     b.set_margin_top(2);
