@@ -3,6 +3,7 @@
 //! app and `bookx-cli` share it.
 //!
 //! * [`catalogue`]: what makes a book an audiobook, its metadata, the stable key of a source
+//! * [`discover`]: which paths of a folder are books and which are audiobooks
 //! * [`import`]: a folder, zip or file into the library, and loading it for playback
 //! * [`link`]: the place in the audio and the place in the e-book of the same title
 //! * [`listing`]: the audiobooks of a library as plain data (`bookx-cli audiobooks`, the server)
@@ -12,6 +13,7 @@
 //! The playing session (`Listening`) and the player page stay in the app.
 
 pub mod catalogue;
+pub mod discover;
 pub mod import;
 pub mod link;
 pub mod listen;
@@ -21,7 +23,10 @@ pub mod progress;
 pub use catalogue::{
     MARKER, audio_path, is_audio_source, is_audiobook, is_own, key_of, metadata_of,
 };
-pub use import::{Loaded, after_import, import_now, load, load_book_at, prepare, state_file};
+pub use import::{
+    Loaded, after_import, import_now, import_with, load, load_book_at, prepare, state_file,
+    unplayable_parts,
+};
 pub use link::{
     audio_to_ebook, continue_in_audiobook, continue_reading, ebook_to_audio_ms, text_chapters,
 };
@@ -261,5 +266,78 @@ mod tests {
         std::fs::remove_file(root.join(&b1.parts[1].path)).unwrap();
         let (b2, _) = load_book_at(&src, &data).unwrap();
         assert_eq!(b2.parts.len(), 1, "the cache did not hide the missing part");
+    }
+    #[test]
+    fn duplicates_are_refused_unless_allowed_and_a_duplicate_zip_leaves_nothing_unpacked() {
+        use bookx_core::library::AddOutcome;
+        let (mut l, _) = lib();
+        let data = tmp();
+        let src = folder(&[2, 3]);
+        let first = match import_with(&mut l, &src, &data, false).unwrap() {
+            AddOutcome::Added(id) => id,
+            _ => panic!("duplicate"),
+        };
+        assert!(matches!(
+            import_with(&mut l, &src, &data, false).unwrap(),
+            AddOutcome::Duplicate(d) if d == first
+        ));
+        assert_eq!(l.books.len(), 1);
+        assert!(matches!(
+            import_with(&mut l, &src, &data, true).unwrap(),
+            AddOutcome::Added(_)
+        ));
+        assert_eq!(l.books.len(), 2);
+        // the same book as a zip: a duplicate, and what was unpacked for it is removed again
+        let z = tmp().join("Zipped Tale.zip");
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            use std::io::Write;
+            let mut w = zip::ZipWriter::new(&mut buf);
+            let o = zip::write::SimpleFileOptions::default();
+            w.start_file("01.wav", o).unwrap();
+            w.write_all(&wav_silence(8000, 2000)).unwrap();
+            w.finish().unwrap();
+        }
+        std::fs::write(&z, buf.into_inner()).unwrap();
+        let id = match import_with(&mut l, &z, &data, false).unwrap() {
+            AddOutcome::Added(id) => id,
+            _ => panic!("duplicate"),
+        };
+        let unpacked = || std::fs::read_dir(data.join("unpacked")).unwrap().count();
+        assert_eq!(unpacked(), 1);
+        assert!(matches!(
+            import_with(&mut l, &z, &data, false).unwrap(),
+            AddOutcome::Duplicate(d) if d == id
+        ));
+        assert_eq!(unpacked(), 1, "the second unpacking was removed");
+        assert_eq!(import_now(&mut l, &z, &data).unwrap(), id);
+    }
+
+    #[test]
+    fn a_failed_import_changes_nothing_and_opus_parts_are_counted() {
+        let (mut l, _) = lib();
+        let data = tmp();
+        let bad = tmp().join("junk.mp3");
+        std::fs::write(&bad, b"not audio at all").unwrap();
+        assert!(import_with(&mut l, &bad, &data, false).is_err());
+        assert!(l.books.is_empty());
+        let b = bookx_audio::AudioBook {
+            parts: vec![
+                bookx_audio::Part {
+                    path: "a.opus".into(),
+                    title: "a".into(),
+                    duration_ms: 1,
+                    format: bookx_audio::Format::Opus,
+                },
+                bookx_audio::Part {
+                    path: "b.mp3".into(),
+                    title: "b".into(),
+                    duration_ms: 1,
+                    format: bookx_audio::Format::Mp3,
+                },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(unplayable_parts(&b), 1);
     }
 }

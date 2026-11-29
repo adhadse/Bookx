@@ -16,6 +16,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   player back. It gets out of the way on narrow windows and at large text. *Close* in the player (and in the bar) stops
   playback and saves your place. The seek buttons are icons now, in the bar and in the player.
 
+- **`bookx-cli library add` adds audiobooks**: a folder of chapters (also with `CD1`/`CD2` inside), an audio file or a zip
+  becomes one audiobook, exactly as *Add Audiobook* in the app does; a folder with e-books and a chapter folder imports both;
+  `--data-dir` and `--json` are new.
 - **`bookx-cli audiobooks list` and `audiobooks progress`**: list the audiobooks of a library and where the listener stopped
   (`--json`, `--user`), read only.
 
