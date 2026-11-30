@@ -6484,6 +6484,9 @@ msgstr ""
 msgid "On this computer"
 msgstr ""
 
+msgid "On this network: {}"
+msgstr ""
+
 msgid "One address per line. Start a line with # to switch that feed off. Add the word full after an address to download that feed's articles in full, or summary to use only the feed text."
 msgstr ""
 
@@ -7235,6 +7238,9 @@ msgid "Project Gutenberg"
 msgstr ""
 
 msgid "Properties"
+msgstr ""
+
+msgid "Public address"
 msgstr ""
 
 msgid "Publication date"
@@ -9778,6 +9784,9 @@ msgstr ""
 msgid "The address of your server, and either an access token or the API client (Wallabag → API clients management) with your user name and password."
 msgstr ""
 
+msgid "The address people use through your proxy, such as https://books.example.com. Bookx then shows it (and puts it in the QR codes) instead of the address on your network."
+msgstr ""
+
 msgid "The address should start with smb://, nfs://, sftp:// or similar"
 msgstr ""
 
@@ -10156,7 +10165,7 @@ msgstr ""
 msgid "The statistics under the page: choose what shows, in which order, and how it looks."
 msgstr ""
 
-msgid "The sub-path must be a plain path such as /books (letters, digits, - and _)."
+msgid "The sub-path must be a plain path such as /books (letters, digits, - and _), and not start with a name Bookx uses itself (bookx, opds, api, app, ...)."
 msgstr ""
 
 msgid "The sync server does not know this book (id {}). Grimmory and some other servers recognise a book by the content of its file, so the file in Bookx must be identical to the one on the server. Add the book from the server again, or check “Match books by” in Preferences → Sync → Advanced."
@@ -12504,6 +12513,9 @@ msgid "“{}” is not a host name. Use names such as books.example.com, separat
 msgstr ""
 
 msgid "“{}” is not a number I can read"
+msgstr ""
+
+msgid "“{}” is not a public address. Use the scheme and name only, such as https://books.example.com."
 msgstr ""
 
 msgid "“{}” is not an address of a proxy. Use an IP address or a network such as 10.0.0.0/8."

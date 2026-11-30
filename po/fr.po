@@ -9339,8 +9339,6 @@ msgstr "Le texte de l’extrait est vide"
 msgid "The statistics under the page: choose what shows, in which order, and how it looks."
 msgstr "Les statistiques sous la page : choisissez ce qui s’affiche, dans quel ordre et son apparence."
 
-msgid "The sub-path must be a plain path such as /books (letters, digits, - and _)."
-msgstr "Le sous-chemin doit être un chemin simple comme /books (lettres, chiffres, - et _)."
 
 msgid "The sync server does not know this book (id {}). Grimmory and some other servers recognise a book by the content of its file, so the file in Bookx must be identical to the one on the server. Add the book from the server again, or check “Match books by” in Preferences → Sync → Advanced."
 msgstr "Le serveur de synchronisation ne connaît pas ce livre (id {}). Grimmory et d’autres serveurs reconnaissent un livre au contenu de son fichier : le fichier dans Bookx doit donc être identique à celui du serveur. Ajoutez de nouveau le livre depuis le serveur ou vérifiez « Apparier les livres par » dans Préférences → Synchronisation → Avancé."
@@ -12616,3 +12614,18 @@ msgstr "rien : les applications se connectent à cet ordinateur, seulement tant 
 
 msgid "your audiobooks and where you stopped listening"
 msgstr "vos livres audio et l’endroit où vous avez arrêté d’écouter"
+
+msgid "The sub-path must be a plain path such as /books (letters, digits, - and _), and not start with a name Bookx uses itself (bookx, opds, api, app, ...)."
+msgstr "Le sous-chemin doit être un chemin simple comme /books (lettres, chiffres, - et _) et ne doit pas commencer par un nom que Bookx utilise lui-même (bookx, opds, api, app, ...)."
+
+msgid "“{}” is not a public address. Use the scheme and name only, such as https://books.example.com."
+msgstr "« {} » n’est pas une adresse publique. Utilisez uniquement le schéma et le nom, par exemple https://books.example.com."
+
+msgid "Public address"
+msgstr "Adresse publique"
+
+msgid "The address people use through your proxy, such as https://books.example.com. Bookx then shows it (and puts it in the QR codes) instead of the address on your network."
+msgstr "L’adresse que l’on utilise via votre proxy, par exemple https://books.example.com. Bookx l’affiche alors (et la met dans les codes QR) à la place de l’adresse de votre réseau."
+
+msgid "On this network: {}"
+msgstr "Sur ce réseau : {}"
