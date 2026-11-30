@@ -104,6 +104,17 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.9.0-beta.1" date="2026-11-30" type="development">
+      <description>
+        <p>Deep Check: find out before sending a book to an e-reader whether it will hang KOReader, and why.</p>
+        <ul>
+          <li>bookx-cli check --deep opens the book in KOReader's own text engine with a hard time limit and, when it hangs, crashes or crawls, finds the font, style rule or chapter responsible; --fix writes a repaired copy and tests it again</li>
+          <li>The KOReader engine is never part of Bookx: it is downloaded on demand (about 30 MB, checked against a built-in fingerprint) and can be installed ahead of time, inspected or removed with bookx-cli deep-check</li>
+          <li>The Audiobookshelf page now shows the user name and password to type in the app, with a connection check and a first-login troubleshooting guide</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.9.0-beta.1</url>
+    </release>
     <release version="0.8.0-beta.1" date="2026-11-29" type="development">
       <description>
         <p>An Audiobookshelf-compatible server, books for a Kobo go where Kobo wants them, and large downloads that resume.</p>
