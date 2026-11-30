@@ -173,3 +173,23 @@ scenario abs_prefs 'share:port0,prefs:,wait:900,prefs:pick=Sync,wait:400,prefs:a
     ! has "bxl_[A-Za-z0-9_-]{20}"; check "no token is ever printed" $?
     has "^a11y: controls=[0-9]+ problems=0"; check "every control of the window has a name" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
+# The first run of the Audiobookshelf group: what to type in the app (address, user name, password), the
+# connection check and the other logins. `prefs:abs-password=show|copy|change`, `prefs:abs-copy=user|address`,
+# `prefs:abs-check` (asks the server for its own /ping), `prefs:abs-dump` also prints
+# `prefs_abs_login: user=".." password=".." others=".." check=".." copied=what:chars|none shown=chars|none hint=B`
+# (never a password, only its length).
+scenario abs_first_run 'share:port0,prefs:,wait:900,prefs:pick=Sync,wait:400,prefs:abs-dump,prefs:abs=on,wait:1800,prefs:abs-dump,prefs:abs-copy=user,prefs:abs-dump,prefs:abs-copy=address,prefs:abs-dump,prefs:abs-password=copy,prefs:abs-dump,prefs:abs-password=show,wait:500,prefs:abs-dump,a11y-audit:,dialog:close,wait:400,prefs:abs-dump,prefs:abs-password=change,wait:400,prefs:sync-advanced=open,wait:400,prefs:accounts-open,wait:600,prefs:accounts-new,wait:500,prefs:accounts-fill=kids;SENT-acct-pw-9;SENT-acct-pw-9;,prefs:accounts-save,wait:3500,dialog:close,wait:400,prefs:abs-dump,prefs:abs-manage,wait:600,prefs:abs-dump,a11y-audit:,dialog:close,wait:300,quit' '
+    L=$(grep "^prefs_abs_login: " <<<"$OUT")
+    sed -n 1p <<<"$L" | grep -q "^prefs_abs_login: user=\"Appears when the server is on and a library password is set\\.\" password=\"Bookx makes one when you switch the server on\\.\" others=\"\" check=\"Not checked yet\\.\" copied=none shown=none hint=true$"; check "before the server is on the page says there is no user name yet and that Bookx makes the password when the server is switched on" $?
+    sed -n 2p <<<"$L" | grep -qE "^prefs_abs_login: user=\"bookx\" password=\"The library password\\. Change it here or under Advanced\\.\" others=\"\" check=\"The server answers at http://[0-9.]+:[0-9]+\\. An app on the same network can use this address\\.\" copied=none"; check "switching it on shows the user name bookx, says what the password is, and the server answers its own /ping at the address shown" $?
+    sed -n 3p <<<"$L" | grep -q "copied=user:5"; check "Copy next to the user name copies bookx" $?
+    sed -n 4p <<<"$L" | grep -q "copied=address:"; check "Copy next to the address copies the address" $?
+    sed -n 5p <<<"$L" | grep -q "copied=password:12 "; check "Copy next to the password copies the 12 character password Bookx made (only its length is printed)" $?
+    sed -n 6p <<<"$L" | grep -q "shown=12"; check "Show opens a dialog with the password" $?
+    sed -n 7p <<<"$L" | grep -q "shown=none"; check "and closing it forgets it" $?
+    has "^prefs_abs_password: focus=true"; check "Change opens Advanced and puts the cursor in the library password field" $?
+    sed -n 8p <<<"$L" | grep -q "others=\"kids\""; check "another login of the library server is listed as an other login" $?
+    has "^a11y: controls=[0-9]+ problems=0"; check "every new control has a name" $?
+    ! has "SENT-acct-pw-9"; check "no password is printed" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'

@@ -383,6 +383,9 @@ pub fn attach_abs(
 /// route and the status, never an id, a token, a title or an address. Logins, failures and rejected files
 /// only: a page of a library is not worth a line.
 pub fn record_abs_request(class: &'static str, status: u16) {
+    if class == "login" {
+        note_login((200..300).contains(&status));
+    }
     let interesting = matches!(class, "login" | "refresh")
         || status >= 500
         || status == 429
@@ -397,6 +400,187 @@ pub fn record_abs_request(class: &'static str, status: u16) {
         401 | 403 => t.fail_class(crate::trace::ErrorClass::Unauthorized),
         404 => t.fail_class(crate::trace::ErrorClass::Missing),
         _ => t.fail_class(crate::trace::ErrorClass::Status),
+    }
+}
+
+/// What the *Password* row of the Audiobookshelf group says and offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasswordRow {
+    pub subtitle: String,
+    /// There is a password to show and copy.
+    pub has_password: bool,
+}
+
+/// The state of the library password for the Audiobookshelf page: set, still to be made when the
+/// server is switched on, or (cannot normally happen) missing while the server is on.
+pub fn password_row(s: &ShareSettings, server_on: bool) -> PasswordRow {
+    if !s.password.is_empty() {
+        PasswordRow {
+            subtitle: tr("The library password. Change it here or under Advanced."),
+            has_password: true,
+        }
+    } else if server_on {
+        PasswordRow {
+            subtitle: tr("There is no library password yet: set one under Advanced."),
+            has_password: false,
+        }
+    } else {
+        PasswordRow {
+            subtitle: tr("Bookx makes one when you switch the server on."),
+            has_password: false,
+        }
+    }
+}
+
+/// The user names an app can log in with, as the two lines of the page: the one for the library
+/// password (`bookx`, only when there is a password) and the other logins (library accounts).
+pub fn login_names(s: &ShareSettings) -> (Option<String>, Vec<String>) {
+    let main = (!s.password.is_empty()).then(|| USER.to_string());
+    let others = s
+        .abs_account_names()
+        .into_iter()
+        .filter(|n| n != USER)
+        .collect();
+    (main, others)
+}
+
+/// The result of asking the server for its own `/ping` through the address shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PingCheck {
+    /// It answered `{"success":true}`.
+    Answers,
+    /// It is there but did not answer like an Audiobookshelf server (this text is what it said).
+    Odd(String),
+    /// Nothing answered (the reason).
+    Unreachable(String),
+}
+
+/// `GET /ping` of `base` (`http://host:port`). A server with HTTPS is only reached with TCP, its
+/// certificate is not checked here. Blocks for at most `timeout`.
+pub fn ping_check(base: &str, timeout: std::time::Duration) -> PingCheck {
+    use std::io::{Read, Write};
+    let (tls, rest) = match base.strip_prefix("https://") {
+        Some(r) => (true, r),
+        None => (false, base.strip_prefix("http://").unwrap_or(base)),
+    };
+    let hostport = rest.trim_end_matches('/');
+    let Some(addr) = std::net::ToSocketAddrs::to_socket_addrs(&hostport)
+        .ok()
+        .and_then(|mut a| a.next())
+    else {
+        return PingCheck::Unreachable(tr("the address cannot be read"));
+    };
+    let mut s = match std::net::TcpStream::connect_timeout(&addr, timeout) {
+        Ok(s) => s,
+        Err(e) => return PingCheck::Unreachable(e.to_string()),
+    };
+    if tls {
+        return PingCheck::Answers;
+    }
+    let _ = s.set_read_timeout(Some(timeout));
+    let _ = s.set_write_timeout(Some(timeout));
+    let host = hostport.to_string();
+    if s.write_all(
+        format!("GET /ping HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").as_bytes(),
+    )
+    .is_err()
+    {
+        return PingCheck::Unreachable(tr("it did not take the request"));
+    }
+    let mut buf = Vec::new();
+    let _ = s.take(4096).read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf);
+    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    let status = head.split_whitespace().nth(1).unwrap_or("");
+    if status == "200" && body.contains("\"success\":true") {
+        PingCheck::Answers
+    } else {
+        PingCheck::Odd(format!("HTTP {status}"))
+    }
+}
+
+/// The line the page shows for a [`PingCheck`].
+pub fn ping_text(c: &PingCheck, base: &str) -> String {
+    match c {
+        PingCheck::Answers => trf(
+            "The server answers at {}. An app on the same network can use this address.",
+            &[&base],
+        ),
+        PingCheck::Odd(what) => trf(
+            "Something answers at {} but not like the server ({}).",
+            &[&base, what],
+        ),
+        PingCheck::Unreachable(why) => trf("Nothing answers at {}: {}.", &[&base, why]),
+    }
+}
+
+/// `Some(message)` when the machine's firewall (firewalld, the default of Fedora) is running and does not list
+/// the port: other devices then cannot connect although the server runs. Nothing is said when the firewall
+/// cannot be asked (no firewalld, a Flatpak sandbox).
+pub fn firewall_hint(port: u16) -> Option<String> {
+    let cmd = std::path::Path::new("/usr/bin/firewall-cmd");
+    if !cmd.is_file() {
+        return None;
+    }
+    let run = |args: &[&str]| {
+        std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .ok()
+    };
+    let state = run(&["--state"]).filter(|o| o.status.success())?;
+    let running = String::from_utf8_lossy(&state.stdout).trim() == "running";
+    let open = run(&[&format!("--query-port={port}/tcp")])
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes");
+    firewall_message(running, open, port)
+}
+
+/// The decision of [`firewall_hint`], from what the firewall said.
+pub fn firewall_message(running: bool, port_open: Option<bool>, port: u16) -> Option<String> {
+    (running && port_open == Some(false)).then(|| {
+        trf(
+            "The firewall of this computer (firewalld) is on and does not list port {}: other devices may not connect. To allow it: sudo firewall-cmd --add-port={}/tcp (until the next restart) or add --permanent and reload.",
+            &[&port, &port],
+        )
+    })
+}
+
+/// The last login an app tried (when and whether it worked), for the page: the first thing to look at when
+/// an app cannot connect. Kept in memory only; no name, address or password.
+static LAST_LOGIN: std::sync::Mutex<Option<(i64, bool)>> = std::sync::Mutex::new(None);
+
+fn note_login(ok: bool) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    *LAST_LOGIN.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, ok));
+}
+
+pub fn last_login() -> Option<(i64, bool)> {
+    *LAST_LOGIN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// "No app has tried to log in yet." / "An app logged in at 14:02." / "An app tried to log in at 14:02 and was refused:
+/// the user name or the password is wrong."
+pub fn last_login_text(l: Option<(i64, bool)>) -> String {
+    use chrono::TimeZone;
+    let Some((t, ok)) = l else {
+        return tr("No app has tried to log in yet.");
+    };
+    let at = chrono::Local
+        .timestamp_opt(t, 0)
+        .single()
+        .map(|d| d.format("%H:%M").to_string())
+        .unwrap_or_default();
+    if ok {
+        trf("An app logged in at {}.", &[&at])
+    } else {
+        trf(
+            "An app tried to log in at {} and was refused: the user name or the password is wrong.",
+            &[&at],
+        )
     }
 }
 
@@ -1390,5 +1574,145 @@ mod tests {
         record_abs_request("file", 404);
         record_abs_request("file", 200);
         record_abs_request("progress", 500);
+    }
+
+    #[test]
+    fn the_password_row_says_what_state_the_password_is_in() {
+        let mut s = ShareSettings::default();
+        let off = password_row(&s, false);
+        assert!(!off.has_password && off.subtitle.contains("makes one when you switch"));
+        let on_without = password_row(&s, true);
+        assert!(!on_without.has_password && on_without.subtitle.contains("Advanced"));
+        s.password = "abc123def".into();
+        for on in [false, true] {
+            let r = password_row(&s, on);
+            assert!(r.has_password && r.subtitle.contains("library password"));
+            assert!(
+                !r.subtitle.contains("abc123"),
+                "the text never holds the password"
+            );
+        }
+    }
+
+    #[test]
+    fn the_names_an_app_can_use_are_listed_without_the_password() {
+        let mut s = ShareSettings::default();
+        assert_eq!(login_names(&s), (None, vec![]));
+        s.password = "secret1".into();
+        assert_eq!(login_names(&s), (Some("bookx".into()), vec![]));
+        for n in ["alice", "kids", "bookx"] {
+            s.accounts.push(SharedAccount {
+                name: n.into(),
+                hash: String::new(),
+                collections: vec![],
+            });
+        }
+        assert_eq!(
+            login_names(&s),
+            (Some("bookx".into()), vec!["alice".into(), "kids".into()])
+        );
+        s.password.clear();
+        assert_eq!(
+            login_names(&s).0,
+            None,
+            "no library password: no bookx login"
+        );
+    }
+
+    #[test]
+    fn switching_the_server_on_always_leaves_a_library_password_and_a_login() {
+        // the settings the switch writes (ui::abs_share::enable) must be startable
+        let mut s = ShareSettings {
+            abs: true,
+            lan: true,
+            ..Default::default()
+        };
+        assert!(s.problem().is_some(), "without a password it is refused");
+        s.password = uuid::Uuid::new_v4().simple().to_string()[..12].to_string();
+        assert!(s.problem().is_none() && s.has_login());
+        assert!(s.password.chars().count() >= MIN_PASSWORD);
+        // a password that is too short is refused when the network may connect, so it cannot be cleared away
+        s.password = "abc".into();
+        assert!(s.problem().is_some());
+        s.password.clear();
+        assert!(s.problem().is_some());
+    }
+
+    #[test]
+    fn the_ping_check_tells_an_answering_server_from_nothing_and_from_something_else() {
+        use std::io::{Read, Write};
+        let serve = |reply: &'static str| {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = l.local_addr().unwrap().port();
+            std::thread::spawn(move || {
+                if let Ok((mut c, _)) = l.accept() {
+                    let mut b = [0u8; 512];
+                    let _ = c.read(&mut b);
+                    let _ = c.write_all(reply.as_bytes());
+                }
+            });
+            format!("http://127.0.0.1:{port}")
+        };
+        let t = std::time::Duration::from_secs(3);
+        let ok = serve("HTTP/1.1 200 OK\r\nContent-Length: 16\r\n\r\n{\"success\":true}");
+        assert_eq!(ping_check(&ok, t), PingCheck::Answers);
+        let odd = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        assert!(matches!(ping_check(&odd, t), PingCheck::Odd(w) if w == "HTTP 404"));
+        let html = serve("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n<html>");
+        assert!(matches!(ping_check(&html, t), PingCheck::Odd(_)));
+        // a port nobody listens on
+        let free = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        assert!(matches!(
+            ping_check(&format!("http://127.0.0.1:{free}"), t),
+            PingCheck::Unreachable(_)
+        ));
+        assert!(matches!(
+            ping_check("http://not a host", t),
+            PingCheck::Unreachable(_)
+        ));
+        assert!(ping_text(&PingCheck::Answers, "http://x:1").contains("answers at http://x:1"));
+        assert!(
+            ping_text(&PingCheck::Unreachable("refused".into()), "http://x:1").contains("refused")
+        );
+        assert!(ping_text(&PingCheck::Odd("HTTP 404".into()), "http://x:1").contains("HTTP 404"));
+    }
+
+    #[test]
+    fn the_firewall_is_only_mentioned_when_it_is_on_and_the_port_is_not_listed() {
+        assert!(
+            firewall_message(true, Some(false), 8080)
+                .unwrap()
+                .contains("8080")
+        );
+        assert!(
+            firewall_message(true, Some(false), 8080)
+                .unwrap()
+                .contains("firewall-cmd")
+        );
+        assert!(firewall_message(true, Some(true), 8080).is_none());
+        assert!(
+            firewall_message(true, None, 8080).is_none(),
+            "could not be asked"
+        );
+        assert!(firewall_message(false, Some(false), 8080).is_none());
+        // asking the real one never panics, whatever this machine has
+        let _ = firewall_hint(8080);
+    }
+
+    #[test]
+    fn the_last_login_line_says_what_happened_without_a_name() {
+        assert_eq!(last_login_text(None), "No app has tried to log in yet.");
+        assert!(last_login_text(Some((1_800_000_000, true))).starts_with("An app logged in at "));
+        let bad = last_login_text(Some((1_800_000_000, false)));
+        assert!(bad.contains("refused") && bad.contains("user name or the password"));
+        record_abs_request("login", 401);
+        assert_eq!(last_login().map(|l| l.1), Some(false));
+        record_abs_request("login", 200);
+        assert_eq!(last_login().map(|l| l.1), Some(true));
+        record_abs_request("catalogue", 401);
+        assert_eq!(last_login().map(|l| l.1), Some(true), "only logins count");
     }
 }
