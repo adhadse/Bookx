@@ -63,21 +63,10 @@ class Centred(unittest.TestCase):
         self.assertTrue(problems_of(Image.new("RGBA", (10, 10), (0, 0, 0, 0))))
 
 
-def diagram_names():
-    """Generated diagrams (build-aux/wiki-diagrams.txt) are flat pictures, not framed window screenshots."""
-    path = os.path.join(ROOT, "build-aux", "wiki-diagrams.txt")
-    names = set()
-    if os.path.exists(path):
-        for line in open(path, encoding="utf8"):
-            if line.strip() and not line.startswith("#"):
-                names.update(line.partition(":")[2].split())
-    return names
-
 def check_assets(directory, tolerance):
     bad = total = 0
-    flat = diagram_names()
     for name in sorted(os.listdir(directory)):
-        if not re.match(r".*-(light|dark)\.png$", name) or name.rsplit("-", 1)[0] in flat:
+        if not re.match(r".*-(light|dark)\.png$", name):
             continue
         total += 1
         found = problems_of(Image.open(os.path.join(directory, name)), tolerance)

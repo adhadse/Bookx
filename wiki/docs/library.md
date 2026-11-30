@@ -241,6 +241,12 @@ Highlights* or the book's menu otherwise.
 
 Click **Library Health** at the bottom of the sidebar (or choose it in the main menu). Its pages are in a sidebar:
 
+<figure markdown="1">
+![The Attention group at the top of the Library Health window: one book has weak metadata, one group of duplicates, one group of editions to review](assets/library-health-attention-group-light.png#only-light)
+![The Attention group at the top of the Library Health window: one book has weak metadata, one group of duplicates, one group of editions to review](assets/library-health-attention-group-dark.png#only-dark)
+<figcaption markdown="1">The **Attention** group at the top of *Library Health*: what the badge counts, one row per kind, each opening its page.</figcaption>
+</figure>
+
 - **Health**: at the top, an **Attention** group lists what the badge counts (for example *2 books have weak metadata*, *1 group
   of duplicates*); click a row to go to the page that lists them, or it says *Nothing needs attention*. Below it: the check of the database and the files (one *Check Library* row with a *Check Now* button; the list of
   problems appears after the first check), *Library files* (where the books are kept), the import folder, tidy names. The library folder row has an *Open* button.

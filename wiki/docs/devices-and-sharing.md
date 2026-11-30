@@ -128,12 +128,24 @@ Open the Devices window, **Settings** page: the **Other drives** group lists the
 but not recognised as e-readers (USB sticks, external disks, SD cards in a card reader, an e-reader Bookx does not
 know), each with a reason such as *Not a known e-reader*, and a **Use as an e-reader** button.
 
+<figure markdown="1">
+![The Other drives group of the Devices window: a USB stick that is not a known e-reader, with a Use as an e-reader button](assets/device-other-drives-light.png#only-light)
+![The Other drives group of the Devices window: a USB stick that is not a known e-reader, with a Use as an e-reader button](assets/device-other-drives-dark.png#only-dark)
+<figcaption markdown="1">The **Other drives** group: a USB stick Bookx does not recognise as an e-reader.</figcaption>
+</figure>
+
 1. Press **Use as an e-reader** next to the drive.
 2. Choose the kind (**Kobo**, **Kindle**, **PocketBook** or **Other e-reader**) and the folder on the drive that books
    go into. The folder is filled in for the kind; keep it or type another one (for example `Documents/Books`).
 3. The drive is now offered like any e-reader: in the Devices window, in **Send to Device**, and with a banner when it
    connects. It is listed under *Other drives* as *Used as an e-reader because you chose it*, with a **Stop using as an
    e-reader** button that undoes the choice.
+
+<figure markdown="1">
+![The Use USB Stick as an e-reader dialog with the kind of e-reader and the folder for books](assets/device-use-as-ereader-light.png#only-light)
+![The Use USB Stick as an e-reader dialog with the kind of e-reader and the folder for books](assets/device-use-as-ereader-dark.png#only-dark)
+<figcaption markdown="1">Step 2: the kind of e-reader and the folder on the drive that books go into.</figcaption>
+</figure>
 
 Bookx remembers the choice for that drive (by its filesystem identifier, or its name and size when it has none; the
 settings file holds a scrambled key, not the name or any serial number) so it applies again the next time the drive is
@@ -224,6 +236,12 @@ it, not only the folder Bookx sends to). The check never writes to the device. S
 
 *Send to Device* puts a book in the folder each kind of reader looks in: the folders the makers name in their own
 guides and the common tools use.
+
+<figure markdown="1">
+![The Folder on the device rows of the Devices settings page, with koreader/books typed for the Kobo](assets/device-folder-on-device-light.png#only-light)
+![The Folder on the device rows of the Devices settings page, with koreader/books typed for the Kobo](assets/device-folder-on-device-dark.png#only-dark)
+<figcaption markdown="1">**Folder on the device** (Devices window, *Settings*): one row per kind of reader; here `koreader/books` is typed for the Kobo.</figcaption>
+</figure>
 
 | Reader | Folder used when *Folder on the device* is empty | Why |
 |---|---|---|

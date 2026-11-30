@@ -35,6 +35,12 @@ The answer is remembered by the file's content and the engine version, so asking
 Fonts and style rules that caused a problem once are also remembered: a plain `bookx-cli check` then warns about the
 same font in another book immediately, without running the engine.
 
+<figure markdown="1">
+![A terminal: bookx-cli check --deep --fix on a book with a bad font, the report names the font and the rule, and the repaired copy opens](assets/cli-deep-bad-light.png#only-light)
+![A terminal: bookx-cli check --deep --fix on a book with a bad font, the report names the font and the rule, and the repaired copy opens](assets/cli-deep-bad-dark.png#only-dark)
+<figcaption markdown="1">A deep check of a book whose font makes KOReader hang (real output of the real engine on a generated test book).</figcaption>
+</figure>
+
 ## What it needs
 
 - **KOReader's Linux build, downloaded when you first ask.** It is **never part of Bookx**: not in the Flatpak, the
@@ -53,6 +59,12 @@ same font in another book immediately, without running the engine.
   (inside a Flatpak, for example) it still runs under a hard time limit and is always stopped completely, but it is not
   cut off from the network or your files; the result says so.
 
+<figure markdown="1">
+![A terminal: bookx-cli deep-check status, KOReader installed with its version, folder and size, and the isolation in use](assets/cli-deep-status-light.png#only-light)
+![A terminal: bookx-cli deep-check status, KOReader installed with its version, folder and size, and the isolation in use](assets/cli-deep-status-dark.png#only-dark)
+<figcaption markdown="1">`bookx-cli deep-check status`: whether KOReader is installed, where, how big, and which isolation is used.</figcaption>
+</figure>
+
 ### Download ahead of time, see it, remove it { #engine }
 
 ```bash
@@ -64,6 +76,12 @@ bookx-cli deep-check uninstall        # delete it again and free the space
 `bookx-cli check book.epub --deep` downloads the engine by itself the first time if it is missing; add `--no-download` to
 forbid that. Deleting the folder by hand has the same effect as `uninstall`. In the app (a later release) the download
 will run as a job in the Jobs panel, can be cancelled there, and will be started only when you press *Download*.
+
+<figure markdown="1">
+![A terminal: bookx-cli deep-check install-engine with the download progress and the verified install](assets/cli-deep-install-light.png#only-light)
+![A terminal: bookx-cli deep-check install-engine with the download progress and the verified install](assets/cli-deep-install-dark.png#only-dark)
+<figcaption markdown="1">`bookx-cli deep-check install-engine`: the download with its progress, then the checksum check.</figcaption>
+</figure>
 
 ## Limits: what it does *not* tell you
 
@@ -77,6 +95,12 @@ will run as a job in the Jobs panel, can be cancelled there, and will be started
 - The search can be **inconclusive**: when it ran out of its test budget (120 test opens or ten minutes), was cancelled, or
   when the problem did not repeat (it is then marked *flaky*). The report says which.
 - It only works on **EPUB** files.
+
+<figure markdown="1">
+![Diagram: what Deep Check says something about, and what it cannot tell you](assets/deep-check-scope-light.png#only-light)
+![Diagram: what Deep Check says something about, and what it cannot tell you](assets/deep-check-scope-dark.png#only-dark)
+<figcaption markdown="1">Diagram: what a deep check covers and what it cannot say. It cannot be photographed: it is a statement about devices.</figcaption>
+</figure>
 
 ## Command line { #command-line }
 
@@ -103,6 +127,12 @@ Exit codes: `0` nothing found; `1` a problem was found (the structural check fou
 is slow, or the search could not finish); `2` Deep Check could not run (engine missing and `--no-download`, no network, an
 unsupported computer). With `--json` the report is the `deep` entry of the output, next to `errors` and `issues`.
 
+<figure markdown="1">
+![A terminal: bookx-cli check --deep on a good book, which opens fine in KOReader](assets/cli-deep-good-light.png#only-light)
+![A terminal: bookx-cli check --deep on a good book, which opens fine in KOReader](assets/cli-deep-good-dark.png#only-dark)
+<figcaption markdown="1">A book that opens fine (real output).</figcaption>
+</figure>
+
 Where things are: the KOReader copy, remembered results (`results.json`) and learned warnings (`signatures.json`) live in
 `~/.cache/bookx/deep-check/`. The environment variable `BOOKX_PROBE_CACHE` moves that folder; `BOOKX_KOREADER_DIR` points
 at an unpacked KOReader folder (`lib/koreader`) you already have, and skips the download.
@@ -116,6 +146,12 @@ at an unpacked KOReader folder (`lib/koreader`) you already have, and skips the 
 ??? question "Does it send my book anywhere?"
     No. The only connection is the one-time download of KOReader from github.com. The book is opened on your computer, in
     a temporary copy that is deleted afterwards.
+
+    <figure markdown="1">
+    ![Diagram: the book is copied, opened in KOReader's text engine on your computer and a report comes back](assets/deep-check-flow-light.png#only-light)
+    ![Diagram: the book is copied, opened in KOReader's text engine on your computer and a report comes back](assets/deep-check-flow-dark.png#only-dark)
+    <figcaption markdown="1">Diagram: everything happens on your computer.</figcaption>
+    </figure>
 
 ??? question "It says the problem is a font. Is the font bad?"
     Not necessarily. It means *this reader version cannot cope with this font*. The font may work in other readers.

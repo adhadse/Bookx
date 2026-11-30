@@ -520,6 +520,10 @@ pub fn ping_check(base: &str, timeout: std::time::Duration) -> PingCheck {
     else {
         return PingCheck::Unreachable(tr("the address cannot be read"));
     };
+    let addr = connect_target(
+        addr,
+        lan_override(std::env::var("BOOKX_LAN_ADDRESS").ok().as_deref()),
+    );
     let mut s = match std::net::TcpStream::connect_timeout(&addr, timeout) {
         Ok(s) => s,
         Err(e) => return PingCheck::Unreachable(e.to_string()),
@@ -813,14 +817,56 @@ pub fn address_lines(settings: &ShareSettings, urls: &[String]) -> Vec<String> {
 /// The address of the interface used for outgoing traffic. Nothing is sent: connecting a UDP
 /// socket only asks the OS which route it would take.
 fn lan_address() -> Option<std::net::IpAddr> {
+    if let Some(ip) = lan_override(std::env::var("BOOKX_LAN_ADDRESS").ok().as_deref()) {
+        return Some(ip);
+    }
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("192.0.2.1:9").ok()?;
     let ip = s.local_addr().ok()?.ip();
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
+/// `BOOKX_LAN_ADDRESS=192.168.1.20` names the address shown instead of the real one: the wiki pictures
+/// must not show the address of the machine that took them. Anything that is not an IP address is ignored.
+fn lan_override(value: Option<&str>) -> Option<std::net::IpAddr> {
+    value?.trim().parse().ok()
+}
+
+/// With `BOOKX_LAN_ADDRESS` set the shown address is made up, so the connection check asks this computer instead.
+fn connect_target(
+    addr: std::net::SocketAddr,
+    shown: Option<std::net::IpAddr>,
+) -> std::net::SocketAddr {
+    match shown {
+        Some(ip) if ip == addr.ip() => (std::net::Ipv4Addr::LOCALHOST, addr.port()).into(),
+        _ => addr,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_connection_check_of_a_made_up_address_asks_this_computer() {
+        use super::connect_target;
+        let a: std::net::SocketAddr = "192.168.1.20:8080".parse().unwrap();
+        let shown = Some("192.168.1.20".parse().unwrap());
+        assert_eq!(connect_target(a, shown).to_string(), "127.0.0.1:8080");
+        assert_eq!(connect_target(a, None), a);
+        let other: std::net::SocketAddr = "10.0.0.5:8080".parse().unwrap();
+        assert_eq!(connect_target(other, shown), other);
+    }
+
+    #[test]
+    fn the_shown_lan_address_can_be_overridden_for_pictures() {
+        use super::lan_override;
+        assert_eq!(
+            lan_override(Some(" 192.168.1.20 ")),
+            Some("192.168.1.20".parse().unwrap())
+        );
+        assert_eq!(lan_override(Some("not an address")), None);
+        assert_eq!(lan_override(None), None);
+    }
+
     #[test]
     fn offering_to_jump_is_on_by_default_and_for_a_settings_file_that_has_not_heard_of_it() {
         assert!(ShareSettings::default().offer_jump);

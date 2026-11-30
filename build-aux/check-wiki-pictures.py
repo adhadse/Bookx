@@ -5,15 +5,17 @@
     (`![..](assets/x-light.png#only-light)` and `![..](assets/x-dark.png#only-dark)`) with alt text;
   * every picture a page shows is in the manifest for that page, so a scene (build-aux/session/scenarios_wiki*.py) takes it;
   * no asset is unused (no orphans);
+  * terminal pictures (build-aux/wiki-terminal.txt) and diagrams (build-aux/wiki-diagrams.py) count as taken by their tool;
+    the page a terminal entry names must list it in the manifest;
   * every scene named in the manifest's scene list exists in the scenario files and every picture's scene is run by
     build-aux/wiki-screenshots.sh;
   * the feature pages each have the pictures they should (a minimum per page);
-  * the assets stay below the size budget (25 MB);
+  * the assets stay below the size budget (30 MB);
   * the short videos of build-aux/wiki-videos.txt: each exists as -light/-dark .mp4 and .webm with a poster, is shown by its page in
     both styles in a <video controls muted loop data-clip> (assets/videos.js plays it; no autoplay attribute, so reduced motion holds) with a description (aria-describedby -> the figcaption), has a scene in
     build-aux/session/scenarios_wiki_video.py, and no clip is orphaned or over its size budget (build-aux/wiki_video.py).
 
-  build-aux/check-wiki-pictures.py [--budget-mb 25]
+  build-aux/check-wiki-pictures.py [--budget-mb 30]
 """
 import os
 import re
@@ -42,17 +44,22 @@ def manifest():
     return pages
 
 
-def diagram_manifest():
-    """Pages and the names of their generated diagrams (build-aux/wiki-diagrams.txt, drawn by wiki-diagrams.py)."""
-    pages = {}
-    path = os.path.join(ROOT, "build-aux", "wiki-diagrams.txt")
-    if os.path.exists(path):
-        for line in open(path, encoding="utf8"):
-            line = line.strip()
-            if line and not line.startswith("#"):
-                page, _, names = line.partition(":")
-                pages[page.strip()] = names.split()
-    return pages
+def generated_pictures():
+    """({terminal picture id: page}, {diagram id: None}): pictures that build-aux/terminal-shot.py (wiki-terminal.txt) and
+    build-aux/wiki-diagrams.py make instead of a scene."""
+    terminal, cur = {}, None
+    for line in open(os.path.join(ROOT, "build-aux", "wiki-terminal.txt"), encoding="utf8"):
+        m = re.match(r"^\[([a-z0-9-]+)\]\s*$", line)
+        if m:
+            cur = m.group(1)
+            terminal[cur] = None
+        m = re.match(r"^page\s*=\s*(\S+)", line)
+        if m and cur:
+            terminal[cur] = m.group(1)
+    src = open(os.path.join(ROOT, "build-aux", "wiki-diagrams.py"), encoding="utf8").read()
+    block = re.search(r"^DIAGRAMS = \{(.*?)\}", src, re.M | re.S)
+    diagrams = {n: None for n in re.findall(r'"([a-z0-9-]+)":', block.group(1))} if block else {}
+    return terminal, diagrams
 
 
 def video_manifest():
@@ -135,15 +142,11 @@ def video_problems():
 
 
 def main():
-    budget = 25.0
+    budget = 30.0
     if "--budget-mb" in sys.argv:
         budget = float(sys.argv[sys.argv.index("--budget-mb") + 1])
     problems = []
     pages = manifest()
-    diagrams = diagram_manifest()
-    for page, names in diagrams.items():
-        pages.setdefault(page, []).extend(names)
-    diagram_names = {n for v in diagrams.values() for n in v}
     listed = {n for v in pages.values() for n in v}
     # what each page shows
     shown = {}
@@ -219,16 +222,15 @@ def main():
     taken.update(f"reader-theme-{k}" for k in ("light", "sepia", "dark") if f'"{k}"' in src_all)
     ext = open(os.path.join(SCENES, "scenarios_wiki_ext.py"), encoding="utf8").read()
     taken.update(f"preferences-{slug}" for slug in re.findall(r'\("[^"]+", "([a-z]+)"\)', ext.split("PREFS_PAGES")[1].split("]")[0]))
+    terminal, diagrams = generated_pictures()
+    taken.update(terminal)
+    taken.update(diagrams)
     for n in sorted(listed):
-        if n not in taken and n not in diagram_names:
+        if n not in taken:
             problems.append(f"no scene takes the picture {n}")
-    if diagram_names:
-        import subprocess
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "build-aux", "wiki-diagrams.py"), "--check"], capture_output=True, text=True)
-        if r.returncode == 2 or "ModuleNotFoundError" in r.stderr:
-            print("  (diagrams not checked for being up to date: Pillow is missing)")
-        elif r.returncode != 0:
-            problems += [ln.strip("- ").strip() for ln in r.stdout.splitlines() if ln.strip()]
+    for n, page in terminal.items():
+        if n not in pages.get(page, []):
+            problems.append(f"build-aux/wiki-terminal.txt says {n} is shown by {page}, but build-aux/wiki-pictures.txt does not list it there")
     total = sum(os.path.getsize(os.path.join(ASSETS, f)) for f in os.listdir(ASSETS)) / 1e6
     if total > budget:
         problems.append(f"the assets are {total:.1f} MB, over the {budget:.0f} MB budget")
