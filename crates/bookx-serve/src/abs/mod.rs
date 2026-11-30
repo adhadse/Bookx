@@ -88,6 +88,7 @@ pub struct AbsConfig {
     pub events: socketio::Events,
     pub socket: socketio::SocketConfig,
     pub(crate) sockets: socketio::Sockets,
+    pub(crate) polls: socketio::Polls,
     /// Open sockets per account.
     pub(crate) sockets_per_account: Arc<play::StreamCounter>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
@@ -114,6 +115,7 @@ impl AbsConfig {
             events: socketio::Events::default(),
             socket: socketio::SocketConfig::default(),
             sockets: socketio::Sockets::default(),
+            polls: socketio::Polls::default(),
             sockets_per_account: Arc::new(play::StreamCounter::default()),
             index_cache: Mutex::new(None),
         }

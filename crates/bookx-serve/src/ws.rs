@@ -184,8 +184,9 @@ impl FrameReader {
                             let code = payload
                                 .get(..2)
                                 .map_or(1005, |c| u16::from_be_bytes([c[0], c[1]]));
-                            let reason = String::from_utf8(payload.get(2..).unwrap_or(&[]).to_vec())
-                                .map_err(|_| Violation::Encoding)?;
+                            let reason =
+                                String::from_utf8(payload.get(2..).unwrap_or(&[]).to_vec())
+                                    .map_err(|_| Violation::Encoding)?;
                             Message::Close(code, reason)
                         }
                         0x9 => Message::Ping(payload),
@@ -349,7 +350,16 @@ pub trait WsApp: Send + Sync {
     /// `Ok` to switch protocols (the returned function then owns the connection), or the response that
     /// refuses. `ip` is the peer address as the transport counts it.
     fn accept(&self, req: &Request, ip: IpAddr) -> Result<WsRun, Response>;
+
+    /// A plain request the application answers itself and may hold open (long polling); `None` leaves it to the
+    /// route handler.
+    fn http(&self, _req: &Request, _ip: IpAddr) -> Option<HttpFuture> {
+        None
+    }
 }
+
+/// An answer that is not ready yet.
+pub type HttpFuture = Pin<Box<dyn Future<Output = Response> + Send>>;
 
 #[cfg(test)]
 mod tests {
@@ -362,13 +372,21 @@ mod tests {
     #[test]
     fn sha1_matches_the_standard_vectors() {
         assert_eq!(hex(&sha1(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
-        assert_eq!(hex(&sha1(b"abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
         assert_eq!(
-            hex(&sha1(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            hex(&sha1(b"abc")),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        assert_eq!(
+            hex(&sha1(
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+            )),
             "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
         );
         let million = vec![b'a'; 1_000_000];
-        assert_eq!(hex(&sha1(&million)), "34aa973cd4c4daa4f61eeb2bdbad27316534016f");
+        assert_eq!(
+            hex(&sha1(&million)),
+            "34aa973cd4c4daa4f61eeb2bdbad27316534016f"
+        );
         // lengths around the block edges
         for n in [55, 56, 63, 64, 65, 119, 120] {
             assert_eq!(sha1(&vec![7u8; n]).len(), 20);
@@ -452,22 +470,44 @@ mod tests {
         assert_eq!(read(&[0xC1, 0x80, 0, 0, 0, 0]), Err(Violation::Protocol));
         // unknown opcodes
         for op in [3u8, 4, 7, 0xB, 0xF] {
-            assert_eq!(read(&client_frame(op, true, b"", [0; 4])), Err(Violation::Protocol), "{op}");
+            assert_eq!(
+                read(&client_frame(op, true, b"", [0; 4])),
+                Err(Violation::Protocol),
+                "{op}"
+            );
         }
         // a fragmented or long control frame
-        assert_eq!(read(&client_frame(9, false, b"", [0; 4])), Err(Violation::Protocol));
-        assert_eq!(read(&client_frame(9, true, &[0; 126], [0; 4])), Err(Violation::Protocol));
+        assert_eq!(
+            read(&client_frame(9, false, b"", [0; 4])),
+            Err(Violation::Protocol)
+        );
+        assert_eq!(
+            read(&client_frame(9, true, &[0; 126], [0; 4])),
+            Err(Violation::Protocol)
+        );
         // a continuation with nothing to continue; a new message inside a message
-        assert_eq!(read(&client_frame(0, true, b"x", [0; 4])), Err(Violation::Protocol));
+        assert_eq!(
+            read(&client_frame(0, true, b"x", [0; 4])),
+            Err(Violation::Protocol)
+        );
         let mut r = FrameReader::default();
         r.feed(&client_frame(1, false, b"a", [0; 4]));
         r.feed(&client_frame(1, true, b"b", [0; 4]));
         assert_eq!(r.next(), Err(Violation::Protocol));
         // a close with a one byte payload
-        assert_eq!(read(&client_frame(8, true, &[3], [0; 4])), Err(Violation::Protocol));
+        assert_eq!(
+            read(&client_frame(8, true, &[3], [0; 4])),
+            Err(Violation::Protocol)
+        );
         // text that is not UTF-8
-        assert_eq!(read(&client_frame(1, true, &[0xFF, 0xFE], [0; 4])), Err(Violation::Encoding));
-        assert_eq!(read(&client_frame(8, true, &[3, 232, 0xFF], [0; 4])), Err(Violation::Encoding));
+        assert_eq!(
+            read(&client_frame(1, true, &[0xFF, 0xFE], [0; 4])),
+            Err(Violation::Encoding)
+        );
+        assert_eq!(
+            read(&client_frame(8, true, &[3, 232, 0xFF], [0; 4])),
+            Err(Violation::Encoding)
+        );
     }
 
     #[test]
@@ -495,10 +535,16 @@ mod tests {
 
     #[test]
     fn close_frames_carry_a_code_and_a_reason() {
-        assert_eq!(read(&client_frame(8, true, &[], [0; 4])), Ok(Some(Message::Close(1005, String::new()))));
+        assert_eq!(
+            read(&client_frame(8, true, &[], [0; 4])),
+            Ok(Some(Message::Close(1005, String::new())))
+        );
         let mut p = 1000u16.to_be_bytes().to_vec();
         p.extend_from_slice(b"bye");
-        assert_eq!(read(&client_frame(8, true, &p, [5; 4])), Ok(Some(Message::Close(1000, "bye".into()))));
+        assert_eq!(
+            read(&client_frame(8, true, &p, [5; 4])),
+            Ok(Some(Message::Close(1000, "bye".into())))
+        );
     }
 
     #[test]

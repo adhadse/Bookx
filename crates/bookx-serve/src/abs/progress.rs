@@ -254,6 +254,43 @@ pub fn user_extras(abs: &AbsConfig, u: &AbsUser) -> (Vec<Value>, Vec<Value>) {
     (progress, marks)
 }
 
+/// Tells the open sockets of the account that a place moved.
+pub fn publish_progress(
+    abs: &AbsConfig,
+    u: &AbsUser,
+    idx: &Index,
+    n: usize,
+    session_id: &str,
+    device: &str,
+) {
+    if abs.events.listeners() == 0 {
+        return;
+    }
+    let Some(state) = abs
+        .listen
+        .as_ref()
+        .and_then(|l| l.state(&u.listen_user, idx.item(n).book_id))
+    else {
+        return;
+    };
+    let data = progress_json(abs, u, idx, n, &state);
+    abs.events.publish(
+        &u.name,
+        super::socketio::Push::ItemProgress {
+            progress_id: progress_id(abs, u, &idx.ids[n].item),
+            session_id: session_id.to_string(),
+            device: device.to_string(),
+            data,
+        },
+    );
+}
+
+/// Tells the open sockets of the account that its user object changed (progress, bookmarks).
+pub fn publish_user(abs: &AbsConfig, u: &AbsUser) {
+    abs.events
+        .publish(&u.name, super::socketio::Push::UserUpdated);
+}
+
 fn writable(abs: &AbsConfig) -> Option<&dyn ListenStore> {
     abs.listen.as_deref()
 }
@@ -341,7 +378,10 @@ pub fn patch(abs: &AbsConfig, u: &AbsUser, id: &str, req: &Request) -> Response 
         return bad_request();
     }
     match patch_one(abs, u, id, &body, &device_of(req)) {
-        Ok(()) => ok(),
+        Ok(()) => {
+            publish_user(abs, u);
+            ok()
+        }
         Err(r) => r,
     }
 }
@@ -373,6 +413,7 @@ pub fn patch_batch(abs: &AbsConfig, u: &AbsUser, req: &Request) -> Response {
             return r;
         }
     }
+    publish_user(abs, u);
     ok()
 }
 
@@ -395,7 +436,10 @@ pub fn delete(abs: &AbsConfig, u: &AbsUser, progress_id_: &str) -> Response {
         ..Update::default()
     };
     match apply(abs, u, &idx, n, &up, Mode::Always) {
-        Ok(_) => ok(),
+        Ok(_) => {
+            publish_user(abs, u);
+            ok()
+        }
         Err(_) => server_error(),
     }
 }
@@ -475,7 +519,10 @@ pub fn put_bookmark(abs: &AbsConfig, u: &AbsUser, id: &str, req: &Request) -> Re
         return not_found();
     }
     match store.put_bookmark(&u.listen_user, it.book_id, &b) {
-        Ok(()) => json_response(200, &bookmark_json(&idx.ids[n].item, &b)),
+        Ok(()) => {
+            publish_user(abs, u);
+            json_response(200, &bookmark_json(&idx.ids[n].item, &b))
+        }
         Err(_) => bad_request(),
     }
 }
@@ -499,7 +546,10 @@ pub fn delete_bookmark(abs: &AbsConfig, u: &AbsUser, id: &str, time: &str) -> Re
         .find(|b| bookmark_key(b.position_ms) == key)
     {
         Some(b) => match store.remove_bookmark(&u.listen_user, book, &b.id) {
-            Ok(_) => ok(),
+            Ok(_) => {
+                publish_user(abs, u);
+                ok()
+            }
             Err(_) => server_error(),
         },
         None => not_found(),
@@ -571,6 +621,8 @@ fn local_session(
     let store = writable(abs).ok_or(LocalError::NotFound)?;
     let now = abs.now();
     let stamp_ms = updated.map_or(now, |t| t.min(now.saturating_add(FUTURE_SLACK_MS)));
+    let session_id = id.clone();
+    let device_text = device.clone();
     let _ = store.put_session(
         &u.listen_user,
         &ListenSession {
@@ -597,7 +649,11 @@ fn local_session(
     if up.position_ms.is_none() && up.finished.is_none() {
         return Ok(false);
     }
-    apply(abs, u, &idx, n, &up, Mode::IfNotOlder).map_err(|_| LocalError::NotFound)
+    let moved = apply(abs, u, &idx, n, &up, Mode::IfNotOlder).map_err(|_| LocalError::NotFound)?;
+    if moved {
+        publish_progress(abs, u, &idx, n, &session_id, &device_text);
+    }
+    Ok(moved)
 }
 
 enum LocalError {

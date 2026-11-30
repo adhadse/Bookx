@@ -68,8 +68,8 @@ use tokio::time::Sleep;
 use tokio_rustls::TlsAcceptor;
 
 use crate::http::{Request, Response};
-use crate::ws::{WsApp, WsStream};
 use crate::stream::{self, FileBody};
+use crate::ws::{WsApp, WsStream};
 
 /// Everything the transport limits. All fields are public so callers (and tests) can tighten them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1373,14 +1373,17 @@ async fn upgrade_ws(
     let mut request = Request::new("GET", &target);
     for (k, v) in &headers {
         if let Ok(v) = v.to_str() {
-            request.headers.push((k.as_str().to_string(), v.to_string()));
+            request
+                .headers
+                .push((k.as_str().to_string(), v.to_string()));
         }
     }
     let refuse = |r: Response| to_hyper_with(r, false, Some(true), None, None);
     let key = request.header("sec-websocket-key").unwrap_or("");
     if request.header("sec-websocket-version") != Some("13") || !crate::ws::valid_key(key) {
         return refuse(
-            Response::text(400, "Bad WebSocket handshake").with_header("Sec-WebSocket-Version", "13"),
+            Response::text(400, "Bad WebSocket handshake")
+                .with_header("Sec-WebSocket-Version", "13"),
         );
     }
     let accept = crate::ws::accept_key(key);
@@ -1401,8 +1404,14 @@ async fn upgrade_ws(
     let mut r = hyper::Response::new(Body::empty());
     *r.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
     let h = r.headers_mut();
-    h.insert(hyper::header::UPGRADE, hyper::header::HeaderValue::from_static("websocket"));
-    h.insert(hyper::header::CONNECTION, hyper::header::HeaderValue::from_static("Upgrade"));
+    h.insert(
+        hyper::header::UPGRADE,
+        hyper::header::HeaderValue::from_static("websocket"),
+    );
+    h.insert(
+        hyper::header::CONNECTION,
+        hyper::header::HeaderValue::from_static("Upgrade"),
+    );
     if let Ok(v) = hyper::header::HeaderValue::from_str(&accept) {
         h.insert("sec-websocket-accept", v);
     }
@@ -1500,6 +1509,9 @@ async fn handle(
             .map_err(|_| err(408, "Request timeout"))?
             .map_err(|_| err(400, "Bad request body"))?;
         request.body = collected.to_bytes().to_vec();
+    }
+    if let Some(fut) = sh.ws.as_ref().and_then(|app| app.http(&request, ip)) {
+        return Ok((fut.await, None));
     }
     let presented = request.header("authorization").is_some()
         || request.header("x-auth-key").is_some()

@@ -28,7 +28,7 @@ use super::auth::{self, Who};
 use super::{AbsConfig, user};
 use crate::http::{Request, Response};
 use crate::server::ServerConfig;
-use crate::ws::{self, FrameReader, Message, WsApp, WsRun, WsStream};
+use crate::ws::{self, FrameReader, HttpFuture, Message, WsApp, WsRun, WsStream};
 
 /// Sockets one account may hold.
 pub const MAX_PER_ACCOUNT: usize = 4;
@@ -156,6 +156,10 @@ impl Sio {
         self.connected
     }
 
+    pub fn sid(&self) -> &str {
+        &self.sid
+    }
+
     /// The Engine.IO open packet.
     pub fn open_packet(&self, cfg: &SocketConfig) -> String {
         format!(
@@ -244,7 +248,9 @@ impl Sio {
                 let mut out = Vec::new();
                 if name == "auth" {
                     match args.get(1) {
-                        Some(Value::String(t)) if t.len() <= MAX_TOKEN => out.push(Out::Auth(t.clone())),
+                        Some(Value::String(t)) if t.len() <= MAX_TOKEN => {
+                            out.push(Out::Auth(t.clone()))
+                        }
                         _ => out.push(Out::Text(auth_failed("Invalid token"))),
                     }
                 }
@@ -287,60 +293,13 @@ pub fn push_text(abs: &AbsConfig, who: &Who, p: &Push) -> String {
     }
 }
 
-// ---- the connection --------------------------------------------------------------------------------
+// ---- one connection's state, whatever the transport -------------------------------------------------
 
-/// The application that takes over `/socket.io/` upgrades.
-pub struct AbsSocket {
-    pub cfg: Arc<ServerConfig>,
-    pub abs: Arc<AbsConfig>,
-}
-
-fn path_of(cfg: &ServerConfig, req: &Request) -> String {
-    let p = req.path.as_str();
-    let p = if cfg.public_prefix.is_empty() {
-        p
-    } else {
-        p.strip_prefix(cfg.public_prefix.as_str()).unwrap_or(p)
-    };
-    let p = match p.strip_prefix("/audiobookshelf") {
-        Some(r) if r.is_empty() || r.starts_with('/') => r,
-        _ => p,
-    };
-    p.to_string()
-}
-
-impl WsApp for AbsSocket {
-    fn accept(&self, req: &Request, _ip: IpAddr) -> Result<WsRun, Response> {
-        if let Some(r) = crate::hostguard::check(req, &self.cfg.allowed_hosts) {
-            return Err(r);
-        }
-        let path = path_of(&self.cfg, req);
-        if path != "/socket.io" && path != "/socket.io/" {
-            return Err(Response::text(404, "Not Found"));
-        }
-        let q = req.query_params();
-        if q.get("EIO").map(String::as_str) != Some("4")
-            || q.get("transport").map(String::as_str) != Some("websocket")
-        {
-            return Err(Response::new(
-                400,
-                "application/json",
-                br#"{"code":0,"message":"Transport unknown"}"#.to_vec(),
-            ));
-        }
-        let socks = &self.abs.sockets;
-        if socks.unauthenticated.fetch_add(1, Ordering::SeqCst) >= MAX_UNAUTHENTICATED {
-            socks.unauthenticated.fetch_sub(1, Ordering::SeqCst);
-            return Err(Response::text(503, "Too many connections").with_header("Retry-After", "5"));
-        }
-        let (cfg, abs) = (self.cfg.clone(), self.abs.clone());
-        Ok(Box::new(move |io, stop| {
-            Box::pin(async move {
-                let mut conn = Conn::new(cfg, abs);
-                conn.run(io, stop).await;
-            })
-        }))
-    }
+/// What the transport has to do after a message.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Act {
+    Send(String),
+    Close(u16, &'static str),
 }
 
 /// Gives back the "not yet authenticated" place of a socket when it authenticates or ends.
@@ -360,9 +319,16 @@ impl Drop for Unauth {
     }
 }
 
-struct Conn {
+/// An open socket: the protocol state, who it belongs to once it authenticated, and the places it holds.
+/// The WebSocket loop and the polling sessions both drive one.
+pub struct Session {
     cfg: Arc<ServerConfig>,
     abs: Arc<AbsConfig>,
+    sio: Sio,
+    who: Option<Who>,
+    // held while the socket is authenticated: one place of the account's sockets
+    _slot: Option<super::play::StreamGuard>,
+    unauth: Unauth,
 }
 
 fn random_sid() -> String {
@@ -372,153 +338,515 @@ fn random_sid() -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 
-impl Conn {
-    fn new(cfg: Arc<ServerConfig>, abs: Arc<AbsConfig>) -> Conn {
-        Conn { cfg, abs }
+impl Session {
+    /// A new socket. The caller has already counted it as unauthenticated (see [`AbsSocket::admit`]).
+    pub fn new(cfg: Arc<ServerConfig>, abs: Arc<AbsConfig>) -> Session {
+        Session {
+            sio: Sio::new(&random_sid()),
+            unauth: Unauth(Some(abs.clone())),
+            cfg,
+            abs,
+            who: None,
+            _slot: None,
+        }
     }
 
-    async fn run(&mut self, io: Box<dyn WsStream>, mut stop: tokio::sync::watch::Receiver<bool>) {
-        let sc = self.abs.socket.clone();
-        let mut unauth = Unauth(Some(self.abs.clone()));
-        let (mut rd, mut wr) = tokio::io::split(io);
-        let mut sio = Sio::new(&random_sid());
-        let mut reader = FrameReader::default();
-        let mut rx = self.abs.events.subscribe();
-        let mut who: Option<Who> = None;
-        let mut slot: Option<super::play::StreamGuard> = None;
-        let started = Instant::now();
-        let mut next_ping = started + sc.ping_interval;
-        let mut pong_deadline: Option<Instant> = None;
-        let auth_deadline = started + sc.auth_timeout;
-        let mut window = (Instant::now(), 0usize);
-        let mut buf = vec![0u8; 16 * 1024];
+    pub fn open_packet(&self) -> String {
+        self.sio.open_packet(&self.abs.socket)
+    }
 
-        let send = |frame: Vec<u8>| frame;
-        macro_rules! write {
-            ($frame:expr) => {{
-                let f = send($frame);
-                match tokio::time::timeout(WRITE_TIMEOUT, wr.write_all(&f)).await {
-                    Ok(Ok(())) => {}
-                    _ => return,
+    pub fn sid(&self) -> &str {
+        self.sio.sid()
+    }
+
+    pub fn authenticated(&self) -> bool {
+        self.who.is_some()
+    }
+
+    pub fn user(&self) -> Option<&str> {
+        self.who.as_ref().map(|w| w.user.name.as_str())
+    }
+
+    pub fn ponged(&self) -> bool {
+        self.sio.ponged
+    }
+
+    pub fn set_ponged(&mut self, v: bool) {
+        self.sio.ponged = v;
+    }
+
+    /// One text message of the client.
+    pub fn handle_text(&mut self, text: &str) -> Vec<Act> {
+        let mut acts = Vec::new();
+        for out in self.sio.on_text(text) {
+            match out {
+                Out::Text(t) => acts.push(Act::Send(t)),
+                Out::Close(c, w) => {
+                    acts.push(Act::Close(c, w));
+                    return acts;
                 }
-            }};
+                Out::Auth(tok) => acts.extend(self.authenticate(tok)),
+            }
         }
-        write!(ws::text_frame(&sio.open_packet(&sc)));
+        acts
+    }
 
-        loop {
-            let pong_wait = pong_deadline;
-            tokio::select! {
-                n = rd.read(&mut buf) => {
-                    let n = match n { Ok(0) | Err(_) => return, Ok(n) => n };
-                    reader.feed(&buf[..n]);
-                    loop {
-                        let msg = match reader.next() {
-                            Ok(Some(m)) => m,
-                            Ok(None) => break,
-                            Err(v) => {
-                                write!(ws::close_frame(v.code(), "protocol error"));
-                                return;
-                            }
-                        };
-                        if window.0.elapsed() > RATE_WINDOW {
-                            window = (Instant::now(), 0);
-                        }
-                        window.1 += 1;
-                        if window.1 > RATE_MESSAGES {
-                            write!(ws::close_frame(1008, "too many messages"));
+    fn authenticate(&mut self, tok: String) -> Vec<Act> {
+        let failed = |m: &str| vec![Act::Send(auth_failed(m))];
+        let Ok(w) = auth::authenticate_token(&self.cfg, &self.abs, tok) else {
+            return failed("Invalid token");
+        };
+        let name = w.user.name.clone();
+        let max = self.abs.socket.max_per_account;
+        let Some(g) = self.abs.sockets_per_account.take(&name, max) else {
+            return failed("Too many connections");
+        };
+        self._slot = Some(g);
+        self.unauth.release();
+        let init = event(
+            "init",
+            &json!({"userId": w.user.id(&self.abs), "username": w.user.name}),
+        );
+        self.who = Some(w);
+        vec![Act::Send(init)]
+    }
+
+    /// The text for a push meant for this socket's account, if it is for it.
+    pub fn push(&self, p: &Pushed) -> Option<String> {
+        let w = self.who.as_ref()?;
+        (p.user == w.user.name).then(|| push_text(&self.abs, w, &p.push))
+    }
+}
+
+// ---- the WebSocket transport -------------------------------------------------------------------------
+
+/// The application that takes over `/socket.io/`: upgrades to a WebSocket, and the long-polling transport.
+pub struct AbsSocket {
+    pub cfg: Arc<ServerConfig>,
+    pub abs: Arc<AbsConfig>,
+}
+
+fn path_of(cfg: &ServerConfig, req: &Request) -> String {
+    let p = req.path.as_str();
+    let p = if cfg.public_prefix.is_empty() {
+        p
+    } else {
+        p.strip_prefix(cfg.public_prefix.as_str()).unwrap_or(p)
+    };
+    let p = match p.strip_prefix("/audiobookshelf") {
+        Some(r) if r.is_empty() || r.starts_with('/') => r,
+        _ => p,
+    };
+    p.to_string()
+}
+
+fn is_socket_path(cfg: &ServerConfig, req: &Request) -> bool {
+    let p = path_of(cfg, req);
+    p == "/socket.io" || p == "/socket.io/"
+}
+
+impl AbsSocket {
+    /// Counts a new, unauthenticated socket; `None` when there are too many.
+    fn admit(&self) -> bool {
+        let socks = &self.abs.sockets;
+        if socks.unauthenticated.fetch_add(1, Ordering::SeqCst) >= MAX_UNAUTHENTICATED {
+            socks.unauthenticated.fetch_sub(1, Ordering::SeqCst);
+            return false;
+        }
+        true
+    }
+}
+
+impl WsApp for AbsSocket {
+    fn accept(&self, req: &Request, _ip: IpAddr) -> Result<WsRun, Response> {
+        if let Some(r) = crate::hostguard::check(req, &self.cfg.allowed_hosts) {
+            return Err(r);
+        }
+        if !is_socket_path(&self.cfg, req) {
+            return Err(Response::text(404, "Not Found"));
+        }
+        let q = req.query_params();
+        if q.get("EIO").map(String::as_str) != Some("4")
+            || q.get("transport").map(String::as_str) != Some("websocket")
+        {
+            return Err(unknown_transport());
+        }
+        if !self.admit() {
+            return Err(Response::text(503, "Too many connections").with_header("Retry-After", "5"));
+        }
+        let (cfg, abs) = (self.cfg.clone(), self.abs.clone());
+        Ok(Box::new(move |io, stop| {
+            Box::pin(async move { run_ws(Session::new(cfg, abs.clone()), abs, io, stop).await })
+        }))
+    }
+
+    fn http(&self, req: &Request, _ip: IpAddr) -> Option<HttpFuture> {
+        if !is_socket_path(&self.cfg, req) {
+            return None;
+        }
+        let (app, req) = (
+            AbsSocket {
+                cfg: self.cfg.clone(),
+                abs: self.abs.clone(),
+            },
+            req.clone(),
+        );
+        Some(Box::pin(async move { app.poll(req).await }))
+    }
+}
+
+fn unknown_transport() -> Response {
+    Response::new(
+        400,
+        "application/json",
+        br#"{"code":0,"message":"Transport unknown"}"#.to_vec(),
+    )
+}
+
+async fn run_ws(
+    mut sess: Session,
+    abs: Arc<AbsConfig>,
+    io: Box<dyn WsStream>,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+) {
+    let sc = abs.socket.clone();
+    let (mut rd, mut wr) = tokio::io::split(io);
+    let mut reader = FrameReader::default();
+    let mut rx = abs.events.subscribe();
+    let started = Instant::now();
+    let mut next_ping = started + sc.ping_interval;
+    let mut pong_deadline: Option<Instant> = None;
+    let auth_deadline = started + sc.auth_timeout;
+    let mut window = (Instant::now(), 0usize);
+    let mut buf = vec![0u8; 16 * 1024];
+
+    macro_rules! write {
+        ($frame:expr) => {{
+            let f = $frame;
+            match tokio::time::timeout(WRITE_TIMEOUT, wr.write_all(&f)).await {
+                Ok(Ok(())) => {}
+                _ => return,
+            }
+        }};
+    }
+    write!(ws::text_frame(&sess.open_packet()));
+
+    loop {
+        let pong_wait = pong_deadline;
+        tokio::select! {
+            n = rd.read(&mut buf) => {
+                let n = match n { Ok(0) | Err(_) => return, Ok(n) => n };
+                reader.feed(&buf[..n]);
+                loop {
+                    let msg = match reader.next() {
+                        Ok(Some(m)) => m,
+                        Ok(None) => break,
+                        Err(v) => {
+                            write!(ws::close_frame(v.code(), "protocol error"));
                             return;
                         }
-                        match msg {
-                            Message::Ping(p) => write!(ws::encode(0xA, &p)),
-                            Message::Pong(_) => {}
-                            Message::Close(..) => {
-                                write!(ws::close_frame(1000, ""));
-                                return;
-                            }
-                            Message::Binary(_) => {
-                                write!(ws::close_frame(1003, "text only"));
-                                return;
-                            }
-                            Message::Text(t) => {
-                                for out in sio.on_text(&t) {
-                                    match out {
-                                        Out::Text(s) => write!(ws::text_frame(&s)),
-                                        Out::Close(code, why) => {
-                                            write!(ws::close_frame(code, why));
-                                            return;
-                                        }
-                                        Out::Auth(tok) => {
-                                            match auth::authenticate_token(&self.cfg, &self.abs, tok) {
-                                                Err(_) => write!(ws::text_frame(&auth_failed("Invalid token"))),
-                                                Ok(w) => {
-                                                    let name = w.user.name.clone();
-                                                    match self.abs.sockets_per_account.take(&name, sc.max_per_account) {
-                                                        None => write!(ws::text_frame(&auth_failed("Too many connections"))),
-                                                        Some(g) => {
-                                                            slot = Some(g);
-                                                            unauth.release();
-                                                            let init = event(
-                                                                "init",
-                                                                &json!({"userId": w.user.id(&self.abs), "username": w.user.name}),
-                                                            );
-                                                            who = Some(w);
-                                                            write!(ws::text_frame(&init));
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if sio.connected() {
-                                    // authentication is only waited for once connected
-                                }
-                            }
-                        }
+                    };
+                    if window.0.elapsed() > RATE_WINDOW {
+                        window = (Instant::now(), 0);
                     }
-                }
-                got = rx.recv() => {
-                    match got {
-                        Ok(p) => {
-                            if let Some(w) = &who {
-                                if p.user == w.user.name {
-                                    write!(ws::text_frame(&push_text(&self.abs, w, &p.push)));
-                                }
-                            }
-                        }
-                        Err(broadcast::error::RecvError::Lagged(_)) => {}
-                        Err(broadcast::error::RecvError::Closed) => return,
-                    }
-                }
-                _ = tokio::time::sleep_until(next_ping) => {
-                    sio.ponged = false;
-                    write!(ws::text_frame("2"));
-                    next_ping = Instant::now() + sc.ping_interval;
-                    pong_deadline = Some(Instant::now() + sc.ping_timeout);
-                }
-                _ = async { match pong_wait { Some(d) => tokio::time::sleep_until(d).await, None => std::future::pending().await } } => {
-                    if sio.ponged {
-                        pong_deadline = None;
-                    } else {
-                        write!(ws::close_frame(1001, "ping timeout"));
+                    window.1 += 1;
+                    if window.1 > RATE_MESSAGES {
+                        write!(ws::close_frame(1008, "too many messages"));
                         return;
                     }
+                    match msg {
+                        Message::Ping(p) => write!(ws::encode(0xA, &p)),
+                        Message::Pong(_) => {}
+                        Message::Close(..) => {
+                            write!(ws::close_frame(1000, ""));
+                            return;
+                        }
+                        Message::Binary(_) => {
+                            write!(ws::close_frame(1003, "text only"));
+                            return;
+                        }
+                        Message::Text(t) => {
+                            for act in sess.handle_text(&t) {
+                                match act {
+                                    Act::Send(s) => write!(ws::text_frame(&s)),
+                                    Act::Close(code, why) => {
+                                        write!(ws::close_frame(code, why));
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                _ = async { if who.is_none() { tokio::time::sleep_until(auth_deadline).await } else { std::future::pending().await } } => {
-                    write!(ws::close_frame(1008, "not authenticated"));
+            }
+            got = rx.recv() => {
+                match got {
+                    Ok(p) => {
+                        if let Some(t) = sess.push(&p) {
+                            write!(ws::text_frame(&t));
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(broadcast::error::RecvError::Closed) => return,
+                }
+            }
+            _ = tokio::time::sleep_until(next_ping) => {
+                if !sess.ponged() {
+                    // the last ping is still unanswered
+                    write!(ws::close_frame(1001, "ping timeout"));
                     return;
                 }
-                _ = stop.changed() => {
-                    write!(ws::close_frame(1001, "server stopping"));
+                sess.set_ponged(false);
+                write!(ws::text_frame("2"));
+                next_ping = Instant::now() + sc.ping_interval;
+                pong_deadline = Some(Instant::now() + sc.ping_timeout);
+            }
+            _ = async { match pong_wait { Some(d) => tokio::time::sleep_until(d).await, None => std::future::pending().await } } => {
+                if sess.ponged() {
+                    pong_deadline = None;
+                } else {
+                    write!(ws::close_frame(1001, "ping timeout"));
                     return;
                 }
             }
-            // a pong that arrived clears the wait
-            if sio.ponged {
-                pong_deadline = None;
+            _ = async { if !sess.authenticated() { tokio::time::sleep_until(auth_deadline).await } else { std::future::pending().await } } => {
+                write!(ws::close_frame(1008, "not authenticated"));
+                return;
             }
-            drop(slot.as_ref());
+            _ = stop.changed() => {
+                write!(ws::close_frame(1001, "server stopping"));
+                return;
+            }
         }
+        // a pong that arrived clears the wait
+        if sess.ponged() {
+            pong_deadline = None;
+        }
+    }
+}
+
+// ---- the long-polling transport ---------------------------------------------------------------------
+
+const RS: char = '\u{1e}';
+
+/// A polling session: the socket, what waits to be fetched, and when it was last seen.
+struct Poll {
+    sess: tokio::sync::Mutex<Session>,
+    outbox: std::sync::Mutex<std::collections::VecDeque<String>>,
+    events: tokio::sync::Mutex<broadcast::Receiver<Arc<Pushed>>>,
+    wake: tokio::sync::Notify,
+    last_seen: std::sync::Mutex<Instant>,
+    /// A GET is waiting for this session right now.
+    polling: std::sync::atomic::AtomicBool,
+    closed: std::sync::atomic::AtomicBool,
+    created: Instant,
+    ping_sent: std::sync::Mutex<Option<Instant>>,
+}
+
+impl Poll {
+    fn seen(&self) {
+        *self.last_seen.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    fn push_out(&self, t: String) {
+        self.outbox
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(t);
+        self.wake.notify_one();
+    }
+
+    fn take_out(&self) -> Vec<String> {
+        self.outbox
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain(..)
+            .collect()
+    }
+}
+
+/// The polling sessions of the server, by Engine.IO session id.
+#[derive(Default)]
+pub struct Polls(std::sync::Mutex<std::collections::HashMap<String, Arc<Poll>>>);
+
+/// Sessions kept in all (each one is also counted as unauthenticated until it authenticates, and per account after).
+const MAX_POLL_SESSIONS: usize = 256;
+
+fn payload(packets: &[String]) -> Response {
+    Response::new(
+        200,
+        "text/plain; charset=UTF-8",
+        packets.join(&RS.to_string()).into_bytes(),
+    )
+}
+
+fn plain_ok() -> Response {
+    Response::new(200, "text/plain; charset=UTF-8", b"ok".to_vec())
+}
+
+fn unknown_sid() -> Response {
+    Response::new(
+        400,
+        "application/json",
+        br#"{"code":1,"message":"Session ID unknown"}"#.to_vec(),
+    )
+}
+
+impl AbsSocket {
+    fn sessions(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Arc<Poll>>> {
+        self.abs.polls.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Drops sessions nobody has asked about for longer than a ping and its timeout.
+    fn sweep(&self) {
+        let limit = self.abs.socket.ping_interval + self.abs.socket.ping_timeout;
+        let mut m = self.sessions();
+        m.retain(|_, p| {
+            let seen = *p.last_seen.lock().unwrap_or_else(|e| e.into_inner());
+            let alive = seen.elapsed() < limit && !p.closed.load(Ordering::SeqCst);
+            // a socket that never authenticated is only waited for as long as the auth time
+            let in_time = p.sess.try_lock().map_or(true, |s| s.authenticated())
+                || p.created.elapsed() < self.abs.socket.auth_timeout.max(limit / 2);
+            alive && in_time
+        });
+    }
+
+    async fn poll(&self, req: Request) -> Response {
+        if let Some(r) = crate::hostguard::check(&req, &self.cfg.allowed_hosts) {
+            return r;
+        }
+        let q = req.query_params();
+        if q.get("EIO").map(String::as_str) != Some("4")
+            || q.get("transport").map(String::as_str) != Some("polling")
+        {
+            return unknown_transport();
+        }
+        self.sweep();
+        match (q.get("sid"), req.method.as_str()) {
+            (None, "GET") => self.open_session(),
+            (Some(sid), "GET") => self.get(sid).await,
+            (Some(sid), "POST") => self.post(sid, &req.body).await,
+            _ => Response::text(400, "Bad Request"),
+        }
+    }
+
+    fn open_session(&self) -> Response {
+        if self.sessions().len() >= MAX_POLL_SESSIONS || !self.admit() {
+            return Response::text(503, "Too many connections").with_header("Retry-After", "5");
+        }
+        let sess = Session::new(self.cfg.clone(), self.abs.clone());
+        let sid = sess.sid().to_string();
+        let open = sess.open_packet();
+        let p = Arc::new(Poll {
+            sess: tokio::sync::Mutex::new(sess),
+            outbox: Default::default(),
+            events: tokio::sync::Mutex::new(self.abs.events.subscribe()),
+            wake: tokio::sync::Notify::new(),
+            last_seen: std::sync::Mutex::new(Instant::now()),
+            polling: std::sync::atomic::AtomicBool::new(false),
+            closed: std::sync::atomic::AtomicBool::new(false),
+            created: Instant::now(),
+            ping_sent: std::sync::Mutex::new(None),
+        });
+        self.sessions().insert(sid, p);
+        payload(&[open])
+    }
+
+    fn find(&self, sid: &str) -> Option<Arc<Poll>> {
+        self.sessions().get(sid).cloned()
+    }
+
+    async fn post(&self, sid: &str, body: &[u8]) -> Response {
+        let Some(p) = self.find(sid) else {
+            return unknown_sid();
+        };
+        p.seen();
+        let Ok(text) = std::str::from_utf8(body) else {
+            return Response::text(400, "Bad Request");
+        };
+        let mut sess = p.sess.lock().await;
+        for packet in text.split(RS).filter(|t| !t.is_empty()).take(100) {
+            // the pong of a ping we sent clears the wait
+            if packet == "3" {
+                *p.ping_sent.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+            for act in sess.handle_text(packet) {
+                match act {
+                    Act::Send(t) => p.push_out(t),
+                    Act::Close(..) => {
+                        p.closed.store(true, Ordering::SeqCst);
+                        p.push_out("1".into());
+                    }
+                }
+            }
+        }
+        plain_ok()
+    }
+
+    async fn get(&self, sid: &str) -> Response {
+        let Some(p) = self.find(sid) else {
+            return unknown_sid();
+        };
+        if p.polling.swap(true, Ordering::SeqCst) {
+            // two polls at once: Engine.IO closes the session
+            p.closed.store(true, Ordering::SeqCst);
+            return Response::text(400, "There are too many concurrent polls");
+        }
+        let cfg = self.abs.socket.clone();
+        let deadline = Instant::now() + cfg.ping_interval;
+        let result = loop {
+            p.seen();
+            // what the server has to say: pushed events for this account first
+            {
+                let mut rx = p.events.lock().await;
+                let sess = p.sess.lock().await;
+                while let Ok(ev) = rx.try_recv() {
+                    if let Some(t) = sess.push(&ev) {
+                        p.push_out(t);
+                    }
+                }
+            }
+            let out = p.take_out();
+            if !out.is_empty() {
+                break payload(&out);
+            }
+            if p.closed.load(Ordering::SeqCst) {
+                break payload(&["1".to_string()]);
+            }
+            // an unanswered ping ends the session
+            if let Some(sent) = *p.ping_sent.lock().unwrap_or_else(|e| e.into_inner()) {
+                if sent.elapsed() > cfg.ping_timeout {
+                    p.closed.store(true, Ordering::SeqCst);
+                    self.sessions().remove(sid);
+                    break payload(&["1".to_string()]);
+                }
+            }
+            if !p.sess.lock().await.authenticated() && p.created.elapsed() > cfg.auth_timeout {
+                p.closed.store(true, Ordering::SeqCst);
+                self.sessions().remove(sid);
+                break payload(&["1".to_string()]);
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                *p.ping_sent.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
+                break payload(&["2".to_string()]);
+            }
+            let mut rx = p.events.lock().await;
+            tokio::select! {
+                _ = p.wake.notified() => {}
+                got = rx.recv() => {
+                    if let Ok(ev) = got {
+                        let sess = p.sess.lock().await;
+                        if let Some(t) = sess.push(&ev) {
+                            p.push_out(t);
+                        }
+                    }
+                }
+                _ = tokio::time::sleep_until(deadline.min(now + Duration::from_millis(500))) => {}
+            }
+        };
+        p.polling.store(false, Ordering::SeqCst);
+        result
     }
 }
 
@@ -561,7 +889,11 @@ mod tests {
             vec![r#"44/admin,{"message":"Invalid namespace"}"#]
         );
         assert!(!s.connected());
-        assert_eq!(out_text(&s.on_text(r#"40/,{"x":1}"#)).len(), 1, "an explicit root namespace");
+        assert_eq!(
+            out_text(&s.on_text(r#"40/,{"x":1}"#)).len(),
+            1,
+            "an explicit root namespace"
+        );
     }
 
     #[test]
@@ -570,17 +902,27 @@ mod tests {
         // before the connect an event is a strike, not an auth
         assert!(s.on_text(r#"42["auth","tok"]"#).is_empty());
         s.on_text("40");
-        assert_eq!(s.on_text(r#"42["auth","tok"]"#), vec![Out::Auth("tok".into())]);
+        assert_eq!(
+            s.on_text(r#"42["auth","tok"]"#),
+            vec![Out::Auth("tok".into())]
+        );
         // an acknowledgement id is answered
         let o = s.on_text(r#"427["auth","tok2"]"#);
         assert_eq!(o[0], Out::Auth("tok2".into()));
         assert_eq!(o[1], Out::Text("437[]".into()));
         // not a string, none, too long
         for bad in [r#"42["auth",5]"#, r#"42["auth"]"#, r#"42["auth",null]"#] {
-            assert_eq!(out_text(&s.on_text(bad)), vec![auth_failed("Invalid token")], "{bad}");
+            assert_eq!(
+                out_text(&s.on_text(bad)),
+                vec![auth_failed("Invalid token")],
+                "{bad}"
+            );
         }
         let long = format!(r#"42["auth","{}"]"#, "x".repeat(300));
-        assert_eq!(out_text(&s.on_text(&long)), vec![auth_failed("Invalid token")]);
+        assert_eq!(
+            out_text(&s.on_text(&long)),
+            vec![auth_failed("Invalid token")]
+        );
     }
 
     #[test]
@@ -589,14 +931,29 @@ mod tests {
         s.on_text("40");
         assert!(s.on_text(r#"42["cancel_scan","x"]"#).is_empty());
         assert!(s.on_text(r#"42["set_log_listener",1]"#).is_empty());
-        for junk in ["", "9", "4", "42", "42{}", "42[]", "42[1]", "42/ns,[\"a\"]", "4x", "42[\"", &format!("42[\"{}\"]", "n".repeat(100))] {
+        for junk in [
+            "",
+            "9",
+            "4",
+            "42",
+            "42{}",
+            "42[]",
+            "42[1]",
+            "42/ns,[\"a\"]",
+            "4x",
+            "42[\"",
+            &format!("42[\"{}\"]", "n".repeat(100)),
+        ] {
             let o = s.on_text(junk);
             assert!(o.iter().all(|o| !matches!(o, Out::Auth(_))), "{junk}");
         }
         // too many in a row closes
         let mut closed = false;
         for _ in 0..30 {
-            if s.on_text("garbage").iter().any(|o| matches!(o, Out::Close(1008, _))) {
+            if s.on_text("garbage")
+                .iter()
+                .any(|o| matches!(o, Out::Close(1008, _)))
+            {
                 closed = true;
             }
         }
@@ -615,12 +972,18 @@ mod tests {
         assert_eq!(s.on_text("1"), vec![Out::Close(1000, "bye")]);
         s.on_text("40");
         assert_eq!(s.on_text("41"), vec![Out::Close(1000, "bye")]);
-        assert!(matches!(s.on_text("45-[\"x\",{\"_placeholder\":true,\"num\":0}]")[0], Out::Close(1003, _)));
+        assert!(matches!(
+            s.on_text("45-[\"x\",{\"_placeholder\":true,\"num\":0}]")[0],
+            Out::Close(1003, _)
+        ));
     }
 
     #[test]
     fn what_the_server_pushes_has_the_shape_of_the_real_events() {
-        assert_eq!(auth_failed("Invalid token"), r#"42["auth_failed",{"message":"Invalid token"}]"#);
+        assert_eq!(
+            auth_failed("Invalid token"),
+            r#"42["auth_failed",{"message":"Invalid token"}]"#
+        );
         assert_eq!(
             event("init", &json!({"userId": "u", "username": "n"})),
             r#"42["init",{"userId":"u","username":"n"}]"#

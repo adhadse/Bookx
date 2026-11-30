@@ -47,6 +47,17 @@ async def raw(a):
                 await ws.send_str("3")
     return 0
 
+async def login(a):
+    """With --user/--password: log in over HTTP, take the first item of the first library."""
+    async with aiohttp.ClientSession() as http:
+        async with http.post(a.url.rstrip("/") + "/login", json={"username": a.user, "password": a.password}, headers={"x-return-tokens": "true"}) as r:
+            a.token = (await r.json())["user"]["accessToken"]
+        h = {"Authorization": "Bearer " + a.token}
+        async with http.get(a.url.rstrip("/") + "/api/libraries", headers=h) as r:
+            lib = (await r.json())["libraries"][0]["id"]
+        async with http.get(a.url.rstrip("/") + "/api/libraries/%s/items?limit=1" % lib, headers=h) as r:
+            a.item = (await r.json())["results"][0]["id"]
+
 async def client(a):
     import socketio
     sio = socketio.AsyncClient(reconnection=False, logger=False)
@@ -64,21 +75,39 @@ async def client(a):
         await asyncio.sleep(0.1)
     print("init" in seen and "INIT OK" or "NO INIT")
     if a.item:
+        h = {"Authorization": "Bearer " + a.token}
+        base = a.url.rstrip("/")
         async with aiohttp.ClientSession() as http:
-            async with http.patch(a.url.rstrip("/") + "/api/me/progress/" + a.item, json={"currentTime": 11.0 + time.time() % 7},
-                                  headers={"Authorization": "Bearer " + a.token}) as r:
+            async with http.patch(base + "/api/me/progress/" + a.item, json={"currentTime": 11.0 + time.time() % 7}, headers=h) as r:
                 print("PATCH", r.status)
-        for _ in range(50):
-            if "user_item_progress_updated" in seen: break
-            await asyncio.sleep(0.1)
-        print("PROGRESS EVENT" if "user_item_progress_updated" in seen else "NO PROGRESS EVENT")
+            for _ in range(50):
+                if "user_updated" in seen: break
+                await asyncio.sleep(0.1)
+            print("USER EVENT" if "user_updated" in seen else "NO USER EVENT")
+            async with http.post(base + "/api/items/%s/play" % a.item, json={"deviceInfo": {"deviceId": "probe", "clientName": "probe"}, "forceDirectPlay": True}, headers=h) as r:
+                sid = (await r.json())["id"]
+            async with http.post(base + "/api/session/%s/sync" % sid, json={"currentTime": 15.0, "timeListened": 3}, headers=h) as r:
+                print("SYNC", r.status)
+            for _ in range(50):
+                if "user_item_progress_updated" in seen: break
+                await asyncio.sleep(0.1)
+            print("PROGRESS EVENT" if "user_item_progress_updated" in seen else "NO PROGRESS EVENT")
+            async with http.post(base + "/api/session/%s/close" % sid, json={}, headers=h) as r:
+                print("CLOSE", r.status)
+            for _ in range(50):
+                if "user_session_closed" in seen: break
+                await asyncio.sleep(0.1)
+            print("CLOSED EVENT" if "user_session_closed" in seen else "NO CLOSED EVENT")
     await sio.disconnect()
-    ok = "init" in seen and (not a.item or "user_item_progress_updated" in seen)
-    return 0 if ok else 1
+    need = ["init"] + (["user_updated", "user_item_progress_updated", "user_session_closed"] if a.item else [])
+    return 0 if all(n in seen for n in need) else 1
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--url", required=True); ap.add_argument("--token", required=True)
+ap.add_argument("--url", required=True); ap.add_argument("--token")
+ap.add_argument("--user"); ap.add_argument("--password")
 ap.add_argument("--item"); ap.add_argument("--raw", action="store_true")
 ap.add_argument("--transports", default="websocket")
 a = ap.parse_args()
+if a.user and not a.token:
+    asyncio.run(login(a))
 sys.exit(asyncio.run(raw(a) if a.raw else client(a)))

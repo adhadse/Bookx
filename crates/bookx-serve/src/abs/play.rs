@@ -426,10 +426,25 @@ fn apply_sync(
                 ..Update::default()
             };
             let _ = progress::apply(abs, u, idx, n, &up, Mode::Always);
+            progress::publish_progress(abs, u, idx, n, id, &device_description(&updated.device));
         }
     }
     persist(abs, &u.listen_user, &updated);
     Some(Some(updated))
+}
+
+/// "model manufacturer / app" as Audiobookshelf describes a device in progress events.
+fn device_description(device: &Value) -> String {
+    let f = |k: &str| device.get(k).and_then(Value::as_str).unwrap_or("");
+    let hw = format!("{} {}", f("manufacturer"), f("model"))
+        .trim()
+        .to_string();
+    match (hw.is_empty(), f("clientName").is_empty()) {
+        (true, true) => String::new(),
+        (true, false) => f("clientName").to_string(),
+        (false, true) => hw,
+        (false, false) => format!("{hw} / {}", f("clientName")),
+    }
 }
 
 fn ok() -> Response {
@@ -453,6 +468,8 @@ pub fn close(abs: &AbsConfig, u: &AbsUser, id: &str, req: &Request) -> Response 
         Some(Some(_)) => {
             if let Some(s) = abs.sessions.close(&u.name, id) {
                 persist(abs, &u.listen_user, &s);
+                abs.events
+                    .publish(&u.name, super::socketio::Push::SessionClosed(s.id.clone()));
             }
             ok()
         }

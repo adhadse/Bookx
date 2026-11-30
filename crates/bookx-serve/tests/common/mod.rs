@@ -200,6 +200,7 @@ pub fn eventually(max: Duration, mut cond: impl FnMut() -> bool) -> bool {
 }
 pub mod audio;
 pub mod conformance;
+pub mod wsclient;
 pub mod zoo;
 
 impl Client {
