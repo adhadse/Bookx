@@ -35,25 +35,9 @@
    "send-to-readwise"
   ],
   "audiobooks.md": [
-   "adding-an-audiobook",
    "an-audiobook-for-an-e-book-you-own",
-   "finding-audiobooks",
-   "from-the-command-line",
-   "keyboard-and-media-keys",
-   "listening-in-other-apps",
-   "listening-statistics",
-   "mini-player",
    "questions-and-answers",
-   "resuming",
    "what-it-does-not-do"
-  ],
-  "audiobookshelf.md": [
-   "limits",
-   "security",
-   "switch-it-on",
-   "what-each-app-needs",
-   "what-has-been-checked",
-   "your-place-is-shared"
   ],
   "backup-and-restore.md": [
    "changing-the-passphrase",
@@ -79,7 +63,6 @@
    "what-is-in-a-library-folder"
   ],
   "command-line.md": [
-   "audiobooks",
    "catalog-polish-fonts-saved-search-fetch-news-plugin",
    "check-and-search",
    "commands",
@@ -91,8 +74,7 @@
    "library-location",
    "mcp",
    "meta",
-   "questions-and-answers",
-   "serve"
+   "questions-and-answers"
   ],
   "contributing.md": [
    "adding-or-editing-a-wiki-page",
@@ -117,13 +99,11 @@
    "cloud-folders-webdav",
    "how-bookx-recognises-a-device--recognition-",
    "kobo-what-is-known-to-work",
-   "other-drives--other-drives-",
    "phones-and-android-e-readers-mtp",
    "questions-and-answers",
    "send-to-device",
    "syncing-progress-highlights-and-notes",
    "the-devices-window",
-   "where-books-go--where-books-go-",
    "which-sync-do-i-need"
   ],
   "editing.md": [
@@ -194,7 +174,6 @@
    "file-integrity",
    "formats-of-one-book",
    "library-files-and-layout",
-   "library-health",
    "locking-and-read-only",
    "marking-books",
    "questions-and-answers",

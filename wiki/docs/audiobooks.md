@@ -16,6 +16,12 @@ Click the **+** button at the top of the sidebar and choose **Add Audiobook**. I
 
 Dragging a folder of audio, or an audio file or zip, onto the library window does the same.
 
+<figure markdown="1">
+![The Add menu of the library with Add Audiobook](assets/library-add-menu-light.png#only-light)
+![The Add menu of the library with Add Audiobook](assets/library-add-menu-dark.png#only-dark)
+<figcaption markdown="1">The **+** menu of the library: *Add Audiobook* asks for a folder or a file.</figcaption>
+</figure>
+
 The audio **stays where it is**: the library keeps a link, like the *Linked* folder layout. If you move the folder, open
 the book's details and the audio shows as missing; move it back, or add it again. (Zips are the exception: their audio
 is unpacked into Bookx's own folder.)
@@ -38,16 +44,34 @@ entry: you can edit its metadata, add it to shelves, fetch metadata, and so on.
 
 Bookx can also serve your audiobooks to Audiobookshelf apps on your phone: see [Audiobookshelf apps](audiobookshelf.md).
 
+<figure markdown="1">
+![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-light.png#only-light)
+![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-dark.png#only-dark)
+<figcaption markdown="1">Diagram: how an app on a phone reaches your audiobooks. See [Audiobookshelf apps](audiobookshelf.md) for the steps.</figcaption>
+</figure>
+
 ### From the command line
 
 `bookx-cli library add` takes the same things: a folder of chapters, an audio file or a zip, and makes the same book (see
 [Command line](command-line.md#library)). It is handy for adding a whole shelf of audiobooks on a server without the window.
+
+<figure markdown="1">
+![A terminal: bookx-cli library add with an audiobook folder and an M4B file, and its output](assets/cli-library-add-audio-light.png#only-light)
+![A terminal: bookx-cli library add with an audiobook folder and an M4B file, and its output](assets/cli-library-add-audio-dark.png#only-dark)
+<figcaption markdown="1">Adding a folder of chapters and an M4B from the command line (real output of the real command).</figcaption>
+</figure>
 
 ## Finding audiobooks
 
 * The sidebar has an **Audiobooks** entry (it appears when you have one) with the number of books.
 * `audiobook:yes` in the search box finds them (and e-books that have a linked audiobook, see below).
 * `format:m4b`, `format:mp3` and so on find them by format; the *Formats* group of the sidebar lists the formats too.
+
+<figure markdown="1">
+![The library with the Audiobooks entry of the sidebar selected, showing the audiobook with its headphones badge and progress](assets/audiobook-library-light.png#only-light)
+![The library with the Audiobooks entry of the sidebar selected, showing the audiobook with its headphones badge and progress](assets/audiobook-library-dark.png#only-dark)
+<figcaption markdown="1">The **Audiobooks** entry of the sidebar (or `audiobook:yes`) lists only audiobooks; the headphones badge and the percentage show where you are.</figcaption>
+</figure>
 
 ## The player
 
@@ -84,6 +108,12 @@ under the page, so nothing is covered; it stays there while you move through the
 Online Catalogues, shelves and so on), open another book to read, or work in the book editor, which has the same bar at
 the bottom of its window.
 
+<figure markdown="1">
+![The library with the mini player bar along the bottom of the window](assets/audiobook-mini-bar-light.png#only-light)
+![The library with the mini player bar along the bottom of the window](assets/audiobook-mini-bar-dark.png#only-dark)
+<figcaption markdown="1">The mini player: the bar at the bottom of the library with the cover, title, chapter, buttons, speed, volume and Close.</figcaption>
+</figure>
+
 From left to right the bar shows:
 
 * the **cover**, the **title** and the **author and chapter**;
@@ -101,9 +131,21 @@ Along the top edge of the bar runs a thin **progress line** for the whole book. 
 keyboard, put the focus on it: ++left++ and ++right++ move by 15 seconds, ++page-up++ and ++page-down++ by a minute and
 ++space++ plays or pauses.
 
+<figure markdown="1">
+![The mini player bar close up: cover, title, chapter, time listened, transport buttons, time left, speed, volume and Close](assets/audiobook-mini-bar-detail-light.png#only-light)
+![The mini player bar close up: cover, title, chapter, time listened, transport buttons, time left, speed, volume and Close](assets/audiobook-mini-bar-detail-dark.png#only-dark)
+<figcaption markdown="1">The bar close up, with the thin progress line along its top edge.</figcaption>
+</figure>
+
 On narrow windows, or with large text, the bar drops what it can spare, in this order: volume, speed, the times,
 previous and next chapter, back and forward. Play/pause and **Close** always stay, and the bar itself always opens the
 player. The bar is hidden while the full player is open in the main window.
+
+<figure markdown="1">
+![The mini player bar on a narrow window: cover, title, transport buttons and Close](assets/audiobook-mini-narrow-light.png#only-light)
+![The mini player bar on a narrow window: cover, title, transport buttons and Close](assets/audiobook-mini-narrow-dark.png#only-dark)
+<figcaption markdown="1">On a narrow window the bar drops the speed, the volume and the times; play/pause and Close stay.</figcaption>
+</figure>
 
 Good to know:
 
@@ -114,6 +156,12 @@ Good to know:
 * Media keys, the sleep timer, bookmarks and the listening statistics work the same in the bar and in the full player:
   they are two views of one session.
 * The bar stays visible in a fullscreen reader.
+
+<figure markdown="1">
+![The book editor with the mini player bar along the bottom of its window](assets/audiobook-mini-editor-light.png#only-light)
+![The book editor with the mini player bar along the bottom of its window](assets/audiobook-mini-editor-dark.png#only-dark)
+<figcaption markdown="1">The book editor has the same bar at the bottom of its window.</figcaption>
+</figure>
 
 ### Keyboard and media keys
 
@@ -128,12 +176,24 @@ Bookx registers as a media player with the desktop (MPRIS): the **play/pause**, 
 keyboard, the GNOME shell media controls and `playerctl` work while the player is open. Next and previous move by
 chapter.
 
+<figure markdown="1">
+![The audiobook player](assets/audiobook-player-light.png#only-light)
+![The audiobook player](assets/audiobook-player-dark.png#only-dark)
+<figcaption markdown="1">The keys press the buttons of the player: play/pause, back and forward, previous and next chapter.</figcaption>
+</figure>
+
 ### Resuming
 
 Bookx remembers the place, the speed and the bookmarks of every audiobook. Opening a book again continues about two
 seconds before where you stopped, at the speed you used. A book that was played to the end starts again from the
 beginning. The place is also the *progress* of the book in the library: the percentage under the cover, *Continue
 reading* on the home page, and the *Read* status of the book (finished at 98 %).
+
+<figure markdown="1">
+![The details panel of a started audiobook with Continue and its progress bar](assets/audiobook-resume-light.png#only-light)
+![The details panel of a started audiobook with Continue and its progress bar](assets/audiobook-resume-dark.png#only-dark)
+<figcaption markdown="1">The details panel of an audiobook you started: the progress bar and **Continue**, which resumes at the saved place.</figcaption>
+</figure>
 
 The saved state is in `~/.config/bookx/audiobooks/` (one small file per book).
 
@@ -142,6 +202,12 @@ The saved state is in `~/.config/bookx/audiobooks/` (one small file per book).
 Click the **Library** button in the header bar (next to *View options*) and choose *Reading Statistics*; its **Listening** group shows time listened today, in the last 7 days and in total, the audiobooks
 finished this year, and the audiobooks you listened to most. Listening is counted by the clock (an hour at 2× is an
 hour); it is kept apart from reading time.
+
+<figure markdown="1">
+![The Listening group of the Reading Statistics window](assets/audiobook-stats-light.png#only-light)
+![The Listening group of the Reading Statistics window](assets/audiobook-stats-dark.png#only-dark)
+<figcaption markdown="1">The **Listening** group of *Reading Statistics*: today, last 7 days, total, finished this year and the books listened to most.</figcaption>
+</figure>
 
 ## An audiobook for an e-book you own
 

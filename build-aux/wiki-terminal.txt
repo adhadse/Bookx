@@ -25,3 +25,32 @@ page = audiobookshelf.md
 setup = $CLI library add "$FIX"/Audiobooks/*
 show = curl -s http://localhost:8080/ping
 run = $CLI serve --abs --user bookx:correct-horse --port 8080 >/dev/null 2>&1 & S=$!; sleep 2; curl -s http://localhost:8080/ping; echo; kill $S
+
+# Deep Check (docs/deep-check-design.md). Needs KOReader: the first run downloads it (about 30 MB) into --probe-cache.
+# Run with: --demo-books target/debug/examples/demo_books --probe-cache ~/.cache/bookx-wikishots-probe
+
+[cli-deep-install]
+page = deep-check.md
+cache = fresh
+show = bookx-cli deep-check install-engine
+run = $CLI deep-check install-engine
+timeout = 300
+
+[cli-deep-status]
+page = deep-check.md
+setup = $CLI deep-check install-engine
+show = bookx-cli deep-check status
+run = $CLI deep-check status
+
+[cli-deep-good]
+page = deep-check.md
+setup = $DEMO "$FIX/Books" ;; $CLI deep-check install-engine
+show = bookx-cli check Books/good.epub --deep
+run = $CLI check Books/good.epub --deep
+
+[cli-deep-bad]
+page = deep-check.md
+setup = $DEMO "$FIX/Books" ;; $CLI deep-check install-engine
+show = bookx-cli check Books/bad-font-hang.epub --deep --fix repaired.epub
+run = $CLI check Books/bad-font-hang.epub --deep --fix repaired.epub
+timeout = 300

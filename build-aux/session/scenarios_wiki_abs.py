@@ -419,3 +419,27 @@ def _wiki_lib_health_attention(c):
         ui(c, labels=True)
         wshot(c, "library-health-attention-group", crop=(hbox[0] + 232, hbox[1] + 50, hbox[2] - 6, hbox[1] + 290), pad=0)
     c.check("attention shot", hbox)
+
+
+@scenario
+def _wiki_abs_privacy(c):
+    """Preferences → Privacy → What Bookx can connect to: the row of the Audiobookshelf-compatible server."""
+    abs_start(c)
+    before = snap(c)
+    c.sb.key(",", ("Control",))
+    time.sleep(1.5)
+    box = dialog_box(before, snap(c))
+    click(c, "list item", "Privacy", pause=1.5)
+    row = None
+    for _ in range(25):
+        found = [n for n in c.find(None, rx="^Audiobookshelf-compatible server \\(apps") if n.showing and n.box[2] > 0]
+        if found and box[1] + 70 <= c.screen_box(found[0])[1] <= box[3] - 120:
+            row = found[0]
+            break
+        c.sb.scroll(3, (box[0] + box[2]) // 2 + 60, (box[1] + box[3]) // 2)
+        time.sleep(0.3)
+    ui(c, labels=True)
+    if row:
+        b = c.screen_box(row)
+        wshot(c, "abs-privacy-row", crop=(box[0] + 240, b[1] - 130, box[2] - 8, b[3] + 90), pad=0)
+    c.check("privacy row", row)

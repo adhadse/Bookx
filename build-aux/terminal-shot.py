@@ -15,11 +15,12 @@ shown as `~/...`, any private IPv4 address becomes 192.168.1.20, and the binary 
 The manifest (build-aux/wiki-terminal.txt) is blocks of `key = value` under `[id]`:
   page     the wiki page that shows it (checked by check-wiki-pictures.py through wiki-pictures.txt)
   show     the command as the page shows it (default: run, with $CLI replaced by bookx-cli)
-  run      the shell command; $CLI is the binary, $FIX the fixtures (the sandbox home, with Audiobooks/), $LIB the library, $HOME the sandbox home
+  run      the shell command; $CLI is the binary, $FIX the fixtures (the sandbox home, with Audiobooks/), $LIB the library, $HOME the sandbox home, $DEMO the demo_books program (--demo-books)
   setup    shell lines run first, silently, with the same variables (`;;` separates lines)
   timeout  seconds after which a command that never ends (a server) is stopped; what it printed so far is the output
   head, tail   keep this many first/last lines; a line "(N lines not shown)" marks the cut
   cols     wrap width in characters (default 100)
+  cache    `fresh`: the entry gets an empty Deep Check cache (to show the download); the others share --probe-cache
   signal   `int` stops the command with SIGINT (a server prints its goodbye), default `term`
 
 Terminal text: ANSI colours (SGR 30-37, 90-97, bold, reset) are drawn, every other escape is dropped, `\\r` keeps the
@@ -222,7 +223,7 @@ def fixtures(root, fix):
         shutil.copy(m4b, os.path.join(out, "Tiny Tale.m4b"))
 
 
-def run_entry(entry, cli, root, work, timeout_default=60):
+def run_entry(entry, cli, root, work, timeout_default=60, demo=None, probe_cache=None):
     """Runs one manifest entry; returns (shown command, output text)."""
     home = os.path.join(work, "home")
     lib = os.path.join(home, "Bookx Library")
@@ -235,7 +236,8 @@ def run_entry(entry, cli, root, work, timeout_default=60):
     link = os.path.join(bindir, "bookx-cli")
     if not os.path.exists(link):
         os.symlink(os.path.abspath(cli), link)
-    env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), XDG_DATA_HOME=os.path.join(home, ".local/share"),
+    cache = os.path.join(work, "probe-cache") if entry.get("cache") == "fresh" else (probe_cache or os.path.join(work, "probe-cache"))
+    env = dict(os.environ, BOOKX_PROBE_CACHE=cache, DEMO=os.path.abspath(demo) if demo else "", HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), XDG_DATA_HOME=os.path.join(home, ".local/share"),
                XDG_CACHE_HOME=os.path.join(home, ".cache"), BOOKX_LIBRARY=lib, BOOKX_SECRETS="memory", NO_COLOR="1",
                BOOKX_LAN_ADDRESS="192.168.1.20", CLI=link, FIX=fix, LIB=lib, TERM="dumb", PATH=bindir + os.pathsep + os.environ["PATH"])
     for line in filter(None, (s.strip() for s in entry.get("setup", "").split(";;"))):
@@ -257,6 +259,7 @@ def run_entry(entry, cli, root, work, timeout_default=60):
     text = out.decode("utf-8", "replace")
     shown_cmd = entry.get("show") or entry["run"].replace("$CLI", "bookx-cli")
     replacements = [(lib, "~/Bookx Library"), (home, "~"), (work, "~")]
+    replacements.insert(0, (cache, "~/.cache/bookx/deep-check"))
     return shown_cmd, mask(text, replacements)
 
 
@@ -268,6 +271,8 @@ def main(argv=None):
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--work")
     ap.add_argument("--root", default=os.path.join(HERE, ".."))
+    ap.add_argument("--demo-books", help="the demo_books example (cargo run -p bookx-probe --example demo_books): $DEMO OUTDIR writes the Deep Check books")
+    ap.add_argument("--probe-cache", help="where KOReader is kept between entries (BOOKX_PROBE_CACHE); `cache = fresh` entries use their own")
     ap.add_argument("--render")
     ap.add_argument("--output")
     ap.add_argument("--scheme", default="light", choices=("light", "dark"))
@@ -289,7 +294,7 @@ def main(argv=None):
         work = os.path.join(base, name)
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(work)
-        shown, text = run_entry(entry, a.cli, os.path.abspath(a.root), work)
+        shown, text = run_entry(entry, a.cli, os.path.abspath(a.root), work, demo=a.demo_books, probe_cache=a.probe_cache)
         if a.text:
             print(f"[{name}]\n$ {shown}\n{text}")
             continue

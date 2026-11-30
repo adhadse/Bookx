@@ -122,15 +122,24 @@ def abs_limits(scheme):
 def deep_check(scheme):
     c = Canvas(920, 300, scheme)
     c.tag()
-    c.box(20, 70, 220, 150, "Your book", ["the EPUB file", "(never changed)"])
-    c.box(350, 70, 220, 150, "Deep Check", ["opens the book in the", "reading engine of KOReader", "in a sandbox, off line"], accent=True)
-    c.box(680, 70, 220, 150, "The report", ["what the engine could not", "show: fonts, images, markup", "with the file and the line"])
-    c.arrow(244, 125, 348, 125, "page by page")
+    c.box(20, 70, 220, 150, "Your book", ["the EPUB file", "(never changed)", "stays on this computer"])
+    c.box(350, 70, 220, 150, "Deep Check", ["opens a temporary copy in", "KOReader's text engine,", "in a sandbox, with a time limit"], accent=True)
+    c.box(680, 70, 220, 150, "The report", ["hangs, crashes or crawls,", "which font, style rule or", "chapter is the reason"])
+    c.arrow(244, 125, 348, 125, "copy")
     c.arrow(572, 125, 678, 125, "findings")
+    c.text(460, 252, "Only the one-time download of KOReader uses the network. The book never leaves your computer.", 14, colour="dim", anchor="ma")
     return c.done()
 
 
-DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-limits": abs_limits, "deep-check-flow": deep_check}
+def deep_check_scope(scheme):
+    c = Canvas(920, 250, scheme)
+    c.tag()
+    c.box(20, 50, 420, 160, "What Deep Check says something about", ["KOReader's text engine (crengine), the reader on", "most Kobo, Kindle, Boox, PocketBook and Android", "e-readers that run KOReader", "hangs, crashes and very slow books (EPUB only)"], accent=True)
+    c.box(480, 50, 420, 160, "What it cannot tell you", ["the built-in reader of a device (Kobo's own", "software, a Kindle's own reader)", "that a book that passes opens on every device", "whether the book looks right"])
+    return c.done()
+
+
+DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope}
 
 
 def main(argv=None):

@@ -49,14 +49,16 @@ ALL_SCENARIOS="_wiki_shots _wiki_hero _wiki_reading _wiki_strip _wiki_library _w
     _wiki_reader_steps _wiki_reader_ruler _wiki_reader_words _wiki_reader_cards _wiki_reader_theme_light _wiki_reader_theme_sepia _wiki_reader_theme_dark
     _wiki_reader_notes _wiki_reader_aloud _wiki_reader_vocab _wiki_reader_pdf _wiki_reader_comic _wiki_map_detail _wiki_vertical_detail
     _wiki_ed_code _wiki_ed_menus _wiki_ed_dialogs _wiki_ed_dialogs2 _wiki_ed_panels
-    _wiki_lib_works _wiki_audiobook _wiki_vocab_own _wiki_reader_comic2 _wiki_abs_prefs _wiki_abs_advanced _wiki_audiobook_bar _wiki_audiobook_bar_narrow _wiki_audiobook_misc _wiki_devices_more _wiki_lib_health_attention"
+    _wiki_lib_works _wiki_audiobook _wiki_vocab_own _wiki_reader_comic2 _wiki_abs_prefs _wiki_abs_advanced _wiki_audiobook_bar _wiki_audiobook_bar_narrow _wiki_audiobook_misc _wiki_devices_more _wiki_lib_health_attention _wiki_abs_privacy"
 VIDEO_SCENARIOS="_wiki_video_aloud _wiki_video_speed _wiki_video_ruler"
 [ "${VIDEOS:-1}" = 0 ] || ALL_SCENARIOS="$ALL_SCENARIOS $VIDEO_SCENARIOS"
 ALL_SCENARIOS=$(echo $ALL_SCENARIOS)
 SCENARIOS=${SCENARIOS:-$ALL_SCENARIOS}
 # the pictures the pages use: build-aux/wiki-pictures.txt ("<page.md>: <name> ..."); a missing one fails the run
 VIDEOS_LIST=$(grep -v '^#' build-aux/wiki-videos.txt | cut -d: -f2- | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
-PICTURES=$(grep -v '^#' build-aux/wiki-pictures.txt | cut -d: -f2- | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
+# terminal pictures (build-aux/terminal-shot.py, wiki-terminal.txt) and diagrams (build-aux/wiki-diagrams.py) are not taken by a scene
+GENERATED=$( { grep -o '^\[[a-z0-9-]*\]' build-aux/wiki-terminal.txt | tr -d '[]'; /usr/bin/python3 build-aux/wiki-diagrams.py --list; } 2>/dev/null)
+PICTURES=$(grep -v '^#' build-aux/wiki-pictures.txt | cut -d: -f2- | tr ' ' '\n' | grep -v '^$' | sort -u | grep -vxF "$GENERATED" | tr '\n' ' ')
 PY=/usr/bin/python3; [ -x "$PY" ] || PY=$(command -v python3)
 # the comic pictures show a real public-domain comic ("Little Nemo in Slumberland", Winsor McCay, 1905; see docs/test-books.md);
 # it is downloaded once into the test-book cache. Offline (NET=0) and without a cache the synthetic comic is used instead.
