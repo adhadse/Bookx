@@ -277,3 +277,27 @@ scenarios `vocab_own_*` in `build-aux/session/scenarios_vocab.py` already produc
 - `check-wiki-centred.py` is wired into `wiki.sh`; it can only see the framed window, not whether the content inside a crop is centred.
 - The comic pictures use "Little Nemo in Slumberland" (Winsor McCay, 1905, public domain) when `build-aux/make-real-comic.py` can fetch it;
   see `docs/test-books.md`. Panel detection on the real pages was not evaluated here, only the screenshots were looked at by script (no image viewer).
+
+
+## Every section has a picture (ratchet)
+
+Owner requirement: every wiki section and subsection carries at least one image. `build-aux/check-wiki-images.py`
+(unit tests `build-aux/tests/test_check_wiki_images.py`, run by `build-aux/wiki.sh`, so by CI's Wiki job) enforces it.
+
+- **Rule.** Pages of the nav; every `##` and `###` heading is a section; its own text runs to the next `##`/`###`
+  (`####` belongs to its section); a picture is `![](…)`, `<img>`, `<figure>`, `<picture>` or `<video>` (poster),
+  inside an admonition or a `??? question` block too, never inside a code fence. The one exemption is a `##` that is a
+  pure container (no text of its own, only `###` children below). FAQ items and "Limits" sections are *not* exempt:
+  they get the picture of the thing they talk about or a labelled diagram, because the owner said "each section".
+- **Ratchet.** `build-aux/wiki-images-baseline.json` is the list (page + heading slug) of sections that had no picture
+  when the rule started. The check fails for a section without a picture that is not listed (new or renamed heading)
+  and for a listed section that now has a picture or no longer exists; `--update` removes fixed entries and refuses
+  to add any. `--list` prints every offender with page and line.
+- **Baseline** at introduction: 282 of 388 sections (see the file; largest pages: library 20, troubleshooting 20,
+  install 18, editing 17, backup-and-restore 16, command-line 14, reverse-proxy 13).
+- **Burn-down plan**, largest first, one page per PR so the scene work stays reviewable: (1) command-line, install,
+  reverse-proxy, troubleshooting, ai-assistants: mostly terminal pictures (`build-aux/terminal-shot.py`) and
+  labelled diagrams, cheap and deterministic; (2) library, editing, reading, backup-and-restore, devices-and-sharing,
+  search-and-replace, annotations, converting, read-aloud: new scenes in `scenarios_wiki*.py` (the pages list the
+  "Scenes to add" above); (3) the small pages (privacy, catalogue-format, contributing, translating, shortcuts):
+  diagrams or the Preferences/shortcuts window. Each PR runs `check-wiki-images.py --update`.
