@@ -317,6 +317,17 @@ fn abs_group(ctx: &PrefCtx) -> adw::PreferencesGroup {
 }
 
 /// Test hooks of the group: `prefs:abs=on|off`, `prefs:abs-dump`, ... (see `abs_share::dev`).
+/// Opens the Advanced group of the page (the library password is in it).
+pub fn open_advanced() -> bool {
+    match ADVANCED.with(|a| a.borrow().as_ref().and_then(|w| w.upgrade())) {
+        Some(a) => {
+            a.set_expanded(true);
+            true
+        }
+        None => false,
+    }
+}
+
 pub fn dev_abs(cmd: &str) {
     match SHARED.with(|s| s.borrow().clone()) {
         Some(shared) => super::abs_share::dev(cmd, &shared),

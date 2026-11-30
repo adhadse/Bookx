@@ -12539,3 +12539,90 @@ msgstr "कुछ नहीं: ऐप इस कंप्यूटर से �
 
 msgid "your audiobooks and where you stopped listening"
 msgstr "आपके ऑडियोबुक और जहाँ आपने सुनना छोड़ा"
+
+msgid "An app logged in at {}."
+msgstr "एक ऐप ने {} बजे लॉग इन किया।"
+
+msgid "An app tried to log in at {} and was refused: the user name or the password is wrong."
+msgstr "एक ऐप ने {} बजे लॉग इन करने की कोशिश की और उसे अस्वीकार किया गया: उपयोगकर्ता नाम या पासवर्ड गलत है।"
+
+msgid "Appears when the server is on and a library password is set."
+msgstr "सर्वर चालू होने और लाइब्रेरी पासवर्ड सेट होने पर दिखता है।"
+
+msgid "Apps need the address, the user name and the password: type them in the app."
+msgstr "ऐप को पता, उपयोगकर्ता नाम और पासवर्ड चाहिए: उन्हें ऐप में टाइप करें।"
+
+msgid "Ask the server for its own address"
+msgstr "सर्वर से उसका अपना पता पूछें"
+
+msgid "Bookx makes one when you switch the server on."
+msgstr "सर्वर चालू करने पर Bookx एक बना देता है।"
+
+msgid "Change the library password"
+msgstr "लाइब्रेरी पासवर्ड बदलें"
+
+msgid "Change the library password under Advanced"
+msgstr "लाइब्रेरी पासवर्ड «उन्नत» में बदलें"
+
+msgid "Check now"
+msgstr "अभी जाँचें"
+
+msgid "Check the connection now"
+msgstr "कनेक्शन अभी जाँचें"
+
+msgid "Connection check"
+msgstr "कनेक्शन जाँच"
+
+msgid "Copy the library password"
+msgstr "लाइब्रेरी पासवर्ड कॉपी करें"
+
+msgid "Copy the user name"
+msgstr "उपयोगकर्ता नाम कॉपी करें"
+
+msgid "How to log in"
+msgstr "लॉग इन कैसे करें"
+
+msgid "Last app login"
+msgstr "ऐप का पिछला लॉगिन"
+
+msgid "Library password"
+msgstr "लाइब्रेरी पासवर्ड"
+
+msgid "No app has tried to log in yet."
+msgstr "अभी तक किसी ऐप ने लॉग इन करने की कोशिश नहीं की।"
+
+msgid "Not checked yet."
+msgstr "अभी जाँचा नहीं गया।"
+
+msgid "Nothing answers at {}: {}."
+msgstr "{} पर कुछ जवाब नहीं देता: {}।"
+
+msgid "Other logins"
+msgstr "अन्य लॉगिन"
+
+msgid "Show the library password"
+msgstr "लाइब्रेरी पासवर्ड दिखाएँ"
+
+msgid "Something answers at {} but not like the server ({})."
+msgstr "{} पर कुछ जवाब देता है पर सर्वर की तरह नहीं ({})।"
+
+msgid "The firewall of this computer (firewalld) is on and does not list port {}: other devices may not connect. To allow it: sudo firewall-cmd --add-port={}/tcp (until the next restart) or add --permanent and reload."
+msgstr "इस कंप्यूटर का फ़ायरवॉल (firewalld) चालू है और पोर्ट {} सूचीबद्ध नहीं है: अन्य उपकरण शायद न जुड़ सकें। अनुमति देने के लिए: sudo firewall-cmd --add-port={}/tcp (अगले रीस्टार्ट तक) या --permanent जोड़कर रीलोड करें।"
+
+msgid "The library password. Change it here or under Advanced."
+msgstr "लाइब्रेरी पासवर्ड। इसे यहाँ या «उन्नत» में बदलें।"
+
+msgid "The server answers at {}. An app on the same network can use this address."
+msgstr "सर्वर {} पर जवाब देता है। उसी नेटवर्क का ऐप इस पते का उपयोग कर सकता है।"
+
+msgid "There is no library password yet: set one under Advanced."
+msgstr "अभी कोई लाइब्रेरी पासवर्ड नहीं है: «उन्नत» में एक सेट करें।"
+
+msgid "Type it in the app together with the user name {}."
+msgstr "इसे ऐप में उपयोगकर्ता नाम {} के साथ टाइप करें।"
+
+msgid "it did not take the request"
+msgstr "उसने अनुरोध स्वीकार नहीं किया"
+
+msgid "the address cannot be read"
+msgstr "पता पढ़ा नहीं जा सकता"

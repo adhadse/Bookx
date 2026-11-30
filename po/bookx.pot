@@ -760,7 +760,13 @@ msgstr ""
 msgid "An Anki package with the cards and their deck."
 msgstr ""
 
+msgid "An app logged in at {}."
+msgstr ""
+
 msgid "An app or browser on the same network, or one that can reach this computer (KOReader, Moon+ Reader, Librera, Kybook)"
+msgstr ""
+
+msgid "An app tried to log in at {} and was refused: the user name or the password is wrong."
 msgstr ""
 
 msgid "Anchor in the page"
@@ -820,6 +826,9 @@ msgstr ""
 msgid "Appears here when the server is on."
 msgstr ""
 
+msgid "Appears when the server is on and a library password is set."
+msgstr ""
+
 msgid "Application"
 msgstr ""
 
@@ -862,6 +871,9 @@ msgstr ""
 msgid "Apps log in with the user name bookx and the library password, or with an account made under Advanced. “Older apps” may get a login that never expires, for apps that cannot renew one (such as the KOReader audiobook plugin)."
 msgstr ""
 
+msgid "Apps need the address, the user name and the password: type them in the app."
+msgstr ""
+
 msgid "Apps that are logged in"
 msgstr ""
 
@@ -881,6 +893,9 @@ msgid "Articles per feed"
 msgstr ""
 
 msgid "As written"
+msgstr ""
+
+msgid "Ask the server for its own address"
 msgstr ""
 
 msgid "Asks “Continue from …?” when a book was read further on another device, and shares your place as you read."
@@ -1354,6 +1369,9 @@ msgstr ""
 msgid "Bookx is in beta. Reports help us fix bugs. This report contains no book titles, passwords or personal paths."
 msgstr ""
 
+msgid "Bookx makes one when you switch the server on."
+msgstr ""
+
 msgid "Bookx plugin for KOReader"
 msgstr ""
 
@@ -1627,6 +1645,12 @@ msgstr ""
 msgid "Change the book that is open in the editor (each action is one checkpoint you can restore)"
 msgstr ""
 
+msgid "Change the library password"
+msgstr ""
+
+msgid "Change the library password under Advanced"
+msgstr ""
+
 msgid "Change to"
 msgstr ""
 
@@ -1767,7 +1791,13 @@ msgstr ""
 msgid "Check library now"
 msgstr ""
 
+msgid "Check now"
+msgstr ""
+
 msgid "Check the book again (F7)"
+msgstr ""
+
+msgid "Check the connection now"
 msgstr ""
 
 msgid "Check the spelling again"
@@ -2219,6 +2249,9 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+msgid "Connection check"
+msgstr ""
+
 msgid "Contents"
 msgstr ""
 
@@ -2427,10 +2460,16 @@ msgstr ""
 msgid "Copy the configuration that starts the command-line tool"
 msgstr ""
 
+msgid "Copy the library password"
+msgstr ""
+
 msgid "Copy the selection of the preview (Ctrl+Alt+C)"
 msgstr ""
 
 msgid "Copy the setting for your assistant and paste it into its configuration. “Command” starts Bookx's tool for the assistant and works even when Bookx is closed (read-only). “Server” uses the server inside Bookx, which needs the switch above."
+msgstr ""
+
+msgid "Copy the user name"
 msgstr ""
 
 msgid "Copy to Clipboard"
@@ -4351,6 +4390,9 @@ msgstr ""
 msgid "How to choose the places"
 msgstr ""
 
+msgid "How to log in"
+msgstr ""
+
 msgid "Hunspell dictionaries"
 msgstr ""
 
@@ -4865,6 +4907,9 @@ msgstr ""
 msgid "Last 7 days"
 msgstr ""
 
+msgid "Last app login"
+msgstr ""
+
 msgid "Last name, first name"
 msgstr ""
 
@@ -4953,6 +4998,9 @@ msgid "Library folder"
 msgstr ""
 
 msgid "Library name"
+msgstr ""
+
+msgid "Library password"
 msgstr ""
 
 msgid "Library password (user name: bookx)"
@@ -5884,6 +5932,9 @@ msgstr ""
 msgid "No accounts yet"
 msgstr ""
 
+msgid "No app has tried to log in yet."
+msgstr ""
+
 msgid "No app is logged in."
 msgstr ""
 
@@ -6151,6 +6202,9 @@ msgstr ""
 msgid "Not checked yet"
 msgstr ""
 
+msgid "Not checked yet."
+msgstr ""
+
 msgid "Not checked yet. Press Log in to check it."
 msgstr ""
 
@@ -6236,6 +6290,9 @@ msgid "Notes: any"
 msgstr ""
 
 msgid "Nothing Here"
+msgstr ""
+
+msgid "Nothing answers at {}: {}."
 msgstr ""
 
 msgid "Nothing changed"
@@ -6794,6 +6851,9 @@ msgid "Other e-reader"
 msgstr ""
 
 msgid "Other e-readers (empty: Books)"
+msgstr ""
+
+msgid "Other logins"
 msgstr ""
 
 msgid "Otherwise only the unread ones are added"
@@ -9038,6 +9098,9 @@ msgstr ""
 msgid "Show the full player"
 msgstr ""
 
+msgid "Show the library password"
+msgstr ""
+
 msgid "Show the look-up history"
 msgstr ""
 
@@ -9191,6 +9254,9 @@ msgid "Snippets"
 msgstr ""
 
 msgid "Softer or stronger text colour"
+msgstr ""
+
+msgid "Something answers at {} but not like the server ({})."
 msgstr ""
 
 msgid "Something not working? See what a report contains before you share it."
@@ -9976,6 +10042,9 @@ msgstr ""
 msgid "The final output was added after the marked text"
 msgstr ""
 
+msgid "The firewall of this computer (firewalld) is on and does not list port {}: other devices may not connect. To allow it: sudo firewall-cmd --add-port={}/tcp (until the next restart) or add --permanent and reload."
+msgstr ""
+
 msgid "The first backup copies everything: about {} in {} files."
 msgstr ""
 
@@ -10022,6 +10091,9 @@ msgid "The layout was not changed: {}"
 msgstr ""
 
 msgid "The library as counts and classes: books, formats, search index, the file system and free space of the folder."
+msgstr ""
+
+msgid "The library password. Change it here or under Advanced."
 msgstr ""
 
 msgid "The live preview next to the code."
@@ -10136,6 +10208,9 @@ msgid "The semantics are unchanged"
 msgstr ""
 
 msgid "The series {}"
+msgstr ""
+
+msgid "The server answers at {}. An app on the same network can use this address."
 msgstr ""
 
 msgid "The server is off or older apps are not allowed for this account."
@@ -10273,6 +10348,9 @@ msgid "There is no connection to the internet. Bookx will try again later, or pr
 msgstr ""
 
 msgid "There is no contents page to remove"
+msgstr ""
+
+msgid "There is no library password yet: set one under Advanced."
 msgstr ""
 
 msgid "There is no saved search called “{}”"
@@ -10690,6 +10768,9 @@ msgid "Type an ISBN"
 msgstr ""
 
 msgid "Type an address like smb://nas/books"
+msgstr ""
+
+msgid "Type it in the app together with the user name {}."
 msgstr ""
 
 msgid "Type or choose the word to change it to"
@@ -11563,6 +11644,9 @@ msgstr ""
 msgid "identifiers to tidy"
 msgstr ""
 
+msgid "it did not take the request"
+msgstr ""
+
 msgid "just now"
 msgstr ""
 
@@ -11642,6 +11726,9 @@ msgid "text:word searches the contents of the books"
 msgstr ""
 
 msgid "the WebDAV address you enter"
+msgstr ""
+
+msgid "the address cannot be read"
 msgstr ""
 
 msgid "the addresses you give"
