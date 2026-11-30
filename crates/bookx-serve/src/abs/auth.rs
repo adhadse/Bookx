@@ -221,6 +221,11 @@ pub fn authenticate(
             .ok_or(Denied::Missing)?,
         None => return Err(Denied::Missing),
     };
+    authenticate_token(cfg, abs, raw)
+}
+
+/// Who a token string is (the socket sends it in a message, not in a header).
+pub fn authenticate_token(cfg: &ServerConfig, abs: &AbsConfig, raw: String) -> Result<Who, Denied> {
     if raw.len() > MAX_TOKEN {
         return Err(Denied::Invalid);
     }

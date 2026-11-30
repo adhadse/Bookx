@@ -20,6 +20,7 @@ pub mod ids;
 pub mod memory;
 pub mod play;
 pub mod progress;
+pub mod socketio;
 pub mod user;
 
 use std::sync::{Arc, Mutex};
@@ -83,6 +84,12 @@ pub struct AbsConfig {
     /// Told after every request of this API: a coarse class of the route (see [`Route::class`]) and the status.
     /// Never gets an id, a token, a title or a path. The app uses it for its diagnostic recorder.
     pub on_request: Option<RequestHook>,
+    /// What the routes tell the open sockets.
+    pub events: socketio::Events,
+    pub socket: socketio::SocketConfig,
+    pub(crate) sockets: socketio::Sockets,
+    /// Open sockets per account.
+    pub(crate) sockets_per_account: Arc<play::StreamCounter>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -104,6 +111,10 @@ impl AbsConfig {
             streams: Arc::new(play::StreamCounter::default()),
             max_streams_per_account: play::MAX_STREAMS_PER_ACCOUNT,
             on_request: None,
+            events: socketio::Events::default(),
+            socket: socketio::SocketConfig::default(),
+            sockets: socketio::Sockets::default(),
+            sockets_per_account: Arc::new(play::StreamCounter::default()),
             index_cache: Mutex::new(None),
         }
     }
