@@ -23,6 +23,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 make -s install-flatpak DESTDIR="$stage/$name" PREFIX=/usr TARGET_DIR="$target"
 cp README.md LICENSE NOTICE.md CHANGELOG.md "$stage/$name/"
+build-aux/check-no-engine.sh "$stage/$name" || exit 1
 mkdir -p "$out"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" -C "$stage" -cf - "$name" \
     | gzip -n -9 > "$out/$name.tar.gz"

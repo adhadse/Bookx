@@ -1248,6 +1248,34 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/crc/crc-3.4.0.crate",
+    "sha256": "5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d",
+    "strip-components": 1,
+    "dest": "cargo/vendor/crc-3.4.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d\", \"files\": {}}",
+    "dest": "cargo/vendor/crc-3.4.0",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/crc-catalog/crc-catalog-2.5.0.crate",
+    "sha256": "217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853",
+    "strip-components": 1,
+    "dest": "cargo/vendor/crc-catalog-2.5.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853\", \"files\": {}}",
+    "dest": "cargo/vendor/crc-catalog-2.5.0",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
     "url": "https://static.crates.io/crates/crc32fast/crc32fast-1.5.5.crate",
     "sha256": "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64",
     "strip-components": 1,
@@ -3399,6 +3427,20 @@
     "type": "inline",
     "contents": "{\"package\": \"5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c\", \"files\": {}}",
     "dest": "cargo/vendor/log-0.4.35",
+    "dest-filename": ".cargo-checksum.json"
+  },
+  {
+    "type": "archive",
+    "archive-type": "tar-gzip",
+    "url": "https://static.crates.io/crates/lzma-rs/lzma-rs-0.3.0.crate",
+    "sha256": "297e814c836ae64db86b36cf2a557ba54368d03f6afcd7d947c266692f71115e",
+    "strip-components": 1,
+    "dest": "cargo/vendor/lzma-rs-0.3.0"
+  },
+  {
+    "type": "inline",
+    "contents": "{\"package\": \"297e814c836ae64db86b36cf2a557ba54368d03f6afcd7d947c266692f71115e\", \"files\": {}}",
+    "dest": "cargo/vendor/lzma-rs-0.3.0",
     "dest-filename": ".cargo-checksum.json"
   },
   {
