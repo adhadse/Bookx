@@ -11,6 +11,7 @@ mod audiobooks;
 mod backup;
 mod catalogue;
 mod columns;
+mod deep;
 mod device_check;
 mod extras;
 mod highlights;
@@ -134,7 +135,35 @@ enum Cmd {
         file: PathBuf,
         #[arg(long)]
         json: bool,
+        /// Also open the book in a real reader engine (KOReader's crengine) under a watchdog, and when it hangs,
+        /// crashes or crawls, find out which part of the book is the reason
+        #[arg(long)]
+        deep: bool,
+        /// Engine for --deep
+        #[arg(long, default_value = "koreader", value_parser = ["koreader", "mock"], requires = "deep")]
+        engine: String,
+        /// Hard time limit of one open, in seconds (--deep)
+        #[arg(long, default_value_t = 12, requires = "deep")]
+        timeout: u64,
+        /// Most test opens the search may use (--deep)
+        #[arg(long, default_value_t = 120, requires = "deep")]
+        max_probes: usize,
+        /// Opens that run at the same time (--deep; default: half the cores, at most 4)
+        #[arg(long, requires = "deep")]
+        jobs: Option<usize>,
+        /// Write a repaired copy here and test it again on the same engine (--deep)
+        #[arg(long, value_name = "OUT.epub", requires = "deep")]
+        fix: Option<PathBuf>,
+        /// Never download the engine (--deep)
+        #[arg(long, requires = "deep")]
+        no_download: bool,
+        /// Ignore the remembered results (--deep)
+        #[arg(long, requires = "deep")]
+        no_cache: bool,
     },
+    /// The engine Deep Check needs (KOReader, about 28 MB, never part of Bookx): download it ahead of time, see where it is, remove it
+    #[command(subcommand, name = "deep-check")]
+    DeepCheck(deep::EngineCmd),
     /// Validate the folder layout of a mounted e-reader and the books on it
     DeviceCheck {
         /// Mount point of the device
@@ -532,7 +561,30 @@ fn dispatch(
             names,
             select_text,
         } => edit(&file, &names, select_text.as_deref(), err),
-        Cmd::Check { file, json } => check(&file, json, out),
+        Cmd::DeepCheck(c) => deep::engine_cmd(c, &env.stop, out, err),
+        Cmd::Check {
+            file,
+            json,
+            deep,
+            engine,
+            timeout,
+            max_probes,
+            jobs,
+            fix,
+            no_download,
+            no_cache,
+        } => {
+            let args = deep.then_some(deep::DeepArgs {
+                engine,
+                timeout,
+                max_probes,
+                jobs,
+                fix,
+                no_download,
+                no_cache,
+            });
+            check(&file, json, args, out, err)
+        }
         Cmd::DeviceCheck {
             mount,
             kind,
@@ -1042,11 +1094,26 @@ fn meta_set(a: MetaSetArgs, out: &mut dyn Write) -> Result<i32> {
 
 // -- check --------------------------------------------------------------------------------
 
-fn check(file: &Path, json: bool, out: &mut dyn Write) -> Result<i32> {
+fn check(
+    file: &Path,
+    json: bool,
+    deep_args: Option<deep::DeepArgs>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32> {
     let bytes = std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
     let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("input");
     let archive: Archive = read_archive(name, &bytes)?;
-    let issues = check_book(&archive);
+    let mut issues = check_book(&archive);
+    // fonts and CSS rules that Deep Check found harmful before: an instant warning, no engine needed
+    for (f, line, message) in deep::known_problems(&archive) {
+        issues.push(bookx_core::check::Issue {
+            severity: Severity::Warning,
+            file: f,
+            line,
+            message,
+        });
+    }
     let errors = issues
         .iter()
         .filter(|i| i.severity == Severity::Error)
@@ -1056,6 +1123,7 @@ fn check(file: &Path, json: bool, out: &mut dyn Write) -> Result<i32> {
         Severity::Warning => "warning",
         Severity::Info => "info",
     };
+    let mut deep_code = 0;
     if json {
         let list: Vec<_> = issues
             .iter()
@@ -1068,28 +1136,37 @@ fn check(file: &Path, json: bool, out: &mut dyn Write) -> Result<i32> {
                 })
             })
             .collect();
-        writeln!(
-            out,
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({"errors": errors, "issues": list}))?
-        )?;
-    } else if issues.is_empty() {
-        writeln!(out, "no problems found")?;
-    } else {
-        for i in &issues {
-            let loc = i.line.map(|l| format!(":{l}")).unwrap_or_default();
-            writeln!(
-                out,
-                "{}: {}{}: {}",
-                label(i.severity),
-                i.file,
-                loc,
-                i.message
-            )?;
+        let mut doc = serde_json::json!({"errors": errors, "issues": list});
+        if let Some(a) = &deep_args {
+            let mut buf = Vec::new();
+            deep_code = deep::run_deep(file, &bytes, a, true, &mut buf, err)?;
+            let v: serde_json::Value = serde_json::from_slice(&buf)?;
+            doc["deep"] = v["deep"].clone();
         }
-        writeln!(out, "{} problem(s), {errors} error(s)", issues.len())?;
+        writeln!(out, "{}", serde_json::to_string_pretty(&doc)?)?;
+    } else {
+        if issues.is_empty() {
+            writeln!(out, "no problems found")?;
+        } else {
+            for i in &issues {
+                let loc = i.line.map(|l| format!(":{l}")).unwrap_or_default();
+                writeln!(
+                    out,
+                    "{}: {}{}: {}",
+                    label(i.severity),
+                    i.file,
+                    loc,
+                    i.message
+                )?;
+            }
+            writeln!(out, "{} problem(s), {errors} error(s)", issues.len())?;
+        }
+        if let Some(a) = &deep_args {
+            writeln!(out)?;
+            deep_code = deep::run_deep(file, &bytes, a, false, out, err)?;
+        }
     }
-    Ok(if errors > 0 { 1 } else { 0 })
+    Ok(if errors > 0 { 1 } else { deep_code })
 }
 
 // -- library ------------------------------------------------------------------------------

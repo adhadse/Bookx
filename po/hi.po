@@ -2630,6 +2630,9 @@ msgstr "सजावटी"
 msgid "Dedication"
 msgstr "समर्पण"
 
+msgid "Deep Check: the KOReader download"
+msgstr "Deep Check: KOReader का डाउनलोड"
+
 msgid "Deepest heading level"
 msgstr "सबसे गहरा शीर्षक स्तर"
 
