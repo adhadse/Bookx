@@ -164,7 +164,7 @@ impl FrameReader {
     }
 
     /// The next complete message, `Ok(None)` when more bytes are needed.
-    pub fn next(&mut self) -> Result<Option<Message>, Violation> {
+    pub fn read_message(&mut self) -> Result<Option<Message>, Violation> {
         loop {
             let Some((fin, op, payload, used)) = self.frame()? else {
                 return Ok(None);
@@ -425,7 +425,7 @@ mod tests {
     fn read(bytes: &[u8]) -> Result<Option<Message>, Violation> {
         let mut r = FrameReader::default();
         r.feed(bytes);
-        r.next()
+        r.read_message()
     }
 
     #[test]
@@ -434,11 +434,11 @@ mod tests {
         assert_eq!(read(&f), Ok(Some(Message::Text("hello".into()))));
         let mut r = FrameReader::default();
         for (i, b) in f.iter().enumerate() {
-            assert_eq!(r.next(), Ok(None), "byte {i}");
+            assert_eq!(r.read_message(), Ok(None), "byte {i}");
             r.feed(&[*b]);
         }
-        assert_eq!(r.next(), Ok(Some(Message::Text("hello".into()))));
-        assert_eq!(r.next(), Ok(None));
+        assert_eq!(r.read_message(), Ok(Some(Message::Text("hello".into()))));
+        assert_eq!(r.read_message(), Ok(None));
         assert_eq!(r.pending(), 0);
     }
 
@@ -458,8 +458,8 @@ mod tests {
         r.feed(&client_frame(9, true, b"p", [2, 2, 2, 2]));
         r.feed(&client_frame(0, false, b"l", [3, 3, 3, 3]));
         r.feed(&client_frame(0, true, b"lo", [4, 4, 4, 4]));
-        assert_eq!(r.next(), Ok(Some(Message::Ping(b"p".to_vec()))));
-        assert_eq!(r.next(), Ok(Some(Message::Text("hello".into()))));
+        assert_eq!(r.read_message(), Ok(Some(Message::Ping(b"p".to_vec()))));
+        assert_eq!(r.read_message(), Ok(Some(Message::Text("hello".into()))));
     }
 
     #[test]
@@ -493,7 +493,7 @@ mod tests {
         let mut r = FrameReader::default();
         r.feed(&client_frame(1, false, b"a", [0; 4]));
         r.feed(&client_frame(1, true, b"b", [0; 4]));
-        assert_eq!(r.next(), Err(Violation::Protocol));
+        assert_eq!(r.read_message(), Err(Violation::Protocol));
         // a close with a one byte payload
         assert_eq!(
             read(&client_frame(8, true, &[3], [0; 4])),
@@ -530,7 +530,7 @@ mod tests {
         let mut r = FrameReader::new(100);
         r.feed(&client_frame(2, false, &[0; 60], [0; 4]));
         r.feed(&client_frame(0, true, &[0; 60], [0; 4]));
-        assert_eq!(r.next(), Err(Violation::TooBig));
+        assert_eq!(r.read_message(), Err(Violation::TooBig));
     }
 
     #[test]
@@ -571,7 +571,7 @@ mod tests {
             let mut r = FrameReader::new(1000);
             r.feed(&bytes);
             for _ in 0..8 {
-                match r.next() {
+                match r.read_message() {
                     Ok(Some(_)) => continue,
                     _ => break,
                 }

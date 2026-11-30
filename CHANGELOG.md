@@ -6,6 +6,13 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Audiobookshelf-compatible server: live updates and downloads** (#64, beta). Apps that keep a live connection (Socket.IO, over WebSocket or long polling:
+  Music Assistant, the Python client, the apps' cloud icon) now get it: they are told when your place or bookmarks change on another device, when a session ends.
+  The apps can also download a whole book as one zip (`/api/items/:id/download`, up to 4 GiB), a playing session's tracks can be fetched without a login by a
+  cast device (`/public/session/:id/track/:index`), and the apps' "scan" buttons answer instead of failing. Limits: 4 live connections per account, 1 MiB per message.
+
 ## [0.9.0-beta.1] - 2026-11-30
 
 Deep Check from the command line, and the Audiobookshelf page tells you what to type in the app.

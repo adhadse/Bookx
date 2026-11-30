@@ -30,7 +30,9 @@ pub const CHUNK: usize = 64 * 1024;
 /// A byte range of an opened file, cheap to clone.
 #[derive(Debug, Clone)]
 pub struct FileBody {
-    file: Arc<File>,
+    file: Option<Arc<File>>,
+    /// A generated body (a zip archive) read front to back instead of a file.
+    src: Option<Source>,
     start: u64,
     len: u64,
     /// Dropped when the transfer is over (all clones of the body are gone): lets a caller count open
@@ -38,9 +40,24 @@ pub struct FileBody {
     guard: Option<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
+/// A body that is generated while it is sent.
+#[derive(Clone)]
+pub struct Source(pub(crate) Arc<std::sync::Mutex<Box<dyn io::Read + Send>>>);
+
+impl std::fmt::Debug for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Source")
+    }
+}
+
 impl PartialEq for FileBody {
     fn eq(&self, other: &FileBody) -> bool {
-        Arc::ptr_eq(&self.file, &other.file) && self.start == other.start && self.len == other.len
+        let same = match (&self.file, &other.file, &self.src, &other.src) {
+            (Some(a), Some(b), None, None) => Arc::ptr_eq(a, b),
+            (None, None, Some(a), Some(b)) => Arc::ptr_eq(&a.0, &b.0),
+            _ => false,
+        };
+        same && self.start == other.start && self.len == other.len
     }
 }
 impl Eq for FileBody {}
@@ -48,8 +65,20 @@ impl Eq for FileBody {}
 impl FileBody {
     pub fn new(file: Arc<File>, start: u64, len: u64) -> FileBody {
         FileBody {
-            file,
+            file: Some(file),
+            src: None,
             start,
+            len,
+            guard: None,
+        }
+    }
+
+    /// A body of exactly `len` bytes that `reader` produces as it is sent.
+    pub fn from_reader(len: u64, reader: Box<dyn io::Read + Send>) -> FileBody {
+        FileBody {
+            file: None,
+            src: Some(Source(Arc::new(std::sync::Mutex::new(reader)))),
+            start: 0,
             len,
             guard: None,
         }
@@ -74,8 +103,12 @@ impl FileBody {
         self.guard.clone()
     }
 
-    pub(crate) fn file(&self) -> Arc<File> {
+    pub(crate) fn file(&self) -> Option<Arc<File>> {
         self.file.clone()
+    }
+
+    pub(crate) fn source(&self) -> Option<Source> {
+        self.src.clone()
     }
 
     pub(crate) fn start(&self) -> u64 {
@@ -85,11 +118,18 @@ impl FileBody {
     /// Reads the body completely (tests and small files only).
     pub fn read_all(&self) -> Vec<u8> {
         let mut out = Vec::new();
+        let Some(file) = &self.file else {
+            if let Some(src) = &self.src {
+                let mut r = src.0.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = io::Read::read_to_end(&mut *r, &mut out);
+            }
+            return out;
+        };
         let mut pos = self.start;
         let end = self.start + self.len;
         while pos < end {
             let want = ((end - pos) as usize).min(CHUNK);
-            match read_chunk(&self.file, pos, want) {
+            match read_chunk(file, pos, want) {
                 Ok(c) => {
                     pos += c.len() as u64;
                     out.extend_from_slice(&c);
@@ -99,6 +139,28 @@ impl FileBody {
         }
         out
     }
+}
+
+/// Reads up to `want` bytes of a generated body; fails when it ends first.
+pub(crate) fn read_source(src: &Source, want: usize) -> io::Result<Vec<u8>> {
+    let mut r = src.0.lock().unwrap_or_else(|e| e.into_inner());
+    let mut buf = vec![0u8; want];
+    let mut got = 0;
+    while got < want {
+        let n = io::Read::read(&mut *r, &mut buf[got..])?;
+        if n == 0 {
+            break;
+        }
+        got += n;
+    }
+    if got == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "the archive ended before its announced length",
+        ));
+    }
+    buf.truncate(got);
+    Ok(buf)
 }
 
 /// Reads up to `want` bytes at `pos`; fails when the file ends first (it shrank).

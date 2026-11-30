@@ -810,3 +810,176 @@ fn hostile_ids_bodies_and_ranges_on_the_playback_routes() {
     let _ = raw.read_to_end(&mut buf);
     assert!(String::from_utf8_lossy(&buf).starts_with("HTTP/1.1 206"));
 }
+
+fn le32(b: &[u8], i: usize) -> usize {
+    u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize
+}
+
+/// The files of a stored zip, read through its central directory: (name, bytes, crc matches).
+fn unzip(z: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let end = z.len() - 22;
+    assert_eq!(le32(z, end), 0x0605_4b50);
+    let n = u16::from_le_bytes([z[end + 10], z[end + 11]]) as usize;
+    let mut at = le32(z, end + 16);
+    let mut out = Vec::new();
+    for _ in 0..n {
+        let size = le32(z, at + 24);
+        let nl = u16::from_le_bytes([z[at + 28], z[at + 29]]) as usize;
+        let off = le32(z, at + 42);
+        let lnl = u16::from_le_bytes([z[off + 26], z[off + 27]]) as usize;
+        let data = z[off + 30 + lnl..off + 30 + lnl + size].to_vec();
+        assert_eq!(
+            bookx_serve::zipstream::crc32(0, &data) as usize,
+            le32(z, at + 16)
+        );
+        out.push((
+            String::from_utf8(z[at + 46..at + 46 + nl].to_vec()).unwrap(),
+            data,
+        ));
+        at += 46 + nl;
+    }
+    out
+}
+
+#[test]
+fn an_item_downloads_as_one_zip_with_its_audio_files() {
+    let f = start();
+    let mut c = Client::connect(f.addr());
+    let t = login(&mut c, "ann", "annpw");
+    let id = item_ids(&mut c, &t, "Alpha");
+    let r = c.get(&format!("/api/items/{id}/download"), &auth(&t));
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-type"), Some("application/zip"));
+    assert!(
+        r.header("content-disposition")
+            .unwrap()
+            .contains("Alpha.zip")
+    );
+    let files = unzip(&r.body);
+    assert_eq!(files.len(), 3);
+    for (i, (_, data)) in files.iter().enumerate() {
+        assert_eq!(data.len(), SIZES[i]);
+        assert_eq!(data[100], byte(i, 100));
+    }
+    // the URL player way: the token in the query
+    let r = c.get(&format!("/api/items/{id}/download?token={t}"), "");
+    assert_eq!(r.status, 200);
+    // no login, a book of another collection, an unknown book
+    assert_eq!(c.get(&format!("/api/items/{id}/download"), "").status, 401);
+    let k = login(&mut c, "kid", "kidpw");
+    let beta = item_ids(&mut c, &t, "Beta");
+    assert_eq!(
+        c.get(&format!("/api/items/{beta}/download"), &auth(&k))
+            .status,
+        404
+    );
+    assert_eq!(c.get("/api/items/nope/download", &auth(&t)).status, 404);
+}
+
+#[test]
+fn a_changed_file_stops_the_zip_from_being_made() {
+    let f = start();
+    let mut c = Client::connect(f.addr());
+    let t = login(&mut c, "ann", "annpw");
+    let id = item_ids(&mut c, &t, "Alpha");
+    std::fs::write(
+        f.dir.join("Alpha").join("02 - Part 2.mp3"),
+        vec![1u8; SIZES[1] + 1],
+    )
+    .unwrap();
+    assert_eq!(
+        c.get(&format!("/api/items/{id}/download"), &auth(&t))
+            .status,
+        404
+    );
+}
+
+#[test]
+fn the_public_track_route_serves_an_open_session_without_a_login() {
+    let f = start();
+    let mut c = Client::connect(f.addr());
+    let t = login(&mut c, "ann", "annpw");
+    let id = item_ids(&mut c, &t, "Alpha");
+    let s = play(&mut c, &t, &id, "d1");
+    let sid = s["id"].as_str().unwrap().to_string();
+    let mut anon = Client::connect(f.addr());
+    let r = anon.get(
+        &format!("/public/session/{sid}/track/2"),
+        "Range: bytes=10-19\r\n",
+    );
+    assert_eq!(r.status, 206);
+    assert_eq!(r.body.len(), 10);
+    assert_eq!(r.body[0], byte(1, 10));
+    // nothing else of the API opens that way
+    assert_eq!(anon.get(&format!("/api/items/{id}"), "").status, 401);
+    for bad in ["0", "4", "x", "-1", "99999999999999999999", ""] {
+        assert_eq!(
+            anon.get(&format!("/public/session/{sid}/track/{bad}"), "")
+                .status,
+            404,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        anon.get("/public/session/not-a-session/track/1", "").status,
+        404
+    );
+    // closed: gone
+    send(
+        &mut c,
+        "POST",
+        &t,
+        &format!("/api/session/{sid}/close"),
+        "{}",
+    );
+    assert_eq!(
+        anon.get(&format!("/public/session/{sid}/track/1"), "")
+            .status,
+        404
+    );
+}
+
+#[test]
+fn a_scan_has_nothing_to_do_but_answers_like_a_finished_one() {
+    let f = start();
+    let mut c = Client::connect(f.addr());
+    let t = login(&mut c, "ann", "annpw");
+    let id = item_ids(&mut c, &t, "Alpha");
+    let lib = json_of(&c.get("/api/libraries", &auth(&t)))["libraries"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let r = send(&mut c, "POST", &t, &format!("/api/items/{id}/scan"), "");
+    assert_eq!(
+        (r.status, json_of(&r)["result"].as_str()),
+        (200, Some("UPTODATE"))
+    );
+    assert_eq!(
+        send(
+            &mut c,
+            "POST",
+            &t,
+            &format!("/api/libraries/{lib}/scan"),
+            ""
+        )
+        .status,
+        200
+    );
+    assert_eq!(
+        send(&mut c, "POST", &t, "/api/items/nope/scan", "").status,
+        404
+    );
+    assert_eq!(
+        send(&mut c, "POST", &t, "/api/libraries/nope/scan", "").status,
+        404
+    );
+    let k = login(&mut c, "kid", "kidpw");
+    let beta = item_ids(&mut c, &t, "Beta");
+    assert_eq!(
+        send(&mut c, "POST", &k, &format!("/api/items/{beta}/scan"), "").status,
+        404
+    );
+    c.send(b"POST /api/items/x/scan HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n")
+        .unwrap();
+    assert_eq!(c.read_response(false).unwrap().status, 401);
+}

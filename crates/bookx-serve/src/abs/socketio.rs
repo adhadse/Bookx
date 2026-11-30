@@ -538,7 +538,7 @@ async fn run_ws(
                 let n = match n { Ok(0) | Err(_) => return, Ok(n) => n };
                 reader.feed(&buf[..n]);
                 loop {
-                    let msg = match reader.next() {
+                    let msg = match reader.read_message() {
                         Ok(Some(m)) => m,
                         Ok(None) => break,
                         Err(v) => {

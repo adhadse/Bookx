@@ -69,5 +69,7 @@ fn files_are_only_opened_through_the_contained_open() {
         std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/abs/play.rs"))
             .unwrap();
     let flat: String = play.split_whitespace().collect();
-    assert!(flat.contains("open_contained(&it.root,&track.rel_path)"));
+    assert!(flat.contains("open_contained(root,&track.rel_path)"));
+    // both the single file and the archive open tracks through the one checked helper
+    assert!(flat.matches("open_track(&it.root,track)").count() >= 2);
 }

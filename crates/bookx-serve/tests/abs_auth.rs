@@ -610,6 +610,14 @@ fn the_route_list_is_closed() {
     use bookx_serve::abs::{Route, route};
     assert_eq!(route("GET", &["ping"]), Some(Route::Ping));
     assert_eq!(route("POST", &["login"]), Some(Route::Login));
+    assert_eq!(
+        route("POST", &["api", "libraries", "x", "scan"]),
+        Some(Route::Scan("x".into(), false))
+    );
+    assert_eq!(
+        route("GET", &["public", "session", "s", "track", "1"]),
+        Some(Route::PublicTrack("s".into(), "1".into()))
+    );
     for (m, segs) in [
         ("DELETE", vec!["api", "me"]),
         ("PATCH", vec!["api", "me"]),
@@ -618,7 +626,9 @@ fn the_route_list_is_closed() {
         ("POST", vec!["api", "users"]),
         ("DELETE", vec!["api", "items", "x"]),
         ("POST", vec!["api", "items", "batch", "delete"]),
-        ("POST", vec!["api", "libraries", "x", "scan"]),
+        ("GET", vec!["api", "libraries", "x", "scan"]),
+        ("POST", vec!["api", "libraries", "x", "match"]),
+        ("POST", vec!["public", "session", "x", "track", "1"]),
         ("GET", vec!["api", "backups"]),
         ("POST", vec!["init"]),
         ("GET", vec!["auth", "openid"]),

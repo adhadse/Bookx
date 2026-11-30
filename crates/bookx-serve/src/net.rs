@@ -1258,7 +1258,8 @@ fn take_stream(sh: &Arc<Shared>, ip: IpAddr) -> Result<StreamPermit, Response> {
 type ReadTask = tokio::task::JoinHandle<io::Result<Vec<u8>>>;
 
 struct FileStream {
-    file: Arc<std::fs::File>,
+    file: Option<Arc<std::fs::File>>,
+    src: Option<stream::Source>,
     pos: u64,
     left: u64,
     pending: Option<ReadTask>,
@@ -1289,6 +1290,7 @@ impl Body {
     fn file(s: &FileBody, permit: Option<StreamPermit>, serving: Option<Serving>) -> Body {
         Body(Inner::File(Box::new(FileStream {
             file: s.file(),
+            src: s.source(),
             pos: s.start(),
             left: s.len(),
             pending: None,
@@ -1332,10 +1334,12 @@ impl HttpBody for Body {
                 s.serving = None;
                 return Poll::Ready(None);
             }
-            let (file, pos) = (s.file.clone(), s.pos);
+            let (file, src, pos) = (s.file.clone(), s.src.clone(), s.pos);
             let want = s.left.min(stream::CHUNK as u64) as usize;
-            s.pending = Some(tokio::task::spawn_blocking(move || {
-                stream::read_chunk(&file, pos, want)
+            s.pending = Some(tokio::task::spawn_blocking(move || match (file, src) {
+                (Some(file), _) => stream::read_chunk(&file, pos, want),
+                (None, Some(src)) => stream::read_source(&src, want),
+                _ => Err(io::Error::other("no body")),
             }));
         }
     }

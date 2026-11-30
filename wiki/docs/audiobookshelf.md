@@ -99,7 +99,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 
 ## Limits
 
-* No Socket.IO (live updates between devices), no web interface, no podcasts, no transcoding or HLS: the original files are
+* Live updates between devices (Socket.IO) are minimal: an app that listens gets your place and bookmarks when another device changes them. There is no web interface, no podcasts, no transcoding or HLS: the original files are
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
 * Series, collections and playlists are empty. Cover images are sent as they are, not resized.
 * Listening statistics are not kept for the apps.

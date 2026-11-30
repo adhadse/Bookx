@@ -38,3 +38,4 @@ pub mod syncplan;
 pub mod webdav;
 pub mod ws;
 pub mod xml;
+pub mod zipstream;

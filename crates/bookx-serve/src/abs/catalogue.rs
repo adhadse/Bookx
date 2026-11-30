@@ -1079,6 +1079,22 @@ pub fn author(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Respon
     json_response(200, &a)
 }
 
+/// `POST /api/libraries/:id/scan` and `POST /api/items/:id/scan`: Bookx keeps the files and the catalogue itself, so a
+/// scan has nothing to do. An account that may see the library or item gets the answer a finished scan gives; no
+/// account here is an administrator, which is the account the real server asks for, so nothing else changes.
+pub fn scan(abs: &AbsConfig, who: &AbsUser, id: &str, item: bool) -> Response {
+    if item {
+        if visible_item(abs, who, id).is_none() {
+            return not_found();
+        }
+        return json_response(200, &json!({"result": "UPTODATE"}));
+    }
+    if library_of(abs, id).is_none() {
+        return not_found();
+    }
+    Response::new(200, "text/plain; charset=utf-8", b"OK".to_vec())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
