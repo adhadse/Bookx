@@ -758,6 +758,38 @@ fn the_proxy_relays_an_upgraded_connection_both_ways() {
     assert_eq!(p.last().target, "/socket.io/?EIO=4&transport=websocket");
 }
 
+/// The Audiobookshelf Socket.IO endpoint of the library server through a proxy: the upgrade must
+/// reach Bookx unchanged and be answered `101` with the accept key.
+// TODO(Audiobookshelf Phase 2, Socket.IO PR): remove `ignore` when `GET /socket.io/?EIO=4&transport=websocket`
+// upgrades on the library server (the transport needs `with_upgrades`), add the route to
+// `routes::ROUTES` and run `build-aux/proxy-tests.sh`: the real-proxy test already passes an upgrade to an echo server.
+#[test]
+#[ignore = "waits for the Socket.IO endpoint of the Audiobookshelf Phase 2 PR"]
+fn the_socketio_endpoint_upgrades_through_a_proxy() {
+    let topo = build(Spec {
+        xfp: true,
+        ..Spec::new().mounted()
+    });
+    let mut c = topo.client.conn();
+    c.send_request(
+        "GET",
+        "/socket.io/?EIO=4&transport=websocket",
+        &[
+            ("Connection", "Upgrade"),
+            ("Upgrade", "websocket"),
+            ("Sec-WebSocket-Version", "13"),
+            ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+        ],
+        b"",
+    );
+    let r = c.read_reply(true).expect("an answer");
+    assert_eq!(r.status, 101, "{:?}", r.headers);
+    assert_eq!(
+        r.header("sec-websocket-accept"),
+        Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+    );
+}
+
 #[test]
 fn the_proxy_times_out_a_silent_backend_and_limits_bodies() {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

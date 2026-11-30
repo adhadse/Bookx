@@ -135,11 +135,22 @@ class Frames(unittest.TestCase):
             self.assertEqual(problems_of(fixed, frame.DETAIL_MARGIN), [])
 
 
+def diagram_names():
+    """Generated diagrams (build-aux/wiki-diagrams.txt) are flat pictures, not framed window screenshots."""
+    path = os.path.join(ROOT, "build-aux", "wiki-diagrams.txt")
+    names = set()
+    if os.path.exists(path):
+        for line in open(path, encoding="utf8"):
+            if line.strip() and not line.startswith("#"):
+                names.update(line.partition(":")[2].split())
+    return names
+
 def check_assets():
     bad = 0
+    flat = diagram_names()
     for name in sorted(os.listdir(ASSETS)):
         m = re.match(r".*-(light|dark)\.png$", name)
-        if not m:
+        if not m or name.rsplit("-", 1)[0] in flat:
             continue
         img = Image.open(os.path.join(ASSETS, name))
         # whole windows use the larger window margin, details the small one: the margin is where the window starts

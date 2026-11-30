@@ -129,6 +129,16 @@ whose head tree equals the tree of the commit (a squash merge of an up-to-date b
 not up to date when it was merged, nothing proved the result, and the gate says so. A direct push without any of these is
 refused. Dry run without building anything: run `release.yml` by hand with `gates_only` on `main`.
 
+### The reverse-proxy tests
+
+| Layer | Runs | Where |
+|---|---|---|
+| Every service on one listener, behind the in-process proxy (prefixes, TLS end, two proxies in a row, forged headers, streaming, WebSocket upgrade to an echo server), MCP on its own port, the route table against the code | **always**, in the `Rust` job's `cargo test --workspace` | `crates/bookx-serve/tests/network_*.rs`, `crates/bookx-mcp/tests/behind_proxy.rs`, `crates/bookx-serve/src/routes.rs` |
+| Real nginx, Caddy, HAProxy, Traefik (containers) and Apache httpd, started from `docs/reverse-proxy/` | **not in CI** (manual or nightly): they need `podman` and four container images, so they are opt in with `REAL_PROXIES=1`; without it each test prints `skipped` and passes. Run `build-aux/proxy-tests.sh` (pulls the images the first time, `NET=0` uses what is there) | `crates/bookx-serve/tests/network_real_proxy.rs` |
+
+`ci.yml` is owned elsewhere and is not changed for this: to run the real proxies nightly, add a step `build-aux/proxy-tests.sh` to `nightly.yml` on a runner with podman (the images are small, about 400 MB
+together; set `PODMAN_STORE` to a cached folder). The in-process layer already fails a pull request when a service stops working behind a proxy.
+
 ### When the UI scenarios run
 
 `build-ui` and the 10 `ui` shards are the expensive part (about 85 runner-minutes, 8 minutes of wall time after the

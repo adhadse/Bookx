@@ -42,6 +42,19 @@ def manifest():
     return pages
 
 
+def diagram_manifest():
+    """Pages and the names of their generated diagrams (build-aux/wiki-diagrams.txt, drawn by wiki-diagrams.py)."""
+    pages = {}
+    path = os.path.join(ROOT, "build-aux", "wiki-diagrams.txt")
+    if os.path.exists(path):
+        for line in open(path, encoding="utf8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                page, _, names = line.partition(":")
+                pages[page.strip()] = names.split()
+    return pages
+
+
 def video_manifest():
     pages = {}
     path = os.path.join(ROOT, "build-aux", "wiki-videos.txt")
@@ -127,6 +140,10 @@ def main():
         budget = float(sys.argv[sys.argv.index("--budget-mb") + 1])
     problems = []
     pages = manifest()
+    diagrams = diagram_manifest()
+    for page, names in diagrams.items():
+        pages.setdefault(page, []).extend(names)
+    diagram_names = {n for v in diagrams.values() for n in v}
     listed = {n for v in pages.values() for n in v}
     # what each page shows
     shown = {}
@@ -203,8 +220,15 @@ def main():
     ext = open(os.path.join(SCENES, "scenarios_wiki_ext.py"), encoding="utf8").read()
     taken.update(f"preferences-{slug}" for slug in re.findall(r'\("[^"]+", "([a-z]+)"\)', ext.split("PREFS_PAGES")[1].split("]")[0]))
     for n in sorted(listed):
-        if n not in taken:
+        if n not in taken and n not in diagram_names:
             problems.append(f"no scene takes the picture {n}")
+    if diagram_names:
+        import subprocess
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "build-aux", "wiki-diagrams.py"), "--check"], capture_output=True, text=True)
+        if r.returncode == 2 or "ModuleNotFoundError" in r.stderr:
+            print("  (diagrams not checked for being up to date: Pillow is missing)")
+        elif r.returncode != 0:
+            problems += [ln.strip("- ").strip() for ln in r.stdout.splitlines() if ln.strip()]
     total = sum(os.path.getsize(os.path.join(ASSETS, f)) for f in os.listdir(ASSETS)) / 1e6
     if total > budget:
         problems.append(f"the assets are {total:.1f} MB, over the {budget:.0f} MB budget")

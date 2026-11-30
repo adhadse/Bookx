@@ -213,8 +213,10 @@ The server only answers to `Host` names it knows (IP addresses, `localhost`, one
 public name with `--allow-host books.example.com` or `BOOKX_ALLOWED_HOSTS`.
 `--account name:password:Kids,Comics` adds a login that sees only the books tagged with one of those collections (no
 collections: all books; repeatable); the password is kept only as a salted hash. `--guest-collection Kids` lets visitors
-without a login read, never change, the books of that collection. `--trusted-proxy 127.0.0.1` and `--public-prefix /books`
-are for a reverse proxy (see below). The web client at `/app/` (login of the server needed) lists and searches the library and keeps books on
+without a login read, never change, the books of that collection. `--trusted-proxy 127.0.0.1`, `--public-prefix /books` and
+`--public-url https://books.example.com` are for a reverse proxy: only a trusted proxy is believed when it sends
+`X-Forwarded-For`, `-Prefix` and `-Host`; the prefix may not start with a name Bookx uses itself (`bookx`, `opds`, `api`, `app`, …);
+`--public-url` (scheme and name only) makes `serve` print the addresses to give to other devices and allows its name as `Host`. The web client at `/app/` (login of the server needed) lists and searches the library and keeps books on
 the device for offline reading.
 `--abs` also speaks the Audiobookshelf-compatible API, so apps made for Audiobookshelf can log in with one of the server's
 accounts (`--user` or `--account`; the user `bookx` is you at this computer). It is off unless you give the flag. On an
@@ -222,14 +224,14 @@ address other than `127.0.0.1` it needs `--tls-cert`/`--tls-key`, or `--allow-cl
 and tokens cross your home network unencrypted (the Android apps allow plain `http`). `--abs-legacy-token NAME` lets
 that account get a token that never expires, only for apps that cannot refresh a login (the KOReader audiobook plugin).
 `--data-dir` says where the scan cache of audiobooks lives (the same default as `bookx-cli audiobooks`).
-To publish it (or `mcp --http`) under a name such as `https://bookx.lan/bookx`, see
-[Put Bookx behind a reverse proxy](reverse-proxy.md).
+To publish it (or `mcp --http`) under a name such as `https://bookx.lan/books`, see
+[Put Bookx behind a reverse proxy](reverse-proxy.md), which lists every service and the configurations of nginx, Caddy, Traefik, HAProxy and Apache.
 
 ### mcp
 
 ```bash
 bookx-cli mcp                                    # Model Context Protocol over stdio (read-only)
-bookx-cli mcp --http 127.0.0.1:8765 --token T    # Streamable HTTP with a bearer token
+bookx-cli mcp --http 127.0.0.1:8765 --token T    # Streamable HTTP with a bearer token (--trusted-proxy ADDR behind a proxy)
 bookx-cli mcp --allow-write --allow-dir ~/Downloads
 ```
 

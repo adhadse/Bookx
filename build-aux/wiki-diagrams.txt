@@ -1,0 +1,3 @@
+# Diagrams of the public wiki (drawn by build-aux/wiki-diagrams.py, not screenshots): page: names
+# build-aux/check-wiki-pictures.py requires each one to exist in -light and -dark and to be shown by its page.
+reverse-proxy.md: proxy-overview proxy-services proxy-one-address proxy-routes proxy-address proxy-start proxy-nginx proxy-caddy proxy-traefik proxy-haproxy proxy-apache proxy-websocket proxy-streaming proxy-tls proxy-hosts proxy-limits proxy-mcp proxy-fixed-address proxy-firewall proxy-check proxy-troubleshooting proxy-tested

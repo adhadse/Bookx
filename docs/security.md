@@ -285,6 +285,35 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-30: several services on one address, behind reverse proxies (tests and fixes)
+
+Checklist (section 8) for the change that proved the services coexist on one listener and behind real proxies (PR "Several services on one address…"):
+
+- [x] **Untrusted bytes?** Request heads and bodies keep the budgets of `net::Limits` (unchanged). New: the `X-Forwarded-Prefix` header is a
+      value from the network. It is read only from a trusted proxy, must already be `/a/b` (no `//`, no trailing slash), is cleaned by
+      `clean_public_prefix` (letters, digits, `-_.~`, no `.`/`..` segments) and may not start with a name a service owns
+      (`RESERVED_FIRST_SEGMENTS`); `--public-prefix` always wins. Tests: `a_forged_prefix_through_a_trusted_proxy_is_only_ever_a_plain_path`,
+      `public_prefix_cleaning`.
+- [x] **Path from a file or the network?** No new file path. Dot segments and encoded slashes through a proxy (`dot_segments_and_encoded_slashes_cannot_escape_through_the_proxy`,
+      the real-proxy test `/download/..%2f..%2f..%2fetc%2fpasswd`) never reach a file. The `/app` redirect is relative (`Location: app/`), so no host or path from the request is echoed.
+- [x] **Executes something?** The test harness starts proxies (`nginx`, `caddy`, `haproxy`, `traefik`, `httpd`, `podman`) with fixed argument lists and generated config files in a scratch folder;
+      no shell, no user input. Nothing of this is in the shipped binaries.
+- [x] **Listener or user-supplied URL?** No new listener. Closed a hole in an existing one: **any peer could send `X-Forwarded-*`/`Forwarded` headers and have them read** (they were not read before, so
+      nothing depended on them, but the new prefix and host handling would have been exploitable). `net::handle` now removes every such header from every peer that is not in `Limits::trusted_proxies`
+      before the handlers run. Test: `forged_forwarding_headers_from_an_untrusted_peer_change_nothing`, `an_untrusted_proxy_is_not_believed`. `--public-url` is validated (`clean_public_url`: http/https, host only, no login, path, query or fragment).
+      `X-Forwarded-Host` from a trusted proxy is checked like `Host` and used for the `Origin` comparison (`origin_of_the_page_is_compared_with_the_public_host`,
+      `a_forged_forwarded_host_through_a_trusted_proxy_is_checked_like_host`).
+- [x] **New dependency?** None in a shipped crate (`url` moved from dev to normal dependency of `bookx-cli`, already in the tree for `bookx-serve`); `rustls` is a dev-dependency of `bookx-mcp` for the tests.
+- [x] **Secret?** None added. The proxy tests assert that no answer echoes the password, the Basic header or the sync key (`credentials_pass_through_and_are_not_logged_in_answers`).
+- [x] **Widens a capability?** Slightly: a trusted proxy is no longer held to the per-address limit of 32 connections (still bounded by the total of 64), because every client of the proxy has its
+      address; without that the per-address cap was a cap on the whole public and HAProxy's idle upstream connections exhausted it (found by the real-proxy tests). `a_trusted_proxy_is_not_held_to_the_per_address_connection_limit`
+      shows an untrusted peer is still held to it. MCP gained `--trusted-proxy` (`a_wrong_token_is_counted_against_the_client_behind_a_trusted_proxy`).
+- [x] **Regression tests** fail before the fix: HEAD length of the Audiobookshelf routes (`odd_paths_never_reach_the_wrong_service`), reserved prefixes (`public_prefix_cleaning`), `/app` redirect
+      (`app_without_a_slash_redirects_relatively`), the forwarded headers and the per-address limit (tests above).
+
+Risk left: a **trusted** proxy that passes a client's own `X-Forwarded-Prefix` (nginx without `proxy_set_header X-Forwarded-Prefix …`) lets a client choose the prefix of the links in **its own** responses (a plain path, never a host);
+the documented configurations set or empty the header. Responses behind a login are `Cache-Control: no-store`; an open server behind a shared cache could be poisoned, so the guide says not to cache.
+
 ### 2026-11-29: Audiobookshelf-compatible API, step 5 (the in-app switch, tokens in the UI, diagnostics), issue #64
 
 * **Listener / capability:** the app's own server (`src/sharing.rs`) can now serve the API (`ShareSettings.abs`, off by default, saved in the settings file as a switch and a list of

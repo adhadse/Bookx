@@ -552,26 +552,27 @@ mod tests {
         }
     }
 
-    fn block<'a>(doc: &'a str, name: &str) -> Option<&'a str> {
+    /// The text between `<!-- name:begin -->` and `<!-- name:end -->`, as byte positions.
+    fn block_span(doc: &str, name: &str) -> Option<(usize, usize)> {
         let b = format!("<!-- {name}:begin -->\n");
         let e = format!("<!-- {name}:end -->");
         let start = doc.find(&b)? + b.len();
         let end = doc[start..].find(&e)? + start;
-        Some(&doc[start..end])
+        Some((start, end))
     }
 
     fn check_doc(path: &str, doc: &str, blocks: &[(&str, String)]) {
         let bless = std::env::var_os("BOOKX_BLESS").is_some();
         let mut new = doc.to_string();
         for (name, want) in blocks {
-            let have = block(doc, name)
+            let (a, b) = block_span(&new, name)
                 .unwrap_or_else(|| panic!("{path} has no `<!-- {name}:begin -->` block"));
-            if have != want {
+            if &new[a..b] != want {
                 assert!(
                     bless,
                     "{path}: the `{name}` table is out of date; run `BOOKX_BLESS=1 cargo test -p bookx-serve routes` and commit the result"
                 );
-                new = new.replacen(have, want, 1);
+                new.replace_range(a..b, want);
             }
         }
         if bless && new != doc {
@@ -599,6 +600,36 @@ mod tests {
             include_str!("../../../wiki/docs/reverse-proxy.md"),
             &[("routes", routes_markdown())],
         );
+    }
+
+    /// The configurations the wiki shows are the files the real-proxy tests start (and the files
+    /// of `docs/reverse-proxy/`), word for word.
+    #[test]
+    fn the_wiki_shows_the_tested_proxy_configurations_unchanged() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reverse-proxy");
+        let wiki = include_str!("../../../wiki/docs/reverse-proxy.md");
+        let mut n = 0;
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let name = e.unwrap().file_name().to_string_lossy().into_owned();
+            let body = std::fs::read_to_string(dir.join(&name)).unwrap();
+            let marker = format!("<!-- config:{name}:begin -->\n");
+            let start = wiki
+                .find(&marker)
+                .unwrap_or_else(|| panic!("the wiki does not show docs/reverse-proxy/{name}"))
+                + marker.len();
+            let end = wiki[start..]
+                .find(&format!("<!-- config:{name}:end -->"))
+                .unwrap()
+                + start;
+            let shown = &wiki[start..end];
+            let inner = shown
+                .split_once('\n')
+                .map(|(_, rest)| rest.trim_end_matches("```\n"))
+                .unwrap();
+            assert_eq!(inner, body, "the wiki shows a different {name}");
+            n += 1;
+        }
+        assert!(n >= 11, "only {n} configurations");
     }
 
     #[test]
