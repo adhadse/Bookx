@@ -24,3 +24,4 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 url = "2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

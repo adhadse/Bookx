@@ -33,6 +33,9 @@ pub struct HttpConfig {
     /// Host names besides IP addresses, single-label and `.local` names accepted in the `Host`
     /// header (DNS-rebinding defence, see `bookx_serve::hostguard`).
     pub allowed_hosts: Vec<String>,
+    /// Reverse proxies whose `X-Forwarded-For` is believed, so a wrong token is counted against the
+    /// real client and not against the proxy (see `bookx_serve::net::Limits::trusted_proxies`).
+    pub trusted_proxies: Vec<bookx_serve::net::ProxyNet>,
 }
 
 impl HttpConfig {
@@ -44,6 +47,7 @@ impl HttpConfig {
             tls: None,
             allowed_origins: Vec::new(),
             allowed_hosts: bookx_serve::hostguard::default_allowed_hosts(),
+            trusted_proxies: Vec::new(),
         }
     }
 }
@@ -307,6 +311,7 @@ pub fn start(server: Arc<Server>, cfg: HttpConfig) -> Result<HttpHandle> {
     );
     let limits = Limits {
         max_body: 1024 * 1024,
+        trusted_proxies: cfg.trusted_proxies.clone(),
         ..Limits::default()
     };
     let (bind, port, tls) = (cfg.bind.clone(), cfg.port, cfg.tls.clone());
