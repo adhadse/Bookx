@@ -1,0 +1,27 @@
+# Command-line pictures of the public wiki: each is a real command run by build-aux/terminal-shot.py on generated
+# fixtures (four silent audiobooks in $FIX/Audiobooks, build-aux/make-wiki-audiobooks.py), drawn as wiki/docs/assets/<id>-light.png and <id>-dark.png.
+# Regenerate:  build-aux/terminal-shot.py --manifest build-aux/wiki-terminal.txt --cli target/debug/bookx-cli
+#              (--only ID to take one, --text to print the captured text only). The keys are listed in the script's
+# docstring. The page that shows each picture is named in build-aux/wiki-pictures.txt (the picture list of every page).
+
+[cli-library-add-audio]
+page = audiobooks.md
+show = bookx-cli library add ~/Audiobooks/"Treasure Island" ~/Audiobooks/"Tiny Tale.m4b"
+run = $CLI library add "$FIX/Audiobooks/Treasure Island" "$FIX/Audiobooks/Tiny Tale.m4b"
+
+[cli-audiobooks-list]
+page = command-line.md
+setup = $CLI library add "$FIX"/Audiobooks/*
+run = $CLI audiobooks list
+
+[cli-serve-abs]
+page = audiobookshelf.md
+setup = $CLI library add "$FIX"/Audiobooks/*
+run = $CLI serve --abs --bind 0.0.0.0 --allow-cleartext --user bookx:correct-horse --port 8080
+timeout = 4
+
+[cli-abs-ping]
+page = audiobookshelf.md
+setup = $CLI library add "$FIX"/Audiobooks/*
+show = curl -s http://localhost:8080/ping
+run = $CLI serve --abs --user bookx:correct-horse --port 8080 >/dev/null 2>&1 & S=$!; sleep 2; curl -s http://localhost:8080/ping; echo; kill $S

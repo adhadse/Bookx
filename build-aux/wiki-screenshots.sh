@@ -49,7 +49,7 @@ ALL_SCENARIOS="_wiki_shots _wiki_hero _wiki_reading _wiki_strip _wiki_library _w
     _wiki_reader_steps _wiki_reader_ruler _wiki_reader_words _wiki_reader_cards _wiki_reader_theme_light _wiki_reader_theme_sepia _wiki_reader_theme_dark
     _wiki_reader_notes _wiki_reader_aloud _wiki_reader_vocab _wiki_reader_pdf _wiki_reader_comic _wiki_map_detail _wiki_vertical_detail
     _wiki_ed_code _wiki_ed_menus _wiki_ed_dialogs _wiki_ed_dialogs2 _wiki_ed_panels
-    _wiki_lib_works _wiki_audiobook _wiki_vocab_own _wiki_reader_comic2"
+    _wiki_lib_works _wiki_audiobook _wiki_vocab_own _wiki_reader_comic2 _wiki_abs_prefs _wiki_abs_advanced _wiki_audiobook_bar _wiki_audiobook_bar_narrow _wiki_audiobook_misc _wiki_devices_more _wiki_lib_health_attention"
 VIDEO_SCENARIOS="_wiki_video_aloud _wiki_video_speed _wiki_video_ruler"
 [ "${VIDEOS:-1}" = 0 ] || ALL_SCENARIOS="$ALL_SCENARIOS $VIDEO_SCENARIOS"
 ALL_SCENARIOS=$(echo $ALL_SCENARIOS)

@@ -561,14 +561,34 @@ pub fn urls(settings: &ShareSettings, actual_port: u16) -> Vec<String> {
 /// The address of the interface used for outgoing traffic. Nothing is sent: connecting a UDP
 /// socket only asks the OS which route it would take.
 fn lan_address() -> Option<std::net::IpAddr> {
+    if let Some(ip) = lan_override(std::env::var("BOOKX_LAN_ADDRESS").ok().as_deref()) {
+        return Some(ip);
+    }
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("192.0.2.1:9").ok()?;
     let ip = s.local_addr().ok()?.ip();
     (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
 
+/// `BOOKX_LAN_ADDRESS=192.168.1.20` names the address shown instead of the real one: the wiki pictures
+/// must not show the address of the machine that took them. Anything that is not an IP address is ignored.
+fn lan_override(value: Option<&str>) -> Option<std::net::IpAddr> {
+    value?.trim().parse().ok()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_shown_lan_address_can_be_overridden_for_pictures() {
+        use super::lan_override;
+        assert_eq!(
+            lan_override(Some(" 192.168.1.20 ")),
+            Some("192.168.1.20".parse().unwrap())
+        );
+        assert_eq!(lan_override(Some("not an address")), None);
+        assert_eq!(lan_override(None), None);
+    }
+
     #[test]
     fn offering_to_jump_is_on_by_default_and_for_a_settings_file_that_has_not_heard_of_it() {
         assert!(ShareSettings::default().offer_jump);

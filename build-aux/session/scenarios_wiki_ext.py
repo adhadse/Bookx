@@ -724,6 +724,8 @@ def _wiki_lib_device(c):
     mounts = os.path.join(c.dir, "mounts")
     books = os.path.join(mounts, "Boox", "Books")
     os.makedirs(books, exist_ok=True)
+    with open(os.path.join(mounts, "Boox", ".bookx-test-identity"), "w") as f:  # a drive is an e-reader by its hardware
+        f.write('{"vendor_id":"2207","product_id":"0001","manufacturer":"Onyx","group":"boox"}')
     shutil.copy(c.books["tiny"], os.path.join(books, "Tiny Book.epub"))
     shutil.copy(c.books["alice"], os.path.join(books, "Alice in Wonderland.epub"))
     # a fuller shelf, with titles long enough to need two caption lines
