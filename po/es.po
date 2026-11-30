@@ -12609,3 +12609,93 @@ msgstr "nada: las apps se conectan a este equipo, solo mientras está activado y
 
 msgid "your audiobooks and where you stopped listening"
 msgstr "sus audiolibros y dónde dejó de escuchar"
+
+msgid "An app logged in at {}."
+msgstr "Una app inició sesión a las {}."
+
+msgid "An app tried to log in at {} and was refused: the user name or the password is wrong."
+msgstr "Una app intentó iniciar sesión a las {} y fue rechazada: el usuario o la contraseña no son correctos."
+
+msgid "Appears when the server is on and a library password is set."
+msgstr "Aparece cuando el servidor está activo y hay una contraseña de la biblioteca."
+
+msgid "Apps need the address, the user name and the password: type them in the app."
+msgstr "Las apps necesitan la dirección, el usuario y la contraseña: escríbalos en la app."
+
+msgid "Ask the server for its own address"
+msgstr "Preguntar al servidor por su propia dirección"
+
+msgid "Bookx makes one when you switch the server on."
+msgstr "Bookx crea una cuando activa el servidor."
+
+msgid "Change the library password"
+msgstr "Cambiar la contraseña de la biblioteca"
+
+msgid "Change the library password under Advanced"
+msgstr "Cambiar la contraseña de la biblioteca en «Avanzado»"
+
+msgid "Check now"
+msgstr "Comprobar ahora"
+
+msgid "Check the connection now"
+msgstr "Comprobar la conexión ahora"
+
+msgid "Checking"
+msgstr "Comprobando"
+
+msgid "Connection check"
+msgstr "Comprobación de la conexión"
+
+msgid "Copy the library password"
+msgstr "Copiar la contraseña de la biblioteca"
+
+msgid "Copy the user name"
+msgstr "Copiar el usuario"
+
+msgid "How to log in"
+msgstr "Cómo iniciar sesión"
+
+msgid "Last app login"
+msgstr "Último inicio de sesión de una app"
+
+msgid "Library password"
+msgstr "Contraseña de la biblioteca"
+
+msgid "No app has tried to log in yet."
+msgstr "Ninguna app ha intentado iniciar sesión todavía."
+
+msgid "Not checked yet."
+msgstr "Aún sin comprobar."
+
+msgid "Nothing answers at {}: {}."
+msgstr "Nada responde en {}: {}."
+
+msgid "Other logins"
+msgstr "Otros inicios de sesión"
+
+msgid "Show the library password"
+msgstr "Mostrar la contraseña de la biblioteca"
+
+msgid "Something answers at {} but not like the server ({})."
+msgstr "Algo responde en {} pero no como el servidor ({})."
+
+msgid "The firewall of this computer (firewalld) is on and does not list port {}: other devices may not connect. To allow it: sudo firewall-cmd --add-port={}/tcp (until the next restart) or add --permanent and reload."
+msgstr "El cortafuegos de este equipo (firewalld) está activo y no lista el puerto {}: es posible que otros dispositivos no puedan conectarse. Para permitirlo: sudo firewall-cmd --add-port={}/tcp (hasta el próximo reinicio) o añada --permanent y recargue."
+
+msgid "The library password. Change it here or under Advanced."
+msgstr "La contraseña de la biblioteca. Cámbiela aquí o en «Avanzado»."
+
+msgid "The server answers at {}. An app on the same network can use this address."
+msgstr "El servidor responde en {}. Una app de la misma red puede usar esta dirección."
+
+msgid "There is no library password yet: set one under Advanced."
+msgstr "Aún no hay contraseña de la biblioteca: establezca una en «Avanzado»."
+
+msgid "Type it in the app together with the user name {}."
+msgstr "Escríbala en la app junto con el usuario {}."
+
+msgid "it did not take the request"
+msgstr "no aceptó la solicitud"
+
+msgid "the address cannot be read"
+msgstr "la dirección no se puede leer"

@@ -6,6 +6,15 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Audiobookshelf page now says what to type in the app.** Under the address it shows the **User name** (`bookx`) and the
+  **Password** (**Show**, **Copy**, **Change** that jumps to the field under Advanced), lists the other logins, and the window
+  *Accounts and apps* starts with *How to log in*. The QR code is the address only, and says so. Two lines help when an app cannot
+  connect: **Connection check** (the server answers its own address, or not), **Last app login** (an app tried and was refused, or
+  none tried), and a note when the firewall (firewalld) does not list the port. The wiki page has the steps with the on-screen names,
+  what each app calls its fields, and a troubleshooting section for the first login.
+
 ## [0.8.0-beta.1] - 2026-11-29
 
 An Audiobookshelf-compatible server, books for a Kobo go where Kobo wants them, and large downloads that resume.
