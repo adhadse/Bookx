@@ -454,6 +454,32 @@ fn run(kind: Kind, mode: Mode) {
     let st = t.send("POST", "/bookx/users/create", &[], &big).status;
     assert!(matches!(st, 413 | 502 | 503), "{st}");
 
+    // the Audiobookshelf Socket.IO endpoint of Bookx itself: the upgrade passes the real proxy and Bookx answers 101,
+    // and the polling transport (which the Python client starts with) works as well
+    if kind.websocket() {
+        let mut c = t.conn();
+        c.send_request(
+            "GET",
+            "/socket.io/?EIO=4&transport=websocket",
+            &[
+                ("Connection", "Upgrade"),
+                ("Upgrade", "websocket"),
+                ("Sec-WebSocket-Version", "13"),
+                ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+            ],
+            b"",
+        );
+        let r = c.read_reply(true).expect("an answer");
+        assert_eq!(r.status, 101, "{:?}", r.headers);
+        assert_eq!(
+            r.header("sec-websocket-accept"),
+            Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+        );
+    }
+    let r = t.get("/socket.io/?EIO=4&transport=polling", &[]);
+    assert_eq!(r.status, 200, "{}", r.text());
+    assert!(r.text().starts_with("0{"), "{}", r.text());
+
     // WebSocket (Upgrade) through the same configuration, to a tiny echo server
     if kind.websocket() {
         let echo = echo_upgrade_server();

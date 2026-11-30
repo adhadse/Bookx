@@ -151,5 +151,7 @@ is tested against python-socketio (the client of aioaudiobookshelf, so Music Ass
 | Not sent | `user_stream_update`, `user_online/offline`, every `item_*`, `playlist_*`, `collection_*`, scan and task events (nothing changes the library from the app side) |
 | Limits | 1 MiB per message, 200 messages per 10 s, 4 sockets per account (the fifth gets `auth_failed "Too many connections"`), 16 sockets that have not authenticated yet, 256 polling sessions, text only; unmasked frames, bad UTF-8, binary and oversize messages close with 1002/1007/1003/1009 |
 
+Behind a reverse proxy: the WebSocket needs the `Upgrade` and `Connection` headers (the configurations in `docs/reverse-proxy/` have them), a long-polling request is held open for up to 25 seconds so the proxy's read timeout must be longer (the defaults are), and the path follows `--public-prefix` / `X-Forwarded-Prefix` like every other route. Tested through the in-process proxy (stripped prefix, kept prefix with `--public-prefix`, no prefix, TLS ended at the proxy, two proxies: `tests/network_proxy.rs`) and through nginx, Caddy, HAProxy, Traefik and Apache in containers (`build-aux/proxy-tests.sh`). A browser page of another site cannot open the socket (the `Origin` must be the `Host`); apps send no `Origin`.
+
 `build-aux/abs-socketio-probe.py` runs the same client against any server (`--url`, `--user/--password`); against Audiobookshelf 2.38.0 it shows the
 events above, plus `user_stream_update` that Bookx does not send.
