@@ -102,14 +102,77 @@ pub fn clean_public_prefix(s: &str) -> Option<String> {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
     });
-    // the fixed routes must stay reachable
-    ok.then(|| format!("/{t}")).filter(|p| {
-        !matches!(
-            p.as_str(),
-            "/bookx" | "/opds" | "/download" | "/cover" | "/healthcheck"
-        )
-    })
+    // the fixed routes of every service on this listener must stay reachable
+    ok.then(|| format!("/{t}"))
+        .filter(|p| !RESERVED_FIRST_SEGMENTS.contains(&p[1..].split('/').next().unwrap_or("")))
 }
+
+/// `scheme://host[:port]` from what the user typed (the address people reach a proxy at), or
+/// `None` when it is not just that: a path, a query, a login or another scheme are refused.
+pub fn clean_public_url(s: &str) -> Option<String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let u = url::Url::parse(s).ok()?;
+    if !matches!(u.scheme(), "http" | "https")
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.query().is_some()
+        || u.fragment().is_some()
+        || !matches!(u.path(), "" | "/")
+    {
+        return None;
+    }
+    let host = u.host_str()?;
+    crate::hostguard::parse_host_list(host).ok()?;
+    Some(format!("{}://{}", u.scheme(), u.authority()))
+}
+
+/// The addresses to give to other devices for a server published at `origin` (see
+/// [`clean_public_url`]) under `prefix`: `(what, address)`.
+pub fn published_addresses(
+    origin: &str,
+    prefix: &str,
+    kosync: bool,
+    abs: bool,
+) -> Vec<(&'static str, String)> {
+    let base = format!("{origin}{prefix}");
+    let mut v = vec![
+        ("web page", format!("{base}/")),
+        ("OPDS catalogue", format!("{base}/opds")),
+    ];
+    if kosync {
+        v.push(("KOReader sync", format!("{base}{SYNC_PREFIX}")));
+    }
+    if abs {
+        v.push(("Audiobookshelf apps", base));
+    }
+    v
+}
+
+/// First path segments the services own (OPDS, downloads, covers, the web client, the sync routes,
+/// KOSync's, the Audiobookshelf-compatible API and its `/audiobookshelf` base path). A public prefix
+/// must not start with one, or the prefix and the service would answer for the same path.
+pub const RESERVED_FIRST_SEGMENTS: [&str; 17] = [
+    "bookx",
+    "opds",
+    "download",
+    "cover",
+    "healthcheck",
+    "app",
+    "users",
+    "syncs",
+    "audiobookshelf",
+    "ping",
+    "status",
+    "login",
+    "logout",
+    "auth",
+    "api",
+    "public",
+    "socket.io",
+];
 
 impl ServerConfig {
     pub fn new(library: LibraryProvider) -> ServerConfig {
@@ -307,22 +370,24 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     stream::respond(req, file, mime, None)
 }
 
-fn route_index(cfg: &ServerConfig, snap: &LibrarySnapshot, req: &Request) -> Response {
+fn route_index(
+    cfg: &ServerConfig,
+    prefix: &str,
+    snap: &LibrarySnapshot,
+    req: &Request,
+) -> Response {
     let q = req.query_params().remove("q").unwrap_or_default();
     let parsed = Query::parse(&q);
     let mut v: Vec<&Book> = snap.books.iter().filter(|b| parsed.matches(b)).collect();
     v.sort_by_key(|b| b.meta.title.to_lowercase());
     let total = v.len();
     v.truncate(INDEX_LIMIT);
-    Response::html(
-        200,
-        render_index_at(&cfg.public_prefix, &cfg.title, &q, &v, total),
-    )
-    .with_header("X-Content-Type-Options", "nosniff")
-    .with_header(
-        "Content-Security-Policy",
-        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
-    )
+    Response::html(200, render_index_at(prefix, &cfg.title, &q, &v, total))
+        .with_header("X-Content-Type-Options", "nosniff")
+        .with_header(
+            "Content-Security-Policy",
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
+        )
 }
 
 fn ensure_header(resp: &mut Response, name: &str, value: &str) {
@@ -373,6 +438,22 @@ fn strip_public_prefix(prefix: &str, path: &str) -> Option<String> {
     }
 }
 
+/// The sub-path links start with for this request. An explicit [`ServerConfig::public_prefix`]
+/// always wins. Without one, the `X-Forwarded-Prefix` of a trusted proxy is used when it is a plain
+/// path that does not start with a name a service owns (the transport removes the header from every
+/// peer that is not a trusted proxy, see [`Limits::trusted_proxies`]).
+pub fn effective_prefix(cfg: &ServerConfig, req: &Request) -> String {
+    if !cfg.public_prefix.is_empty() {
+        return cfg.public_prefix.clone();
+    }
+    // a header is machine-written: it must already be exactly `/a/b` (no `//` start, no trailing
+    // slash), not something that is tidied up
+    req.header("x-forwarded-prefix")
+        .filter(|h| h.starts_with('/') && !h.contains("//") && !h.ends_with('/') && h.len() > 1)
+        .and_then(clean_public_prefix)
+        .unwrap_or_default()
+}
+
 /// Handles one request. Pure apart from reading the files named by the snapshot.
 ///
 /// Every response carries `X-Content-Type-Options: nosniff`; when users are configured, everything
@@ -381,14 +462,17 @@ fn strip_public_prefix(prefix: &str, path: &str) -> Option<String> {
 pub fn handle(cfg: &ServerConfig, req: &Request) -> Response {
     let mut resp = match crate::hostguard::check(req, &cfg.allowed_hosts) {
         Some(refused) => refused,
-        None => match strip_public_prefix(&cfg.public_prefix, &req.path) {
-            Some(path) => {
-                let mut inner = req.clone();
-                inner.path = path;
-                route(cfg, &inner)
+        None => {
+            let prefix = effective_prefix(cfg, req);
+            match strip_public_prefix(&prefix, &req.path) {
+                Some(path) => {
+                    let mut inner = req.clone();
+                    inner.path = path;
+                    route(cfg, &prefix, &inner)
+                }
+                None => route(cfg, &prefix, req),
             }
-            None => route(cfg, req),
-        },
+        }
     };
     if cfg.secured() && req.path != "/healthcheck" {
         ensure_header(&mut resp, "Cache-Control", "no-store");
@@ -431,7 +515,7 @@ fn sync_info(cfg: &ServerConfig, req: &Request) -> Response {
     )
 }
 
-fn route(cfg: &ServerConfig, req: &Request) -> Response {
+fn route(cfg: &ServerConfig, prefix: &str, req: &Request) -> Response {
     if let Some(abs) = &cfg.abs {
         if crate::abs::owns(&req.path) {
             return crate::abs::handle(cfg, abs, req);
@@ -442,7 +526,7 @@ fn route(cfg: &ServerConfig, req: &Request) -> Response {
         if !crate::pwa::is_public(&req.path) && access_of(cfg, req).is_none() {
             return unauthorized();
         }
-        return crate::pwa::serve(req, &format!("{}/", cfg.public_prefix));
+        return crate::pwa::serve(req, &format!("{prefix}/"));
     }
     let is_info = strip_sync_prefix(&req.path) == Some("/info");
     let path_only_kosync = is_info
@@ -500,13 +584,13 @@ fn route(cfg: &ServerConfig, req: &Request) -> Response {
         snap.books.retain(|b| access.allows(b));
     }
     match segs.as_slice() {
-        [] => route_index(cfg, &snap, req),
+        [] => route_index(cfg, prefix, &snap, req),
         ["opds", rest @ ..] => {
             let ocfg = OpdsConfig {
                 title: cfg.title.clone(),
                 page_size: cfg.page_size,
-                prefix: format!("{}/opds", cfg.public_prefix),
-                base: cfg.public_prefix.clone(),
+                prefix: format!("{prefix}/opds"),
+                base: prefix.to_string(),
                 ..OpdsConfig::default()
             };
             let rest: Vec<String> = rest.iter().map(|s| s.to_string()).collect();
@@ -984,13 +1068,75 @@ mod tests {
     }
 
     #[test]
+    fn public_urls_are_scheme_and_host_only() {
+        assert_eq!(
+            clean_public_url(" HTTPS://Books.Example.com/ ").as_deref(),
+            Some("https://books.example.com")
+        );
+        assert_eq!(
+            clean_public_url("http://[::1]:8443").as_deref(),
+            Some("http://[::1]:8443")
+        );
+        for bad in [
+            "",
+            "books.example.com",
+            "ftp://x.org",
+            "https://x.org/books",
+            "https://u:p@x.org",
+            "https://x.org/?q",
+            "https://x.org/#f",
+            "javascript:alert(1)",
+        ] {
+            assert_eq!(clean_public_url(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn published_addresses_follow_the_origin_the_prefix_and_the_switches() {
+        let v = published_addresses("https://b.example.com", "/books", true, true);
+        let get = |k: &str| v.iter().find(|(n, _)| *n == k).map(|(_, u)| u.as_str());
+        assert_eq!(get("web page"), Some("https://b.example.com/books/"));
+        assert_eq!(
+            get("OPDS catalogue"),
+            Some("https://b.example.com/books/opds")
+        );
+        assert_eq!(
+            get("KOReader sync"),
+            Some("https://b.example.com/books/bookx")
+        );
+        assert_eq!(
+            get("Audiobookshelf apps"),
+            Some("https://b.example.com/books")
+        );
+        let v = published_addresses("https://b.example.com", "", false, false);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[1].1, "https://b.example.com/opds");
+    }
+
+    #[test]
     fn public_prefix_cleaning() {
         assert_eq!(clean_public_prefix(""), Some(String::new()));
         assert_eq!(clean_public_prefix(" / "), Some(String::new()));
         assert_eq!(clean_public_prefix("books/"), Some("/books".into()));
         assert_eq!(clean_public_prefix("/a/b-c"), Some("/a/b-c".into()));
         for bad in [
-            "..", "/a/../b", "a b", "a?b", "http://x", "/bookx", "opds", "a//b", "<x>", "/a#b",
+            "..",
+            "/a/../b",
+            "a b",
+            "a?b",
+            "http://x",
+            "/bookx",
+            "opds",
+            "a//b",
+            "<x>",
+            "/a#b",
+            "/bookx/x",
+            "/api",
+            "/app/x",
+            "/audiobookshelf",
+            "/users",
+            "/status",
+            "/socket.io",
         ] {
             assert_eq!(clean_public_prefix(bad), None, "{bad}");
         }

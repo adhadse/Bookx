@@ -12,6 +12,13 @@ Deep Check from the command line, and the Audiobookshelf page tells you what to 
 
 ### Added
 
+- **Every service on one address, behind a reverse proxy** (tested): OPDS, the web page and client, downloads, KOReader sync and notes and the Audiobookshelf-compatible API
+  answer on one port without colliding, and each works behind nginx, Caddy, HAProxy, Traefik and Apache, at the root or under a sub-path, with or without TLS at the proxy. The
+  [reverse-proxy guide](https://bookx.adhadse.com/reverse-proxy/) is rewritten with the tested configurations, a services and route table, WebSocket, streaming and firewall notes and a
+  troubleshooting table.
+- `X-Forwarded-Prefix` from a trusted proxy sets the sub-path of the links (an explicit `--public-prefix` still wins); `X-Forwarded-Host` from a trusted proxy is checked like `Host`.
+- `bookx-cli serve --public-url https://books.example.com` prints the addresses to give to other devices; `bookx-cli mcp --http … --trusted-proxy ADDR` counts wrong tokens per client behind a proxy.
+- **Public address in the app:** Preferences → Sync → Advanced has a *Public address*; with it (or a trusted proxy and a host name) the address rows and QR codes show the public address first.
 - **Deep Check: will this book open on my e-reader?** (`bookx-cli check --deep`): the book is opened in KOReader's text
   engine (crengine) in a separate program with a hard time limit, and when it hangs, crashes or is very slow, Bookx searches
   for the reason by removing parts of a copy (first which kind of file, then which file, then which style rule or element)
@@ -29,6 +36,11 @@ Deep Check from the command line, and the Audiobookshelf page tells you what to 
 
 ### Fixed
 
+- Bookx removes `X-Forwarded-*` and `Forwarded` headers from every peer that is not a trusted proxy before it reads a request.
+- A sub-path can no longer be named like a service (`/api`, `/app`, `/users`, …): the prefix and the service would have answered the same path.
+- `/app` without a slash redirects to `/app/` (relative, so it keeps the proxy's prefix); its page no longer loads its files from outside the app.
+- `HEAD` on the Audiobookshelf routes reports the length of the `GET`.
+- A trusted proxy is no longer held to the limit of 32 connections per address (every client of the proxy has its address); the total of 64 still applies.
 - **The Audiobookshelf page now says what to type in the app.** Under the address it shows the **User name** (`bookx`) and the
   **Password** (**Show**, **Copy**, **Change** that jumps to the field under Advanced), lists the other logins, and the window
   *Accounts and apps* starts with *How to log in*. The QR code is the address only, and says so. Two lines help when an app cannot

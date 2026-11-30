@@ -2177,6 +2177,13 @@ scenario sharing_kosync 'share:kosync,wait:500,share:show,wait:800,share:kodump,
     has "^share_ko: visible=true address=http://127\\.0\\.0\\.1:[0-9]+/bookx$"; check "with the KOReader switch on the window shows the exact address to type into KOReader, ending in /bookx" $?
     ! has "panicked|CRITICAL"; check "no errors" $?'
 
+scenario sharing_proxy 'share:proxy:books.example.com;127.0.0.1;/books;https://books.example.com,wait:500,share:kodump,share:addrdump,share:stop,share:proxy:;;;,wait:400,share:addrdump,share:stop,share:proxy:;;/bookx;,wait:200,quit' '
+    has "^share_ko: visible=true address=https://books\\.example\\.com/books/bookx$"; check "behind a proxy the KOReader address is the public one, with the sub-path" $?
+    has "^share_addr: lines=https://books\\.example\\.com/books/ \\| On this network: http://127\\.0\\.0\\.1:[0-9]+/ ko=https://books\\.example\\.com/books/bookx abs=https://books\\.example\\.com/books$"; check "the address rows show the public address first and the network address second; the Audiobookshelf address is the public one" $?
+    has "^share_addr: lines=http://127\\.0\\.0\\.1:[0-9]+/ ko=http://127\\.0\\.0\\.1:[0-9]+/bookx abs=http://127\\.0\\.0\\.1:[0-9]+$"; check "with no proxy configured the addresses are the local ones, unchanged" $?
+    has "^share_error: .*sub-path"; check "a sub-path that collides with a service name (/bookx) is refused with a sentence" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
+
 scenario sharing_lan 'share:lan:short,share:lan:long-enough-pw,wait:400,share:fetch:/opds,share:stop,quit' '
     has "^share_error: .*password"; check "a short password is refused before the network is opened" $?
     has "^share_started: "; check "a proper password lets sharing start" $?

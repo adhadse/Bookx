@@ -181,6 +181,22 @@ fn option_mistakes_are_reported() {
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("16 characters"));
+    // a proxy network that would trust the whole Internet is refused with the item named
+    let out = bin()
+        .arg("--library")
+        .arg(&root)
+        .args([
+            "mcp",
+            "--http",
+            "127.0.0.1:0",
+            "--token",
+            "abcdefghijklmnopqrstuvwxyz012345",
+        ])
+        .args(["--trusted-proxy", "0.0.0.0/0"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--trusted-proxy 0.0.0.0/0"));
     let _ = std::fs::remove_dir_all(d);
 }
 

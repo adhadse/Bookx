@@ -32,6 +32,7 @@ pub mod opds_client;
 pub mod pwa;
 pub mod qr;
 pub mod reading;
+pub mod routes;
 pub mod server;
 pub mod stream;
 pub mod syncplan;

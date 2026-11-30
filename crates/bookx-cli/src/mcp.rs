@@ -44,6 +44,10 @@ pub struct McpArgs {
     /// Another host name the endpoint may be reached by (repeatable; see `BOOKX_ALLOWED_HOSTS`)
     #[arg(long = "allow-host")]
     allow_host: Vec<String>,
+    /// Address or network (`10.0.0.0/8`) of a reverse proxy whose `X-Forwarded-For` is believed, so a
+    /// wrong token is counted against the real client (repeatable)
+    #[arg(long = "trusted-proxy")]
+    trusted_proxy: Vec<String>,
 }
 
 fn default_stats() -> Option<PathBuf> {
@@ -109,6 +113,9 @@ pub fn run(
     http.port = port;
     http.allowed_origins = a.allow_origin.clone();
     http.allowed_hosts.extend(a.allow_host.iter().cloned());
+    http.trusted_proxies = bookx_serve::net::parse_proxy_list(&a.trusted_proxy.join(",")).map_err(
+        |bad| anyhow::anyhow!("--trusted-proxy {bad}: expected an IP address or a network such as 10.0.0.0/8 (not /0)"),
+    )?;
     if let (Some(cert), Some(key)) = (&a.tls_cert, &a.tls_key) {
         http.tls = Some(bookx_serve::net::tls_config(cert, key)?);
     }
