@@ -1,0 +1,24 @@
+# Bookx behind Caddy, published under https://bookx.lan/books/ . Tested by crates/bookx-serve/tests/network_real_proxy.rs.
+bookx.lan {
+    tls /etc/ssl/bookx/bookx.lan.crt /etc/ssl/bookx/bookx.lan.key
+
+    request_body {
+        max_size 2MB
+    }
+
+    redir /books /books/ 308
+
+    handle_path /books/* {                 # handle_path REMOVES /books
+        reverse_proxy 127.0.0.1:8080 {
+            header_up X-Forwarded-Prefix /books
+            flush_interval -1
+            transport http {
+                response_header_timeout 1h
+            }
+        }
+    }
+
+    handle {
+        respond "Not found" 404
+    }
+}

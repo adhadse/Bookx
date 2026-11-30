@@ -498,7 +498,7 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     all.push(("abs", r));
     // the `/audiobookshelf` base path some apps are given
     let r = t.get("/audiobookshelf/status", &[]);
-    assert_eq!(r.status, 200);
+    assert_eq!(r.status, 200, "{:?} {}", r.headers, r.text());
     assert_eq!(r.json()["app"], "audiobookshelf");
     all.push(("abs-base", r));
     let r = t.get("/audiobookshelf/api/me", &abs_h);
@@ -526,4 +526,152 @@ pub fn eventually(max: std::time::Duration, mut cond: impl FnMut() -> bool) -> b
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     cond()
+}
+
+/// A server that accepts one `Upgrade: websocket` request, answers 101 and then echoes every byte
+/// (what a WebSocket endpoint looks like to a proxy). Returns its address.
+pub fn echo_upgrade_server() -> SocketAddr {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut s = s;
+                let mut head = Vec::new();
+                let mut b = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") {
+                    if s.read_exact(&mut b).is_err() {
+                        return;
+                    }
+                    head.push(b[0]);
+                }
+                let h = String::from_utf8_lossy(&head).to_lowercase();
+                if !(h.contains("upgrade: websocket") && h.contains("upgrade")) {
+                    let _ = s.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    return;
+                }
+                let key = head_text(&head, "sec-websocket-key");
+                let accept = base64::engine::general_purpose::STANDARD.encode(sha1(
+                    format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes(),
+                ));
+                let _ = s.write_all(
+                    format!("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: {accept}\r\n\r\n")
+                        .as_bytes(),
+                );
+                let mut buf = [0u8; 64];
+                loop {
+                    let n = s.read(&mut buf).unwrap_or(0);
+                    if n == 0 || s.write_all(&buf[..n]).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    addr
+}
+
+/// Opens a WebSocket-style upgrade at `path` through `t`, sends a text and returns what comes back
+/// (the echo server sends it back unchanged).
+pub fn upgrade_echo(t: &Target, path: &str) -> String {
+    use std::io::{Read, Write};
+    let mut c = t.conn();
+    c.send_request(
+        "GET",
+        path,
+        &[
+            ("Connection", "Upgrade"),
+            ("Upgrade", "websocket"),
+            ("Sec-WebSocket-Version", "13"),
+            ("Sec-WebSocket-Key", "x3JJHMbDL1EzLkh9GBhXDw=="),
+        ],
+        b"",
+    );
+    let r = c.read_reply(true).expect("an answer to the upgrade");
+    assert_eq!(r.status, 101, "{:?}", r.headers);
+    let mut wire = c.into_wire();
+    let msg = b"hello through the proxy";
+    wire.io.write_all(msg).unwrap();
+    wire.io.flush().ok();
+    wire.io.set_timeout(Some(std::time::Duration::from_secs(5)));
+    let mut got = std::mem::take(&mut wire.buf);
+    let mut b = [0u8; 64];
+    while got.len() < msg.len() {
+        let n = wire.io.read(&mut b).expect("echo");
+        assert!(n > 0, "closed before the echo");
+        got.extend_from_slice(&b[..n]);
+    }
+    String::from_utf8_lossy(&got).into_owned()
+}
+
+fn head_text(head: &[u8], name: &str) -> String {
+    String::from_utf8_lossy(head)
+        .lines()
+        .find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.eq_ignore_ascii_case(name).then(|| v.trim().to_string())
+        })
+        .unwrap_or_default()
+}
+
+/// SHA-1 (only for the WebSocket handshake of the echo server; not for anything secret).
+pub fn sha1(data: &[u8]) -> [u8; 20] {
+    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
+    for chunk in msg.chunks(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e] = h;
+        for (i, wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | (!b & d), 0x5A827999),
+                20..=39 => (b ^ c ^ d, 0x6ED9EBA1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
+                _ => (b ^ c ^ d, 0xCA62C1D6),
+            };
+            let t = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(*wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = t;
+        }
+        h = [
+            h[0].wrapping_add(a),
+            h[1].wrapping_add(b),
+            h[2].wrapping_add(c),
+            h[3].wrapping_add(d),
+            h[4].wrapping_add(e),
+        ];
+    }
+    let mut out = [0u8; 20];
+    for (i, v) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&v.to_be_bytes());
+    }
+    out
+}
+
+#[test]
+fn sha1_matches_the_websocket_example() {
+    // RFC 6455 section 1.3
+    let accept = base64::engine::general_purpose::STANDARD.encode(sha1(
+        b"dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
+    ));
+    assert_eq!(accept, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
 }

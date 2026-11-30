@@ -1036,7 +1036,14 @@ fn admit(
     {
         let mut st = lock(&shared.state);
         let from_ip = st.per_ip.get(&ip).copied().unwrap_or(0);
-        if st.total >= lim.max_connections || from_ip >= lim.max_connections_per_ip {
+        // every client of a trusted reverse proxy arrives from the proxy's address: its connections
+        // are bounded by the total only (the per-address share applies to everybody else)
+        let per_ip = if is_trusted_peer(ip, &lim.trusted_proxies) {
+            usize::MAX
+        } else {
+            lim.max_connections_per_ip
+        };
+        if st.total >= lim.max_connections || from_ip >= per_ip {
             drop(st);
             reject_busy(shared, tcp);
             return;

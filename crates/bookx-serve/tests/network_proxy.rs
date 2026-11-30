@@ -709,63 +709,53 @@ fn the_throttle_counts_the_client_behind_a_trusted_proxy() {
     }
 }
 
+/// Everybody behind a proxy has the proxy's address: the per-address connection limit would be
+/// the limit of the whole public. A trusted proxy is bounded by the total only.
+#[test]
+fn a_trusted_proxy_is_not_held_to_the_per_address_connection_limit() {
+    for (trusted, want_last) in [(true, 200u16), (false, 503)] {
+        let stack = Stack::with_cfg(
+            Opts {
+                trusted_proxies: if trusted {
+                    "127.0.0.1".into()
+                } else {
+                    String::new()
+                },
+                ..Opts::default()
+            },
+            |cfg| {
+                cfg.limits.max_connections = 128;
+                cfg.limits.max_connections_per_ip = 8;
+            },
+        );
+        let p = Proxy::start(ProxyConfig::new(stack.addr()));
+        let t = Target::plain(p.addr(), PUBLIC_HOST, "");
+        // twelve clients holding a connection open each (the proxy opens one to Bookx per client)
+        let mut held = Vec::new();
+        let mut last = 0;
+        for _ in 0..12 {
+            let mut c = t.conn();
+            c.send_request("GET", "/status", &[("Host", "localhost")], b"");
+            last = c.read_reply(false).map_or(0, |r| r.status);
+            held.push(c);
+        }
+        assert_eq!(last, want_last, "trusted={trusted}");
+    }
+}
+
 // ------------------------------------------------------------------------ the proxy harness
 
 /// Upgrade (WebSocket) pass-through of the harness itself, against a tiny echo server.
 #[test]
 fn the_proxy_relays_an_upgraded_connection_both_ways() {
-    use std::io::{Read, Write};
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = l.local_addr().unwrap();
-    std::thread::spawn(move || {
-        let (mut s, _) = l.accept().unwrap();
-        let mut head = Vec::new();
-        let mut b = [0u8; 1];
-        while !head.ends_with(b"\r\n\r\n") {
-            s.read_exact(&mut b).unwrap();
-            head.push(b[0]);
-        }
-        let h = String::from_utf8_lossy(&head).to_lowercase();
-        assert!(
-            h.contains("upgrade: websocket") && h.contains("connection: upgrade"),
-            "{h}"
-        );
-        s.write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n").unwrap();
-        let mut buf = [0u8; 64];
-        loop {
-            let n = s.read(&mut buf).unwrap_or(0);
-            if n == 0 {
-                return;
-            }
-            s.write_all(&buf[..n]).unwrap();
-        }
-    });
+    let addr = echo_upgrade_server();
     let p = Proxy::start(ProxyConfig::new(addr).under(MOUNT));
     let t = Target::plain(p.addr(), PUBLIC_HOST, MOUNT);
-    let mut c = t.conn();
-    c.send_request(
-        "GET",
-        "/socket.io/?EIO=4&transport=websocket",
-        &[
-            ("Connection", "Upgrade"),
-            ("Upgrade", "websocket"),
-            ("Sec-WebSocket-Key", "x3JJHMbDL1EzLkh9GBhXDw=="),
-        ],
-        b"",
+    assert_eq!(
+        upgrade_echo(&t, "/socket.io/?EIO=4&transport=websocket"),
+        "hello through the proxy"
     );
-    let r = c.read_reply(true).unwrap();
-    assert_eq!(r.status, 101);
     assert_eq!(p.last().target, "/socket.io/?EIO=4&transport=websocket");
-    let mut wire = c.into_wire();
-    wire.io.write_all(b"hello through the proxy").unwrap();
-    let mut got = Vec::new();
-    wire.io.set_timeout(Some(Duration::from_secs(5)));
-    let mut b = [0u8; 64];
-    while got.len() < 23 {
-        let n = wire.io.read(&mut b).unwrap();
-        got.extend_from_slice(&b[..n]);
-    }
-    assert_eq!(got, b"hello through the proxy");
 }
 
 #[test]
