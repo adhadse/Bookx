@@ -345,16 +345,50 @@ pub fn tiny_otf() -> Vec<u8> {
     ];
     // global subr 0 (bias 107): the rest of a box
     let gsubr = charstring(&[(&[500, 0], 5), (&[0, 700], 5), (&[-500, 0], 5), (&[], 11)]);
+    build_tiny_otf(&charstrings, &[gsubr])
+}
 
+/// A tiny OpenType font whose glyphs `A`..`D` each call a chain of global subroutines `depth` levels deep, every
+/// level calling the next one `fan` times: drawing one glyph costs `fan^depth` subroutine calls. FreeType (and so
+/// KOReader's crengine) guards the nesting depth but not the call count, so with `fan = 8, depth = 9` the first
+/// page that shows an `A` never finishes. Used to test Deep Check against a real hang
+/// (`docs/deep-check-design.md` §4). Keep `fan`/`depth` small (`fan^depth < 10^5`) for a font that only costs time.
+pub fn tiny_otf_subr_bomb(fan: usize, depth: usize) -> Vec<u8> {
+    let depth = depth.clamp(1, 12);
+    let bias = 107i32;
+    // gsubr 0 returns at once; gsubr i calls gsubr i-1 `fan` times
+    let mut gsubrs = vec![charstring(&[(&[], 11)])];
+    for i in 1..=depth {
+        let target = (i as i32 - 1) - bias;
+        let mut ops: Vec<(Vec<i32>, u8)> = (0..fan.max(1)).map(|_| (vec![target], 29u8)).collect();
+        ops.push((vec![], 11));
+        let refs: Vec<(&[i32], u8)> = ops.iter().map(|(v, o)| (v.as_slice(), *o)).collect();
+        gsubrs.push(charstring(&refs));
+    }
+    let top = (depth as i32) - bias;
+    let glyph = || {
+        charstring(&[
+            (&[0, 0], 21),
+            (&[top], 29),
+            (&[500, 0], 5),
+            (&[0, 700], 5),
+            (&[], 14),
+        ])
+    };
+    let charstrings = vec![charstring(&[(&[], 14)]), glyph(), glyph(), glyph(), glyph()];
+    build_tiny_otf(&charstrings, &gsubrs)
+}
+
+fn build_tiny_otf(charstrings: &[Vec<u8>], gsubrs: &[Vec<u8>]) -> Vec<u8> {
     let header = vec![1u8, 0, 4, 2];
     let name_index = cff_index(&[b"TinyCFF".to_vec()]);
     let string_index = cff_index(&[b"Tiny CFF Regular".to_vec()]);
-    let gsubr_index = cff_index(&[gsubr]);
+    let gsubr_index = cff_index(gsubrs);
     let mut charset = vec![0u8]; // format 0: one SID per glyph after .notdef (A = 34 ...)
     for sid in 34u16..34 + (TINY_OTF_GLYPHS - 1) {
         w16(&mut charset, sid);
     }
-    let cs_index = cff_index(&charstrings);
+    let cs_index = cff_index(charstrings);
     let mut private = Vec::new();
     dict_int(&mut private, 500);
     private.push(20); // defaultWidthX

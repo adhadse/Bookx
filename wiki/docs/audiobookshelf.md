@@ -10,32 +10,70 @@ offered, not e-books.
 
 ## Switch it on
 
-1. Open **Preferences → Sync** and find **Audiobookshelf-compatible server**.
-2. Switch it on. Bookx starts its library server, opens it to your network and makes a library password if you have
-   none (look under **Advanced**).
-3. Type the **address** shown under it into the app, or scan the **QR code** next to it. It looks like
-   `http://192.168.1.20:8080`.
-4. Log in with the user name **`bookx`** and the library password. To give someone their own login, add an account under
-   **Advanced → Library server accounts**: the account name and password work in the apps, and the account sees only the
-   collections you chose.
+1. Open the main menu → **Preferences** → **Sync**. Find the group **Audiobookshelf-compatible server**.
+2. Switch on **Audiobookshelf-compatible server**. Bookx starts its library server, opens it to your network and makes a library
+   password if you have none.
+3. The group now shows what the app asks for. **Type these three things in the app**:
 
-*Accounts and apps* lists the logins of the apps (which app, when it was last used) and lets you log one out, or an
-account out of every app.
+   | The app asks for | In Bookx it is the row | Example |
+   |---|---|---|
+   | Server address (URL) | **Address for the app** (copy button, **QR code** button) | `http://192.168.1.20:8080` |
+   | User name | **User name** (copy button) | `bookx` |
+   | Password | **Password**: **Show** (opens a small window with it), **Copy**, **Change** (jumps to the field under Advanced) | the 12 characters Bookx made |
+
+   The QR code only holds the address: apps do not read a user name or password from it.
+4. Read **Connection check**: it says whether the server answers at that address (Bookx asks it for its own `/ping`). **Last app
+   login** says whether an app has tried to log in, and whether it was refused.
+5. Optional: to give someone their own login, add an account under **Advanced → Library server accounts**. The group lists
+   them under **Other logins**; each account sees only the collections you chose. **Accounts and apps** at the bottom opens the
+   list of logged-in apps, with *Log out* per app and *Log out everywhere* per account, and the window starts with **How to log in**,
+   the same three rows.
 
 The address works from other devices on the same network. For use over the internet, put Bookx behind a reverse proxy
 with HTTPS ([Reverse proxy](reverse-proxy.md)); do not open the port to the internet as it is.
 
 ## What each app needs
 
-| App | How to connect | Notes |
-|---|---|---|
-| **Voice** (Android) | Choose *Audiobookshelf*, type the address, user `bookx` and the password | Plays, downloads, remembers your place and bookmarks. |
-| **Audiobookshelf** (official, Android and iOS) | Server address, user, password | Plays and downloads. The cloud icon says there is no live connection (no socket), and the bookmark button of the player is hidden: Bookx does not offer the live channel yet. |
-| **Lissen** (Android) | Server address, user, password | Plays, keeps the place. |
-| **KOReader audiobook plugin** | Server address, user, password. Needs *Allow older apps* for that account | The plugin cannot renew a login, so it needs the login that never expires: in **Accounts and apps** switch *Allow older apps (a login that never expires)* on for the account, then log in from the plugin. |
-| **Music Assistant, Home Assistant** | The Audiobookshelf provider with the address, user and password | Browses and plays through the same calls. |
+| App | Where to type it | The fields it shows | Notes |
+|---|---|---|---|
+| **Voice** (Android) | *Connect Audiobookshelf* | **Server address**, then **Continue**, then **Username**, **Password** and **Sign in** | Plays, downloads, remembers your place and bookmarks. Wrong password: “That username or password isn't right.” Wrong address: “Voice can't reach an Audiobookshelf server there. Are you on the right network?” |
+| **Audiobookshelf** (official, Android and iOS) | *Connect to Server* | **Server address**, **Username**, **Password**, **Submit** | Plays and downloads. The cloud icon says there is no live connection, and the bookmark button of the player is hidden until the live connection is supported. |
+| **Lissen** (Android) | *Connect to server* | **Server URL**, **Login** (this is the user name), **Password**, **Connect** | Plays, keeps the place. |
+| **KOReader audiobook plugin** | its menu *Audiobookshelf Server URL*, then *Log in to …* | server URL, **Username**, **Password** | Needs *Allow older apps* for the account (see below). |
+| **Music Assistant, Home Assistant** | the Audiobookshelf provider of Music Assistant | server URL, user name, password | Browses and plays through the same calls. |
 
-Not every app has been tried on a device: see [what has been checked](#what-has-been-checked).
+The field names above are the ones in the source of each app (Voice, the official app, Lissen and the KOReader plugin); none of
+them was run on a phone here, so a label may differ on your version. Music Assistant's field labels were not checked.
+
+*Older apps.* The KOReader plugin cannot renew a login, so it needs the login that never expires: in **Accounts and apps** switch
+*Allow older apps (a login that never expires)* on for the account, then log in from the plugin.
+
+## The app asks for a user name and password
+
+That is expected. Use:
+
+* **User name `bookx`** and the **library password** (the **Password** row of the group, **Show** reveals it), or
+* the name and password of an account made under **Advanced → Library server accounts**.
+
+The Audiobookshelf password of another server does not work here, and neither does your Bookx *sync* account of KOReader.
+
+If the app says the login is wrong, look at **Last app login** in the group: it says the app tried and was refused, which means the
+address is right and the name or password is not. Names are exact (`bookx`, not `Bookx`). If **Last app login** says no app has
+tried, the app never reached Bookx: check the address.
+
+## If the app cannot connect
+
+1. **Address:** it must be the one shown in **Address for the app**, with `http://` (or `https://` when HTTPS is on) and the port.
+   Android apps need the port when it is not 80 or 443. The phone must be on the **same network** (Wi-Fi) as this computer, not
+   on mobile data or a guest Wi-Fi.
+2. **Test it in the phone's browser:** open `http://<address>/ping`. The page must show `{"success":true}`. If it does not, the
+   phone cannot reach Bookx, and no app setting will help.
+3. **Firewall:** many Linux distributions, Fedora among them, block incoming connections to port 8080 by default. If **Connection
+   check** says the server answers but the phone cannot reach it, Bookx shows a note when it sees firewalld running without
+   the port. Allow it with `sudo firewall-cmd --add-port=8080/tcp` (until the next restart; add `--permanent` and run
+   `sudo firewall-cmd --reload` to keep it).
+4. **Server version:** Voice needs an Audiobookshelf server of version 2.26 or newer; Bookx answers as 2.38.0.
+5. **HTTPS:** an app that tries `https://` on a plain-http Bookx fails. Type `http://` explicitly.
 
 ## Your place is shared
 

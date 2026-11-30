@@ -1,6 +1,6 @@
 [package]
 name = "bookx-cli"
-version = "0.8.0-beta.1"
+version = "0.9.0-beta.1"
 authors = ["Anurag Dhadse <hello@adhadse.com>"]
 edition = "2024"
 rust-version = "1.85"
@@ -23,6 +23,7 @@ bookx-backup = { path = "../bookx-backup" }
 bookx-core = { path = "../bookx-core" }
 bookx-editing = { path = "../bookx-editing" }
 bookx-plugin = { path = "../bookx-plugin" }
+bookx-probe = { path = "../bookx-probe" }
 bookx-formats = { path = "../bookx-formats" }
 bookx-mcp = { path = "../bookx-mcp" }
 bookx-convert = { path = "../bookx-convert" }
