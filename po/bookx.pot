@@ -1824,9 +1824,6 @@ msgstr ""
 msgid "Checking {} of {}"
 msgstr ""
 
-msgid "Checking"
-msgstr ""
-
 msgid "Checkpoint Actions"
 msgstr ""
 
