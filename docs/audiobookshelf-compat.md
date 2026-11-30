@@ -156,16 +156,21 @@ events above, plus `user_stream_update` that Bookx does not send.
 
 ## Series, collections and shelves (step 7)
 
-All read-only and derived from the catalogue (`abs/shelves.rs`); an account sees only what its collections allow.
+All read-only and derived from the catalogue (`abs/shelves.rs`); an account sees only what its collections allow. The shapes were **recorded from
+Audiobookshelf 2.38.0** with a library of one series of three books, one collection of two and one author (`docs/audiobookshelf-captures/44` to `57`) and
+are checked field by field in both directions (`tests/abs_conformance_shelves.rs`: nothing recorded is missing, nothing is added that the real server does not send).
 
-| Route | Answer |
+| Route | Answer (as recorded) |
 |---|---|
-| `GET /api/libraries/:id/series` | `{results, total, limit, page, sortBy, sortDesc, filterBy, minified, include}`; a series is the visible books with the same series name (id from the name), `books` are the minified items with `seriesSequence` ("1", "2.5", null), in series order; sort `name` (default), `numBooks`, `totalDuration`, `addedAt`, `desc`, `limit`/`page` (0 = all) |
-| `GET /api/series/:id` | one series, 404 when the account has no book of it |
-| `GET /api/libraries/:id/collections`, `GET /api/collections`, `GET /api/collections/:id` | a collection is a tag of the books, except `Audiobook`; `{id, libraryId, name, books, lastUpdate, totalDuration}`; read-only (no create, edit or delete routes) |
-| `GET /api/libraries/:id/personalized` | adds `continue-series` (the next book of a series whose earlier book was finished and that was not started, with `prevBookInProgressLastUpdate`) and `recent-series` (type `series`) |
-| `GET /api/libraries/:id/search?q=` | now also `authors`, `narrators`, `series` (`{series, books}`) and `tags` (`{name, numItems}`) |
-| `filterdata`, `stats` | series list and `seriesCount`; `longestItems`, `authorsWithCount` |
+| `GET /api/libraries/:id/series` | `{results, total, limit, page, sortDesc, minified, include}` plus `sortBy` / `filterBy` only when the request had `sort` / `filter`; a request **without `limit` gets an empty page** (and the right `total`), like the real server; each series is `{id, name, nameIgnorePrefix ("Saga, The"), description, addedAt, updatedAt, libraryId, books}` with the books as minified items **in series order**; there is no sequence field, the number is in each book's `seriesName` ("The Saga #2"). Sort `name`, `numBooks`, `totalDuration`, `addedAt`; `desc`; `filter=progress.<base64 of finished / not-finished / in-progress / not-started>` |
+| `GET /api/series/:id` | the series without `books`; `include=progress` adds `progress {libraryItemIds, libraryItemIdsFinished, isFinished}` |
+| `GET /api/libraries/:id/collections`, `/api/collections`, `/api/collections/:id` | a collection is a tag of the books, except `Audiobook`; `{id, libraryId, name, description, lastUpdate, createdAt, books}` with the books as expanded items; the real server's collections are made by users, Bookx's are its tags and read-only (no create, edit or delete) |
+| `GET /api/libraries/:id/personalized` | shelves in the recorded order: `continue-listening`, `continue-series`, `recently-added`, `recent-series`, `discover`, `listen-again`, `newest-authors`; the shelves carry no `progressLastUpdate`; a `continue-series` book has `media.metadata.series {id, name, sequence}` |
+| `GET /api/libraries/:id/search?q=` | also `authors` (no `lastFirst`), `narrators`, `series` (`{series, books}` with expanded books) and `tags` (`{name, numItems}`) |
+| `filterdata`, `stats` | the series list (`seriesCount` is computed; the recorded server said 0 although it listed the series); `largestItems`, `longestItems`, `authorsWithCount` |
+| `GET /api/authors/:id` | `include=items` adds `libraryItems`, `include=series` adds `series [{id, name, items}]` (each item with `media.metadata.series`); no `numBooks`/`lastFirst` here, they stay in the list |
 
-Not here: playlists (they belong to the account: step 9), listening statistics and sessions (step 9), genres (Bookx has none), and the shapes were taken from the
-client sources and Audiobookshelf's behaviour, not recorded from a server with series.
+Fixed on the way (recorded differences): `titleIgnorePrefix` of items is now "Hobbit, The" (the prefix moves to the end; only "The" and "A"; "An" stays), not "Hobbit".
+
+Differences kept: a collection of the real server is made by a user, Bookx has no such thing, so tags stand in; `libraryFiles` of the expanded items is the list of the track
+files only. Not here: playlists (they belong to the account: step 9), listening statistics and sessions (step 9), genres (Bookx has none).

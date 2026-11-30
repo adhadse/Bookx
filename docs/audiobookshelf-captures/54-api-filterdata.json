@@ -1,0 +1,36 @@
+{
+  "request": "GET /api/libraries/<lib>/filterdata",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "authors": [
+      {
+        "id": "<id11>",
+        "name": "John Greenleaf Whittier"
+      }
+    ],
+    "genres": [],
+    "tags": [],
+    "series": [
+      {
+        "id": "<id1>",
+        "name": "The Saga"
+      }
+    ],
+    "narrators": [],
+    "languages": [],
+    "publishers": [],
+    "publishedDecades": [],
+    "bookCount": 1,
+    "authorCount": 1,
+    "seriesCount": 0,
+    "podcastCount": 0,
+    "numIssues": 0,
+    "loadedAt": 1796063840974
+  },
+  "note": "`seriesCount` was 0 on the recorded server although it lists the series"
+}

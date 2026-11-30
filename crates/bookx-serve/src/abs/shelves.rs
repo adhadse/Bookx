@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Value, json};
 
-use super::catalogue::{Index, item_min};
+use super::catalogue::{Index, item_full, item_min, title_ignore_prefix};
 use super::{AbsConfig, AbsUser, ids, json_response, not_found};
 use crate::http::Response;
 
@@ -61,39 +61,32 @@ pub fn all_series(idx: &Index, vis: &[usize]) -> Vec<Series> {
     out
 }
 
-fn seq_text(idx: &Index, n: usize) -> Value {
-    match idx.item(n).series_index {
-        Some(i) if i.fract() == 0.0 => json!((i as i64).to_string()),
-        Some(i) => json!(i.to_string()),
-        None => Value::Null,
+/// A series as the apps read it (recorded from Audiobookshelf 2.38.0): no sequence field (the number is in the
+/// `seriesName` of each book), the name with its prefix at the end, and `books` only where the route sends them.
+pub fn series_json(abs: &AbsConfig, idx: &Index, s: &Series, with_books: bool) -> Value {
+    let mut v = json!({
+        "id": s.id, "name": s.name, "nameIgnorePrefix": title_ignore_prefix(&s.name),
+        "description": null, "addedAt": s.added_ms, "updatedAt": s.added_ms, "libraryId": abs.library_id()
+    });
+    if with_books {
+        let books: Vec<Value> = s
+            .books
+            .iter()
+            .map(|&n| item_min(abs, idx.item(n), &idx.ids[n]))
+            .collect();
+        v["books"] = json!(books);
     }
+    v
 }
 
-fn ignore_prefix(name: &str) -> String {
-    let lower = name.trim();
-    for p in ["the ", "a ", "an "] {
-        if lower.len() > p.len() && lower[..p.len()].eq_ignore_ascii_case(p) {
-            return lower[p.len()..].to_string();
-        }
-    }
-    lower.to_string()
-}
-
-pub fn series_json(abs: &AbsConfig, idx: &Index, s: &Series) -> Value {
+/// One hit of a search: the series without its books, and its books as full items.
+pub fn series_search_json(abs: &AbsConfig, idx: &Index, s: &Series) -> Value {
     let books: Vec<Value> = s
         .books
         .iter()
-        .map(|&n| {
-            let mut b = item_min(abs, idx.item(n), &idx.ids[n]);
-            b["seriesSequence"] = seq_text(idx, n);
-            b
-        })
+        .map(|&n| item_full(abs, idx.item(n), &idx.ids[n], true))
         .collect();
-    json!({
-        "id": s.id, "name": s.name, "nameIgnorePrefix": ignore_prefix(&s.name),
-        "nameIgnorePrefixSort": ignore_prefix(&s.name).to_lowercase(), "type": "series",
-        "books": books, "addedAt": s.added_ms, "totalDuration": s.duration_ms as f64 / 1000.0
-    })
+    json!({"series": series_json(abs, idx, s, false), "books": books})
 }
 
 fn page_of<T: Clone>(list: &[T], limit: usize, page: usize) -> Vec<T> {
@@ -118,28 +111,82 @@ fn on(q: &HashMap<String, String>, key: &str) -> bool {
         .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
-fn listing(results: Vec<Value>, total: usize, q: &HashMap<String, String>, sort: &str) -> Response {
-    json_response(
-        200,
-        &json!({
-            "results": results, "total": total,
-            "limit": param(q, "limit", 0), "page": param(q, "page", 0),
-            "sortBy": sort, "sortDesc": on(q, "desc"), "filterBy": "all",
-            "minified": on(q, "minified"), "include": q.get("include").cloned().unwrap_or_default()
-        }),
-    )
+fn listing(results: Vec<Value>, total: usize, q: &HashMap<String, String>) -> Response {
+    let mut v = json!({
+        "results": results, "total": total, "limit": param(q, "limit", 0), "page": param(q, "page", 0),
+        "sortDesc": on(q, "desc"), "minified": on(q, "minified"),
+        "include": q.get("include").cloned().unwrap_or_default()
+    });
+    // like the recorded server: only what the request asked for is echoed
+    if let Some(sort) = q.get("sort") {
+        v["sortBy"] = json!(sort);
+    }
+    if let Some(f) = q.get("filter") {
+        v["filterBy"] = json!(f);
+    }
+    json_response(200, &v)
 }
 
-/// `GET /api/libraries/:id/series`.
+/// Does the series pass `progress.<kind>`? (`finished`: every book finished; `not-finished`: not every one; `in-progress`:
+/// something started and not finished; `not-started`: nothing.)
+fn progress_filter(
+    kind: &str,
+    s: &Series,
+    by: &HashMap<usize, bookx_core::contracts::ListenState>,
+) -> bool {
+    let finished = s
+        .books
+        .iter()
+        .filter(|n| by.get(n).is_some_and(|st| st.finished))
+        .count();
+    let started = s
+        .books
+        .iter()
+        .filter(|n| {
+            by.get(n)
+                .is_some_and(|st| st.finished || st.position_ms > 0)
+        })
+        .count();
+    match kind {
+        "finished" => finished == s.books.len(),
+        "not-finished" => finished != s.books.len(),
+        "in-progress" => started > 0 && finished != s.books.len(),
+        "not-started" => started == 0,
+        _ => true,
+    }
+}
+
+fn decode_progress(raw: &str) -> Option<String> {
+    use base64::Engine;
+    let (group, value) = raw.split_once('.')?;
+    if group != "progress" {
+        return None;
+    }
+    let b = base64::engine::general_purpose::STANDARD
+        .decode(value)
+        .or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(value))
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(value))
+        .ok()?;
+    String::from_utf8(b).ok()
+}
+
+/// `GET /api/libraries/:id/series`. Like the recorded server, a request without `limit` gets an empty page (and the total).
 pub fn series_list(
     abs: &AbsConfig,
+    who: &AbsUser,
     idx: &Index,
     vis: &[usize],
     q: &HashMap<String, String>,
 ) -> Response {
     let mut all = all_series(idx, vis);
-    let sort = q.get("sort").map_or("name", String::as_str);
-    match sort {
+    if let Some(kind) = q.get("filter").and_then(|f| decode_progress(f)) {
+        let by: HashMap<usize, bookx_core::contracts::ListenState> =
+            super::progress::states_of(abs, who, idx)
+                .into_iter()
+                .collect();
+        all.retain(|s| progress_filter(&kind, s, &by));
+    }
+    match q.get("sort").map_or("name", String::as_str) {
         "numBooks" => all.sort_by_key(|s| s.books.len()),
         "totalDuration" => all.sort_by_key(|s| s.duration_ms),
         "addedAt" | "lastBookAdded" | "lastBookUpdated" => all.sort_by_key(|s| s.added_ms),
@@ -149,25 +196,49 @@ pub fn series_list(
         all.reverse();
     }
     let total = all.len();
-    let slice = page_of(
-        &all.iter().collect::<Vec<_>>(),
-        param(q, "limit", 0),
-        param(q, "page", 0),
-    );
-    let results: Vec<Value> = slice.iter().map(|s| series_json(abs, idx, s)).collect();
-    listing(results, total, q, sort)
+    let limit = param(q, "limit", 0);
+    let slice = if limit == 0 {
+        Vec::new()
+    } else {
+        page_of(&all.iter().collect::<Vec<_>>(), limit, param(q, "page", 0))
+    };
+    let results: Vec<Value> = slice
+        .iter()
+        .map(|s| series_json(abs, idx, s, true))
+        .collect();
+    listing(results, total, q)
 }
 
-/// `GET /api/series/:id`.
-pub fn series(abs: &AbsConfig, who: &AbsUser, id: &str) -> Response {
+/// `GET /api/series/:id` (`include=progress` adds the account's progress through it).
+pub fn series(abs: &AbsConfig, who: &AbsUser, id: &str, q: &HashMap<String, String>) -> Response {
     let Some(idx) = abs.index() else {
         return not_found();
     };
     let vis = idx.visible(&who.access);
-    match all_series(&idx, &vis).iter().find(|s| s.id == id) {
-        Some(s) => json_response(200, &series_json(abs, &idx, s)),
-        None => not_found(),
+    let Some(s) = all_series(&idx, &vis).into_iter().find(|s| s.id == id) else {
+        return not_found();
+    };
+    let mut v = series_json(abs, &idx, &s, false);
+    if q.get("include")
+        .is_some_and(|i| i.split(',').any(|p| p == "progress"))
+    {
+        let by: HashMap<usize, bookx_core::contracts::ListenState> =
+            super::progress::states_of(abs, who, &idx)
+                .into_iter()
+                .collect();
+        let finished: Vec<&String> = s
+            .books
+            .iter()
+            .filter(|n| by.get(n).is_some_and(|st| st.finished))
+            .map(|&n| &idx.ids[n].item)
+            .collect();
+        v["progress"] = json!({
+            "libraryItemIds": s.books.iter().map(|&n| &idx.ids[n].item).collect::<Vec<_>>(),
+            "libraryItemIdsFinished": finished,
+            "isFinished": finished.len() == s.books.len()
+        });
     }
+    json_response(200, &v)
 }
 
 // ---- collections ------------------------------------------------------------------------------------
@@ -220,13 +291,11 @@ pub fn collection_json(abs: &AbsConfig, idx: &Index, c: &Collection) -> Value {
     let books: Vec<Value> = c
         .books
         .iter()
-        .map(|&n| item_min(abs, idx.item(n), &idx.ids[n]))
+        .map(|&n| item_full(abs, idx.item(n), &idx.ids[n], true))
         .collect();
-    let total: u64 = c.books.iter().map(|&n| idx.item(n).duration_ms).sum();
     json!({
-        "id": c.id, "libraryId": abs.library_id(), "userId": null, "name": c.name, "description": null,
-        "books": books, "lastUpdate": c.updated_ms, "createdAt": c.updated_ms,
-        "totalDuration": total as f64 / 1000.0
+        "id": c.id, "libraryId": abs.library_id(), "name": c.name, "description": null,
+        "lastUpdate": c.updated_ms, "createdAt": c.updated_ms, "books": books
     })
 }
 
@@ -248,7 +317,9 @@ pub fn collections_list(
         param(q, "page", 0),
     );
     let results: Vec<Value> = slice.iter().map(|c| collection_json(abs, idx, c)).collect();
-    listing(results, total, q, "name")
+    let mut q = q.clone();
+    q.remove("sort");
+    listing(results, total, &q)
 }
 
 /// `GET /api/collections`.
@@ -321,14 +392,6 @@ pub fn recent_series(idx: &Index, vis: &[usize]) -> Vec<Series> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_prefix_of_a_name_is_ignored_for_sorting() {
-        assert_eq!(ignore_prefix("The Expanse"), "Expanse");
-        assert_eq!(ignore_prefix("A Song"), "Song");
-        assert_eq!(ignore_prefix("Theory"), "Theory");
-        assert_eq!(ignore_prefix("The "), "The");
-    }
 
     #[test]
     fn paging_cuts_the_list_and_zero_means_all() {

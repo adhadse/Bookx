@@ -158,28 +158,27 @@ fn series_list_their_books_in_order_with_the_sequence() {
     let mut c = Client::connect(f.addr());
     let t = login(&mut c, "ann", "annpw");
     let l = lib(&mut c, &t);
-    let s = get(&mut c, &t, &format!("/api/libraries/{l}/series"));
+    let s = get(&mut c, &t, &format!("/api/libraries/{l}/series?limit=50"));
     assert_eq!(s["total"], 2);
     assert_eq!(names(&s["results"], "name"), ["Other", "The Saga"]);
     let saga = &s["results"][1];
-    assert_eq!(saga["type"], "series");
-    assert_eq!(saga["nameIgnorePrefix"], "Saga");
+    assert_eq!(saga["nameIgnorePrefix"], "Saga, The");
     assert_eq!(
         titles(&saga["books"]),
         ["The Saga One", "The Saga Two", "The Saga Three"]
     );
+    // the number is in the series name of each book, as the recorded server has it
     let seq: Vec<&str> = saga["books"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|b| b["seriesSequence"].as_str().unwrap())
+        .map(|b| b["media"]["metadata"]["seriesName"].as_str().unwrap())
         .collect();
-    assert_eq!(seq, ["1", "2", "3"]);
+    assert_eq!(seq, ["The Saga #1", "The Saga #2", "The Saga #3"]);
     assert_eq!(
-        get(&mut c, &t, &format!("/api/libraries/{l}/series"))["results"][0]["books"][1]["seriesSequence"],
-        "2.5"
+        s["results"][0]["books"][1]["media"]["metadata"]["seriesName"],
+        "Other #2.5"
     );
-    assert_eq!(saga["totalDuration"], 400.0);
     // the series of the id, sorted and paged
     let by = get(
         &mut c,
@@ -220,11 +219,12 @@ fn an_account_sees_only_the_series_and_collections_of_its_books() {
     let mut c = Client::connect(f.addr());
     let (ann, kid) = (login(&mut c, "ann", "annpw"), login(&mut c, "kid", "kidpw"));
     let l = lib(&mut c, &ann);
-    let saga = get(&mut c, &ann, &format!("/api/libraries/{l}/series"))["results"][1]["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let k = get(&mut c, &kid, &format!("/api/libraries/{l}/series"));
+    let saga =
+        get(&mut c, &ann, &format!("/api/libraries/{l}/series?limit=50"))["results"][1]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+    let k = get(&mut c, &kid, &format!("/api/libraries/{l}/series?limit=50"));
     let saga_k = k["results"]
         .as_array()
         .unwrap()
@@ -251,13 +251,12 @@ fn an_account_sees_only_the_series_and_collections_of_its_books() {
         ["The Saga One"]
     );
     // the series one account sees by id is the same id for the other
-    assert_eq!(
-        get(&mut c, &kid, &format!("/api/series/{saga}"))["books"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
+    let p = get(
+        &mut c,
+        &kid,
+        &format!("/api/series/{saga}?include=progress"),
     );
+    assert_eq!(p["progress"]["libraryItemIds"].as_array().unwrap().len(), 1);
 }
 
 #[test]
@@ -317,7 +316,7 @@ fn the_home_screen_has_series_shelves_and_continue_series_follows_what_was_finis
         .find(|s| s["id"] == "recent-series")
         .unwrap();
     assert_eq!(recent["type"], "series");
-    assert_eq!(recent["entities"][0]["type"], "series");
+    assert_eq!(recent["entities"][0]["name"], "Other");
     // finish book one of the saga: book two is next
     let one = item_id(&mut c, &t, &l, "The Saga One");
     patch(
@@ -334,11 +333,9 @@ fn the_home_screen_has_series_shelves_and_continue_series_follows_what_was_finis
         .find(|s| s["id"] == "continue-series")
         .expect("a shelf");
     assert_eq!(titles(&cont["entities"]), ["The Saga Two"]);
-    assert!(
-        cont["entities"][0]["prevBookInProgressLastUpdate"]
-            .as_i64()
-            .unwrap()
-            > 0
+    assert_eq!(
+        cont["entities"][0]["media"]["metadata"]["series"]["sequence"],
+        "2"
     );
     // start book two: it is the one in progress, so the series is not offered again
     let two = item_id(&mut c, &t, &l, "The Saga Two");

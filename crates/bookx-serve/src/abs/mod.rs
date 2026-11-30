@@ -458,7 +458,7 @@ fn authed(
         Route::LibraryItems(id) => catalogue::library_items(abs, u, &id, req),
         Route::LibrarySub(id, sub) => catalogue::library_sub(abs, u, &id, &sub, req),
         Route::Collections => shelves::collections(abs, u),
-        Route::Series(id) => shelves::series(abs, u, &id),
+        Route::Series(id) => shelves::series(abs, u, &id, &req.query_params()),
         Route::Collection(id) => shelves::collection(abs, u, &id),
         Route::Playlists => catalogue::empty_named("playlists"),
         Route::BatchGet => catalogue::batch_get(abs, u, req),
