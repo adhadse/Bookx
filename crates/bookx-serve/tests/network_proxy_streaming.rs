@@ -63,7 +63,10 @@ fn a_200_mb_download_through_a_proxy_keeps_memory_flat_and_ranges_work() {
             <= 64 * 1024,
         "the proxy held more than one buffer of the body"
     );
-    assert!(proxy.relayed.load(std::sync::atomic::Ordering::Relaxed) >= FILE);
+    // the proxy counts a chunk just after writing it: the client may be a moment ahead
+    assert!(eventually(Duration::from_secs(5), || {
+        proxy.relayed.load(std::sync::atomic::Ordering::Relaxed) >= FILE
+    }));
 
     // a range deep in the file, an open-ended range at the end, a suffix range
     let h = [
