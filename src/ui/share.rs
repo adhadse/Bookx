@@ -338,7 +338,8 @@ pub fn opds_rows(shared: &SharedRef) -> Vec<gtk::Widget> {
                 addr.set_subtitle(&tr("Sharing is off."));
                 copy.set_sensitive(false);
             } else {
-                addr.set_subtitle(&relm4::gtk::glib::markup_escape_text(&urls.join("\n")));
+                let lines = crate::sharing::address_lines(&shared.cfg.borrow().share, &urls);
+                addr.set_subtitle(&relm4::gtk::glib::markup_escape_text(&lines.join("\n")));
                 copy.set_sensitive(true);
             }
             quiet.set(false);

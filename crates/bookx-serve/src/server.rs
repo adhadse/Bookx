@@ -107,6 +107,50 @@ pub fn clean_public_prefix(s: &str) -> Option<String> {
         .filter(|p| !RESERVED_FIRST_SEGMENTS.contains(&p[1..].split('/').next().unwrap_or("")))
 }
 
+/// `scheme://host[:port]` from what the user typed (the address people reach a proxy at), or
+/// `None` when it is not just that: a path, a query, a login or another scheme are refused.
+pub fn clean_public_url(s: &str) -> Option<String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let u = url::Url::parse(s).ok()?;
+    if !matches!(u.scheme(), "http" | "https")
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.query().is_some()
+        || u.fragment().is_some()
+        || !matches!(u.path(), "" | "/")
+    {
+        return None;
+    }
+    let host = u.host_str()?;
+    crate::hostguard::parse_host_list(host).ok()?;
+    Some(format!("{}://{}", u.scheme(), u.authority()))
+}
+
+/// The addresses to give to other devices for a server published at `origin` (see
+/// [`clean_public_url`]) under `prefix`: `(what, address)`.
+pub fn published_addresses(
+    origin: &str,
+    prefix: &str,
+    kosync: bool,
+    abs: bool,
+) -> Vec<(&'static str, String)> {
+    let base = format!("{origin}{prefix}");
+    let mut v = vec![
+        ("web page", format!("{base}/")),
+        ("OPDS catalogue", format!("{base}/opds")),
+    ];
+    if kosync {
+        v.push(("KOReader sync", format!("{base}{SYNC_PREFIX}")));
+    }
+    if abs {
+        v.push(("Audiobookshelf apps", base));
+    }
+    v
+}
+
 /// First path segments the services own (OPDS, downloads, covers, the web client, the sync routes,
 /// KOSync's, the Audiobookshelf-compatible API and its `/audiobookshelf` base path). A public prefix
 /// must not start with one, or the prefix and the service would answer for the same path.
@@ -1024,13 +1068,75 @@ mod tests {
     }
 
     #[test]
+    fn public_urls_are_scheme_and_host_only() {
+        assert_eq!(
+            clean_public_url(" HTTPS://Books.Example.com/ ").as_deref(),
+            Some("https://books.example.com")
+        );
+        assert_eq!(
+            clean_public_url("http://[::1]:8443").as_deref(),
+            Some("http://[::1]:8443")
+        );
+        for bad in [
+            "",
+            "books.example.com",
+            "ftp://x.org",
+            "https://x.org/books",
+            "https://u:p@x.org",
+            "https://x.org/?q",
+            "https://x.org/#f",
+            "javascript:alert(1)",
+        ] {
+            assert_eq!(clean_public_url(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn published_addresses_follow_the_origin_the_prefix_and_the_switches() {
+        let v = published_addresses("https://b.example.com", "/books", true, true);
+        let get = |k: &str| v.iter().find(|(n, _)| *n == k).map(|(_, u)| u.as_str());
+        assert_eq!(get("web page"), Some("https://b.example.com/books/"));
+        assert_eq!(
+            get("OPDS catalogue"),
+            Some("https://b.example.com/books/opds")
+        );
+        assert_eq!(
+            get("KOReader sync"),
+            Some("https://b.example.com/books/bookx")
+        );
+        assert_eq!(
+            get("Audiobookshelf apps"),
+            Some("https://b.example.com/books")
+        );
+        let v = published_addresses("https://b.example.com", "", false, false);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[1].1, "https://b.example.com/opds");
+    }
+
+    #[test]
     fn public_prefix_cleaning() {
         assert_eq!(clean_public_prefix(""), Some(String::new()));
         assert_eq!(clean_public_prefix(" / "), Some(String::new()));
         assert_eq!(clean_public_prefix("books/"), Some("/books".into()));
         assert_eq!(clean_public_prefix("/a/b-c"), Some("/a/b-c".into()));
         for bad in [
-            "..", "/a/../b", "a b", "a?b", "http://x", "/bookx", "opds", "a//b", "<x>", "/a#b",
+            "..",
+            "/a/../b",
+            "a b",
+            "a?b",
+            "http://x",
+            "/bookx",
+            "opds",
+            "a//b",
+            "<x>",
+            "/a#b",
+            "/bookx/x",
+            "/api",
+            "/app/x",
+            "/audiobookshelf",
+            "/users",
+            "/status",
+            "/socket.io",
         ] {
             assert_eq!(clean_public_prefix(bad), None, "{bad}");
         }

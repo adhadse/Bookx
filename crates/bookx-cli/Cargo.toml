@@ -35,12 +35,12 @@ chrono = "0.4"
 serde_json = "1"
 roxmltree = "0.21"
 uuid = { version = "1", features = ["v4"] }
+url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 bookx-audio = { path = "../bookx-audio" }
 percent-encoding = "2"
-url = "2"
 bookx-pdf = { path = "../bookx-pdf" }
 rusqlite = { version = "0.42", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
