@@ -22,6 +22,13 @@ Whenever you add a feature, change behaviour or fix a bug, add or update tests *
   by GitHub Pages). Whenever a change is user-visible (a feature, menu entry, shortcut, setting, CLI command or
   option, file format, plugin or patch format, sharing/device behaviour, keyboard or dev-hook-free workflow), update
   or add the matching wiki page **in the same change**, with up-to-date screenshots/mockups where the page has them.
+  **Every section (`##`) and subsection (`###`) of a wiki page carries at least one picture**: a screenshot of the
+  real app (add the scene to `build-aux/session/scenarios_wiki*.py` and the picture to `build-aux/wiki-pictures.txt`,
+  then `build-aux/wiki-screenshots.sh`), a terminal picture of a command line with its real output
+  (`build-aux/terminal-shot.py`, `build-aux/wiki-terminal.txt`) or, where the thing cannot be photographed (a phone
+  app, a network layout), a clearly labelled diagram, never a faked screenshot. `build-aux/check-wiki-images.py`
+  (run by `build-aux/wiki.sh` and CI) enforces it as a ratchet: a new or changed section without a picture fails, and
+  `build-aux/wiki-images-baseline.json` (the old pages not yet done, see `docs/wiki-notes.md`) only shrinks.
   Write for users: how to do it, what to expect, limits. No internal status, no agent notes.
   **The live site only changes with a release**: pushes to `main` build and check the wiki but never deploy it. It is
   deployed from a release tag (`release.yml`) or by an explicit manual run of the wiki deploy workflow, so the

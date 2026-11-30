@@ -277,3 +277,58 @@ scenarios `vocab_own_*` in `build-aux/session/scenarios_vocab.py` already produc
 - `check-wiki-centred.py` is wired into `wiki.sh`; it can only see the framed window, not whether the content inside a crop is centred.
 - The comic pictures use "Little Nemo in Slumberland" (Winsor McCay, 1905, public domain) when `build-aux/make-real-comic.py` can fetch it;
   see `docs/test-books.md`. Panel detection on the real pages was not evaluated here, only the screenshots were looked at by script (no image viewer).
+
+
+## Every section has a picture (ratchet)
+
+Owner requirement: every wiki section and subsection carries at least one image. `build-aux/check-wiki-images.py`
+(unit tests `build-aux/tests/test_check_wiki_images.py`, run by `build-aux/wiki.sh`, so by CI's Wiki job) enforces it.
+
+- **Rule.** Pages of the nav; every `##` and `###` heading is a section; its own text runs to the next `##`/`###`
+  (`####` belongs to its section); a picture is `![](…)`, `<img>`, `<figure>`, `<picture>` or `<video>` (poster),
+  inside an admonition or a `??? question` block too, never inside a code fence. The one exemption is a `##` that is a
+  pure container (no text of its own, only `###` children below). FAQ items and "Limits" sections are *not* exempt:
+  they get the picture of the thing they talk about or a labelled diagram, because the owner said "each section".
+- **Ratchet.** `build-aux/wiki-images-baseline.json` is the list (page + heading slug) of sections that had no picture
+  when the rule started. The check fails for a section without a picture that is not listed (new or renamed heading)
+  and for a listed section that now has a picture or no longer exists; `--update` removes fixed entries and refuses
+  to add any. `--list` prints every offender with page and line.
+- **Baseline** at introduction: 282 of 388 sections (see the file; largest pages: library 20, troubleshooting 20,
+  install 18, editing 17, backup-and-restore 16, command-line 14, reverse-proxy 13).
+- **Burn-down plan**, largest first, one page per PR so the scene work stays reviewable: (1) command-line, install,
+  reverse-proxy, troubleshooting, ai-assistants: mostly terminal pictures (`build-aux/terminal-shot.py`) and
+  labelled diagrams, cheap and deterministic; (2) library, editing, reading, backup-and-restore, devices-and-sharing,
+  search-and-replace, annotations, converting, read-aloud: new scenes in `scenarios_wiki*.py` (the pages list the
+  "Scenes to add" above); (3) the small pages (privacy, catalogue-format, contributing, translating, shortcuts):
+  diagrams or the Preferences/shortcuts window. Each PR runs `check-wiki-images.py --update`.
+
+### Terminal pictures, diagrams and the generated audiobooks (picture rule, wave 10)
+
+- **Terminal pictures** (`build-aux/terminal-shot.py`, manifest `build-aux/wiki-terminal.txt`, tests `build-aux/tests/test_terminal_shot.py`):
+  a command and its real output drawn as a framed terminal window, light and dark, through `screenshot-frame.py`
+  (`frame_detail`: the same rounded corners, outline and soft shadow as the other detail pictures). Nothing is typed by hand:
+  each manifest block runs the real binary in a sandbox (own HOME, library and config, `BOOKX_SECRETS=memory`) on generated
+  fixtures (`build-aux/make-wiki-audiobooks.py`: four silent MP3 audiobooks with tags and a Standard Ebooks cover, and the crate's
+  tiny M4B; `bookx-probe`'s `demo_books` example for Deep Check). The only edits are masking: sandbox folders become `~/...`, a private IPv4
+  address becomes `192.168.1.20`, the binary is shown as `bookx-cli`. A server that never ends gets `timeout`; what it printed is the
+  output. Regenerate: `build-aux/terminal-shot.py --manifest build-aux/wiki-terminal.txt --cli target/debug/bookx-cli --demo-books
+  target/debug/examples/demo_books --probe-cache ~/.cache/bookx-wikishots-probe` (`--only ID`, `--text` prints the captured text).
+  The Deep Check entries download KOReader (30 MB) once into `--probe-cache`; `cli-deep-install` always uses an empty cache.
+  `check-wiki-pictures.py` counts them as taken (no scene), and requires the page of a manifest block to list the picture.
+- **Diagrams** (`build-aux/wiki-diagrams.py`): for what cannot be photographed. Pillow, deterministic, flat, with the word DIAGRAM in the
+  corner and a caption that says it is a diagram. **Voice, the official Audiobookshelf apps, Lissen, the KOReader plugin and Home
+  Assistant cannot be run here, so there is no screenshot of any of them and none is faked**: the Audiobookshelf pages show Bookx's own
+  side (Preferences, dialogs, the terminal) and diagrams of how the pieces meet (`abs-overview`, `abs-place`, `abs-limits`). The same for Deep
+  Check's scope (`deep-check-scope`, `deep-check-flow`: it has no window yet, only the command line).
+- **Shown address and password:** the app shows `192.168.1.20` in the pictures because the scenes set `BOOKX_LAN_ADDRESS` (read by
+  `src/sharing.rs`, unit tested; it only changes the address that is displayed). The library password is the fake `correct-horse`, shown
+  masked where the app masks it. The logins in the *Accounts and apps* picture are real HTTP logins to the running server with the
+  User-Agent of the app they stand for (`scenarios_wiki_abs.py`).
+- **Scenes:** `build-aux/session/scenarios_wiki_abs.py` (Audiobookshelf group, QR, accounts and apps, token, Advanced HTTPS and accounts; the
+  audiobook bar in the library, in the editor and on a narrow window (this closes UX-12), the audiobook library, resume and statistics; the
+  Devices window's Other drives, *Use as an e-reader* and *Folder on the device*; Library Health's Attention group).
+- **Not photographed:** GNOME Shell's media controls for the audiobook keys (the quick settings menu of the headless shell showed no media
+  widget), the *Audiobooks* link window (the header's Library menu was not reachable by the scene), the pairing details panel
+  (*Play in Bookx*). Those sections stay in the baseline.
+- **Size:** the sources in `wiki/docs/assets` are PNG (the budget of `check-wiki-pictures.py` counts them); terminal pictures and diagrams
+  are tiny palette PNGs, the screenshots are the usual 256-colour details.

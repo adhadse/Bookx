@@ -56,6 +56,8 @@ python3 build-aux/wiki_video.py check wiki/docs/assets || exit 1   # the videos:
 "$VENV/bin/python" build-aux/check-wiki-frames.py || exit 1
 "$VENV/bin/python" build-aux/check-wiki-centred.py || exit 1
 python3 build-aux/check-wiki-contrast.py || exit 1
+echo "==> Checking that every section and subsection has a picture (ratchet, build-aux/wiki-images-baseline.json)"
+python3 build-aux/check-wiki-images.py || exit 1
 
 echo "==> Checking the screenshots for focus rings"
 "$VENV/bin/python" build-aux/check-screenshots.py wiki/docs/assets || exit 1
