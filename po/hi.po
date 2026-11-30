@@ -12570,9 +12570,6 @@ msgstr "अभी जाँचें"
 msgid "Check the connection now"
 msgstr "कनेक्शन अभी जाँचें"
 
-msgid "Checking"
-msgstr "जाँच रहा है"
-
 msgid "Connection check"
 msgstr "कनेक्शन जाँच"
 

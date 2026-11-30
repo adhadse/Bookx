@@ -12650,9 +12650,6 @@ msgstr "Vérifier maintenant"
 msgid "Check the connection now"
 msgstr "Vérifier la connexion maintenant"
 
-msgid "Checking"
-msgstr "Vérification"
-
 msgid "Connection check"
 msgstr "Vérification de la connexion"
 

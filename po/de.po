@@ -12570,9 +12570,6 @@ msgstr "Jetzt prüfen"
 msgid "Check the connection now"
 msgstr "Die Verbindung jetzt prüfen"
 
-msgid "Checking"
-msgstr "Prüfe"
-
 msgid "Connection check"
 msgstr "Verbindungsprüfung"
 

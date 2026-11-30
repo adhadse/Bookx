@@ -12643,9 +12643,6 @@ msgstr "Comprobar ahora"
 msgid "Check the connection now"
 msgstr "Comprobar la conexión ahora"
 
-msgid "Checking"
-msgstr "Comprobando"
-
 msgid "Connection check"
 msgstr "Comprobación de la conexión"
 
