@@ -246,6 +246,29 @@ fn failed_logins_are_counted_once_per_address_across_services() {
     );
 }
 
+/// An access token that only ran out is how an app asks for a refresh: it is not a failed login,
+/// so it does not block the same address for the other services.
+#[test]
+fn an_expired_token_of_one_service_does_not_count_against_the_others() {
+    let s = Stack::with_cfg(Opts::default(), |cfg| {
+        cfg.limits.auth_max_failures = 3;
+        cfg.limits.auth_block = Duration::from_secs(30);
+    });
+    let t = s.direct();
+    let c = setup(&t);
+    let bearer = format!("Bearer {}", c.abs_token);
+    // one hour and a minute later the access token has run out
+    s.clock
+        .fetch_add(61 * 60 * 1000, std::sync::atomic::Ordering::SeqCst);
+    for _ in 0..6 {
+        assert_eq!(t.get("/api/me", &[("Authorization", &bearer)]).status, 401);
+    }
+    // not counted: the Basic login and KOSync still work from this address
+    assert_eq!(t.get("/opds", &[c.basic_header()]).status, 200);
+    let ko = [("x-auth-user", KO_USER), ("x-auth-key", KO_KEY)];
+    assert_eq!(t.get("/bookx/users/auth", &ko).status, 200);
+}
+
 #[test]
 fn read_only_is_honoured_by_every_service() {
     let s = Stack::with(Opts {
