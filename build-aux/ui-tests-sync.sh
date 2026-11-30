@@ -93,13 +93,15 @@ scenario sync_restart 'wait:1200,prefs:,wait:900,prefs:pick=Sync,wait:300,prefs:
     has "^prefs_account: .*status_title=\"Logged in as alice\""; check "the account row says Logged in as alice instead of Log in" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-scenario sync_proxy_settings 'prefs:,wait:900,prefs:pick=Sync,wait:300,prefs:sync-advanced=open,wait:400,prefs:sync-proxy-dump,prefs:sync-proxy=Books.Example.com:8443 nas;10.0.0.0/8 ::1;books/,wait:400,prefs:sync-proxy-dump,prefs:sync-proxy=https://bad.example/x;;,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;0.0.0.0/0;,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;;/a/../b,wait:300,prefs:sync-proxy-dump,a11y-audit:,quit' '
+scenario sync_proxy_settings 'prefs:,wait:900,prefs:pick=Sync,wait:300,prefs:sync-advanced=open,wait:400,prefs:sync-proxy-dump,prefs:sync-proxy=Books.Example.com:8443 nas;10.0.0.0/8 ::1;books/,wait:400,prefs:sync-proxy-dump,prefs:sync-proxy=https://bad.example/x;;,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;0.0.0.0/0;,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;;/a/../b,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;;;books.example.com,wait:300,prefs:sync-proxy-dump,prefs:sync-proxy=;;/books;https://Books.Example.com/,wait:400,prefs:sync-proxy-dump,a11y-audit:,quit' '
     D=$(grep "^prefs_proxy: " <<<"$OUT")
-    sed -n 1p <<<"$D" | grep -q "hosts= proxies= prefix= error=none saved=||"; check "the three reverse proxy rows start empty and nothing is saved" $?
-    sed -n 2p <<<"$D" | grep -q "error=none saved=Books.Example.com:8443 nas|10.0.0.0/8 ::1|/books$"; check "valid host names, proxy networks and a sub-path are saved (the sub-path normalised to /books)" $?
-    sed -n 3p <<<"$D" | grep -q "error=“https://bad.example/x” is not a host name.* saved=Books.Example.com:8443 nas|10.0.0.0/8 ::1|/books$"; check "a URL as host name is refused with the item named, and the saved value stays" $?
+    sed -n 1p <<<"$D" | grep -q "hosts= proxies= prefix= public= error=none saved=|||$"; check "the four reverse proxy rows start empty and nothing is saved" $?
+    sed -n 2p <<<"$D" | grep -q "error=none saved=Books.Example.com:8443 nas|10.0.0.0/8 ::1|/books|$"; check "valid host names, proxy networks and a sub-path are saved (the sub-path normalised to /books)" $?
+    sed -n 3p <<<"$D" | grep -q "error=“https://bad.example/x” is not a host name.* saved=Books.Example.com:8443 nas|10.0.0.0/8 ::1|/books|$"; check "a URL as host name is refused with the item named, and the saved value stays" $?
     sed -n 4p <<<"$D" | grep -q "error=“0.0.0.0/0” is not an address of a proxy"; check "a proxy network that would trust the whole Internet (/0) is refused" $?
     sed -n 5p <<<"$D" | grep -q "error=The sub-path must be a plain path"; check "a sub-path with .. is refused" $?
+    sed -n 6p <<<"$D" | grep -q "error=“books.example.com” is not a public address"; check "a public address without a scheme is refused with the text named" $?
+    sed -n 7p <<<"$D" | grep -q "public=https://Books.Example.com/ error=none saved=||/books|https://books.example.com$"; check "a public address is saved as scheme and lower-case name only, next to the sub-path" $?
     has "^a11y: controls=[0-9]+ problems=0"; check "every new row has a name" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
