@@ -368,12 +368,23 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
             ));
             match (
                 on,
-                shared
-                    .sharing
-                    .borrow()
-                    .urls()
-                    .last()
-                    .map(|u| u.trim_end_matches('/').to_string()),
+                // the check and the firewall note are about the port of this computer, not the public address
+                {
+                    let public = shared
+                        .cfg
+                        .borrow()
+                        .share
+                        .public_base()
+                        .map(|b| format!("{b}/"));
+                    shared
+                        .sharing
+                        .borrow()
+                        .urls()
+                        .into_iter()
+                        .rev()
+                        .find(|u| Some(u) != public.as_ref())
+                        .map(|u| u.trim_end_matches('/').to_string())
+                },
             ) {
                 (true, Some(u)) => {
                     let port = u

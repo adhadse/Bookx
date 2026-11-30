@@ -1,0 +1,18 @@
+# Bookx behind Caddy: everything at https://bookx.lan/ . Tested by crates/bookx-serve/tests/network_real_proxy.rs.
+# (Caddy sets X-Forwarded-For/Proto/Host itself and drops what a client sends in them.)
+bookx.lan {
+    # your own certificate; delete this line to let Caddy make one (`tls internal` for a private name)
+    tls /etc/ssl/bookx/bookx.lan.crt /etc/ssl/bookx/bookx.lan.key
+
+    request_body {
+        max_size 2MB
+    }
+
+    reverse_proxy 127.0.0.1:8080 {
+        header_up -X-Forwarded-Prefix      # a client cannot choose the prefix
+        flush_interval -1                  # stream downloads and audio at once
+        transport http {
+            response_header_timeout 1h
+        }
+    }
+}

@@ -1,0 +1,9 @@
+# Traefik static configuration: one HTTPS entry point and the file provider with the dynamic file below.
+entryPoints:
+  websecure:
+    address: ":443"
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+log:
+  level: ERROR

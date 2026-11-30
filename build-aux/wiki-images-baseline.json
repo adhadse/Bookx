@@ -253,21 +253,6 @@
    "themes-and-your-own-themes",
    "typography"
   ],
-  "reverse-proxy.md": [
-   "a-fixed-address",
-   "accounts-headers-and-limits",
-   "caddy-recommended",
-   "check-that-it-works",
-   "firewall",
-   "https",
-   "mcp-behind-a-proxy",
-   "nginx",
-   "start-bookx-for-the-proxy",
-   "the-recommended-setup",
-   "traefik-docker-or-file-provider",
-   "troubleshooting",
-   "what-bookx-serves"
-  ],
   "search-and-replace.md": [
    "five-worked-examples",
    "function-mode",
