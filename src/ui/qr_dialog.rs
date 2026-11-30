@@ -56,6 +56,11 @@ pub fn paint(cr: &gtk::cairo::Context, code: &QrCode, w: f64, h: f64) {
 
 /// Opens the dialog for `text` over `parent`. Nothing happens when the text cannot be encoded.
 pub fn show(parent: &gtk::Widget, heading: &str, text: &str) {
+    show_with(parent, heading, text, None)
+}
+
+/// [`show`] with one more line under the usual hint (what else the app needs besides the address).
+pub fn show_with(parent: &gtk::Widget, heading: &str, text: &str, extra: Option<&str>) {
     let Some(code) = code_for(text) else {
         return;
     };
@@ -105,6 +110,12 @@ pub fn show(parent: &gtk::Widget, heading: &str, text: &str) {
     ] {
         b.append(w);
     }
+    if let Some(e) = extra {
+        let l = gtk::Label::new(Some(e));
+        l.set_wrap(true);
+        l.add_css_class("dim-label");
+        b.append(&l);
+    }
     b.set_margin_top(12);
     b.set_margin_bottom(24);
     b.set_margin_start(24);
@@ -118,13 +129,22 @@ pub fn show(parent: &gtk::Widget, heading: &str, text: &str) {
 
 /// A flat button that shows the QR code of what `text` returns (nothing when it returns `None`).
 pub fn button(heading: String, text: impl Fn() -> Option<String> + 'static) -> gtk::Button {
+    button_with(heading, None, text)
+}
+
+/// [`button`] whose dialog also shows `extra` under the usual hint.
+pub fn button_with(
+    heading: String,
+    extra: Option<String>,
+    text: impl Fn() -> Option<String> + 'static,
+) -> gtk::Button {
     let b = gtk::Button::with_label(&tr("QR code"));
     b.set_valign(gtk::Align::Center);
     b.add_css_class("flat");
     b.set_tooltip_text(Some(&tr("Show the address as a QR code")));
     b.connect_clicked(move |b| {
         if let Some(t) = text() {
-            show(b.upcast_ref(), &heading, &t);
+            show_with(b.upcast_ref(), &heading, &t, extra.as_deref());
         }
     });
     b

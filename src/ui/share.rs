@@ -14,6 +14,8 @@ use super::SharedRef;
 use crate::sharing::ShareSettings;
 
 thread_local! {
+    /// The library password row of Advanced (the Audiobookshelf group jumps to it).
+    static PASSWORD_ROW: RefCell<Option<adw::PasswordEntryRow>> = const { RefCell::new(None) };
     /// The address row of step 1 in Preferences → Sync (the UI tests read it).
     static KO_PREFS: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
     /// The Bookx sync switch (step 1), the OPDS server switch and the port of Preferences → Sync.
@@ -205,6 +207,25 @@ fn address_row(title: &str) -> (adw::ActionRow, gtk::Button) {
     let b = copy_button(&tr("Copy address"));
     r.add_suffix(&b);
     (r, b)
+}
+
+/// Opens Advanced and puts the cursor in the library password field (the one editor of the password).
+/// False when the page is not there.
+pub fn focus_password() -> bool {
+    if !super::sync_prefs::open_advanced() {
+        return false;
+    }
+    PASSWORD_ROW.with(|p| match p.borrow().as_ref() {
+        Some(row) => {
+            let row = row.clone();
+            relm4::gtk::glib::idle_add_local_once(move || {
+                row.set_visible(true);
+                row.grab_focus();
+            });
+            true
+        }
+        None => false,
+    })
 }
 
 /// A line that says why the server could not start; hidden while there is nothing to say. (A plain
@@ -575,6 +596,7 @@ pub fn advanced_rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widge
         });
     }
     PORT_SP.with(|s| *s.borrow_mut() = Some(port.clone()));
+    PASSWORD_ROW.with(|p| *p.borrow_mut() = Some(password.clone()));
     vec![
         lan.upcast(),
         password.upcast(),

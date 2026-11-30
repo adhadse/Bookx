@@ -20,6 +20,18 @@ thread_local! {
     static NOTE: RefCell<Option<gtk::Label>> = const { RefCell::new(None) };
     static WINDOW: RefCell<Option<Rc<Manage>>> = const { RefCell::new(None) };
     static LAST_TOKEN: RefCell<String> = const { RefCell::new(String::new()) };
+    static CHECK: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
+    static USER: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
+    static PW: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
+    static OTHERS: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
+    /// The addresses already checked (a check per address, then only on request).
+    static CHECKED: RefCell<std::collections::HashSet<String>> = RefCell::new(Default::default());
+    /// What the firewall question answered, per port (`None`: nothing to say or not asked yet).
+    static FIREWALL: RefCell<std::collections::HashMap<u16, Option<String>>> = RefCell::new(Default::default());
+    /// What the last Copy button copied: (what, characters). The test hook reads it; the text is not kept.
+    static COPIED: RefCell<Option<(&'static str, usize)>> = const { RefCell::new(None) };
+    /// The length of the password while the Show dialog is open.
+    static SHOWN: RefCell<Option<usize>> = const { RefCell::new(None) };
 }
 
 /// Switches the Audiobookshelf-compatible server on: the library server must run, be open to the
@@ -71,6 +83,205 @@ pub fn cleartext_note(shared: &SharedRef) -> Option<String> {
     })
 }
 
+/// What an app needs besides the address (also shown in the QR dialog).
+fn apps_need() -> String {
+    tr("Apps need the address, the user name and the password: type them in the app.")
+}
+
+fn copy_text(w: &impl IsA<gtk::Widget>, what: &'static str, text: &str) {
+    w.clipboard().set_text(text);
+    COPIED.with(|c| *c.borrow_mut() = Some((what, text.chars().count())));
+}
+
+fn small_button(label: &str, tip: &str, name: &str) -> gtk::Button {
+    let b = gtk::Button::with_label(label);
+    b.set_valign(gtk::Align::Center);
+    b.add_css_class("flat");
+    b.set_tooltip_text(Some(tip));
+    super::audit::label(&b, name);
+    b
+}
+
+/// The library password in a small dialog that is closed again with the button: it is read from the
+/// settings at the moment, never kept, never logged.
+pub fn show_password(parent: &gtk::Widget, shared: &SharedRef) {
+    let pw = shared.cfg.borrow().share.password.clone();
+    if pw.is_empty() {
+        return;
+    }
+    SHOWN.with(|s| *s.borrow_mut() = Some(pw.chars().count()));
+    let d = adw::AlertDialog::new(
+        Some(&tr("Library password")),
+        Some(&trf(
+            "Type it in the app together with the user name {}.",
+            &[&crate::sharing::USER],
+        )),
+    );
+    let l = gtk::Label::new(Some(&pw));
+    l.set_selectable(true);
+    l.set_wrap(true);
+    l.set_wrap_mode(gtk::pango::WrapMode::Char);
+    l.add_css_class("monospace");
+    l.add_css_class("title-3");
+    l.set_widget_name("abs-password-text");
+    super::audit::label(&l, &tr("Library password"));
+    d.set_extra_child(Some(&l));
+    d.add_response("copy", &tr("Copy"));
+    d.add_response("close", &tr("Close"));
+    d.set_default_response(Some("close"));
+    d.set_close_response("close");
+    let pw2 = pw.clone();
+    d.connect_response(None, move |dlg, id| {
+        if id == "copy" {
+            copy_text(dlg, "password", &pw2);
+        }
+        SHOWN.with(|s| *s.borrow_mut() = None);
+    });
+    d.present(Some(parent));
+}
+
+/// The three rows an app login needs: address, user name, password. Used on the page and at the top of
+/// the accounts window. Returns the rows and a function that brings them up to date.
+fn login_rows(
+    parent: &gtk::Widget,
+    shared: &SharedRef,
+    with_address: bool,
+    register: bool,
+) -> (Vec<gtk::Widget>, Rc<dyn Fn()>) {
+    let addr = adw::ActionRow::builder()
+        .title(tr("Address for the app"))
+        .build();
+    addr.set_subtitle_lines(0);
+    addr.set_subtitle_selectable(true);
+    addr.add_css_class("monospace-subtitle");
+    let copy_addr = small_button(&tr("Copy"), &tr("Copy address"), &tr("Copy address"));
+    addr.add_suffix(&copy_addr);
+    addr.add_suffix(&super::qr_dialog::button_with(
+        tr("Address for the app"),
+        Some(apps_need()),
+        {
+            let shared = shared.clone();
+            move || address(&shared)
+        },
+    ));
+
+    let user = adw::ActionRow::builder().title(tr("User name")).build();
+    user.set_subtitle_lines(0);
+    user.set_subtitle_selectable(true);
+    user.add_css_class("monospace-subtitle");
+    user.set_widget_name("abs-user");
+    let copy_user = small_button(
+        &tr("Copy"),
+        &tr("Copy the user name"),
+        &tr("Copy the user name"),
+    );
+    user.add_suffix(&copy_user);
+
+    let pw = adw::ActionRow::builder().title(tr("Password")).build();
+    pw.set_subtitle_lines(0);
+    pw.set_widget_name("abs-password");
+    let show = small_button(
+        &tr("Show"),
+        &tr("Show the library password"),
+        &tr("Show the library password"),
+    );
+    let copy_pw = small_button(
+        &tr("Copy"),
+        &tr("Copy the library password"),
+        &tr("Copy the library password"),
+    );
+    let change = small_button(
+        &tr("Change"),
+        &tr("Change the library password under Advanced"),
+        &tr("Change the library password"),
+    );
+    pw.add_suffix(&show);
+    pw.add_suffix(&copy_pw);
+    pw.add_suffix(&change);
+
+    let others = adw::ActionRow::builder().title(tr("Other logins")).build();
+    others.set_subtitle_lines(0);
+    others.set_widget_name("abs-others");
+
+    let view: Rc<dyn Fn()> = {
+        let (shared, addr, user, pw, show, copy_pw, copy_user, copy_addr, others) = (
+            shared.clone(),
+            addr.clone(),
+            user.clone(),
+            pw.clone(),
+            show.clone(),
+            copy_pw.clone(),
+            copy_user.clone(),
+            copy_addr.clone(),
+            others.clone(),
+        );
+        Rc::new(move || {
+            let s = shared.cfg.borrow().share.clone();
+            match address(&shared) {
+                Some(u) => {
+                    addr.set_subtitle(&gtk::glib::markup_escape_text(&u));
+                    copy_addr.set_sensitive(true);
+                }
+                None => {
+                    addr.set_subtitle(&tr("Appears here when the server is on."));
+                    copy_addr.set_sensitive(false);
+                }
+            }
+            let (main, rest) = crate::sharing::login_names(&s);
+            match &main {
+                Some(n) => user.set_subtitle(&gtk::glib::markup_escape_text(n)),
+                None => user.set_subtitle(&tr(
+                    "Appears when the server is on and a library password is set.",
+                )),
+            }
+            copy_user.set_sensitive(main.is_some());
+            let row = crate::sharing::password_row(&s, is_on(&shared));
+            pw.set_subtitle(&gtk::glib::markup_escape_text(&row.subtitle));
+            show.set_sensitive(row.has_password);
+            copy_pw.set_sensitive(row.has_password);
+            others.set_visible(!rest.is_empty());
+            others.set_subtitle(&gtk::glib::markup_escape_text(&rest.join(", ")));
+        })
+    };
+    view();
+    {
+        let (shared_show, parent) = (shared.clone(), parent.clone());
+        show.connect_clicked(move |_| show_password(&parent, &shared_show));
+        let shared_pw = shared.clone();
+        copy_pw.connect_clicked(move |b| {
+            let pw = shared_pw.cfg.borrow().share.password.clone();
+            if !pw.is_empty() {
+                copy_text(b, "password", &pw);
+            }
+        });
+        let user_name = crate::sharing::USER;
+        copy_user.connect_clicked(move |b| copy_text(b, "user", user_name));
+        let shared_addr = shared.clone();
+        copy_addr.connect_clicked(move |b| {
+            if let Some(a) = address(&shared_addr) {
+                copy_text(b, "address", &a);
+            }
+        });
+        change.connect_clicked(|_| {
+            super::share::focus_password();
+        });
+    }
+    if register {
+        ADDR.with(|a| *a.borrow_mut() = Some(addr.clone()));
+        USER.with(|a| *a.borrow_mut() = Some(user.clone()));
+        PW.with(|a| *a.borrow_mut() = Some(pw.clone()));
+        OTHERS.with(|a| *a.borrow_mut() = Some(others.clone()));
+    }
+    let mut v: Vec<gtk::Widget> = Vec::new();
+    if with_address {
+        v.push(addr.upcast());
+    }
+    v.push(user.upcast());
+    v.push(pw.upcast());
+    v.push(others.upcast());
+    (v, view)
+}
+
 /// The rows of the group.
 pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
     let sw = adw::SwitchRow::builder()
@@ -79,27 +290,40 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
             "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on.",
         ))
         .build();
-    let addr = adw::ActionRow::builder()
-        .title(tr("Address for the app"))
-        .build();
-    addr.set_subtitle_lines(0);
-    addr.set_subtitle_selectable(true);
-    addr.add_css_class("monospace-subtitle");
-    let copy = gtk::Button::from_icon_name("edit-copy-symbolic");
-    copy.set_valign(gtk::Align::Center);
-    copy.add_css_class("flat");
-    copy.set_tooltip_text(Some(&tr("Copy address")));
-    super::audit::label(&copy, &tr("Copy address"));
-    addr.add_suffix(&copy);
-    addr.add_suffix(&super::qr_dialog::button(tr("Address for the app"), {
-        let shared = shared.clone();
-        move || address(&shared)
-    }));
+    let (login, login_view) = login_rows(parent, shared, true, true);
+    let hint = gtk::Label::new(Some(&apps_need()));
+    hint.set_wrap(true);
+    hint.set_xalign(0.0);
+    hint.add_css_class("dim-label");
+    hint.set_widget_name("abs-hint");
     let note = gtk::Label::new(None);
     note.set_wrap(true);
     note.set_xalign(0.0);
     note.add_css_class("dim-label");
     note.set_visible(false);
+    let fw = gtk::Label::new(None);
+    fw.set_wrap(true);
+    fw.set_xalign(0.0);
+    fw.add_css_class("warning");
+    fw.set_visible(false);
+    fw.set_widget_name("abs-firewall");
+    let check = adw::ActionRow::builder()
+        .title(tr("Connection check"))
+        .subtitle(tr("Not checked yet."))
+        .build();
+    check.set_subtitle_lines(0);
+    check.set_widget_name("abs-check");
+    let check_btn = small_button(
+        &tr("Check now"),
+        &tr("Ask the server for its own address"),
+        &tr("Check the connection now"),
+    );
+    check.add_suffix(&check_btn);
+    let last = adw::ActionRow::builder()
+        .title(tr("Last app login"))
+        .build();
+    last.set_subtitle_lines(0);
+    last.set_widget_name("abs-lastlogin");
     let manage = adw::ActionRow::builder()
         .title(tr("Accounts and apps"))
         .subtitle(tr(
@@ -111,13 +335,15 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
 
     let quiet = Rc::new(Cell::new(false));
     let view = {
-        let (shared, sw, addr, copy, note, manage, quiet) = (
+        let (shared, sw, note, manage, fw, check, check_btn, last, quiet) = (
             shared.clone(),
             sw.clone(),
-            addr.clone(),
-            copy.clone(),
             note.clone(),
             manage.clone(),
+            fw.clone(),
+            check.clone(),
+            check_btn.clone(),
+            last.clone(),
             quiet.clone(),
         );
         Rc::new(move || {
@@ -126,16 +352,7 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
             if sw.is_active() != on {
                 sw.set_active(on);
             }
-            match address(&shared) {
-                Some(u) => {
-                    addr.set_subtitle(&gtk::glib::markup_escape_text(&u));
-                    copy.set_sensitive(true);
-                }
-                None => {
-                    addr.set_subtitle(&tr("Appears here when the server is on."));
-                    copy.set_sensitive(false);
-                }
-            }
+            login_view();
             match cleartext_note(&shared) {
                 Some(t) => {
                     note.set_label(&t);
@@ -144,6 +361,48 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
                 None => note.set_visible(false),
             }
             manage.set_sensitive(on);
+            check_btn.set_sensitive(on);
+            last.set_visible(on);
+            last.set_subtitle(&gtk::glib::markup_escape_text(
+                &crate::sharing::last_login_text(crate::sharing::last_login()),
+            ));
+            match (
+                on,
+                // the check and the firewall note are about the port of this computer, not the public address
+                {
+                    let public = shared
+                        .cfg
+                        .borrow()
+                        .share
+                        .public_base()
+                        .map(|b| format!("{b}/"));
+                    shared
+                        .sharing
+                        .borrow()
+                        .urls()
+                        .into_iter()
+                        .rev()
+                        .find(|u| Some(u) != public.as_ref())
+                        .map(|u| u.trim_end_matches('/').to_string())
+                },
+            ) {
+                (true, Some(u)) => {
+                    let port = u
+                        .rsplit(':')
+                        .next()
+                        .and_then(|p| p.trim_end_matches('/').parse::<u16>().ok());
+                    // the question is cheap but runs a program: once per address, off the main thread
+                    if let Some(port) = port {
+                        ask_firewall(&fw, port);
+                    }
+                    run_check_once(&check, &u);
+                }
+                _ => {
+                    fw.set_visible(false);
+                    check.set_subtitle(&tr("Not checked yet."));
+                    CHECKED.with(|c| c.borrow_mut().clear());
+                }
+            }
             quiet.set(false);
         })
     };
@@ -164,25 +423,86 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
                 disable(&shared1);
             }
         });
-        let shared2 = shared.clone();
-        copy.connect_clicked(move |b| {
-            if let Some(u) = address(&shared2) {
-                b.clipboard().set_text(&u);
-            }
-        });
         let (shared3, parent) = (shared.clone(), parent.clone());
         manage.connect_activated(move |_| open_manage(&parent, &shared3));
+        let (shared4, check2) = (shared.clone(), check.clone());
+        check_btn.connect_clicked(move |_| {
+            if let Some(u) = address(&shared4) {
+                run_check(&check2, &u);
+            }
+        });
     }
     SW.with(|s| *s.borrow_mut() = Some(sw.clone()));
-    ADDR.with(|s| *s.borrow_mut() = Some(addr.clone()));
     NOTE.with(|s| *s.borrow_mut() = Some(note.clone()));
-    vec![
-        sw.upcast(),
-        addr.upcast(),
+    CHECK.with(|c| *c.borrow_mut() = Some(check.clone()));
+    let mut v: Vec<gtk::Widget> = vec![sw.upcast()];
+    v.extend(login);
+    v.extend([
+        hint.upcast(),
         note.upcast(),
+        fw.upcast(),
+        check.upcast(),
+        last.upcast(),
         manage.upcast(),
         error_label().upcast(),
-    ]
+    ]);
+    v
+}
+
+/// Asks the server for its own `/ping` through the address shown, without blocking the window.
+fn run_check(row: &adw::ActionRow, base: &str) {
+    row.set_subtitle(&tr("Checking"));
+    CHECKED.with(|c| c.borrow_mut().insert(base.to_string()));
+    let (row, base) = (row.downgrade(), base.to_string());
+    gtk::glib::spawn_future_local(async move {
+        let b2 = base.clone();
+        let res = gtk::gio::spawn_blocking(move || {
+            crate::sharing::ping_check(&b2, std::time::Duration::from_secs(3))
+        })
+        .await;
+        if let (Some(r), Ok(c)) = (row.upgrade(), res) {
+            r.set_subtitle(&gtk::glib::markup_escape_text(&crate::sharing::ping_text(
+                &c, &base,
+            )));
+        }
+    });
+}
+
+fn run_check_once(row: &adw::ActionRow, base: &str) {
+    if !CHECKED.with(|c| c.borrow().contains(base)) {
+        run_check(row, base);
+    }
+}
+
+/// Shows the firewall note when firewalld is on and does not list the port (asked once per port).
+fn ask_firewall(label: &gtk::Label, port: u16) {
+    if FIREWALL
+        .with(|f| f.borrow().get(&port).cloned())
+        .is_some_and(|m| {
+            label.set_visible(m.is_some());
+            if let Some(t) = &m {
+                label.set_label(t);
+            }
+            true
+        })
+    {
+        return;
+    }
+    FIREWALL.with(|f| f.borrow_mut().insert(port, None));
+    let label = label.downgrade();
+    gtk::glib::spawn_future_local(async move {
+        let msg = gtk::gio::spawn_blocking(move || crate::sharing::firewall_hint(port))
+            .await
+            .ok()
+            .flatten();
+        FIREWALL.with(|f| f.borrow_mut().insert(port, msg.clone()));
+        if let Some(l) = label.upgrade() {
+            l.set_visible(msg.is_some());
+            if let Some(t) = msg {
+                l.set_label(&t);
+            }
+        }
+    });
 }
 
 // ---- the window of accounts and apps ---------------------------------------------------------------
@@ -247,6 +567,14 @@ fn when(ms: i64) -> String {
 
 fn open_manage(parent: &gtk::Widget, shared: &SharedRef) {
     let page = adw::PreferencesPage::new();
+    let how = adw::PreferencesGroup::new();
+    how.set_title(&tr("How to log in"));
+    how.set_description(Some(&apps_need()));
+    let (login, login_view) = login_rows(parent, shared, true, false);
+    for w in &login {
+        how.add(w);
+    }
+    page.add(&how);
     let accounts = adw::PreferencesGroup::new();
     accounts.set_title(&tr("Accounts"));
     accounts.set_description(Some(&tr(
@@ -287,7 +615,10 @@ fn open_manage(parent: &gtk::Widget, shared: &SharedRef) {
     }
     {
         let m = m.clone();
-        follow(&page, move || fill(&m));
+        follow(&page, move || {
+            login_view();
+            fill(&m);
+        });
     }
     WINDOW.with(|w| *w.borrow_mut() = Some(m));
     dialog.connect_closed(|_| WINDOW.with(|w| *w.borrow_mut() = None));
@@ -474,6 +805,42 @@ pub fn dev(cmd: &str, shared: &SharedRef) {
         if let Some(m) = WINDOW.with(|w| w.borrow().clone()) {
             fill(&m);
         }
+    } else if let Some(what) = cmd.strip_prefix("-password=") {
+        match what {
+            "show" => match parent {
+                Some(p) => show_password(&p, shared),
+                None => eprintln!("prefs_abs: no page"),
+            },
+            "copy" => {
+                let pw = shared.cfg.borrow().share.password.clone();
+                match parent {
+                    Some(p) if !pw.is_empty() => copy_text(&p, "password", &pw),
+                    _ => eprintln!("prefs_abs: nothing to copy"),
+                }
+            }
+            "change" => eprintln!(
+                "prefs_abs_password: focus={}",
+                super::share::focus_password()
+            ),
+            _ => {}
+        }
+    } else if let Some(what) = cmd.strip_prefix("-copy=") {
+        let text = match what {
+            "user" => Some(crate::sharing::USER.to_string()),
+            "address" => address(shared),
+            _ => None,
+        };
+        match (parent, text) {
+            (Some(p), Some(t)) => {
+                copy_text(&p, if what == "user" { "user" } else { "address" }, &t)
+            }
+            _ => eprintln!("prefs_abs: nothing to copy"),
+        }
+    } else if cmd == "-check" {
+        match (CHECK.with(|c| c.borrow().clone()), address(shared)) {
+            (Some(row), Some(a)) => run_check(&row, &a),
+            _ => eprintln!("prefs_abs: no address to check"),
+        }
     } else if cmd == "-qr" {
         match (parent, address(shared)) {
             (Some(p), Some(a)) => super::qr_dialog::show(&p, &tr("Address for the app"), &a),
@@ -502,6 +869,24 @@ pub fn dev(cmd: &str, shared: &SharedRef) {
             fill(&m);
         }
     } else if cmd == "-dump" {
+        let sub = |w: &RefCell<Option<adw::ActionRow>>| {
+            w.borrow()
+                .as_ref()
+                .map(|r| (r.subtitle().unwrap_or_default().to_string(), r.is_visible()))
+        };
+        let (user_t, _) = USER.with(|w| sub(w)).unwrap_or_default();
+        let (pw_t, _) = PW.with(|w| sub(w)).unwrap_or_default();
+        let (oth_t, oth_v) = OTHERS.with(|w| sub(w)).unwrap_or_default();
+        let (chk_t, _) = CHECK.with(|w| sub(w)).unwrap_or_default();
+        let copied = COPIED.with(|c| c.borrow().map(|(w, n)| format!("{w}:{n}")));
+        let shown = SHOWN.with(|s| *s.borrow());
+        eprintln!(
+            "prefs_abs_login: user=\"{user_t}\" password=\"{pw_t}\" others=\"{}\" check=\"{chk_t}\" copied={} shown={} hint={}",
+            if oth_v { oth_t } else { String::new() },
+            copied.unwrap_or_else(|| "none".into()),
+            shown.map_or("none".to_string(), |n| n.to_string()),
+            !apps_need().is_empty(),
+        );
         let s = shared.cfg.borrow().share.clone();
         let tokens = shared.sharing.borrow().abs_tokens();
         let logins = app_logins(&tokens);

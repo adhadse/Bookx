@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.9.0-beta.1] - 2026-11-30
+
+Deep Check from the command line, and the Audiobookshelf page tells you what to type in the app.
+
 ### Added
 
 - **Every service on one address, behind a reverse proxy** (tested): OPDS, the web page and client, downloads, KOReader sync and notes and the Audiobookshelf-compatible API
@@ -37,6 +41,12 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 - `/app` without a slash redirects to `/app/` (relative, so it keeps the proxy's prefix); its page no longer loads its files from outside the app.
 - `HEAD` on the Audiobookshelf routes reports the length of the `GET`.
 - A trusted proxy is no longer held to the limit of 32 connections per address (every client of the proxy has its address); the total of 64 still applies.
+- **The Audiobookshelf page now says what to type in the app.** Under the address it shows the **User name** (`bookx`) and the
+  **Password** (**Show**, **Copy**, **Change** that jumps to the field under Advanced), lists the other logins, and the window
+  *Accounts and apps* starts with *How to log in*. The QR code is the address only, and says so. Two lines help when an app cannot
+  connect: **Connection check** (the server answers its own address, or not), **Last app login** (an app tried and was refused, or
+  none tried), and a note when the firewall (firewalld) does not list the port. The wiki page has the steps with the on-screen names,
+  what each app calls its fields, and a troubleshooting section for the first login.
 
 ## [0.8.0-beta.1] - 2026-11-29
 
@@ -357,7 +367,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.8.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.9.0-beta.1...HEAD
+[0.9.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.9.0-beta.1
 [0.8.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.8.0-beta.1
 [0.7.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.7.0-beta.1
 [0.6.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.6.0-beta.1

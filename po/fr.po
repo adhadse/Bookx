@@ -12632,3 +12632,89 @@ msgstr "L’adresse que l’on utilise via votre proxy, par exemple https://book
 
 msgid "On this network: {}"
 msgstr "Sur ce réseau : {}"
+msgid "An app logged in at {}."
+msgstr "Une application s’est connectée à {}."
+
+msgid "An app tried to log in at {} and was refused: the user name or the password is wrong."
+msgstr "Une application a tenté de se connecter à {} et a été refusée : le nom d’utilisateur ou le mot de passe est faux."
+
+msgid "Appears when the server is on and a library password is set."
+msgstr "Apparaît quand le serveur est actif et qu’un mot de passe de bibliothèque est défini."
+
+msgid "Apps need the address, the user name and the password: type them in the app."
+msgstr "Les applications ont besoin de l’adresse, du nom d’utilisateur et du mot de passe : saisissez-les dans l’application."
+
+msgid "Ask the server for its own address"
+msgstr "Interroger le serveur sur sa propre adresse"
+
+msgid "Bookx makes one when you switch the server on."
+msgstr "Bookx en crée un quand vous activez le serveur."
+
+msgid "Change the library password"
+msgstr "Changer le mot de passe de la bibliothèque"
+
+msgid "Change the library password under Advanced"
+msgstr "Changer le mot de passe de la bibliothèque dans « Avancé »"
+
+msgid "Check now"
+msgstr "Vérifier maintenant"
+
+msgid "Check the connection now"
+msgstr "Vérifier la connexion maintenant"
+
+msgid "Connection check"
+msgstr "Vérification de la connexion"
+
+msgid "Copy the library password"
+msgstr "Copier le mot de passe de la bibliothèque"
+
+msgid "Copy the user name"
+msgstr "Copier le nom d’utilisateur"
+
+msgid "How to log in"
+msgstr "Comment se connecter"
+
+msgid "Last app login"
+msgstr "Dernière connexion d’une application"
+
+msgid "Library password"
+msgstr "Mot de passe de la bibliothèque"
+
+msgid "No app has tried to log in yet."
+msgstr "Aucune application n’a encore tenté de se connecter."
+
+msgid "Not checked yet."
+msgstr "Pas encore vérifié."
+
+msgid "Nothing answers at {}: {}."
+msgstr "Rien ne répond à {} : {}."
+
+msgid "Other logins"
+msgstr "Autres connexions"
+
+msgid "Show the library password"
+msgstr "Afficher le mot de passe de la bibliothèque"
+
+msgid "Something answers at {} but not like the server ({})."
+msgstr "Quelque chose répond à {} mais pas comme le serveur ({})."
+
+msgid "The firewall of this computer (firewalld) is on and does not list port {}: other devices may not connect. To allow it: sudo firewall-cmd --add-port={}/tcp (until the next restart) or add --permanent and reload."
+msgstr "Le pare-feu de cet ordinateur (firewalld) est actif et ne liste pas le port {} : d’autres appareils risquent de ne pas pouvoir se connecter. Pour l’autoriser : sudo firewall-cmd --add-port={}/tcp (jusqu’au prochain redémarrage) ou ajoutez --permanent et rechargez."
+
+msgid "The library password. Change it here or under Advanced."
+msgstr "Le mot de passe de la bibliothèque. Changez-le ici ou dans « Avancé »."
+
+msgid "The server answers at {}. An app on the same network can use this address."
+msgstr "Le serveur répond à {}. Une application du même réseau peut utiliser cette adresse."
+
+msgid "There is no library password yet: set one under Advanced."
+msgstr "Il n’y a pas encore de mot de passe de bibliothèque : définissez-en un dans « Avancé »."
+
+msgid "Type it in the app together with the user name {}."
+msgstr "Saisissez-le dans l’application avec le nom d’utilisateur {}."
+
+msgid "it did not take the request"
+msgstr "il n’a pas accepté la requête"
+
+msgid "the address cannot be read"
+msgstr "l’adresse ne peut pas être lue"
