@@ -14,7 +14,7 @@ def text_of(lines):
     return ["".join(t for t, _, _ in line) for line in lines]
 
 
-@unittest.skipUnless(ts.find_font(), "no monospace font installed")
+@unittest.skipUnless(ts.Image is not None and ts.find_font(), "Pillow or a monospace font is missing")
 class Render(unittest.TestCase):
     def test_same_input_same_picture(self):
         a = ts.render("bookx-cli x", "one\ntwo\n", "light")

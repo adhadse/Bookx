@@ -38,12 +38,17 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # the text handling and the manifest work without Pillow (the unit tests of a runner that lacks it)
+    Image = ImageDraw = ImageFont = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("screenshot_frame", os.path.join(HERE, "screenshot-frame.py"))
-frame = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(frame)
+frame = None
+if Image is not None:
+    _spec = importlib.util.spec_from_file_location("screenshot_frame", os.path.join(HERE, "screenshot-frame.py"))
+    frame = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(frame)
 
 FONT_DIRS = ["/usr/share/fonts/jetbrains-mono-fonts", "/usr/share/fonts/adwaita-mono-fonts", "/usr/share/fonts/dejavu-sans-mono-fonts",
              "/usr/share/fonts/liberation-mono", "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/truetype/liberation",
@@ -155,6 +160,8 @@ def mask(text, replacements):
 
 def render(command, output, scheme, cols=100, head=None, tail=None, title="Terminal"):
     """The framed picture (RGBA) of `$ command` followed by `output`."""
+    if Image is None:
+        raise SystemExit("Pillow is needed to draw the picture")
     th = THEMES[scheme]
     reg, bold = find_font(False), find_font(True)
     if not reg:
@@ -230,7 +237,8 @@ def run_entry(entry, cli, root, work, timeout_default=60, demo=None, probe_cache
     fix = home
     for d in (home, lib, fix):
         os.makedirs(d, exist_ok=True)
-    fixtures(root, fix)
+    if "Audiobooks" in entry.get("setup", "") + entry["run"]:  # generated only for the entries that use them
+        fixtures(root, fix)
     bindir = os.path.join(work, "bin")
     os.makedirs(bindir, exist_ok=True)
     link = os.path.join(bindir, "bookx-cli")
