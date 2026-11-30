@@ -380,7 +380,7 @@ fn handle_classified(
         return ("unknown", not_found());
     };
     let class = route.class();
-    let mut resp = match route {
+    let resp = match route {
         Route::Ping => json_response(200, &json!({"success": true})),
         Route::Status => status(),
         Route::Login => auth::login(cfg, abs, &inner),
@@ -400,9 +400,7 @@ fn handle_classified(
             }
         }
     };
-    if req.method == "HEAD" {
-        resp.body.clear();
-    }
+    // a HEAD keeps the body here: the transport sends none but reports its `Content-Length`
     (class, resp)
 }
 

@@ -102,14 +102,33 @@ pub fn clean_public_prefix(s: &str) -> Option<String> {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
     });
-    // the fixed routes must stay reachable
-    ok.then(|| format!("/{t}")).filter(|p| {
-        !matches!(
-            p.as_str(),
-            "/bookx" | "/opds" | "/download" | "/cover" | "/healthcheck"
-        )
-    })
+    // the fixed routes of every service on this listener must stay reachable
+    ok.then(|| format!("/{t}"))
+        .filter(|p| !RESERVED_FIRST_SEGMENTS.contains(&p[1..].split('/').next().unwrap_or("")))
 }
+
+/// First path segments the services own (OPDS, downloads, covers, the web client, the sync routes,
+/// KOSync's, the Audiobookshelf-compatible API and its `/audiobookshelf` base path). A public prefix
+/// must not start with one, or the prefix and the service would answer for the same path.
+pub const RESERVED_FIRST_SEGMENTS: [&str; 17] = [
+    "bookx",
+    "opds",
+    "download",
+    "cover",
+    "healthcheck",
+    "app",
+    "users",
+    "syncs",
+    "audiobookshelf",
+    "ping",
+    "status",
+    "login",
+    "logout",
+    "auth",
+    "api",
+    "public",
+    "socket.io",
+];
 
 impl ServerConfig {
     pub fn new(library: LibraryProvider) -> ServerConfig {
@@ -307,7 +326,7 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     stream::respond(req, file, mime, None)
 }
 
-fn route_index(cfg: &ServerConfig, snap: &LibrarySnapshot, req: &Request) -> Response {
+fn route_index(cfg: &ServerConfig, prefix: &str, snap: &LibrarySnapshot, req: &Request) -> Response {
     let q = req.query_params().remove("q").unwrap_or_default();
     let parsed = Query::parse(&q);
     let mut v: Vec<&Book> = snap.books.iter().filter(|b| parsed.matches(b)).collect();
@@ -316,7 +335,7 @@ fn route_index(cfg: &ServerConfig, snap: &LibrarySnapshot, req: &Request) -> Res
     v.truncate(INDEX_LIMIT);
     Response::html(
         200,
-        render_index_at(&cfg.public_prefix, &cfg.title, &q, &v, total),
+        render_index_at(prefix, &cfg.title, &q, &v, total),
     )
     .with_header("X-Content-Type-Options", "nosniff")
     .with_header(
@@ -373,6 +392,16 @@ fn strip_public_prefix(prefix: &str, path: &str) -> Option<String> {
     }
 }
 
+/// The sub-path links start with for this request: the `X-Forwarded-Prefix` a proxy sets (the
+/// transport removes that header from every peer that is not a trusted proxy, see
+/// [`Limits::trusted_proxies`]) when it is a plain path, else [`ServerConfig::public_prefix`].
+pub fn effective_prefix(cfg: &ServerConfig, req: &Request) -> String {
+    req.header("x-forwarded-prefix")
+        .and_then(clean_public_prefix)
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| cfg.public_prefix.clone())
+}
+
 /// Handles one request. Pure apart from reading the files named by the snapshot.
 ///
 /// Every response carries `X-Content-Type-Options: nosniff`; when users are configured, everything
@@ -381,14 +410,17 @@ fn strip_public_prefix(prefix: &str, path: &str) -> Option<String> {
 pub fn handle(cfg: &ServerConfig, req: &Request) -> Response {
     let mut resp = match crate::hostguard::check(req, &cfg.allowed_hosts) {
         Some(refused) => refused,
-        None => match strip_public_prefix(&cfg.public_prefix, &req.path) {
-            Some(path) => {
-                let mut inner = req.clone();
-                inner.path = path;
-                route(cfg, &inner)
+        None => {
+            let prefix = effective_prefix(cfg, req);
+            match strip_public_prefix(&prefix, &req.path) {
+                Some(path) => {
+                    let mut inner = req.clone();
+                    inner.path = path;
+                    route(cfg, &prefix, &inner)
+                }
+                None => route(cfg, &prefix, req),
             }
-            None => route(cfg, req),
-        },
+        }
     };
     if cfg.secured() && req.path != "/healthcheck" {
         ensure_header(&mut resp, "Cache-Control", "no-store");
@@ -431,7 +463,7 @@ fn sync_info(cfg: &ServerConfig, req: &Request) -> Response {
     )
 }
 
-fn route(cfg: &ServerConfig, req: &Request) -> Response {
+fn route(cfg: &ServerConfig, prefix: &str, req: &Request) -> Response {
     if let Some(abs) = &cfg.abs {
         if crate::abs::owns(&req.path) {
             return crate::abs::handle(cfg, abs, req);
@@ -442,7 +474,7 @@ fn route(cfg: &ServerConfig, req: &Request) -> Response {
         if !crate::pwa::is_public(&req.path) && access_of(cfg, req).is_none() {
             return unauthorized();
         }
-        return crate::pwa::serve(req, &format!("{}/", cfg.public_prefix));
+        return crate::pwa::serve(req, &format!("{prefix}/"));
     }
     let is_info = strip_sync_prefix(&req.path) == Some("/info");
     let path_only_kosync = is_info
@@ -500,13 +532,13 @@ fn route(cfg: &ServerConfig, req: &Request) -> Response {
         snap.books.retain(|b| access.allows(b));
     }
     match segs.as_slice() {
-        [] => route_index(cfg, &snap, req),
+        [] => route_index(cfg, prefix, &snap, req),
         ["opds", rest @ ..] => {
             let ocfg = OpdsConfig {
                 title: cfg.title.clone(),
                 page_size: cfg.page_size,
-                prefix: format!("{}/opds", cfg.public_prefix),
-                base: cfg.public_prefix.clone(),
+                prefix: format!("{prefix}/opds"),
+                base: prefix.to_string(),
                 ..OpdsConfig::default()
             };
             let rest: Vec<String> = rest.iter().map(|s| s.to_string()).collect();

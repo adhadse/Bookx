@@ -45,7 +45,14 @@ pub fn serve(req: &Request, sw_scope: &str) -> Response {
         return Response::text(405, "Method not allowed").with_header("Allow", "GET, HEAD");
     }
     let (ctype, body) = match req.path.as_str() {
-        "/app" | "/app/" | "/app/index.html" => ("text/html; charset=utf-8", INDEX),
+        // the page's links are relative to `/app/`: without the slash they would leave the app.
+        // The redirect is relative too, so it keeps whatever sub-path a proxy published us under.
+        "/app" => {
+            return Response::empty(308)
+                .with_header("Location", "app/")
+                .with_header("Cache-Control", "no-cache");
+        }
+        "/app/" | "/app/index.html" => ("text/html; charset=utf-8", INDEX),
         "/app/app.js" => ("text/javascript; charset=utf-8", JS),
         "/app/app.css" => ("text/css; charset=utf-8", CSS),
         "/app/sw.js" => ("text/javascript; charset=utf-8", SW),
@@ -69,9 +76,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn app_without_a_slash_redirects_relatively() {
+        let r = serve(&Request::new("GET", "/app"), "/");
+        assert_eq!(r.status, 308);
+        assert_eq!(r.header("location"), Some("app/"));
+    }
+
+    #[test]
     fn every_asset_is_served_with_the_strict_policy() {
         for p in [
-            "/app",
             "/app/",
             "/app/app.js",
             "/app/app.css",
