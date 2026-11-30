@@ -32,6 +32,7 @@ nav = [
     "progress-sync.md",
     "koreader-sync.md",
     "devices-and-sharing.md",
+    "deep-check.md",
     "reverse-proxy.md",
     "news-and-web.md",
   ] },

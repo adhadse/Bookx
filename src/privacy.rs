@@ -20,7 +20,7 @@ pub struct Connection {
 }
 
 /// Every connection Bookx makes, and only when the user uses the feature.
-pub const LEDGER: [Connection; 15] = [
+pub const LEDGER: [Connection; 16] = [
     Connection {
         feature: N_("Fetch Metadata and covers"),
         destination: "openlibrary.org, covers.openlibrary.org, googleapis.com (Google Books), query.wikidata.org",
@@ -66,6 +66,12 @@ pub const LEDGER: [Connection; 15] = [
     Connection {
         feature: N_("Voice and model downloads"),
         destination: "huggingface.co, github.com",
+        sends: N_("the file you ask for"),
+        offline_blocks: true,
+    },
+    Connection {
+        feature: N_("Deep Check: the KOReader download"),
+        destination: "github.com (koreader/koreader releases)",
         sends: N_("the file you ask for"),
         offline_blocks: true,
     },

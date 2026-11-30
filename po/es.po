@@ -2405,6 +2405,9 @@ msgstr "Decorativa"
 msgid "Dedication"
 msgstr "Dedicatoria"
 
+msgid "Deep Check: the KOReader download"
+msgstr "Deep Check: descarga de KOReader"
+
 msgid "Deepest heading level"
 msgstr "Nivel de encabezado más profundo"
 

@@ -19,6 +19,9 @@ bad() { printf '  FAIL  %s\n' "$*" >&2; fail=1; }
 skip() { printf '  skip  %s\n' "$*"; skipped+=("$1"); }
 APP_ID=com.adhadse.Bookx
 
+echo "==> no KOReader engine in any package"
+build-aux/check-no-engine.sh || bad "a packaging file mentions the KOReader engine (Deep Check downloads it on demand, it is never shipped)"
+
 echo "==> versions"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 [ -n "$version" ] || { bad "no version in Cargo.toml"; exit 1; }

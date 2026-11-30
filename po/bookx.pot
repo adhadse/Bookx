@@ -2892,6 +2892,9 @@ msgstr ""
 msgid "Dedication"
 msgstr ""
 
+msgid "Deep Check: the KOReader download"
+msgstr ""
+
 msgid "Deepest heading level"
 msgstr ""
 

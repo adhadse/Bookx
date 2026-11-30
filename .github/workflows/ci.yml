@@ -409,7 +409,7 @@ jobs:
       - name: Install system dependencies
         run: |
           dnf install -y gtk4 libadwaita gtksourceview5 gdk-pixbuf2 pango cairo openssl-libs gettext \
-            dbus-daemon tar gzip python3 git procps-ng zip unzip \
+            dbus-daemon tar gzip python3 git procps-ng diffutils zip unzip \
             espeak-ng pulseaudio-utils xxd \
             google-noto-sans-fonts google-noto-serif-fonts abattis-cantarell-vf-fonts dejavu-sans-fonts \
             google-noto-sans-cjk-fonts google-noto-sans-arabic-fonts google-noto-sans-devanagari-fonts \
