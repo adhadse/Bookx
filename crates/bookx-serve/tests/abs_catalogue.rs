@@ -636,12 +636,21 @@ fn the_home_screen_has_the_shelves_of_a_real_server_and_an_empty_library_has_non
         .iter()
         .map(|s| s["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["recently-added", "discover", "newest-authors"]);
+    assert_eq!(
+        ids,
+        [
+            "recently-added",
+            "recent-series",
+            "discover",
+            "newest-authors"
+        ]
+    );
     assert_eq!(
         p[0]["entities"][0]["media"]["metadata"]["title"], "Zeno",
         "newest first"
     );
-    assert_eq!(p[2]["type"], "authors");
+    assert_eq!(p[3]["type"], "authors");
+    assert_eq!(p[1]["type"], "series");
     let e = start(|_| vec![]);
     let mut c = Client::connect(e.addr());
     let t = login(&mut c, "ann", "annpw");
@@ -661,24 +670,20 @@ fn the_home_screen_has_the_shelves_of_a_real_server_and_an_empty_library_has_non
 }
 
 #[test]
-fn series_collections_playlists_are_valid_and_empty_and_search_finds_books() {
+fn playlists_are_valid_and_empty_and_search_finds_books() {
     let f = start(|_| books());
     let mut c = Client::connect(f.addr());
     let t = login(&mut c, "ann", "annpw");
     let id = lib_id(&mut c, &t);
-    for sub in ["series", "collections", "playlists"] {
-        let v = json_of(&get(
-            &mut c,
-            &t,
-            &format!("/api/libraries/{id}/{sub}?limit=10"),
-        ));
-        assert_eq!(v["results"], json!([]), "{sub}");
-        assert_eq!(v["total"], 0);
-    }
-    assert_eq!(
-        json_of(&get(&mut c, &t, "/api/collections")),
-        json!({"collections": []})
-    );
+    let v = json_of(&get(
+        &mut c,
+        &t,
+        &format!("/api/libraries/{id}/playlists?limit=10"),
+    ));
+    assert_eq!(v["results"], json!([]));
+    assert_eq!(v["total"], 0);
+    let col = json_of(&get(&mut c, &t, "/api/collections"));
+    assert_eq!(col["collections"].as_array().unwrap().len(), 2);
     assert_eq!(
         json_of(&get(&mut c, &t, "/api/playlists")),
         json!({"playlists": []})

@@ -12,6 +12,8 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   Music Assistant, the Python client, the apps' cloud icon) now get it: they are told when your place or bookmarks change on another device, when a session ends.
   The apps can also download a whole book as one zip (`/api/items/:id/download`, up to 4 GiB), a playing session's tracks can be fetched without a login by a
   cast device (`/public/session/:id/track/:index`), and the apps' "scan" buttons answer instead of failing. Limits: 4 live connections per account, 1 MiB per message.
+- **Audiobookshelf-compatible server: series, collections and a fuller home screen** (#64, beta). The apps now list your series (from each book's series name and
+  number), your tags as collections, *Continue Series* and *Recent Series* shelves, and search finds authors, narrators, series and tags.
 
 ## [0.9.0-beta.1] - 2026-11-30
 

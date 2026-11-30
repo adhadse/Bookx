@@ -153,3 +153,19 @@ is tested against python-socketio (the client of aioaudiobookshelf, so Music Ass
 
 `build-aux/abs-socketio-probe.py` runs the same client against any server (`--url`, `--user/--password`); against Audiobookshelf 2.38.0 it shows the
 events above, plus `user_stream_update` that Bookx does not send.
+
+## Series, collections and shelves (step 7)
+
+All read-only and derived from the catalogue (`abs/shelves.rs`); an account sees only what its collections allow.
+
+| Route | Answer |
+|---|---|
+| `GET /api/libraries/:id/series` | `{results, total, limit, page, sortBy, sortDesc, filterBy, minified, include}`; a series is the visible books with the same series name (id from the name), `books` are the minified items with `seriesSequence` ("1", "2.5", null), in series order; sort `name` (default), `numBooks`, `totalDuration`, `addedAt`, `desc`, `limit`/`page` (0 = all) |
+| `GET /api/series/:id` | one series, 404 when the account has no book of it |
+| `GET /api/libraries/:id/collections`, `GET /api/collections`, `GET /api/collections/:id` | a collection is a tag of the books, except `Audiobook`; `{id, libraryId, name, books, lastUpdate, totalDuration}`; read-only (no create, edit or delete routes) |
+| `GET /api/libraries/:id/personalized` | adds `continue-series` (the next book of a series whose earlier book was finished and that was not started, with `prevBookInProgressLastUpdate`) and `recent-series` (type `series`) |
+| `GET /api/libraries/:id/search?q=` | now also `authors`, `narrators`, `series` (`{series, books}`) and `tags` (`{name, numItems}`) |
+| `filterdata`, `stats` | series list and `seriesCount`; `longestItems`, `authorsWithCount` |
+
+Not here: playlists (they belong to the account: step 9), listening statistics and sessions (step 9), genres (Bookx has none), and the shapes were taken from the
+client sources and Audiobookshelf's behaviour, not recorded from a server with series.
