@@ -136,8 +136,7 @@ refused. Dry run without building anything: run `release.yml` by hand with `gate
 | Every service on one listener, behind the in-process proxy (prefixes, TLS end, two proxies in a row, forged headers, streaming, WebSocket upgrade to an echo server), MCP on its own port, the route table against the code | **always**, in the `Rust` job's `cargo test --workspace` | `crates/bookx-serve/tests/network_*.rs`, `crates/bookx-mcp/tests/behind_proxy.rs`, `crates/bookx-serve/src/routes.rs` |
 | Real nginx, Caddy, HAProxy, Traefik (containers) and Apache httpd, started from `docs/reverse-proxy/` | **not in CI** (manual or nightly): they need `podman` and four container images, so they are opt in with `REAL_PROXIES=1`; without it each test prints `skipped` and passes. Run `build-aux/proxy-tests.sh` (pulls the images the first time, `NET=0` uses what is there) | `crates/bookx-serve/tests/network_real_proxy.rs` |
 
-`ci.yml` is owned elsewhere and is not changed for this: to run the real proxies nightly, add a step `build-aux/proxy-tests.sh` to `nightly.yml` on a runner with podman (the images are small, about 400 MB
-together; set `PODMAN_STORE` to a cached folder). The in-process layer already fails a pull request when a service stops working behind a proxy.
+The nightly workflow has a job `proxies` that runs `build-aux/proxy-tests.sh` on `ubuntu-latest` (podman; nginx, Caddy, HAProxy and Traefik from images; Apache is skipped because the test looks for Fedora's `httpd`). It is `continue-on-error` and not in `notify`'s `needs`, so a proxy image that cannot be pulled never turns the nightly summary red; a proxy that cannot start is skipped by the test. `ci.yml` is not changed. The in-process layer fails a pull request when a service stops working behind a proxy.
 
 ### When the UI scenarios run
 

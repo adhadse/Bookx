@@ -86,6 +86,23 @@ jobs:
             target/llvm-cov/ui
           if-no-files-found: ignore
 
+  proxies:
+    name: Real reverse proxies (nginx, Caddy, HAProxy, Traefik, Apache)
+    # not in `notify`'s needs: a proxy image that cannot be pulled, or a proxy release that changes, must not make the
+    # nightly summary red. A failure still shows on the run; the tests skip a proxy they cannot start.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: podman (preinstalled on the runner image; Apache is skipped there: the test looks for Fedora's httpd)
+        run: command -v podman || { sudo apt-get update && sudo apt-get install -y podman; }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: proxies
+      - name: Real proxies from docs/reverse-proxy/
+        run: build-aux/proxy-tests.sh
+
   flatpak:
     name: Flatpak, cold caches
     uses: ./.github/workflows/_flatpak.yml
