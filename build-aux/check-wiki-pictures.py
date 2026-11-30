@@ -5,6 +5,8 @@
     (`![..](assets/x-light.png#only-light)` and `![..](assets/x-dark.png#only-dark)`) with alt text;
   * every picture a page shows is in the manifest for that page, so a scene (build-aux/session/scenarios_wiki*.py) takes it;
   * no asset is unused (no orphans);
+  * terminal pictures (build-aux/wiki-terminal.txt) and diagrams (build-aux/wiki-diagrams.py) count as taken by their tool;
+    the page a terminal entry names must list it in the manifest;
   * every scene named in the manifest's scene list exists in the scenario files and every picture's scene is run by
     build-aux/wiki-screenshots.sh;
   * the feature pages each have the pictures they should (a minimum per page);
@@ -40,6 +42,24 @@ def manifest():
         page, _, names = line.partition(":")
         pages[page.strip()] = names.split()
     return pages
+
+
+def generated_pictures():
+    """({terminal picture id: page}, {diagram id: None}): pictures that build-aux/terminal-shot.py (wiki-terminal.txt) and
+    build-aux/wiki-diagrams.py make instead of a scene."""
+    terminal, cur = {}, None
+    for line in open(os.path.join(ROOT, "build-aux", "wiki-terminal.txt"), encoding="utf8"):
+        m = re.match(r"^\[([a-z0-9-]+)\]\s*$", line)
+        if m:
+            cur = m.group(1)
+            terminal[cur] = None
+        m = re.match(r"^page\s*=\s*(\S+)", line)
+        if m and cur:
+            terminal[cur] = m.group(1)
+    src = open(os.path.join(ROOT, "build-aux", "wiki-diagrams.py"), encoding="utf8").read()
+    block = re.search(r"^DIAGRAMS = \{(.*?)\}", src, re.M | re.S)
+    diagrams = {n: None for n in re.findall(r'"([a-z0-9-]+)":', block.group(1))} if block else {}
+    return terminal, diagrams
 
 
 def video_manifest():
@@ -202,9 +222,15 @@ def main():
     taken.update(f"reader-theme-{k}" for k in ("light", "sepia", "dark") if f'"{k}"' in src_all)
     ext = open(os.path.join(SCENES, "scenarios_wiki_ext.py"), encoding="utf8").read()
     taken.update(f"preferences-{slug}" for slug in re.findall(r'\("[^"]+", "([a-z]+)"\)', ext.split("PREFS_PAGES")[1].split("]")[0]))
+    terminal, diagrams = generated_pictures()
+    taken.update(terminal)
+    taken.update(diagrams)
     for n in sorted(listed):
         if n not in taken:
             problems.append(f"no scene takes the picture {n}")
+    for n, page in terminal.items():
+        if n not in pages.get(page, []):
+            problems.append(f"build-aux/wiki-terminal.txt says {n} is shown by {page}, but build-aux/wiki-pictures.txt does not list it there")
     total = sum(os.path.getsize(os.path.join(ASSETS, f)) for f in os.listdir(ASSETS)) / 1e6
     if total > budget:
         problems.append(f"the assets are {total:.1f} MB, over the {budget:.0f} MB budget")

@@ -122,8 +122,9 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
 * Starting the book in the bar expands; another book replaces it (`play_request`). The book's presence and its files are
   checked about every five seconds and when the library changes; if gone the bar closes with a toast.
 * Caveats: the bar stays in a fullscreen reader (not hidden); the main window's smallest width is about 490 px (the
-  library's own minimum), so the last collapse levels show only at large text there; no screenshot in the wiki yet (the
-  pictures come from the real-session run, `build-aux/wiki-screenshots.sh`); nothing was heard on a real sound card.
+  library's own minimum), so the last collapse levels show only at large text there; the wiki pictures of the bar (library, editor, narrow window)
+  were taken in a real GNOME Shell/Wayland session (`_wiki_audiobook_bar*` in `build-aux/session/scenarios_wiki_abs.py`, light and dark), the bar
+  was not compared with another player's bar and not photographed in a fullscreen reader; nothing was heard on a real sound card.
 
 ## Caveats and not done
 

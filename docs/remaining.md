@@ -121,7 +121,6 @@ Status: living | Last reviewed: 2026-11-23 | Owner: @adhadse (agents update it i
 | UX-9 | Editor: per-family preview fonts, "lines above sync point", vertical-text markers in the preview, editor plugin panels, CSS transforms in the UI | open, unverified | P3 | `remaining-work.md` Part 2 D, `AGENTS.md` §3 | agent |
 | UX-10 | Read aloud and audiobooks: MP3/OGG export, Kokoro Japanese/Chinese, Orpheus tier, `cpal` sink; Opus playback, up to 50 ms of silence from AAC priming, first scan of a huge folder on the UI thread | open, unverified | P3 | `tts-notes.md`, `audiobook-notes.md` | agent |
 | UX-11 | Formats: OCR hook, PDF output (C7), LRF, AZW4, KF8 flows, DOCX TOC fields, remote reader control over HTTP (R61) | open, unverified | P3 | `roadmap-status.md` | agent |
-| UX-12 | Audiobook mini player (#63): a wiki picture of the bar (taken by the real-session run), a look at it on real GNOME Shell/Wayland and next to the Cozy bar, and the bar in a fullscreen reader (it stays, nothing hides it) | open, unverified | P3 | `audiobook-notes.md` | owner, agent |
 
 ## Data and storage
 

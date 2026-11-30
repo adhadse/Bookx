@@ -166,6 +166,12 @@ bookx-cli audiobooks progress             # every audiobook you started: positio
 bookx-cli audiobooks progress 42 --json   # one book, with its bookmarks
 ```
 
+<figure markdown="1">
+![A terminal: bookx-cli audiobooks list and its output](assets/cli-audiobooks-list-light.png#only-light)
+![A terminal: bookx-cli audiobooks list and its output](assets/cli-audiobooks-list-dark.png#only-dark)
+<figcaption markdown="1">`bookx-cli audiobooks list` on a library of five audiobooks (real output).</figcaption>
+</figure>
+
 Read only: nothing is changed. The place is the one Bookx saved in the library (the same one the player resumes
 from), so it works on a library folder copied to another computer or a server. `--user NAME` shows the place of
 a server account instead of yours. The lengths and chapters come from the audio files; a book whose audio folder is
@@ -208,6 +214,12 @@ bookx-cli serve --port 8080 --user me:secret                 # OPDS + web page
 bookx-cli serve --user me:secret --kosync kosync.json        # plus KOReader progress sync
 bookx-cli serve --tls-cert cert.pem --tls-key key.pem        # HTTPS
 ```
+
+<figure markdown="1">
+![A terminal: bookx-cli serve --abs and its output](assets/cli-serve-abs-light.png#only-light)
+![A terminal: bookx-cli serve --abs and its output](assets/cli-serve-abs-dark.png#only-dark)
+<figcaption markdown="1">`bookx-cli serve --abs` on a library of audiobooks (real output; it keeps running until you press Ctrl+C).</figcaption>
+</figure>
 
 It binds to `127.0.0.1` by default; use `--bind 0.0.0.0` to reach it from other devices. Without `--user` access is
 open, so always set a user when you bind beyond your own computer. `--read-only` and `--title` are also available.
