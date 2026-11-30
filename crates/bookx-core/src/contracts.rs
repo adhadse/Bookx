@@ -246,6 +246,24 @@ pub struct AudioItem {
     pub cover: Option<String>,
     /// The audio is not there (moved or deleted).
     pub missing: bool,
+    /// The e-book this audiobook is linked to, when the library serves linked audiobooks.
+    pub ebook: Option<EbookLink>,
+}
+
+/// The e-book of an audiobook that is linked to one: the file (opened inside the library folder) and how the two
+/// scales map to each other.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EbookLink {
+    /// Relative to `AudioCatalogue::library_root`.
+    pub rel_path: String,
+    pub size: u64,
+    pub mtime_ms: i64,
+    pub mime: String,
+    /// With the dot, lower case (`.epub`).
+    pub ext: String,
+    /// Points known to be the same place: (share of the e-book text 0..1, milliseconds of audio), both increasing,
+    /// from `0` to `1` and from the start to the end of the audio.
+    pub anchors: Vec<(f64, u64)>,
 }
 
 /// The audiobooks of a library at one moment.

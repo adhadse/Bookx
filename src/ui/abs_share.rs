@@ -18,6 +18,7 @@ thread_local! {
     static SW: RefCell<Option<adw::SwitchRow>> = const { RefCell::new(None) };
     static ADDR: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
     static NOTE: RefCell<Option<gtk::Label>> = const { RefCell::new(None) };
+    static LINKED: RefCell<Option<adw::SwitchRow>> = const { RefCell::new(None) };
     static WINDOW: RefCell<Option<Rc<Manage>>> = const { RefCell::new(None) };
     static LAST_TOKEN: RefCell<String> = const { RefCell::new(String::new()) };
     static CHECK: RefCell<Option<adw::ActionRow>> = const { RefCell::new(None) };
@@ -290,6 +291,19 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
             "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on.",
         ))
         .build();
+    let linked = adw::SwitchRow::builder()
+        .title(tr("Audiobooks linked to e-books"))
+        .subtitle(tr(
+            "Also show audiobooks that are linked to an e-book, with the e-book. Where you read and where you listen follow each other.",
+        ))
+        .build();
+    linked.set_widget_name("abs-linked");
+    LINKED.with(|l| *l.borrow_mut() = Some(linked.clone()));
+    {
+        let shared = shared.clone();
+        linked.set_active(shared.cfg.borrow().share.abs_linked);
+        linked.connect_active_notify(move |r| set_linked(&shared, r.is_active()));
+    }
     let (login, login_view) = login_rows(parent, shared, true, true);
     let hint = gtk::Label::new(Some(&apps_need()));
     hint.set_wrap(true);
@@ -424,7 +438,7 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
     SW.with(|s| *s.borrow_mut() = Some(sw.clone()));
     NOTE.with(|s| *s.borrow_mut() = Some(note.clone()));
     CHECK.with(|c| *c.borrow_mut() = Some(check.clone()));
-    let mut v: Vec<gtk::Widget> = vec![sw.upcast()];
+    let mut v: Vec<gtk::Widget> = vec![sw.upcast(), linked.upcast()];
     v.extend(login);
     v.extend([
         hint.upcast(),
@@ -436,6 +450,22 @@ pub fn rows(parent: &gtk::Widget, shared: &SharedRef) -> Vec<gtk::Widget> {
         error_label().upcast(),
     ]);
     v
+}
+
+/// Saves the choice and, when the server runs, starts it again with it (the catalogue is built at start).
+fn set_linked(shared: &SharedRef, on: bool) {
+    let changed = {
+        let mut c = shared.cfg.borrow_mut();
+        let ch = c.share.abs_linked != on;
+        c.share.abs_linked = on;
+        if ch {
+            c.save();
+        }
+        ch
+    };
+    if changed {
+        let _ = reapply(shared);
+    }
 }
 
 /// Asks the server for its own `/ping` through the address shown, without blocking the window.
@@ -778,6 +808,8 @@ pub fn dev(cmd: &str, shared: &SharedRef) {
     let parent: Option<gtk::Widget> = SW.with(|s| s.borrow().as_ref().map(|s| s.clone().upcast()));
     if let Some(v) = cmd.strip_prefix('=') {
         SW.with(|s| s.borrow().as_ref().map(|s| s.set_active(v != "off")));
+    } else if let Some(v) = cmd.strip_prefix("-linked=") {
+        LINKED.with(|l| l.borrow().as_ref().map(|r| r.set_active(v != "off")));
     } else if let Some(v) = cmd.strip_prefix("-legacy=") {
         let (name, on) = v.split_once(';').unwrap_or((v, "on"));
         let changed = {
@@ -889,8 +921,9 @@ pub fn dev(cmd: &str, shared: &SharedRef) {
         let note = NOTE.with(|n| n.borrow().as_ref().is_some_and(|n| n.is_visible()));
         let win = WINDOW.with(|w| w.borrow().as_ref().map(|m| m.rows.borrow().len()));
         eprintln!(
-            "prefs_abs: switch={} running={} setting={} address={} cleartext_note={} accounts={} legacy={} logins={} legacy_logins={} window_rows={}",
+            "prefs_abs: switch={} linked={} running={} setting={} address={} cleartext_note={} accounts={} legacy={} logins={} legacy_logins={} window_rows={}",
             on.map_or("none".to_string(), |b| b.to_string()),
+            s.abs_linked,
             shared.sharing.borrow().abs().is_some(),
             s.abs,
             addr,

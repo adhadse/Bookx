@@ -179,6 +179,16 @@ pub fn progress_json(
     } else {
         (s.position_ms as f64 / total as f64).min(1.0)
     };
+    let (location, ebook_progress) = match idx.item(n).ebook.as_ref() {
+        Some(e) => {
+            let share = super::ebook::progress_of(e, s.position_ms, s.finished);
+            let loc = abs
+                .ebook_places
+                .get(&u.listen_user, idx.item(n).book_id, share);
+            (loc.map_or(Value::Null, Value::from), json!(share))
+        }
+        None => (Value::Null, json!(0)),
+    };
     json!({
         "id": progress_id(abs, u, &ids.item),
         "userId": u.id(abs),
@@ -191,8 +201,8 @@ pub fn progress_json(
         "currentTime": s.position_ms as f64 / 1000.0,
         "isFinished": s.finished,
         "hideFromContinueListening": false,
-        "ebookLocation": null,
-        "ebookProgress": 0,
+        "ebookLocation": location,
+        "ebookProgress": ebook_progress,
         "lastUpdate": s.updated_ms,
         "startedAt": s.updated_ms,
         "finishedAt": if s.finished { json!(s.updated_ms) } else { Value::Null }
@@ -365,7 +375,26 @@ fn patch_one(
     if up.position_ms.is_none() {
         up.position_ms = fraction_of(body, idx.item(n).duration_ms);
     }
+    // a linked e-book: where the reader is moves the listening place when the app said nothing about the audio
+    let ebook = idx.item(n).ebook.as_ref();
+    let said_progress = body
+        .get("ebookProgress")
+        .and_then(Value::as_f64)
+        .filter(|p| p.is_finite() && (0.0..=1.0).contains(p));
+    if let (Some(e), Some(p)) = (ebook, said_progress) {
+        if up.position_ms.is_none() && up.finished.is_none() {
+            up.position_ms = Some(super::ebook::ms_at(&e.anchors, p));
+        }
+    }
     apply(abs, u, &idx, n, &up, Mode::Always).map_err(|_| not_found())?;
+    if let (Some(_), Some(p), Some(loc)) = (
+        ebook,
+        said_progress,
+        body.get("ebookLocation").and_then(Value::as_str),
+    ) {
+        abs.ebook_places
+            .put(&u.listen_user, idx.item(n).book_id, loc, p);
+    }
     Ok(())
 }
 

@@ -540,6 +540,53 @@ fn open_track(
     (meta.len() == track.size && mtime == track.mtime_ms).then_some(file)
 }
 
+/// `GET /api/items/:id/ebook[/:fileid]`: the e-book of a linked audiobook, with ranges. The file id, when given,
+/// must be the one the item lists.
+pub fn ebook(
+    abs: &AbsConfig,
+    u: &AbsUser,
+    id: &str,
+    file: Option<&str>,
+    req: &Request,
+) -> Response {
+    let Some((idx, n)) = visible_item(abs, u, id) else {
+        return not_found();
+    };
+    let Some(e) = idx.item(n).ebook.as_ref() else {
+        return not_found();
+    };
+    if file.is_some_and(|f| f != super::catalogue::ebook_ino(&abs.secret, &idx.ids[n], e)) {
+        return not_found();
+    }
+    let Some(guard) = abs.streams.take(&u.name, abs.max_streams_per_account) else {
+        return Response::text(429, "Too many open files for this account")
+            .with_header("Retry-After", "2");
+    };
+    let Some(f) = crate::stream::open_contained(&idx.cat.library_root, &e.rel_path) else {
+        return not_found();
+    };
+    let Ok(meta) = f.metadata() else {
+        return not_found();
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    if meta.len() != e.size || mtime != e.mtime_ms {
+        return not_found();
+    }
+    let name = e.rel_path.rsplit('/').next().unwrap_or("book");
+    crate::stream::respond(
+        req,
+        f,
+        &e.mime,
+        Some(&crate::server::content_disposition(name)),
+    )
+    .with_header("Cache-Control", "private, max-age=0")
+    .with_stream_guard(Arc::new(guard))
+}
+
 /// `GET /api/items/:id/download`: the audio files of the item as one stored zip archive, streamed.
 pub fn item_download(abs: &AbsConfig, u: &AbsUser, id: &str) -> Response {
     let Some((idx, n)) = visible_item(abs, u, id) else {

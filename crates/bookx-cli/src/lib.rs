@@ -466,6 +466,10 @@ struct ServeArgs {
     /// for apps that cannot refresh one (the KOReader audiobook plugin); repeatable
     #[arg(long = "abs-legacy-token", requires = "abs")]
     abs_legacy_token: Vec<String>,
+    /// Also serve the audiobooks that are linked to an e-book (not only imported ones), with the e-book file, and let
+    /// the e-book place and the listening place follow each other
+    #[arg(long, requires = "abs")]
+    abs_linked: bool,
 }
 
 /// True for an address that only this computer can reach.
@@ -1491,9 +1495,15 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
             .clone()
             .unwrap_or_else(audiobooks::default_data_dir);
         let (w_build, w_ver, lib_root) = (watcher.clone(), watcher.clone(), root.to_path_buf());
+        let own_only = !a.abs_linked;
         let cache = Arc::new(bookx_audiobooks::abs_model::CatalogueCache::new(
             Box::new(move || {
-                bookx_audiobooks::abs_model::catalogue_of(&lib_root, &w_build.books(), &data, true)
+                bookx_audiobooks::abs_model::catalogue_of(
+                    &lib_root,
+                    &w_build.books(),
+                    &data,
+                    own_only,
+                )
             }),
             Box::new(move || w_ver.version()),
             Duration::from_secs(30),

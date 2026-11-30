@@ -99,6 +99,15 @@ fn text_share(text: &[TextChapter], spine: usize, frac: f64) -> f64 {
     ((before + here) / total).clamp(0.0, 1.0)
 }
 
+/// The anchor points of an e-book and its audiobook for a server that maps without opening either: (share of the
+/// e-book text, milliseconds of audio), both increasing, first (0, _) and last (1, total).
+pub fn anchor_points(text: &[TextChapter], audio: &AudioBook) -> Vec<(f64, u64)> {
+    anchors(text, audio)
+        .into_iter()
+        .map(|(share, ms)| (share, ms.max(0.0) as u64))
+        .collect()
+}
+
 /// Where in the audiobook (milliseconds) the reader of the e-book at (`spine`, `frac`) is.
 pub fn text_to_audio(text: &[TextChapter], spine: usize, frac: f64, audio: &AudioBook) -> u64 {
     let pts = anchors(text, audio);
