@@ -90,7 +90,7 @@ def group_box(c, box, first="Audiobookshelf-compatible server", last=None):
     if not head:
         return None
     x0, y0 = c.screen_box(head[0])[:2]
-    tail = [n for n in c.find(None, rx=last or "^The apps connect") if n.showing and n.box[2] > 0]
+    tail = [n for n in c.find(None, rx=last or "^(The apps connect|Accounts and apps)$") if n.showing and n.box[2] > 0]
     y1 = max(c.screen_box(n)[3] for n in tail) if tail else box[3] - 20
     return (box[0] + 250, y0 - 12, box[2] - 6, y1 + 12)
 
@@ -112,18 +112,54 @@ def _wiki_abs_prefs(c):
             login(agent=agent)
         except Exception as e:  # noqa: BLE001
             c.note(f"login failed: {e}")
+    try:
+        login(password="wrong-password")  # a refused login, so Last app login has something to say
+    except Exception:  # noqa: BLE001  (401 is the point)
+        pass
+    time.sleep(2.0)
+    scroll_to_group(c, box)
+    for _ in range(4):  # the title to the top of the dialog: the group is tall
+        h = [n for n in c.find(None, rx="^Audiobookshelf-compatible server$") if n.showing and n.box[2] > 0]
+        if h and c.screen_box(h[-1])[1] > box[1] + 150:
+            c.sb.scroll(1, (box[0] + box[2]) // 2 + 60, (box[1] + box[3]) // 2)
+            time.sleep(0.4)
+    chk = c.wait_node(None, rx="^Check now$", timeout=3)
+    if chk:
+        c.click_node(chk)
+        time.sleep(3.5)
     ui(c, labels=True)
     wshot(c, "abs-prefs-on", crop=group_box(c, box), pad=0)
+    rows = [n for n in c.find(None, rx="^(Connection check|Last app login)$") if n.showing and n.box[2] > 0]
+    if rows:
+        top = min(c.screen_box(n)[1] for n in rows)
+        bottom = max(c.screen_box(n)[3] for n in rows)
+        wshot(c, "abs-connection-check", crop=(box[0] + 250, top - 40, box[2] - 6, bottom + 50), pad=0)
+    show = [n for n in c.find(None, rx="^(Show|Show the library password)$") if n.showing and n.box[2] > 0]
+    if show:
+        dialog_shot(c, "abs-password", lambda: c.click_node(show[0]), wait=1.5)
+        c.sb.key("Escape")
+        time.sleep(1.0)
     qr = [n for n in c.find("button", "QR code") if n.showing and n.box[2] > 0]
     if qr:
         n = max(qr, key=lambda n: n.box[1])
         dialog_shot(c, "abs-qr", lambda: c.click_node(n), wait=2.0)
         c.sb.key("Escape")
         time.sleep(1.0)
-    manage = c.wait_node(None, rx="^Accounts and apps$", timeout=5)
+    c.sb.scroll(3, (box[0] + box[2]) // 2 + 60, (box[1] + box[3]) // 2)
+    time.sleep(0.6)
+    manage = [n for n in c.find(None, rx="^Accounts and apps$") if n.showing and n.box[2] > 0]
+    manage = manage[-1] if manage else None
     if manage:
         before_manage = snap(c)
-        dialog_shot(c, "abs-accounts", lambda: c.click_node(manage), wait=2.0)
+        dbox_m = dialog_shot(c, "abs-accounts", lambda: c.click_node(manage), wait=2.0) and None
+        dbox_m = dialog_box(before_manage, snap(c))
+        mid = ((dbox_m[0] + dbox_m[2]) // 2, (dbox_m[1] + dbox_m[3]) // 2) if dbox_m else (640, 420)
+        c.sb.scroll(6, *mid)
+        time.sleep(0.8)
+        if dbox_m:
+            wshot(c, "abs-apps", crop=dbox_m, pad=-6)
+        c.sb.scroll(-6, *mid)
+        time.sleep(0.6)
         ui(c, labels=True)
         legacy = c.find("switch", rx="^bookx$") or c.find("switch", rx="Allow older apps")
         if legacy:

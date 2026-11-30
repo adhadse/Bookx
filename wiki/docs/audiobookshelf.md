@@ -55,6 +55,12 @@ port to the internet as it is.
 out of every app.
 
 <figure markdown="1">
+![The apps that are logged in, each with a Log out button](assets/abs-apps-light.png#only-light)
+![The apps that are logged in, each with a Log out button](assets/abs-apps-dark.png#only-dark)
+<figcaption markdown="1">Under **Apps that are logged in**: one line per app (as it names itself), the account, and when it was last used.</figcaption>
+</figure>
+
+<figure markdown="1">
 ![The Accounts and apps window: the account bookx with its switches and buttons, and three apps that are logged in](assets/abs-accounts-light.png#only-light)
 ![The Accounts and apps window: the account bookx with its switches and buttons, and three apps that are logged in](assets/abs-accounts-dark.png#only-dark)
 <figcaption markdown="1">The window *Accounts and apps*: the accounts that may log in, and under **Apps that are logged in** one line per app with a **Log out** button. The three apps here logged in with real requests to the server; no phone app was run to make the picture.</figcaption>
@@ -121,6 +127,12 @@ them was run on a phone here, so a label may differ on your version. Music Assis
 *Older apps.* The KOReader plugin cannot renew a login, so it needs the login that never expires: in **Accounts and apps** switch
 *Allow older apps (a login that never expires)* on for the account, then log in from the plugin.
 
+<figure markdown="1">
+![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-light.png#only-light)
+![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-dark.png#only-dark)
+<figcaption markdown="1">Diagram: the apps talk to Bookx over your network and Bookx reads your audiobooks. **The apps themselves are not shown**: Voice, the official app and Lissen have not been run here, so there is no honest screenshot of them.</figcaption>
+</figure>
+
 ## The app asks for a user name and password
 
 That is expected. Use:
@@ -129,6 +141,12 @@ That is expected. Use:
 * the name and password of an account made under **Advanced → Library server accounts**.
 
 The Audiobookshelf password of another server does not work here, and neither does your Bookx *sync* account of KOReader.
+
+<figure markdown="1">
+![The Library password dialog with the fake password correct-horse and the buttons Copy and Close](assets/abs-password-light.png#only-light)
+![The Library password dialog with the fake password correct-horse and the buttons Copy and Close](assets/abs-password-dark.png#only-dark)
+<figcaption markdown="1">**Show** opens the password in a small window (this is the made-up password of the test library). **Copy** copies it without showing it.</figcaption>
+</figure>
 
 If the app says the login is wrong, look at **Last app login** in the group: it says the app tried and was refused, which means the
 address is right and the name or password is not. Names are exact (`bookx`, not `Bookx`). If **Last app login** says no app has
@@ -149,9 +167,9 @@ tried, the app never reached Bookx: check the address.
 5. **HTTPS:** an app that tries `https://` on a plain-http Bookx fails. Type `http://` explicitly.
 
 <figure markdown="1">
-![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-light.png#only-light)
-![Diagram: Audiobookshelf apps reach the Bookx server on your computer, which reads your audiobooks](assets/abs-overview-dark.png#only-dark)
-<figcaption markdown="1">Diagram: the apps talk to Bookx over your network and Bookx reads your audiobooks. **The apps themselves are not shown**: Voice, the official app and Lissen have not been run here, so there is no honest screenshot of them.</figcaption>
+![The rows Connection check, Last app login and Accounts and apps](assets/abs-connection-check-light.png#only-light)
+![The rows Connection check, Last app login and Accounts and apps](assets/abs-connection-check-dark.png#only-dark)
+<figcaption markdown="1">**Connection check** says whether the server answers at the address shown; **Check now** asks again. **Last app login** says whether an app tried and was refused.</figcaption>
 </figure>
 
 ## Your place is shared

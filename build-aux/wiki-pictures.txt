@@ -23,4 +23,4 @@ shortcuts.md: shortcuts-window shortcut-rebind
 audiobooks.md: audiobook-player library-add-menu abs-overview cli-library-add-audio audiobook-library audiobook-mini-bar audiobook-mini-bar-detail audiobook-mini-narrow audiobook-mini-editor audiobook-resume audiobook-stats
 command-line.md: cli-audiobooks-list cli-serve-abs
 deep-check.md: cli-deep-bad cli-deep-status cli-deep-install deep-check-scope cli-deep-good deep-check-flow
-audiobookshelf.md: abs-overview abs-prefs-on abs-qr abs-accounts abs-accounts-older abs-token abs-advanced-https abs-account-form abs-library-accounts abs-place abs-limits cli-serve-abs cli-abs-ping abs-privacy-row
+audiobookshelf.md: abs-overview abs-prefs-on abs-qr abs-accounts abs-apps abs-accounts-older abs-token abs-advanced-https abs-account-form abs-library-accounts abs-place abs-limits cli-serve-abs cli-abs-ping abs-privacy-row abs-connection-check abs-password

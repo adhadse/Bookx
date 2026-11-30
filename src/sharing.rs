@@ -470,6 +470,10 @@ pub fn ping_check(base: &str, timeout: std::time::Duration) -> PingCheck {
     else {
         return PingCheck::Unreachable(tr("the address cannot be read"));
     };
+    let addr = connect_target(
+        addr,
+        lan_override(std::env::var("BOOKX_LAN_ADDRESS").ok().as_deref()),
+    );
     let mut s = match std::net::TcpStream::connect_timeout(&addr, timeout) {
         Ok(s) => s,
         Err(e) => return PingCheck::Unreachable(e.to_string()),
@@ -760,8 +764,30 @@ fn lan_override(value: Option<&str>) -> Option<std::net::IpAddr> {
     value?.trim().parse().ok()
 }
 
+/// With `BOOKX_LAN_ADDRESS` set the shown address is made up, so the connection check asks this computer instead.
+fn connect_target(
+    addr: std::net::SocketAddr,
+    shown: Option<std::net::IpAddr>,
+) -> std::net::SocketAddr {
+    match shown {
+        Some(ip) if ip == addr.ip() => (std::net::Ipv4Addr::LOCALHOST, addr.port()).into(),
+        _ => addr,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_connection_check_of_a_made_up_address_asks_this_computer() {
+        use super::connect_target;
+        let a: std::net::SocketAddr = "192.168.1.20:8080".parse().unwrap();
+        let shown = Some("192.168.1.20".parse().unwrap());
+        assert_eq!(connect_target(a, shown).to_string(), "127.0.0.1:8080");
+        assert_eq!(connect_target(a, None), a);
+        let other: std::net::SocketAddr = "10.0.0.5:8080".parse().unwrap();
+        assert_eq!(connect_target(other, shown), other);
+    }
+
     #[test]
     fn the_shown_lan_address_can_be_overridden_for_pictures() {
         use super::lan_override;
