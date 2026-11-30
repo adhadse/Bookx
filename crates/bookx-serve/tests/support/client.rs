@@ -144,7 +144,13 @@ impl Conn {
             .unwrap_or_else(|e| panic!("no answer to {method} {path}: {e:?}"))
     }
 
-    pub fn send_request(&mut self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) {
+    pub fn send_request(
+        &mut self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) {
         let mut raw = format!("{method} {}{path} HTTP/1.1\r\n", self.prefix);
         if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
             raw.push_str(&format!("Host: {}\r\n", self.host));
@@ -170,7 +176,12 @@ impl Conn {
     pub fn read_reply(&mut self, head_only: bool) -> Result<Reply, Read1> {
         let head = loop {
             let h = self.wire.read_head()?;
-            let st: u16 = h.first.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+            let st: u16 = h
+                .first
+                .split(' ')
+                .nth(1)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
             if st != 100 {
                 break h;
             }
@@ -189,14 +200,26 @@ impl Conn {
                 .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"))
             {
                 let mut raw = Vec::new();
-                let (r, m) = (std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0));
+                let (r, m) = (
+                    std::sync::atomic::AtomicU64::new(0),
+                    std::sync::atomic::AtomicU64::new(0),
+                );
                 self.wire.copy_chunked(&mut raw, &r, &m)?;
                 body = dechunk(&raw);
-            } else if let Some(n) = head.header("content-length").and_then(|v| v.parse::<u64>().ok()) {
-                let (r, m) = (std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0));
+            } else if let Some(n) = head
+                .header("content-length")
+                .and_then(|v| v.parse::<u64>().ok())
+            {
+                let (r, m) = (
+                    std::sync::atomic::AtomicU64::new(0),
+                    std::sync::atomic::AtomicU64::new(0),
+                );
                 self.wire.copy_exact(n, &mut body, &r, &m)?;
             } else {
-                let (r, m) = (std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0));
+                let (r, m) = (
+                    std::sync::atomic::AtomicU64::new(0),
+                    std::sync::atomic::AtomicU64::new(0),
+                );
                 self.wire.copy_to_eof(&mut body, &r, &m)?;
             }
         }
@@ -227,7 +250,11 @@ fn dechunk(raw: &[u8]) -> Vec<u8> {
             break;
         };
         let size = usize::from_str_radix(
-            String::from_utf8_lossy(&raw[i..i + e]).split(';').next().unwrap_or("0").trim(),
+            String::from_utf8_lossy(&raw[i..i + e])
+                .split(';')
+                .next()
+                .unwrap_or("0")
+                .trim(),
             16,
         )
         .unwrap_or(0);

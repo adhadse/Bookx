@@ -326,22 +326,24 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     stream::respond(req, file, mime, None)
 }
 
-fn route_index(cfg: &ServerConfig, prefix: &str, snap: &LibrarySnapshot, req: &Request) -> Response {
+fn route_index(
+    cfg: &ServerConfig,
+    prefix: &str,
+    snap: &LibrarySnapshot,
+    req: &Request,
+) -> Response {
     let q = req.query_params().remove("q").unwrap_or_default();
     let parsed = Query::parse(&q);
     let mut v: Vec<&Book> = snap.books.iter().filter(|b| parsed.matches(b)).collect();
     v.sort_by_key(|b| b.meta.title.to_lowercase());
     let total = v.len();
     v.truncate(INDEX_LIMIT);
-    Response::html(
-        200,
-        render_index_at(prefix, &cfg.title, &q, &v, total),
-    )
-    .with_header("X-Content-Type-Options", "nosniff")
-    .with_header(
-        "Content-Security-Policy",
-        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
-    )
+    Response::html(200, render_index_at(prefix, &cfg.title, &q, &v, total))
+        .with_header("X-Content-Type-Options", "nosniff")
+        .with_header(
+            "Content-Security-Policy",
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
+        )
 }
 
 fn ensure_header(resp: &mut Response, name: &str, value: &str) {
@@ -392,14 +394,20 @@ fn strip_public_prefix(prefix: &str, path: &str) -> Option<String> {
     }
 }
 
-/// The sub-path links start with for this request: the `X-Forwarded-Prefix` a proxy sets (the
-/// transport removes that header from every peer that is not a trusted proxy, see
-/// [`Limits::trusted_proxies`]) when it is a plain path, else [`ServerConfig::public_prefix`].
+/// The sub-path links start with for this request. An explicit [`ServerConfig::public_prefix`]
+/// always wins. Without one, the `X-Forwarded-Prefix` of a trusted proxy is used when it is a plain
+/// path that does not start with a name a service owns (the transport removes the header from every
+/// peer that is not a trusted proxy, see [`Limits::trusted_proxies`]).
 pub fn effective_prefix(cfg: &ServerConfig, req: &Request) -> String {
+    if !cfg.public_prefix.is_empty() {
+        return cfg.public_prefix.clone();
+    }
+    // a header is machine-written: it must already be exactly `/a/b` (no `//` start, no trailing
+    // slash), not something that is tidied up
     req.header("x-forwarded-prefix")
+        .filter(|h| h.starts_with('/') && !h.contains("//") && !h.ends_with('/') && h.len() > 1)
         .and_then(clean_public_prefix)
-        .filter(|p| !p.is_empty())
-        .unwrap_or_else(|| cfg.public_prefix.clone())
+        .unwrap_or_default()
 }
 
 /// Handles one request. Pure apart from reading the files named by the snapshot.

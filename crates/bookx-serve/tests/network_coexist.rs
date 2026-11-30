@@ -19,7 +19,10 @@ fn every_service_answers_on_one_listener() {
     let c = setup(&t);
     let all = exercise(&t, &c, "");
     for name in SERVICES {
-        assert!(all.iter().any(|(n, _)| *n == name), "{name} was not exercised");
+        assert!(
+            all.iter().any(|(n, _)| *n == name),
+            "{name} was not exercised"
+        );
     }
 }
 
@@ -53,7 +56,8 @@ fn one_keep_alive_connection_serves_every_service() {
     let ko = [("x-auth-user", KO_USER), ("x-auth-key", KO_KEY)];
     let basic_h = [c.basic_header()];
     let abs_h = [("Authorization", bearer.as_str())];
-    let calls: Vec<(&str, &[(&str, &str)], u16)> = vec![
+    type Call<'a> = (&'a str, &'a [(&'a str, &'a str)], u16);
+    let calls: Vec<Call> = vec![
         ("/opds", &basic_h, 200),
         ("/api/me", &abs_h, 200),
         ("/bookx/users/auth", &ko, 200),
@@ -88,7 +92,10 @@ fn errors_come_in_the_style_of_the_service() {
     assert!(r.header("content-type").unwrap().starts_with("text/plain"));
     assert!(t.get("/zzz", &[]).header("www-authenticate").is_some());
     // KOSync: JSON message
-    let r = t.get("/bookx/users/auth", &[("x-auth-user", "x"), ("x-auth-key", "y")]);
+    let r = t.get(
+        "/bookx/users/auth",
+        &[("x-auth-user", "x"), ("x-auth-key", "y")],
+    );
     assert_eq!(r.status, 401);
     assert!(r.json()["message"].is_string());
     // ABS: no Basic challenge (it would make a browser or app prompt), bearer rules
@@ -180,8 +187,16 @@ fn odd_paths_never_reach_the_wrong_service() {
         let hd = t.send("HEAD", p, h, b"");
         assert_eq!(hd.status, g.status, "HEAD {p}");
         assert!(hd.body.is_empty(), "HEAD {p}");
-        assert_eq!(hd.header("content-type"), g.header("content-type"), "HEAD {p}");
-        assert_eq!(hd.header("content-length"), g.header("content-length"), "HEAD {p}");
+        assert_eq!(
+            hd.header("content-type"),
+            g.header("content-type"),
+            "HEAD {p}"
+        );
+        assert_eq!(
+            hd.header("content-length"),
+            g.header("content-length"),
+            "HEAD {p}"
+        );
     }
 }
 
@@ -204,7 +219,10 @@ fn failed_logins_are_counted_once_per_address_across_services() {
             br#"{"username":"ann","password":"wrong"}"#,
         );
         assert_eq!(r.status, 401);
-        let r = t.get("/bookx/users/auth", &[("x-auth-user", KO_USER), ("x-auth-key", "bad")]);
+        let r = t.get(
+            "/bookx/users/auth",
+            &[("x-auth-user", KO_USER), ("x-auth-key", "bad")],
+        );
         assert_eq!(r.status, 401);
     }
     // an anonymous request for a protected page is not a failed login
@@ -218,7 +236,14 @@ fn failed_logins_are_counted_once_per_address_across_services() {
     assert_eq!(t.get("/opds", &[("Authorization", &wrong)]).status, 401);
     // ... and now every service is blocked for this address, valid logins included
     assert_eq!(t.get("/opds", &[c.basic_header()]).status, 429);
-    assert_eq!(t.get("/api/me", &[("Authorization", &format!("Bearer {}", c.abs_token))]).status, 429);
+    assert_eq!(
+        t.get(
+            "/api/me",
+            &[("Authorization", &format!("Bearer {}", c.abs_token))]
+        )
+        .status,
+        429
+    );
 }
 
 #[test]
@@ -234,23 +259,52 @@ fn read_only_is_honoured_by_every_service() {
     assert_eq!(t.get("/status", &[]).status, 200);
     assert_eq!(t.get("/bookx/info", &[]).status, 200);
     // KOSync writes, the annotation sync and the ABS progress routes are refused with 405
-    let ko = [("x-auth-user", KO_USER), ("x-auth-key", KO_KEY), ("Content-Type", "application/json")];
-    assert_eq!(t.send("POST", "/bookx/users/create", &ko, b"{}").status, 405);
-    assert_eq!(t.send("PUT", &format!("/bookx/syncs/progress"), &ko, b"{}").status, 405);
-    assert_eq!(t.send("PUT", &format!("/bookx/annotations/{DOC}"), &ko, b"{}").status, 405);
+    let ko = [
+        ("x-auth-user", KO_USER),
+        ("x-auth-key", KO_KEY),
+        ("Content-Type", "application/json"),
+    ];
+    assert_eq!(
+        t.send("POST", "/bookx/users/create", &ko, b"{}").status,
+        405
+    );
+    assert_eq!(
+        t.send("PUT", "/bookx/syncs/progress", &ko, b"{}").status,
+        405
+    );
+    assert_eq!(
+        t.send("PUT", &format!("/bookx/annotations/{DOC}"), &ko, b"{}")
+            .status,
+        405
+    );
     let r = t.send(
         "POST",
         "/login",
-        &[("Content-Type", "application/json"), ("x-return-tokens", "true")],
+        &[
+            ("Content-Type", "application/json"),
+            ("x-return-tokens", "true"),
+        ],
         br#"{"username":"ann","password":"annpw"}"#,
     );
     assert_eq!(r.status, 200, "logging in is allowed on a read-only server");
-    let tok = r.json()["user"]["accessToken"].as_str().unwrap().to_string();
+    let tok = r.json()["user"]["accessToken"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let bearer = format!("Bearer {tok}");
-    let h = [("Authorization", &*bearer), ("Content-Type", "application/json")];
-    assert_eq!(t.send("PATCH", "/api/me/progress/li_x", &h, b"{}").status, 405);
+    let h = [
+        ("Authorization", &*bearer),
+        ("Content-Type", "application/json"),
+    ];
+    assert_eq!(
+        t.send("PATCH", "/api/me/progress/li_x", &h, b"{}").status,
+        405
+    );
     assert_eq!(t.send("POST", "/api/session/local", &h, b"{}").status, 405);
-    assert_eq!(t.send("DELETE", "/api/me/progress/li_x", &h, b"").status, 405);
+    assert_eq!(
+        t.send("DELETE", "/api/me/progress/li_x", &h, b"").status,
+        405
+    );
     assert_eq!(t.get("/api/me", &h[..1]).status, 200);
 }
 
@@ -268,9 +322,9 @@ fn services_share_the_connection_and_stream_limits() {
     // the fourth connection, whatever it wants, is told to come back later
     let mut extra = t.conn();
     extra.send_request("GET", "/opds", &[], b"");
-    match extra.read_reply(false) {
-        Ok(r) => assert_eq!(r.status, 503),
-        Err(_) => {} // closed before an answer is also a refusal
+    // (closed before an answer is also a refusal)
+    if let Ok(r) = extra.read_reply(false) {
+        assert_eq!(r.status, 503);
     }
     drop(held);
 }
@@ -280,7 +334,12 @@ fn a_body_over_the_limit_is_refused_by_every_service() {
     let s = Stack::start();
     let t = s.direct();
     let big = vec![b'a'; 1024 * 1024 + 1];
-    for p in ["/bookx/users/create", "/login", "/api/session/local", "/bookx/syncs/progress"] {
+    for p in [
+        "/bookx/users/create",
+        "/login",
+        "/api/session/local",
+        "/bookx/syncs/progress",
+    ] {
         let r = t.send("POST", p, &[], &big);
         assert_eq!(r.status, 413, "{p}");
     }
@@ -366,7 +425,11 @@ fn dual_stack_wildcard_serves_both_families() {
     let v6 = Target::plain(format!("[::1]:{port}").parse().unwrap(), "[::1]", "");
     let c = setup(&v6);
     exercise(&v6, &c, "");
-    let v4 = Target::plain(format!("127.0.0.1:{port}").parse().unwrap(), "127.0.0.1", "");
+    let v4 = Target::plain(
+        format!("127.0.0.1:{port}").parse().unwrap(),
+        "127.0.0.1",
+        "",
+    );
     if std::net::TcpStream::connect_timeout(&v4.addr, Duration::from_secs(1)).is_ok() {
         assert_eq!(v4.get("/status", &[]).status, 200);
     }

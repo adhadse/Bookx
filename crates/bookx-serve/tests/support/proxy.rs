@@ -75,8 +75,8 @@ pub struct ProxyConfig {
     pub forwarded_host: bool,
     pub forwarded_prefix: bool,
     pub rfc_forwarded: bool,
-    /// Pass the client's own `X-Forwarded-*` and `Forwarded` (a badly configured proxy) instead of
-    /// replacing them.
+    /// Pass the client's own `X-Forwarded-*` and `Forwarded` on unless this proxy sets that header
+    /// itself (nginx does; Caddy does not by default). `false` drops them (a hardened proxy).
     pub keep_client_forwarded: bool,
     pub tls: Option<Arc<rustls::ServerConfig>>,
     /// How long a silent backend may take for the head of the answer (then 504).
@@ -100,7 +100,7 @@ impl ProxyConfig {
             forwarded_host: true,
             forwarded_prefix: false,
             rfc_forwarded: false,
-            keep_client_forwarded: false,
+            keep_client_forwarded: true,
             tls: None,
             upstream_timeout: Duration::from_secs(10),
             client_idle: Duration::from_secs(10),
@@ -182,8 +182,13 @@ impl Proxy {
                 match l.accept() {
                     Ok((sock, peer)) => {
                         sock.set_nonblocking(false).ok();
-                        let (cfg, seen, rel, mb, stop) =
-                            (cfg.clone(), seen2.clone(), rel2.clone(), mb2.clone(), s2.clone());
+                        let (cfg, seen, rel, mb, stop) = (
+                            cfg.clone(),
+                            seen2.clone(),
+                            rel2.clone(),
+                            mb2.clone(),
+                            s2.clone(),
+                        );
                         std::thread::spawn(move || {
                             serve_conn(sock, peer, &cfg, &seen, &rel, &mb, &stop);
                         });
@@ -435,9 +440,7 @@ pub fn normalize_path(path: &str, merge: bool) -> String {
         .filter(|x| !x.is_empty() || !merge)
         .map(|x| format!("/{x}"))
         .collect();
-    if s.is_empty() {
-        s.push('/');
-    } else if trailing {
+    if s.is_empty() || trailing {
         s.push('/');
     }
     s
@@ -479,7 +482,16 @@ fn serve_conn(
             Ok(h) => h,
             Err(_) => return,
         };
-        let close = !forward_one(&mut client, head, peer.ip(), cfg, &mut up, seen, relayed, max_buf);
+        let close = !forward_one(
+            &mut client,
+            head,
+            peer.ip(),
+            cfg,
+            &mut up,
+            seen,
+            relayed,
+            max_buf,
+        );
         if close {
             return;
         }
@@ -549,7 +561,13 @@ fn forward_one(
         .unwrap_or(0);
     if let Some(max) = cfg.max_body {
         if body_len > max {
-            reply(client, 413, "Payload Too Large", "proxy: body too large", true);
+            reply(
+                client,
+                413,
+                "Payload Too Large",
+                "proxy: body too large",
+                true,
+            );
             return false;
         }
     }
@@ -645,7 +663,13 @@ fn forward_one(
             if reused && attempt == 1 {
                 continue;
             }
-            reply(client, 502, "Bad Gateway", "proxy: backend write failed", true);
+            reply(
+                client,
+                502,
+                "Bad Gateway",
+                "proxy: backend write failed",
+                true,
+            );
             return false;
         }
         // stream the request body (never buffered beyond one step)
@@ -666,7 +690,13 @@ fn forward_one(
                     }
                 };
                 if w.io.write_all(&chunk[..n]).is_err() {
-                    reply(client, 502, "Bad Gateway", "proxy: backend write failed", true);
+                    reply(
+                        client,
+                        502,
+                        "Bad Gateway",
+                        "proxy: backend write failed",
+                        true,
+                    );
                     return false;
                 }
                 left -= n as u64;
@@ -676,7 +706,12 @@ fn forward_one(
         let got = loop {
             match w.read_head() {
                 Ok(h) => {
-                    let st: u16 = h.first.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap_or(502);
+                    let st: u16 = h
+                        .first
+                        .split(' ')
+                        .nth(1)
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(502);
                     if st == 100 {
                         continue;
                     }
@@ -688,13 +723,25 @@ fn forward_one(
         match got {
             Ok(h) => break (h, w),
             Err(Read1::Timeout) => {
-                reply(client, 504, "Gateway Timeout", "proxy: backend timed out", true);
+                reply(
+                    client,
+                    504,
+                    "Gateway Timeout",
+                    "proxy: backend timed out",
+                    true,
+                );
                 return false;
             }
             // a kept-alive backend connection the backend had closed: try once more on a new one
             Err(_) if reused && attempt == 1 && body_len == 0 => continue,
             Err(_) => {
-                reply(client, 502, "Bad Gateway", "proxy: bad backend answer", true);
+                reply(
+                    client,
+                    502,
+                    "Bad Gateway",
+                    "proxy: bad backend answer",
+                    true,
+                );
                 return false;
             }
         }
@@ -722,7 +769,9 @@ fn forward_one(
     let upstream_close = resp_head
         .header("connection")
         .is_some_and(|c| c.to_ascii_lowercase().contains("close"));
-    let cl: Option<u64> = resp_head.header("content-length").and_then(|v| v.parse().ok());
+    let cl: Option<u64> = resp_head
+        .header("content-length")
+        .and_then(|v| v.parse().ok());
     let bodyless = method == "HEAD" || matches!(status, 100..=199 | 204 | 304);
     let delimited_by_close = !bodyless && cl.is_none() && !chunked;
     if upstream_close || delimited_by_close || client_wants_close {

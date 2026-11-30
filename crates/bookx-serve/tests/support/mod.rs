@@ -15,8 +15,8 @@ use base64::Engine;
 use bookx_core::contracts::AudioCatalogue;
 use bookx_core::library::Book;
 use bookx_core::opf::Metadata;
-use bookx_serve::abs::memory::{MemoryListen, MemoryTokens};
 use bookx_serve::abs::AbsConfig;
+use bookx_serve::abs::memory::{MemoryListen, MemoryTokens};
 use bookx_serve::accounts::Account;
 use bookx_serve::annotation_sync::AnnotationSync;
 use bookx_serve::kosync::{KoSync, MemoryStore};
@@ -185,8 +185,10 @@ impl Drop for Stack {
 
 /// Self-signed certificate for `names`: the proxy's server config and a client trusting it.
 pub fn tls_pair(names: &[&str]) -> (Arc<rustls::ServerConfig>, Arc<rustls::ClientConfig>) {
-    let cert = rcgen::generate_simple_self_signed(names.iter().map(|s| s.to_string()).collect::<Vec<String>>())
-        .unwrap();
+    let cert = rcgen::generate_simple_self_signed(
+        names.iter().map(|s| s.to_string()).collect::<Vec<String>>(),
+    )
+    .unwrap();
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let key = rustls::pki_types::PrivateKeyDer::try_from(cert.signing_key.serialize_der()).unwrap();
     let mut server = rustls::ServerConfig::builder_with_provider(provider.clone())
@@ -228,17 +230,27 @@ pub fn setup(t: &Target) -> Creds {
             .to_string()
             .as_bytes(),
     );
-    assert!(r.status == 201 || r.status == 402, "kosync create: {}", r.status);
+    assert!(
+        r.status == 201 || r.status == 402,
+        "kosync create: {}",
+        r.status
+    );
     let r = t.send(
         "POST",
         "/login",
-        &[("Content-Type", "application/json"), ("x-return-tokens", "true")],
+        &[
+            ("Content-Type", "application/json"),
+            ("x-return-tokens", "true"),
+        ],
         serde_json::json!({"username": ABS_USER, "password": ABS_PASS})
             .to_string()
             .as_bytes(),
     );
     assert_eq!(r.status, 200, "abs login: {}", r.text());
-    let tok = r.json()["user"]["accessToken"].as_str().unwrap().to_string();
+    let tok = r.json()["user"]["accessToken"]
+        .as_str()
+        .unwrap()
+        .to_string();
     Creds {
         basic: basic(USER, PASS),
         abs_token: tok,
@@ -255,7 +267,15 @@ fn ko_headers() -> [(&'static str, &'static str); 3] {
 
 /// The names of the checks [`exercise`] runs, in order.
 pub const SERVICES: [&str; 9] = [
-    "health", "opds", "web", "download", "pwa", "kosync", "annotations", "abs", "abs-base",
+    "health",
+    "opds",
+    "web",
+    "download",
+    "pwa",
+    "kosync",
+    "annotations",
+    "abs",
+    "abs-base",
 ];
 
 /// Drives every service once through `t` and checks the answers. `shown` is the public prefix the
@@ -277,7 +297,11 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     assert!(r.header("www-authenticate").unwrap().starts_with("Basic"));
     let r = t.get("/opds", &basic_h);
     assert_eq!(r.status, 200, "opds: {}", r.text());
-    assert!(r.header("content-type").unwrap().contains("atom+xml"), "{:?}", r.headers);
+    assert!(
+        r.header("content-type").unwrap().contains("atom+xml"),
+        "{:?}",
+        r.headers
+    );
     let body = r.text();
     assert!(
         body.contains(&format!("href=\"{shown}/opds/new")),
@@ -287,7 +311,8 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     let r = t.get("/opds/opensearch.xml", &basic_h);
     assert_eq!(r.status, 200);
     assert!(
-        r.text().contains(&format!("template=\"{shown}/opds/search?q={{searchTerms}}")),
+        r.text()
+            .contains(&format!("template=\"{shown}/opds/search?q={{searchTerms}}")),
         "search template: {}",
         r.text()
     );
@@ -296,7 +321,8 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     assert_eq!(r.status, 200);
     assert!(r.text().contains("Dune") && !r.text().contains("Emma"));
     assert!(
-        r.text().contains(&format!("href=\"{shown}/download/1.epub\"")),
+        r.text()
+            .contains(&format!("href=\"{shown}/download/1.epub\"")),
         "{}",
         r.text()
     );
@@ -306,8 +332,18 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     let r = t.get("/", &basic_h);
     assert_eq!(r.status, 200);
     assert!(r.header("content-type").unwrap().starts_with("text/html"));
-    assert!(r.text().contains(&format!("href=\"{shown}/download/1.epub\"")), "{}", r.text());
-    assert!(r.text().contains(&format!("src=\"{shown}/cover/1/thumbnail\"")), "{}", r.text());
+    assert!(
+        r.text()
+            .contains(&format!("href=\"{shown}/download/1.epub\"")),
+        "{}",
+        r.text()
+    );
+    assert!(
+        r.text()
+            .contains(&format!("src=\"{shown}/cover/1/thumbnail\"")),
+        "{}",
+        r.text()
+    );
     all.push(("web", r));
 
     // downloads: whole, Range, If-Range-less conditional, covers
@@ -315,13 +351,20 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     assert_eq!(r.status, 200);
     assert_eq!(r.body.len(), EPUB_BYTES);
     assert!(r.body.iter().enumerate().all(|(k, b)| *b == epub_byte(k)));
-    assert!(r.header("content-disposition").unwrap().starts_with("attachment;"));
+    assert!(
+        r.header("content-disposition")
+            .unwrap()
+            .starts_with("attachment;")
+    );
     let etag = r.header("etag").map(str::to_string);
     all.push(("download", r));
     let mut h = vec![c.basic_header(), ("Range", "bytes=100-199")];
     let r = t.get("/download/1.epub", &h);
     assert_eq!(r.status, 206, "{:?}", r.headers);
-    assert_eq!(r.header("content-range"), Some(&*format!("bytes 100-199/{EPUB_BYTES}")));
+    assert_eq!(
+        r.header("content-range"),
+        Some(&*format!("bytes 100-199/{EPUB_BYTES}"))
+    );
     assert_eq!(r.body.len(), 100);
     assert_eq!(r.body[0], epub_byte(100));
     all.push(("download", r));
@@ -366,7 +409,12 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
         "document": DOC, "progress": "7", "percentage": 0.25, "device": "Kobo", "device_id": "k1"
     })
     .to_string();
-    let r = t.send("PUT", "/bookx/syncs/progress", &ko_headers(), body.as_bytes());
+    let r = t.send(
+        "PUT",
+        "/bookx/syncs/progress",
+        &ko_headers(),
+        body.as_bytes(),
+    );
     assert_eq!(r.status, 200, "kosync put: {}", r.text());
     all.push(("kosync", r));
     let r = t.get(&format!("/bookx/syncs/progress/{DOC}"), &ko_headers());
@@ -386,12 +434,20 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
          "updated": chrono::Utc::now().timestamp() - 5, "created": chrono::Utc::now().timestamp() - 5}
     ]})
     .to_string();
-    let r = t.send("PUT", &format!("/bookx/annotations/{DOC}"), &ko_headers(), ann.as_bytes());
+    let r = t.send(
+        "PUT",
+        &format!("/bookx/annotations/{DOC}"),
+        &ko_headers(),
+        ann.as_bytes(),
+    );
     assert_eq!(r.status, 200, "annotations put: {}", r.text());
     all.push(("annotations", r));
     let r = t.get(&format!("/bookx/annotations/{DOC}"), &ko_headers());
     assert_eq!(r.status, 200);
-    assert_eq!(r.json()["annotations"][0]["text"], "Fear is the mind-killer.");
+    assert_eq!(
+        r.json()["annotations"][0]["text"],
+        "Fear is the mind-killer."
+    );
     all.push(("annotations", r));
 
     // Audiobookshelf-compatible API
@@ -421,7 +477,10 @@ pub fn exercise(t: &Target, c: &Creds, shown: &str) -> Vec<(&'static str, Reply)
     all.push(("abs", r));
     let r = t.get(&format!("/api/items/{item}?expanded=1"), &abs_h);
     assert_eq!(r.status, 200);
-    let content = r.json()["media"]["tracks"][0]["contentUrl"].as_str().unwrap().to_string();
+    let content = r.json()["media"]["tracks"][0]["contentUrl"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert!(content.starts_with("/api/items/"), "{content}");
     all.push(("abs", r));
     let mut h = vec![("Authorization", bearer.as_str()), ("Range", "bytes=10-19")];
@@ -455,4 +514,16 @@ pub fn ipv6_works() -> bool {
     };
     let addr = l.local_addr().unwrap();
     std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(500)).is_ok()
+}
+
+/// Polls `cond` for up to `max`.
+pub fn eventually(max: std::time::Duration, mut cond: impl FnMut() -> bool) -> bool {
+    let end = std::time::Instant::now() + max;
+    while std::time::Instant::now() < end {
+        if cond() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    cond()
 }
