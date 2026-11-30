@@ -178,7 +178,7 @@ Machine: 32 threads, NVMe, debug build of Bookx, KOReader 2026.07.1, no sandbox 
 | bad font among a few files (23 probes, 12 s baseline deadline, 4 workers) | 21.7 s |
 | bad font among 66 chapters (31 probes) | 37.0 s |
 | the same, before probe deadlines were capped at the slow threshold | 30.7 s / 60.9 s |
-| download + unpack of KOReader (28 MiB) | about 18 s in a debug build (pure-Rust xz decoder) |
+| download + unpack of KOReader (30 MB (28.7 MiB)) | about 18 s in a debug build (pure-Rust xz decoder) |
 | installed size | 94 MB |
 
 The slow baseline (`150 ms + 400 ms/MB`) is the measured scale of an ordinary book; it is an estimate from two books
@@ -245,6 +245,31 @@ Not shipped. `install::install(cache_root, release, fetcher, ...)`:
 - Where: `~/.cache/bookx/deep-check/koreader/` (CLI: `directories` cache dir; `BOOKX_PROBE_CACHE` overrides; `BOOKX_KOREADER_DIR`
   points at a folder somebody unpacked by hand and skips the download).
 
+### Never shipped, a step of its own (owner requirement, verified)
+
+- **No package contains the engine.** `build-aux/check-no-engine.sh` fails when the Flatpak manifest, the Flathub files, the
+  deb/rpm metadata in `Cargo.toml`, the `Makefile`, the AUR/Homebrew/MSYS2/Scoop/winget files or `data/` mention
+  `koreader-linux`, `lib/koreader`, `luajit` or the release URL, and (given a directory) when a staged tree has `luajit`,
+  `reader.lua`, `libkoreader-*` or anything under `lib/koreader/`. It runs in `release-check.sh` (so in CI) and in
+  `tarball.sh` on the staged tree before packing. `crates/bookx-probe/tests/not_bundled.rs` runs it under `cargo test` and checks
+  that it really refuses a tree with `luajit`. Bookx's own sync *plugin* (`koreader-plugin/`) is shipped and is not the engine.
+- **Nothing downloads by itself.** The only callers of `install()` are `bookx-cli check --deep` (when the engine is missing, and
+  `--no-download` forbids it) and `bookx-cli deep-check install-engine`.
+- **Explicit commands:** `deep-check install-engine` (progress every 5 MB, Ctrl-C or the stop flag cancels; leftovers of a killed
+  download are removed on the next start), `deep-check status` (installed? version, path, size, whether bubblewrap/prlimit are
+  there; `--json`), `deep-check uninstall` (deletes `<cache>/koreader/` and reports the size freed).
+- **App (phase B), a background job in the Jobs panel** (`src/jobs.rs`, `Hub::start/progress/log/finish/cancel`, `CancelToken`):
+  a new `Kind::Engine` ("Deep Check engine", verb "Downloading", icon e.g. `folder-download-symbolic`) with two stages shown
+  in the detail line: *Downloading KOReader · 12 of 30.1 MB* (fraction from the `Fetcher` progress callback) and *Unpacking*
+  (no fraction). The worker thread calls `bookx_probe::install::install` with a `Cancel::from_flag` tied to the job's
+  `CancelToken` (cancel = *Cancel* in the panel; the partial file is deleted). Failure (offline, checksum) finishes the job with the
+  error text and offers the panel's *Retry* (`set_retry`). It is started (a) by *Preferences → Deep Check → Download the engine*,
+  and (b) when a deep check is requested and the engine is missing: the preflight shows "Deep Check needs KOReader (30.1 MB,
+  one time) — *Download*" and does **not** start anything before the user presses it; offline mode refuses the job. The deep check
+  itself is another job (`Kind::Engine`'s sibling `Kind::Check`) with the probe count as progress and *Cancel* mapped to
+  `Cancel`. *Delete the downloaded engine* sits next to the download button and shows the size (`installed_size`). The three
+  strings and the new kinds go through `tr()` and the four po files.
+
 ## 9. Results, cache and signatures
 
 - **Result cache** key: SHA-256 of the book file + engine id + engine version + the options that change a verdict
@@ -293,7 +318,7 @@ checklist; the facts:
 
 ## 12. Questions for the owner
 
-1. **CI and the real engine.** The end-to-end tests skip without KOReader. Do you want a CI job that downloads the 28 MiB
+1. **CI and the real engine.** The end-to-end tests skip without KOReader. Do you want a CI job that downloads the 30 MB (28.7 MiB)
    archive (cached with `actions/cache`) and runs `koreader_e2e`? It would be the only test that notices a KOReader update
    changing behaviour.
 2. **The pinned version.** Pinning means a Bookx release tests against one KOReader. Keep that, or let Bookx also accept a newer

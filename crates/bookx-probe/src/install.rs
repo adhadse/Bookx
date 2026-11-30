@@ -256,6 +256,7 @@ pub fn install(
     }
     let base = cache_root.join("koreader");
     fs::create_dir_all(&base)?;
+    remove_stale(&base);
     let tag = format!("{}-{}", std::process::id(), release.version);
     let partial = base.join(format!(".{tag}.partial"));
     let tmp = base.join(format!(".{tag}.tmp"));
@@ -313,6 +314,44 @@ pub fn install(
     cleanup(&tmp);
     result?;
     installed(cache_root, release).context("the installation is incomplete")
+}
+
+/// Deletes `.partial` and `.tmp` leftovers of an installation that was killed (older than an hour, so a
+/// concurrent installation of another process is left alone).
+fn remove_stale(base: &Path) {
+    let Ok(rd) = fs::read_dir(base) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !(name.starts_with('.') && (name.ends_with(".partial") || name.ends_with(".tmp"))) {
+            continue;
+        }
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|d| d > std::time::Duration::from_secs(3600));
+        if old {
+            let p = e.path();
+            let _ = fs::remove_file(&p);
+            let _ = fs::remove_dir_all(&p);
+        }
+    }
+}
+
+/// Disk space used by the downloaded engine, in bytes.
+pub fn installed_size(cache_root: &Path) -> u64 {
+    fn walk(p: &Path) -> u64 {
+        let Ok(rd) = fs::read_dir(p) else { return 0 };
+        rd.flatten()
+            .map(|e| match e.metadata() {
+                Ok(m) if m.is_dir() => walk(&e.path()),
+                Ok(m) => m.len(),
+                Err(_) => 0,
+            })
+            .sum()
+    }
+    walk(&cache_root.join("koreader"))
 }
 
 /// Removes every downloaded KOReader (Preferences → "Delete the downloaded engine").
@@ -591,6 +630,25 @@ mod tests {
         install(&c, &rel, &f, &mut |_, _, _| {}, &Cancel::new()).unwrap();
         fs::write(c.join("koreader").join("vtest").join(MARKER), "other").unwrap();
         assert!(installed(&c, &rel).is_none());
+    }
+
+    #[test]
+    fn stale_leftovers_go_but_fresh_ones_stay_and_size_is_reported() {
+        let c = cache("stale");
+        let base = c.join("koreader");
+        fs::create_dir_all(&base).unwrap();
+        fs::write(base.join(".1-vx.partial"), vec![0u8; 10]).unwrap();
+        // make one leftover look old
+        let old = base.join(".2-vx.tmp");
+        fs::create_dir_all(&old).unwrap();
+        let f = fs::File::open(&old).unwrap();
+        f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
+            .unwrap();
+        remove_stale(&base);
+        assert!(base.join(".1-vx.partial").exists());
+        assert!(!old.exists());
+        assert_eq!(installed_size(&c), 10);
+        assert_eq!(installed_size(&c.join("none")), 0);
     }
 
     #[test]

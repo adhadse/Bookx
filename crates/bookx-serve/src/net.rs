@@ -1242,6 +1242,7 @@ struct FileStream {
     left: u64,
     pending: Option<ReadTask>,
     _permit: Option<StreamPermit>,
+    _guard: Option<Arc<dyn std::any::Any + Send + Sync>>,
     /// Keeps the connection in its "request" phase while the body is written; dropped as soon as
     /// the body ends so the idle timer can start.
     serving: Option<Serving>,
@@ -1271,6 +1272,7 @@ impl Body {
             left: s.len(),
             pending: None,
             _permit: permit,
+            _guard: s.guard(),
             serving,
         })))
     }

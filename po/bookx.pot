@@ -258,6 +258,9 @@ msgstr ""
 msgid "Accounts"
 msgstr ""
 
+msgid "Accounts and apps"
+msgstr ""
+
 msgid "Acknowledgements"
 msgstr ""
 
@@ -562,6 +565,9 @@ msgstr ""
 msgid "Address (a file, #anchor or a web address)"
 msgstr ""
 
+msgid "Address for the app"
+msgstr ""
+
 msgid "Address for the e-reader"
 msgstr ""
 
@@ -685,6 +691,9 @@ msgstr ""
 msgid "Allow guests"
 msgstr ""
 
+msgid "Allow older apps (a login that never expires)"
+msgstr ""
+
 msgid "Allow other devices on the network"
 msgstr ""
 
@@ -802,6 +811,9 @@ msgstr ""
 msgid "Any time"
 msgstr ""
 
+msgid "App"
+msgstr ""
+
 msgid "Appearance"
 msgstr ""
 
@@ -845,6 +857,12 @@ msgid "Apply {}"
 msgstr ""
 
 msgid "Apply {} (new EPUB)"
+msgstr ""
+
+msgid "Apps log in with the user name bookx and the library password, or with an account made under Advanced. “Older apps” may get a login that never expires, for apps that cannot renew one (such as the KOReader audiobook plugin)."
+msgstr ""
+
+msgid "Apps that are logged in"
 msgstr ""
 
 msgid "Archive finished books"
@@ -941,6 +959,18 @@ msgid "Audiobooks Found"
 msgstr ""
 
 msgid "Audiobooks finished this year"
+msgstr ""
+
+msgid "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything."
+msgstr ""
+
+msgid "Audiobookshelf-compatible server"
+msgstr ""
+
+msgid "Audiobookshelf-compatible server (apps that play your audiobooks)"
+msgstr ""
+
+msgid "Audiobookshelf-compatible server: accounts and apps"
 msgstr ""
 
 msgid "Auditory"
@@ -3374,6 +3404,9 @@ msgstr ""
 msgid "Encrypts the connection, including the password. Without your own certificate Bookx makes a self-signed one: browsers and readers warn until you trust it."
 msgstr ""
 
+msgid "End every login of this account on every app"
+msgstr ""
+
 msgid "End of chapter"
 msgstr ""
 
@@ -4898,6 +4931,9 @@ msgstr ""
 msgid "Lets AI assistants such as Claude, Cursor or opencode search and read your library while Bookx is open. It only listens on this computer and every request needs the token below. Switched off until you turn it on."
 msgstr ""
 
+msgid "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on."
+msgstr ""
+
 msgid "Library"
 msgstr ""
 
@@ -5057,6 +5093,18 @@ msgstr ""
 msgid "Log in with the user name and password"
 msgstr ""
 
+msgid "Log out"
+msgstr ""
+
+msgid "Log out everywhere"
+msgstr ""
+
+msgid "Log out {}"
+msgstr ""
+
+msgid "Log {} out of every app"
+msgstr ""
+
 msgid "Logged in as {}"
 msgstr ""
 
@@ -5210,16 +5258,25 @@ msgstr ""
 msgid "Make a font family italic"
 msgstr ""
 
+msgid "Make a login that never expires for an older app; it is shown once"
+msgstr ""
+
 msgid "Make a new self-signed certificate"
 msgstr ""
 
 msgid "Make a theme"
 msgstr ""
 
+msgid "Make a token for {}"
+msgstr ""
+
 msgid "Make the first backup of your books"
 msgstr ""
 
 msgid "Make the first copy automatically"
+msgstr ""
+
+msgid "Make token"
 msgstr ""
 
 msgid "Manage"
@@ -5827,6 +5884,9 @@ msgstr ""
 msgid "No accounts yet"
 msgstr ""
 
+msgid "No app is logged in."
+msgstr ""
+
 msgid "No assistant has connected recently."
 msgstr ""
 
@@ -6404,6 +6464,9 @@ msgid "Offline mode is on (Preferences → Privacy)."
 msgstr ""
 
 msgid "Offline mode refuses online look-ups; your own servers keep working. The list names everything Bookx can connect to, and when."
+msgstr ""
+
+msgid "Older app (made in Bookx)"
 msgstr ""
 
 msgid "Older issues are removed from the library after a download"
@@ -7490,6 +7553,9 @@ msgid "Reformatting works on XHTML, OPF, NCX and XML files"
 msgstr ""
 
 msgid "Refresh the Preview"
+msgstr ""
+
+msgid "Refresh the list"
 msgstr ""
 
 msgid "Refresh the preview (F5)"
@@ -8741,6 +8807,9 @@ msgstr ""
 msgid "Set Semantics"
 msgstr ""
 
+msgid "Set a password (or add an account) before switching on the Audiobookshelf-compatible server."
+msgstr ""
+
 msgid "Set a password of at least {} characters before letting other devices connect."
 msgstr ""
 
@@ -9715,6 +9784,9 @@ msgstr ""
 msgid "The address should start with smb://, nfs://, sftp:// or similar"
 msgstr ""
 
+msgid "The apps connect without encryption on your network: the password and the audio can be read by others on it. Use it on a network you trust, or turn on HTTPS under Advanced if your app accepts the certificate."
+msgstr ""
+
 msgid "The attribute {} appears twice"
 msgstr ""
 
@@ -10066,6 +10138,9 @@ msgstr ""
 msgid "The series {}"
 msgstr ""
 
+msgid "The server is off or older apps are not allowed for this account."
+msgstr ""
+
 msgid "The shelf “{}” has no books to send"
 msgstr ""
 
@@ -10359,6 +10434,9 @@ msgstr ""
 msgid "This library is open read-only for this session: changes are not saved."
 msgstr ""
 
+msgid "This login for {} never expires. Copy it now: it is shown only once and Bookx keeps only a fingerprint. End it from the list of apps."
+msgstr ""
+
 msgid "This note changed on your e-reader"
 msgstr ""
 
@@ -10492,6 +10570,9 @@ msgid "Toggle bookmark"
 msgstr ""
 
 msgid "Token"
+msgstr ""
+
+msgid "Token for an older app"
 msgstr ""
 
 msgid "Too big: {} needed, {} free on the device."
@@ -11191,6 +11272,9 @@ msgstr ""
 msgid "While you read, a message offers to continue where your e-reader is. The page never moves by itself."
 msgstr ""
 
+msgid "Who may log in, which apps are logged in, and tokens for older apps."
+msgstr ""
+
 msgid "Whole book"
 msgstr ""
 
@@ -11485,7 +11569,16 @@ msgstr ""
 msgid "last sync {}"
 msgstr ""
 
+msgid "logged in"
+msgstr ""
+
 msgid "manual"
+msgstr ""
+
+msgid "never expires"
+msgstr ""
+
+msgid "never used"
 msgstr ""
 
 msgid "new token; copy the new settings into your assistants"
@@ -11504,6 +11597,9 @@ msgid "not used by any text"
 msgstr ""
 
 msgid "nothing synced yet"
+msgstr ""
+
+msgid "nothing: apps connect to this computer, only while it is switched on and only with a login"
 msgstr ""
 
 msgid "nothing: other devices connect to this computer, only while sharing is on and only with the password"
@@ -11603,6 +11699,9 @@ msgid "weak metadata"
 msgstr ""
 
 msgid "you"
+msgstr ""
+
+msgid "your audiobooks and where you stopped listening"
 msgstr ""
 
 msgid "your e-readers"
@@ -12005,6 +12104,9 @@ msgid_plural "{} locations"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} logins ended."
+msgstr ""
+
 msgid "{} match"
 msgid_plural "{} matches"
 msgstr[0] ""
@@ -12291,6 +12393,9 @@ msgid "{} · {} chapters"
 msgstr ""
 
 msgid "{} · {} files · {}"
+msgstr ""
+
+msgid "{} · {} · last used {}"
 msgstr ""
 
 msgid "{} · {} · {}"

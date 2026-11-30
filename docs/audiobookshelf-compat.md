@@ -70,6 +70,59 @@ Not exact: `startedAt` is the time of the last write and `finishedAt` is that ti
 `hideFromContinueListening` is always false and cannot be set; `ebookLocation`/`ebookProgress` are empty; the catalogue's own reading
 position (`Book.position`, the progress bar in the library) is not updated by the server, only when the app next opens the book.
 
+## Step 4: playback and files
+
+| Route | Replay | Fake | External | Notes |
+|---|---|---|---|---|
+| `POST /api/items/:id/play` | yes (25) | yes | aioaudiobookshelf | always direct play (`playMethod 0`); `forceTranscode` and a media-type list that does not fit are ignored (the apps play the original files; there is no transcoder and no HLS, `/hls/...` is 404); a finished book starts at 0; a new session on the same device id closes the previous one |
+| `GET /api/session/:id`, `POST /api/session/:id/sync`, `POST /api/session/:id/close` | yes (29, 31) | yes | aioaudiobookshelf | `sync`/`close` move the place with the rules of step 3 and add `timeListened` (at most 24 h per call) to the session log (`audio_session`, source `play`); a body may be empty or `{}`; an unknown or foreign session is 404 |
+| `GET /api/items/:id/file/:ino` (also `HEAD`) | yes (27, 28: status, type, `Content-Range`) | yes | aioaudiobookshelf (206 range) | `Range`, `If-Range`, `ETag`, `Last-Modified`, `304`, `416`; `?token=` accepted; bodies are streamed in 64 KiB pieces with the transport's caps (64 streams, 16 per address, files up to 1 MiB take no slot) |
+| `GET /api/items/:id/file/:ino/download` | no | yes | no | the same with `Content-Disposition: attachment` |
+| `GET /public/session/:id/track/:index` | not implemented | | | the token-less track URL used by the web client and Chromecast; the apps use `file/:ino` |
+
+Safety of the file route (tests in `tests/abs_play.rs`, rules in `tests/abs_source_rules.rs`): the request names an item and a file id; both must be
+visible to the account (a hidden item and a foreign file id are 404); the path comes only from the catalogue, never from the request; the file is opened
+inside the audiobook's own folder (canonicalised, symlinks refused, regular files only, opened by handle) and must still have the size and modification
+time recorded in the catalogue, else 404 (moved, replaced or deleted); a catalogue entry that names `..`, an absolute path or a folder gives 404. One account may hold
+4 transfers at once (the fifth gets 429 with `Retry-After`; places come back when a transfer ends). A read-only server (`--read-only`) still plays, but answers 405 to
+`sync` and `close` and records nothing.
+
+## Step 5: switching it on in the app
+
+* **Preferences → Sync → Audiobookshelf-compatible server**: the switch (it opens the library server to the network and makes a library password
+  if there is none), the address with copy button and QR code, a note that plain http is not encrypted, and *Accounts and apps*
+  (the accounts apps can use: `bookx` with the library password and the accounts of the library server; *Allow older apps* per account; make a
+  token that never expires, shown once; the list of logged-in apps with log out; log out everywhere). Tested in `build-aux/ui-tests-sync.sh`
+  (`abs_prefs`, Broadway) and end to end through the app's own server code in `src/sharing.rs` (a test logs in, lists, streams, writes the
+  place and checks the player's row).
+* The diagnostic report has an area *Audiobookshelf-compatible server* (`abs`): a line per login, refresh, failed file or session and per 5xx/429,
+  with the class of the route and the status only; no names, ids, tokens, titles or paths (`src/sharing.rs::record_abs_request`,
+  rules `abs-login` and `abs-file`).
+
+## The matrix: client x endpoint
+
+Verification: **R** replay of a recording of Audiobookshelf 2.38.0, **F** fake client in Rust (`tests/abs_*.rs`), **E** the real client code runs against
+Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's source only, **-** the client does not use it, **x** not implemented
+(the client works without it, or does not need it). **Nothing here has run on a phone.**
+
+| Endpoint | Voice | Official app | Lissen | KOReader plugin | aioaudiobookshelf (Music Assistant, Home Assistant) |
+|---|---|---|---|---|---|
+| `/status`, `/ping` | S R F | S R F | S | E (legacy login) | E |
+| `POST /login`, `/auth/refresh`, `/logout`, `/api/authorize`, `/api/me` | S R F | S R F | S R F | E (token never expires) | E (refresh: F) |
+| `/api/libraries`, `.../items`, `batch/get`, `items/:id` | S R F | S R F | S R F | E | E |
+| `/api/items/:id/cover` | S F | S F | S F | S | - (E for URLs) |
+| `personalized`, `series`, `collections`, `authors`, `search`, `filterdata` | - | S R F (series and collections empty) | S R F | - | F |
+| `/api/me/progress`, `PATCH`, `items-in-progress`, bookmarks | S R F | S R F | S R F | E (`session/local`) | E |
+| `session/local`, `local-all` | - | S R F | S R F | E (bare array is a no-op like the real server) | F |
+| `items/:id/play`, `session/:id` `sync` `close` | S R F | S R F | S R F | - | E |
+| `items/:id/file/:ino` (Range) | S F | S F | S F | S | E |
+| `file/:ino/download` | - | S F | - | S | - |
+| `/public/session/:id/track/:index` | - | - | - | - | x |
+| Socket.IO, web client, HLS, podcasts, admin routes | - | x (cloud icon, no bookmark button in the player) | - | - | x |
+
+Open points for a phone test (release task): Voice and the official app against a Bookx on the home network over plain http; the official
+app's home screen with the Bookx shelves (the empty series and collections tabs); Lissen login; a download in the official app.
+
 ## Differences from Audiobookshelf that clients may notice
 
 * Every account is a plain `user`: `permissions.update/delete/upload` are false. There is no admin, no `root`.

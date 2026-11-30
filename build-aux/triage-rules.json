@@ -17,6 +17,7 @@
   "news": "News and read later",
   "metadata": "Metadata and lookup",
   "mcp": "AI assistants (MCP)",
+  "abs": "Audiobookshelf-compatible server",
   "plugins": "Plugins and patches",
   "settings": "Settings",
   "secrets": "Passwords and keyring",
@@ -1191,6 +1192,52 @@
     "plugins/\\w+ FAIL[^\\n]*",
     "(?m)^[^\\n]*could not be loaded[^\\n]*",
     "Plugins: [^\\n]*"
+   ]
+  },
+  {
+   "id": "abs-login",
+   "area": "Audiobookshelf-compatible server",
+   "severity": "annoyance",
+   "state": false,
+   "all": [
+    "abs/login FAIL[^\\n]*class=unauthorized"
+   ],
+   "any": [],
+   "none": [],
+   "cause": "An Audiobookshelf app could not log in to the Bookx server: wrong user name or password.",
+   "hint": "The user name is `bookx` for the library password, or the name of an account. Check the address the app uses and that it is the Bookx address, not another server.",
+   "asks": [
+    "Which app (Voice, Audiobookshelf, Lissen, KOReader, Home Assistant)?",
+    "Which user name does it send?",
+    "Is the library password set in Sync > Advanced?",
+    "Does the app say the server is too old (it needs 2.26 or newer)?",
+    "Did it ever log in?"
+   ],
+   "evidence": [
+    "abs/login FAIL[^\\n]*"
+   ]
+  },
+  {
+   "id": "abs-file",
+   "area": "Audiobookshelf-compatible server",
+   "severity": "annoyance",
+   "state": false,
+   "all": [
+    "abs/(?P<op>file|download) FAIL[^\\n]*http=(?P<http>404|429)"
+   ],
+   "any": [],
+   "none": [],
+   "cause": "An app asked for an audio file and got {http} (the file moved or changed, or too many at once).",
+   "hint": "404: the audio files of the book are not where Bookx scanned them, or were changed after; open the book in Bookx or re-add it. 429: one account may hold four transfers at once.",
+   "asks": [
+    "Did you move or replace the audio files?",
+    "Is the audiobook on a drive that is not mounted?",
+    "Which app?",
+    "Does it play in Bookx itself?",
+    "Do several devices use the same account?"
+   ],
+   "evidence": [
+    "abs/(?:file|download) FAIL[^\\n]*"
    ]
   },
   {

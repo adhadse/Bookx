@@ -11,6 +11,11 @@ impl Cancel {
         Self::default()
     }
 
+    /// A cancel that follows an existing flag (the CLI's stop flag).
+    pub fn from_flag(flag: Arc<AtomicBool>) -> Self {
+        Cancel(flag)
+    }
+
     pub fn cancel(&self) {
         self.0.store(true, Ordering::SeqCst);
     }

@@ -753,3 +753,77 @@ fn after_a_restart_a_repeat_is_a_reuse() {
         "the answer was only in memory"
     );
 }
+
+#[test]
+fn the_request_hook_gets_only_a_class_and_a_status() {
+    use std::sync::Mutex;
+    let seen: Arc<Mutex<Vec<(String, u16)>>> = Arc::default();
+    let s2 = seen.clone();
+    let f = start_with(move |_, abs| {
+        abs.on_request = Some(Arc::new(move |class, status| {
+            s2.lock().unwrap().push((class.to_string(), status));
+        }));
+    });
+    let mut c = f.client();
+    let (a, _) = tokens_of(&login(&mut c, "ann", "annpw", MOBILE));
+    c.get("/api/me", &bearer(&a));
+    c.get("/api/libraries/some-secret-id/items", &bearer(&a));
+    c.get("/api/nothing-here-secret", &bearer(&a));
+    c.get("/api/me", "");
+    login(&mut c, "ann", "wrong", MOBILE);
+    let seen = seen.lock().unwrap().clone();
+    let classes: Vec<&str> = seen.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(
+        classes,
+        ["login", "me", "catalogue", "unknown", "me", "login"]
+    );
+    let statuses: Vec<u16> = seen.iter().map(|(_, s)| *s).collect();
+    assert_eq!(statuses, [200, 200, 404, 404, 401, 401]);
+    // a class is a fixed word: nothing of the request, no id, no token
+    assert!(
+        seen.iter()
+            .all(|(c, _)| c.chars().all(|ch| ch.is_ascii_lowercase()))
+    );
+}
+
+#[test]
+fn a_token_for_an_older_app_is_made_on_request_for_an_allowed_account_only() {
+    use bookx_serve::abs::auth::mint_legacy;
+    let tokens = Arc::new(MemoryTokens::new());
+    let mut abs = AbsConfig::new(tokens.clone(), b"s".to_vec());
+    abs.legacy_accounts = vec!["ann".into()];
+    let mut cfg = ServerConfig::new(Arc::new(LibrarySnapshot::default));
+    cfg.accounts = vec![
+        Account::new("ann", "annpw", &[]),
+        Account::new("kid", "kidpw", &[]),
+    ];
+    assert!(
+        mint_legacy(&abs, "kid", "x").is_none(),
+        "not allowed for kid"
+    );
+    let t = mint_legacy(&abs, "ann", "My e-reader\u{7}").unwrap();
+    assert!(t.starts_with("bxl_"));
+    let rec = tokens.list(Some("ann"));
+    assert_eq!(
+        (
+            rec.len(),
+            rec[0].kind,
+            rec[0].expires_ms,
+            rec[0].device.as_str()
+        ),
+        (1, TokenKind::Legacy, 0, "My e-reader")
+    );
+    assert!(
+        !format!("{:?}", tokens.dump()).contains(&t),
+        "only the hash is stored"
+    );
+    // more than ten: the oldest are revoked
+    for _ in 0..12 {
+        mint_legacy(&abs, "ann", "x").unwrap();
+    }
+    assert_eq!(
+        tokens.list(Some("ann")).len(),
+        bookx_serve::abs::auth::MAX_LEGACY
+    );
+    let _ = (cfg, t);
+}

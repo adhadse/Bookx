@@ -12,7 +12,9 @@ use bookx_probe::cancel::Cancel;
 use bookx_probe::diagnose::{Options, diagnose};
 use bookx_probe::engine::Engine;
 use bookx_probe::fetch::{Fetcher, HttpFetcher};
-use bookx_probe::install::{Install, find_installed, install, pinned_release};
+use bookx_probe::install::{
+    Install, Release, find_installed, install, installed_size, pinned_release, uninstall,
+};
 #[cfg(unix)]
 use bookx_probe::koreader::KoreaderEngine;
 use bookx_probe::mock::MockEngine;
@@ -23,6 +25,7 @@ use bookx_probe::signatures::{
 };
 
 use crate::var;
+use clap::Subcommand;
 
 /// The options of `check --deep`.
 #[derive(Debug, Clone)]
@@ -114,7 +117,7 @@ fn make_engine(
                         err,
                         "Downloading KOReader {} (about {} MB) into {} …",
                         release.version,
-                        release.size >> 20,
+                        release.size / 1_000_000,
                         root.display()
                     )?;
                     let mut last = 0u64;
@@ -404,6 +407,56 @@ mod tests {
     }
 
     #[test]
+    fn the_engine_commands_report_install_and_remove() {
+        let d = tmp("enginecmd");
+        crate::override_var("BOOKX_PROBE_CACHE", Some(d.to_str().unwrap()));
+        crate::override_var("BOOKX_KOREADER_DIR", None);
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let run = |c: EngineCmd, f: &dyn Fetcher| {
+            let (mut o, mut e) = (Vec::new(), Vec::new());
+            let r = engine_cmd_with(c, &stop, &mut o, &mut e, f);
+            (
+                r,
+                String::from_utf8(o).unwrap(),
+                String::from_utf8(e).unwrap(),
+            )
+        };
+        let off = CannedFetcher {
+            offline: true,
+            ..Default::default()
+        };
+        let (r, out, _) = run(EngineCmd::Status { json: false }, &off);
+        assert_eq!(r.unwrap(), 0);
+        assert!(
+            out.contains("not installed") && out.contains("install-engine"),
+            "{out}"
+        );
+        let (_, json, _) = run(EngineCmd::Status { json: true }, &off);
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["installed"], false);
+        // the download is a step of its own and says what went wrong when offline
+        let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
+        assert!(r.is_err_and(|e| e.to_string().contains("offline")));
+        assert!(err.contains("Downloading KOReader"), "{err}");
+        // a cancelled download stops at once and leaves nothing
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let some = CannedFetcher {
+            bytes: vec![1; 100_000],
+            ..Default::default()
+        };
+        assert!(
+            run(EngineCmd::InstallEngine { json: false }, &some)
+                .0
+                .is_err()
+        );
+        assert_eq!(bookx_probe::install::installed_size(&d), 0);
+        // uninstall of nothing is fine
+        let (r, out, _) = run(EngineCmd::Uninstall, &off);
+        assert_eq!(r.unwrap(), 0);
+        assert!(out.contains("Removed"), "{out}");
+    }
+
+    #[test]
     fn known_problems_need_a_signature_file() {
         let d = tmp("known");
         crate::override_var("BOOKX_PROBE_CACHE", Some(d.to_str().unwrap()));
@@ -411,5 +464,167 @@ mod tests {
         assert!(known_problems(&a).is_empty());
         assert_eq!(signatures_path(), d.join("signatures.json"));
         assert_eq!(cache_root(), d);
+    }
+}
+
+/// `bookx-cli deep-check …`: the engine as a separate, visible step.
+#[derive(Subcommand, Debug)]
+pub enum EngineCmd {
+    /// Download KOReader now (about 28 MB, from github.com), verify it and keep it in the cache folder
+    InstallEngine {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Is the engine installed, which version, where, how big; is isolation available
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Delete the downloaded engine (and nothing else)
+    Uninstall,
+}
+
+fn mb(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+}
+
+pub fn engine_cmd(
+    cmd: EngineCmd,
+    stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32> {
+    engine_cmd_with(cmd, stop, out, err, &HttpFetcher::default())
+}
+
+pub fn engine_cmd_with(
+    cmd: EngineCmd,
+    stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    fetcher: &dyn Fetcher,
+) -> Result<i32> {
+    let root = cache_root();
+    match cmd {
+        EngineCmd::Status { json } => {
+            let found = find_installed(&root);
+            let tools = bookx_probe::runner::Tools::detect();
+            let release: Option<Release> = pinned_release();
+            if json {
+                writeln!(
+                    out,
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "installed": found.is_some(),
+                        "version": found.as_ref().map(|i| i.version.clone()),
+                        "path": found.as_ref().map(|i| i.root.display().to_string()),
+                        "bytes": installed_size(&root),
+                        "pinned_version": release.as_ref().map(|r| r.version.clone()),
+                        "download_bytes": release.as_ref().map(|r| r.size),
+                        "namespace_isolation": tools.bwrap.is_some(),
+                        "resource_limits": tools.prlimit.is_some(),
+                        "cache_folder": root.display().to_string(),
+                    }))?
+                )?;
+            } else {
+                match &found {
+                    Some(i) => writeln!(
+                        out,
+                        "KOReader {} is installed in {} ({}).",
+                        i.version,
+                        i.root.display(),
+                        mb(installed_size(&root))
+                    )?,
+                    None => writeln!(
+                        out,
+                        "KOReader is not installed. `bookx-cli deep-check install-engine` downloads it{}; `bookx-cli check --deep` does it by itself when needed.",
+                        release
+                            .as_ref()
+                            .map(|r| format!(" (about {}, from github.com)", mb(r.size)))
+                            .unwrap_or_default()
+                    )?,
+                }
+                writeln!(
+                    out,
+                    "Isolation: {}; limits: {}.",
+                    if tools.bwrap.is_some() {
+                        "own namespaces (bubblewrap)"
+                    } else {
+                        "process group only (bubblewrap not available)"
+                    },
+                    if tools.prlimit.is_some() {
+                        "memory, time, files (prlimit)"
+                    } else {
+                        "time only"
+                    }
+                )?;
+            }
+            Ok(0)
+        }
+        EngineCmd::Uninstall => {
+            let size = installed_size(&root);
+            uninstall(&root)?;
+            writeln!(out, "Removed the downloaded KOReader ({} freed).", mb(size))?;
+            Ok(0)
+        }
+        EngineCmd::InstallEngine { json } => {
+            let Some(release) = pinned_release() else {
+                bail!(
+                    "KOReader has no desktop build for this processor ({})",
+                    std::env::consts::ARCH
+                );
+            };
+            if let Some(i) = find_installed(&root).filter(|i| i.version == release.version) {
+                writeln!(
+                    out,
+                    "KOReader {} is already installed in {}.",
+                    i.version,
+                    i.root.display()
+                )?;
+                return Ok(0);
+            }
+            writeln!(
+                err,
+                "Downloading KOReader {} (about {}) into {} …",
+                release.version,
+                mb(release.size),
+                root.display()
+            )?;
+            let cancel = Cancel::from_flag(stop.clone());
+            let mut last = 0u64;
+            let i = install(
+                &root,
+                &release,
+                fetcher,
+                &mut |what, done, total| {
+                    let step = 5 << 20;
+                    if done / step != last / step || (done == 0 && what.starts_with("Unpack")) {
+                        let _ = writeln!(
+                            err,
+                            "  {what}: {}{}",
+                            mb(done),
+                            total.map(|t| format!(" of {}", mb(t))).unwrap_or_default()
+                        );
+                    }
+                    last = done;
+                },
+                &cancel,
+            )?;
+            if json {
+                writeln!(
+                    out,
+                    "{}",
+                    serde_json::json!({"installed": true, "version": i.version, "path": i.root.display().to_string()})
+                )?;
+            } else {
+                writeln!(
+                    out,
+                    "Installed KOReader {} in {} (checksum verified).",
+                    i.version,
+                    i.root.display()
+                )?;
+            }
+            Ok(0)
+        }
     }
 }

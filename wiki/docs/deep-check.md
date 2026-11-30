@@ -37,16 +37,33 @@ same font in another book immediately, without running the engine.
 
 ## What it needs
 
-- **KOReader's Linux build.** It is **not part of Bookx**. The first time you run a deep check, Bookx downloads one
-  specific KOReader release (about 28 MB, 94 MB unpacked) from `github.com/koreader/koreader`, checks it against a
-  fingerprint built into Bookx, and keeps it in `~/.cache/bookx/deep-check/koreader/`. A download that does not match is
-  deleted and never used. Nothing else is downloaded, and nothing about your books leaves your computer. Deleting that
-  folder removes it. Offline mode (see [Privacy](privacy.md)) stops the download.
+- **KOReader's Linux build, downloaded when you first ask.** It is **never part of Bookx**: not in the Flatpak, the
+  `.deb`, the `.rpm`, the tarball or any other package (a check in the release process enforces it). Nothing is downloaded
+  until you run a deep check or the command below. The download is **one KOReader release (about 30 MB, 91 MB unpacked)**
+  from `github.com/koreader/koreader`, shown with progress, checked against a fingerprint built into Bookx (a file that
+  does not match is deleted and never used), and can be cancelled with Ctrl-C. Nothing else is downloaded, and nothing
+  about your books leaves your computer.
+- **Where it is kept:** `~/.cache/bookx/deep-check/koreader/` (the cache folder of your user; `BOOKX_PROBE_CACHE` moves it).
+- **Offline:** without a network the download fails with a clear message ("are you offline?") and nothing is installed; a
+  deep check then reports that it could not run. Once the engine is installed, deep checks work completely offline.
+  Offline mode (see [Privacy](privacy.md)) stops the download.
 - A **64-bit Linux** computer (x86-64 or ARM). On Windows and macOS Deep Check is not available.
 - For the strongest protection, `bubblewrap` (`bwrap`) and `prlimit` (`util-linux`). With them the test program runs with
   no network, no access to your files other than its own temporary copy, and limits on memory and time. Without them
   (inside a Flatpak, for example) it still runs under a hard time limit and is always stopped completely, but it is not
   cut off from the network or your files; the result says so.
+
+### Download ahead of time, see it, remove it { #engine }
+
+```bash
+bookx-cli deep-check install-engine   # download and verify KOReader now (about 30 MB), with progress
+bookx-cli deep-check status           # installed? which version, where, how much disk space (--json)
+bookx-cli deep-check uninstall        # delete it again and free the space
+```
+
+`bookx-cli check book.epub --deep` downloads the engine by itself the first time if it is missing; add `--no-download` to
+forbid that. Deleting the folder by hand has the same effect as `uninstall`. In the app (a later release) the download
+will run as a job in the Jobs panel, can be cancelled there, and will be started only when you press *Download*.
 
 ## Limits: what it does *not* tell you
 

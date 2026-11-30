@@ -47,6 +47,7 @@ maintainer needs to see, and where the report gets it. `●` captured now, `◐`
 | Backups (`backup`) | WebDAV 401/TLS/timeout; disk full; place not mounted; restore fails | place kind and address shape, class, duration, free space | ● `backup/job`, backups section |
 | News, metadata, dictionaries (`news`, `metadata`) | rate limits; flaky downloads; offline mode | status, class, kind of job | ● `metadata/request`, `*/job` |
 | AI assistants (`mcp`) | port in use; token; write access | transport, port, class | ● `mcp/start` |
+| Audiobookshelf-compatible server (`abs`) | an app cannot log in; an audio file answers 404 (moved or changed) or 429 (too many transfers); a 5xx | class of the route (`login`, `refresh`, `file`, `download`, `session`), status | ● `abs/<class>` for logins, refreshes, files and sessions that fail, and 5xx/429; never a name, id, token, title or path |
 | Plugins and patches (`plugins`) | load failure; ABI; trap | id, version, error class | ● `plugins/load`, plugin section |
 | Settings, keyring (`settings`, `secrets`) | file cannot be saved; keyring locked or missing; master password | class, mode | ● `settings/save`, `secrets/unlock`, keyring line |
 | Network (`network`) | offline mode; proxy; Flatpak without network; DNS | offline, proxy set (yes/no), sandbox permission | ● network section, sandbox section |
@@ -168,6 +169,8 @@ names the area and the report holds the facts the maintainer needs (patterns per
 | `tts-model-hash-mismatch` | yes | Read aloud | the download fails with class hash_mismatch and the job duration |
 | `plugin-fails-to-load` | yes | Plugins and patches | the plugin id and version, the load failure and the warning in the log |
 | `mcp-port-in-use` | yes | AI assistants (MCP) | the start fails with class port_in_use |
+| `abs-app-cannot-log-in` | yes | Audiobookshelf-compatible server | the login fails with class unauthorized; nothing of the request (name, address, token) is recorded |
+| `abs-audio-file-moved` | yes | Audiobookshelf-compatible server | the file request fails with 404 (the file is not the one that was scanned) |
 | `flatpak-without-network` | yes | Packaging | the sandbox section says the network is not shared, next to the failing sync call |
 | `library-on-nfs` | yes | Library folder | the file system type and its kind are told, with the other folder facts |
 | `library-on-fuse-rclone` | yes | Library folder | the FUSE file system and its kind |

@@ -161,6 +161,9 @@ enum Cmd {
         #[arg(long, requires = "deep")]
         no_cache: bool,
     },
+    /// The engine Deep Check needs (KOReader, about 28 MB, never part of Bookx): download it ahead of time, see where it is, remove it
+    #[command(subcommand, name = "deep-check")]
+    DeepCheck(deep::EngineCmd),
     /// Validate the folder layout of a mounted e-reader and the books on it
     DeviceCheck {
         /// Mount point of the device
@@ -554,6 +557,7 @@ fn dispatch(
             names,
             select_text,
         } => edit(&file, &names, select_text.as_deref(), err),
+        Cmd::DeepCheck(c) => deep::engine_cmd(c, &env.stop, out, err),
         Cmd::Check {
             file,
             json,

@@ -58,6 +58,11 @@ pub struct ShareSettings {
     pub accounts: Vec<SharedAccount>,
     /// Collections (tags) a visitor without a login may read; empty means a login is always needed.
     pub guest_collections: Vec<String>,
+    /// Also speak the Audiobookshelf-compatible API, so Audiobookshelf apps can use the audiobooks.
+    pub abs: bool,
+    /// Accounts (`bookx` and the names of `accounts`) that may get a token that never expires, for apps
+    /// that cannot refresh a login.
+    pub abs_legacy: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +91,8 @@ impl Default for ShareSettings {
             public_prefix: String::new(),
             accounts: Vec::new(),
             guest_collections: Vec::new(),
+            abs: false,
+            abs_legacy: Vec::new(),
         }
     }
 }
@@ -107,10 +114,50 @@ impl ShareSettings {
                 "Choose both a certificate file and a key file, or neither to use a self-signed certificate.",
             ));
         }
+        if self.abs && !self.has_login() {
+            return Some(tr(
+                "Set a password (or add an account) before switching on the Audiobookshelf-compatible server.",
+            ));
+        }
         if let Some(p) = self.proxy_problem() {
             return Some(p);
         }
         None
+    }
+
+    /// Whether anybody can log in to the server (the library password, or an account).
+    pub fn has_login(&self) -> bool {
+        !self.password.is_empty() || self.accounts.iter().any(|a| !a.name.is_empty())
+    }
+
+    /// The names an Audiobookshelf app can log in with: `bookx` (the library password) and the accounts.
+    pub fn abs_account_names(&self) -> Vec<String> {
+        let mut v = Vec::new();
+        if !self.password.is_empty() {
+            v.push(USER.to_string());
+        }
+        for a in &self.accounts {
+            if !a.name.is_empty() && !v.contains(&a.name) {
+                v.push(a.name.clone());
+            }
+        }
+        v
+    }
+
+    /// Whether `name` may get a token that never expires.
+    pub fn abs_legacy_allowed(&self, name: &str) -> bool {
+        self.abs_legacy.iter().any(|n| n == name)
+    }
+
+    /// Allows or forbids older apps' tokens for `name`; true when the setting changed.
+    pub fn set_abs_legacy(&mut self, name: &str, allow: bool) -> bool {
+        let has = self.abs_legacy_allowed(name);
+        match (allow, has) {
+            (true, false) => self.abs_legacy.push(name.to_string()),
+            (false, true) => self.abs_legacy.retain(|n| n != name),
+            _ => return false,
+        }
+        true
     }
 
     /// Why the reverse-proxy fields (host names, trusted proxies, sub-path) are not usable.
@@ -295,9 +342,74 @@ pub fn tls_for(
     bookx_serve::net::tls_config(&c, &k)
 }
 
+/// Makes the Audiobookshelf-compatible API of the server: tokens and listening places live in the
+/// library's database (a second connection of this process), the audiobooks follow the catalogue.
+/// `audio_data` is where the scan cache of audiobooks is kept.
+pub fn attach_abs(
+    settings: &ShareSettings,
+    root: &Path,
+    audio_data: &Path,
+) -> Result<Arc<bookx_serve::abs::AbsConfig>> {
+    let store = Arc::new(bookx_store::SqliteStore::open(
+        &bookx_store::library_db_path(root),
+    )?);
+    let secret = bookx_serve::abs::ids::load_or_create_secret(&root.join(".bookx-abs-secret"))
+        .map_err(|e| anyhow::anyhow!("cannot keep the id secret in the library folder: {e}"))?;
+    let mut abs = bookx_serve::abs::AbsConfig::new(store.clone(), secret);
+    let names = settings.abs_account_names();
+    abs.legacy_accounts = settings
+        .abs_legacy
+        .iter()
+        .filter(|n| names.contains(n))
+        .cloned()
+        .collect();
+    abs.listen = Some(store);
+    let watcher = Arc::new(bookx_store::CatalogWatcher::new(root));
+    let (w_build, w_ver) = (watcher.clone(), watcher);
+    let (lib_root, data) = (root.to_path_buf(), audio_data.to_path_buf());
+    let cache = Arc::new(bookx_audiobooks::abs_model::CatalogueCache::new(
+        Box::new(move || {
+            bookx_audiobooks::abs_model::catalogue_of(&lib_root, &w_build.books(), &data, true)
+        }),
+        Box::new(move || w_ver.version()),
+        std::time::Duration::from_secs(30),
+    ));
+    abs.audio = Some(Arc::new(move || cache.get()));
+    abs.on_request = Some(Arc::new(record_abs_request));
+    Ok(Arc::new(abs))
+}
+
+/// What the diagnostic recorder keeps of a request of the Audiobookshelf-compatible API: the class of the
+/// route and the status, never an id, a token, a title or an address. Logins, failures and rejected files
+/// only: a page of a library is not worth a line.
+pub fn record_abs_request(class: &'static str, status: u16) {
+    let interesting = matches!(class, "login" | "refresh")
+        || status >= 500
+        || status == 429
+        || (matches!(class, "file" | "download" | "session") && status >= 400);
+    if !interesting {
+        return;
+    }
+    let mut t = crate::trace::event(crate::trace::Area::Abs, class);
+    t.num("http", u64::from(status));
+    match status {
+        200..=399 => t.ok(),
+        401 | 403 => t.fail_class(crate::trace::ErrorClass::Unauthorized),
+        404 => t.fail_class(crate::trace::ErrorClass::Missing),
+        _ => t.fail_class(crate::trace::ErrorClass::Status),
+    }
+}
+
+/// The address to type into an Audiobookshelf app: the address of the server on the local network
+/// (the last one) without a path.
+pub fn abs_url(urls: &[String]) -> Option<String> {
+    urls.last().map(|u| u.trim_end_matches('/').to_string())
+}
+
 /// The running server, if any.
 #[derive(Default)]
 pub struct Sharing {
+    abs: Option<Arc<bookx_serve::abs::AbsConfig>>,
     handle: Option<bookx_serve::server::ServerHandle>,
     annotations: Option<Arc<bookx_serve::annotation_sync::AnnotationSync>>,
     activity: Option<Arc<bookx_serve::activity::ActivityLog>>,
@@ -317,8 +429,27 @@ impl Sharing {
         root: &Path,
         data_dir: &Path,
     ) -> Result<Vec<String>> {
+        let audio_data = crate::audiobook::data_dir().unwrap_or_else(|| data_dir.to_path_buf());
+        self.start_in(settings, root, data_dir, &audio_data)
+    }
+
+    /// [`Sharing::start`] with the folder of the audiobook scan cache named.
+    pub fn start_in(
+        &mut self,
+        settings: &ShareSettings,
+        root: &Path,
+        data_dir: &Path,
+        audio_data: &Path,
+    ) -> Result<Vec<String>> {
         self.stop();
-        let cfg = server_config(settings, provider(root.to_path_buf()), data_dir)?;
+        let mut cfg = server_config(settings, provider(root.to_path_buf()), data_dir)?;
+        let abs = if settings.abs {
+            let a = attach_abs(settings, root, audio_data)?;
+            cfg.abs = Some(a.clone());
+            Some(a)
+        } else {
+            None
+        };
         let annotations = cfg.annotations.clone();
         let activity = cfg.kosync.as_ref().and_then(|k| k.activity());
         let handle = bookx_serve::server::Server::start(cfg).map_err(|e| {
@@ -326,6 +457,7 @@ impl Sharing {
         })?;
         let urls = urls(settings, handle.addr().port());
         self.handle = Some(handle);
+        self.abs = abs;
         self.annotations = annotations;
         self.activity = activity;
         self.settings = Some(settings.clone());
@@ -339,6 +471,45 @@ impl Sharing {
         self.settings = None;
         self.annotations = None;
         self.activity = None;
+        self.abs = None;
+    }
+
+    /// The Audiobookshelf-compatible API of the running server, when it is on.
+    pub fn abs(&self) -> Option<Arc<bookx_serve::abs::AbsConfig>> {
+        self.abs.clone()
+    }
+
+    /// The logins of apps that are live (newest first); empty while the API is off.
+    pub fn abs_tokens(&self) -> Vec<bookx_core::contracts::TokenRecord> {
+        self.abs
+            .as_ref()
+            .map_or_else(Vec::new, |a| a.tokens.list(None))
+    }
+
+    /// Ends one token (and with it that device's login when it is a refresh token).
+    pub fn abs_revoke(&self, token: &bookx_core::contracts::TokenRecord) -> bool {
+        match &self.abs {
+            Some(a) => match token.kind {
+                bookx_core::contracts::TokenKind::Legacy => a
+                    .tokens
+                    .set_state(&token.id, bookx_core::contracts::TokenState::Revoked)
+                    .unwrap_or(false),
+                _ => a.tokens.revoke_family(token.family()).unwrap_or(0) > 0,
+            },
+            None => false,
+        }
+    }
+
+    /// Ends every login of an account ("log out everywhere"); returns how many tokens ended.
+    pub fn abs_revoke_user(&self, user: &str) -> usize {
+        self.abs
+            .as_ref()
+            .map_or(0, |a| a.tokens.revoke_user(user).unwrap_or(0))
+    }
+
+    /// A token that never expires for an older app, to be shown once. `None` unless the account is allowed.
+    pub fn abs_mint(&self, user: &str, label: &str) -> Option<String> {
+        bookx_serve::abs::auth::mint_legacy(self.abs.as_ref()?, user, label)
     }
 
     /// The KOReader annotation store of the running server, when it serves one.
@@ -921,5 +1092,283 @@ mod tests {
         sh.stop();
         let _ = std::fs::remove_dir_all(d);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_audiobookshelf_server_is_off_by_default_and_needs_a_login() {
+        let d = ShareSettings::default();
+        assert!(!d.abs && d.abs_legacy.is_empty());
+        let old: ShareSettings = serde_json::from_str(r#"{"port":8080,"kosync":true}"#).unwrap();
+        assert!(!old.abs, "a settings file of an older Bookx leaves it off");
+        let mut s = ShareSettings {
+            abs: true,
+            ..Default::default()
+        };
+        assert!(s.problem().unwrap().contains("Audiobookshelf"));
+        s.password = "secret1".into();
+        assert!(s.problem().is_none());
+        assert_eq!(s.abs_account_names(), vec!["bookx"]);
+        s.password.clear();
+        s.accounts.push(SharedAccount {
+            name: "kid".into(),
+            hash: String::new(),
+            collections: vec![],
+        });
+        assert!(s.problem().is_none(), "an account is a login too");
+        s.password = "secret1".into();
+        s.accounts.push(SharedAccount {
+            name: "bookx".into(),
+            hash: String::new(),
+            collections: vec![],
+        });
+        s.accounts.push(SharedAccount {
+            name: String::new(),
+            hash: String::new(),
+            collections: vec![],
+        });
+        assert_eq!(s.abs_account_names(), vec!["bookx", "kid"]);
+    }
+
+    #[test]
+    fn older_app_tokens_are_allowed_per_account() {
+        let mut s = ShareSettings::default();
+        assert!(!s.abs_legacy_allowed("bookx"));
+        assert!(s.set_abs_legacy("bookx", true));
+        assert!(
+            !s.set_abs_legacy("bookx", true),
+            "no change the second time"
+        );
+        assert!(s.abs_legacy_allowed("bookx") && !s.abs_legacy_allowed("kid"));
+        assert!(s.set_abs_legacy("bookx", false));
+        assert!(!s.set_abs_legacy("bookx", false));
+        assert!(s.abs_legacy.is_empty());
+    }
+
+    #[test]
+    fn the_address_for_an_audiobookshelf_app_has_no_path() {
+        assert_eq!(abs_url(&[]), None);
+        let urls = vec![
+            "http://127.0.0.1:8080/".to_string(),
+            "http://192.168.1.5:8080/".to_string(),
+        ];
+        assert_eq!(abs_url(&urls).as_deref(), Some("http://192.168.1.5:8080"));
+        assert_eq!(
+            abs_url(&urls[..1]).as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
+    }
+
+    fn http(
+        addr: std::net::SocketAddr,
+        method: &str,
+        path: &str,
+        auth: &str,
+        body: &str,
+    ) -> (u16, String) {
+        let mut s = TcpStream::connect(addr).unwrap();
+        s.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            s,
+            "{method} {path} HTTP/1.1\r\nHost: x\r\n{auth}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut buf = String::new();
+        let _ = s.read_to_string(&mut buf);
+        let code = buf
+            .split_whitespace()
+            .nth(1)
+            .and_then(|c| c.parse().ok())
+            .unwrap_or(0);
+        let body = buf
+            .split_once("\r\n\r\n")
+            .map(|(_, b)| b.to_string())
+            .unwrap_or_default();
+        (code, body)
+    }
+
+    #[test]
+    fn the_app_serves_audiobooks_to_an_audiobookshelf_app_and_shares_the_place_with_the_player() {
+        use bookx_core::contracts::ListenStore;
+        let dir = tmp("abs-end-to-end");
+        let root = dir.join("lib");
+        let data = dir.join("data");
+        let book = dir.join("A Tale");
+        std::fs::create_dir_all(&book).unwrap();
+        for i in 1..=2 {
+            std::fs::write(
+                book.join(format!("0{i}.wav")),
+                bookx_audio::testgen::wav_silence(8000, 20_000),
+            )
+            .unwrap();
+        }
+        let id = {
+            let mut o = bookx_store::open_library(&root).unwrap();
+            let id = bookx_audiobooks::import_now(&mut o.library, &book, &data).unwrap();
+            o.library.save().unwrap();
+            id
+        };
+        let settings = ShareSettings {
+            port: 0,
+            password: "secret1".into(),
+            abs: true,
+            abs_legacy: vec!["bookx".into()],
+            ..Default::default()
+        };
+        let mut sh = Sharing::default();
+        let urls = sh.start_in(&settings, &root, &data, &data).unwrap();
+        let port: u16 = urls[0]
+            .rsplit(':')
+            .next()
+            .unwrap()
+            .trim_end_matches('/')
+            .parse()
+            .unwrap();
+        let addr: std::net::SocketAddr = ([127, 0, 0, 1], port).into();
+        assert!(sh.abs().is_some());
+        // status needs no login, then log in as the library user
+        assert_eq!(http(addr, "GET", "/status", "", "").0, 200);
+        let (code, body) = http(
+            addr,
+            "POST",
+            "/login",
+            "x-return-tokens: true\r\n",
+            r#"{"username":"bookx","password":"secret1"}"#,
+        );
+        assert_eq!(code, 200, "{body}");
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let tok = v["user"]["accessToken"].as_str().unwrap().to_string();
+        let auth = format!("Authorization: Bearer {tok}\r\n");
+        let lib = serde_json::from_str::<serde_json::Value>(
+            &http(addr, "GET", "/api/libraries", &auth, "").1,
+        )
+        .unwrap()["libraries"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let items: serde_json::Value = serde_json::from_str(
+            &http(
+                addr,
+                "GET",
+                &format!("/api/libraries/{lib}/items?minified=1"),
+                &auth,
+                "",
+            )
+            .1,
+        )
+        .unwrap();
+        assert_eq!(items["total"], 1);
+        assert_eq!(items["results"][0]["media"]["metadata"]["title"], "A Tale");
+        let item = items["results"][0]["id"].as_str().unwrap().to_string();
+        let full: serde_json::Value = serde_json::from_str(
+            &http(
+                addr,
+                "GET",
+                &format!("/api/items/{item}?expanded=1"),
+                &auth,
+                "",
+            )
+            .1,
+        )
+        .unwrap();
+        assert_eq!(full["media"]["tracks"].as_array().unwrap().len(), 2);
+        let url = full["media"]["tracks"][0]["contentUrl"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (code, bytes) = http(
+            addr,
+            "GET",
+            &url,
+            &format!("{auth}Range: bytes=0-3\r\n"),
+            "",
+        );
+        assert_eq!((code, bytes.len()), (206, 4));
+        assert!(bytes.starts_with("RIFF"));
+        // the phone moves the place; the player's row (user "") has it
+        let (code, _) = http(
+            addr,
+            "PATCH",
+            &format!("/api/me/progress/{item}"),
+            &auth,
+            r#"{"currentTime":12.5}"#,
+        );
+        assert_eq!(code, 200);
+        let store = bookx_store::SqliteStore::open(&bookx_store::library_db_path(&root)).unwrap();
+        assert_eq!(store.state("", id).unwrap().position_ms, 12_500);
+        // tokens: logged in, one token for an older app made on request, only hashes in the table
+        assert!(!sh.abs_tokens().is_empty());
+        let t = sh.abs_mint("bookx", "scenario").unwrap();
+        assert_eq!(
+            http(
+                addr,
+                "GET",
+                "/api/me",
+                &format!("Authorization: Bearer {t}\r\n"),
+                ""
+            )
+            .0,
+            200
+        );
+        assert!(sh.abs_mint("nobody", "x").is_none());
+        let rec = sh
+            .abs_tokens()
+            .into_iter()
+            .find(|r| r.kind == bookx_core::contracts::TokenKind::Legacy)
+            .unwrap();
+        assert!(sh.abs_revoke(&rec));
+        assert_eq!(
+            http(
+                addr,
+                "GET",
+                "/api/me",
+                &format!("Authorization: Bearer {t}\r\n"),
+                ""
+            )
+            .0,
+            401
+        );
+        assert!(sh.abs_revoke_user("bookx") >= 1);
+        assert_eq!(
+            http(addr, "GET", "/api/me", &auth, "").0,
+            401,
+            "log out everywhere"
+        );
+        // the tokens are not in the settings file or the library as text
+        let db_bytes = std::fs::read(bookx_store::library_db_path(&root)).unwrap();
+        assert!(!String::from_utf8_lossy(&db_bytes).contains(&tok));
+        sh.stop();
+        assert!(sh.abs().is_none() && sh.abs_tokens().is_empty());
+        // off: the routes do not exist
+        let off = ShareSettings {
+            abs: false,
+            ..settings.clone()
+        };
+        sh.start_in(&off, &root, &data, &data).unwrap();
+        let urls = sh.urls();
+        let port: u16 = urls[0]
+            .rsplit(':')
+            .next()
+            .unwrap()
+            .trim_end_matches('/')
+            .parse()
+            .unwrap();
+        assert_eq!(
+            http(([127, 0, 0, 1], port).into(), "GET", "/status", "", "").0,
+            401
+        );
+        sh.stop();
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn what_the_recorder_keeps_of_a_request_is_a_class_and_a_status() {
+        // no panic, nothing for a page of the library, a line for a failed login
+        record_abs_request("catalogue", 200);
+        record_abs_request("login", 401);
+        record_abs_request("file", 404);
+        record_abs_request("file", 200);
+        record_abs_request("progress", 500);
     }
 }

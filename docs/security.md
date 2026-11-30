@@ -286,6 +286,31 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-11-29: Audiobookshelf-compatible API, step 5 (the in-app switch, tokens in the UI, diagnostics), issue #64
+
+* **Listener / capability:** the app's own server (`src/sharing.rs`) can now serve the API (`ShareSettings.abs`, off by default, saved in the settings file as a switch and a list of
+  account names; no token and no password is saved there). Switching it on makes the library server open to the network and creates a library password when there is none (the same steps as the Bookx
+  sync switch); the user is told in the page that plain http is not encrypted (Android apps allow it), and HTTPS stays one switch away.
+* **Secret:** the tokens live in `abs_token` of the library database as hashes; the settings window can list them (user, device label, last use), end one, end all of an account, and make
+  a token that never expires for an account the owner allowed (shown once in a dialog, never stored in clear, never printed by the test hooks: `abs_prefs` checks that no token text appears).
+* **Diagnostics:** the recorder area `abs` keeps only the route class and the status; the triage rules `abs-login` and `abs-file` read it. No id, token, title, user name or path
+  reaches it (`record_abs_request`, `the_request_hook_gets_only_a_class_and_a_status`).
+* **Tests:** `sharing::tests::the_app_serves_audiobooks_to_an_audiobookshelf_app_and_shares_the_place_with_the_player` (the app's server code with a real library), the Broadway scenario `abs_prefs`.
+
+### 2026-11-29: Audiobookshelf-compatible API, step 4 (playback sessions and audio files), issue #64
+
+Capability widened: a logged-in app can **read the audio files** of the audiobooks its account may see. Checklist: *Path from the network:* the route takes an item id and a
+file id, never a path; both are looked up in the catalogue (`Index::track_of`), the stored relative path is opened with `stream::open_contained` inside the audiobook's folder
+(canonical path inside the folder, final symlink refused, regular files only, descriptor checked), and the opened file must have the recorded size and modification time, else 404.
+Tests: `nothing_outside_the_book_can_be_reached_and_a_changed_file_is_not_served` (`..`, absolute path, a folder, a sibling secret, hostile file ids),
+`a_file_swapped_for_a_link_or_changed_after_the_scan_is_not_served` (symlink swapped in after the scan, longer file, other time, deleted file and folder).
+*IDOR:* `another_account_cannot_use_a_session_or_an_item_it_may_not_see` (sessions, files, downloads of a hidden item; an id of one item with another item's file id).
+*Range abuse and DoS:* single range only (existing `parse_range`), per-account limit of 4 transfers (`StreamCounter`, held by a guard in the response body until it has been sent) next to the
+transport's 64 streams / 16 per address; open sessions are memory-only, 50 per account, 1000 in all, idle ones forgotten after 24 h (`the_number_of_sessions_is_bounded...`);
+`hostile_ids_bodies_and_ranges_on_the_playback_routes`; a 3 GiB sparse file read in 100 ranges (`a_huge_file_is_read_in_ranges_without_loading_it`). *No process:* no ffmpeg, no HLS
+(`tests/abs_source_rules.rs` fails if the module starts a process, deletes or writes a library file, or opens a file other than through the contained open). No new dependency.
+Not done: the token-less `/public/session/:id/track/:index` URL (a session id would be a bearer secret in a URL); `?token=` in a URL (the app's player) is accepted on the file and cover routes only.
+
 ### 2026-11-29: Audiobookshelf-compatible API, step 3 (progress, bookmarks, local sessions), issue #64
 
 Capability widened: a logged-in app may now **write** the listening place, bookmarks and session log of its own account (`audio_state`,

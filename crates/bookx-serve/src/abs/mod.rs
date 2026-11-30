@@ -18,6 +18,7 @@ pub mod auth;
 pub mod catalogue;
 pub mod ids;
 pub mod memory;
+pub mod play;
 pub mod progress;
 pub mod user;
 
@@ -49,6 +50,9 @@ pub fn system_clock() -> Clock {
     })
 }
 
+/// See [`AbsConfig::on_request`].
+pub type RequestHook = Arc<dyn Fn(&'static str, u16) + Send + Sync>;
+
 /// What the Audiobookshelf-compatible routes need from the host.
 pub struct AbsConfig {
     pub tokens: Arc<dyn TokenStore>,
@@ -70,6 +74,15 @@ pub struct AbsConfig {
     pub audio: Option<catalogue::AudioProvider>,
     /// Where listening places, bookmarks and sessions are kept; without it progress is not kept.
     pub listen: Option<Arc<dyn bookx_core::contracts::ListenStore>>,
+    /// Open playback sessions (memory only).
+    pub sessions: play::Sessions,
+    /// Audio transfers going on, per account.
+    pub streams: Arc<play::StreamCounter>,
+    /// Audio transfers one account may have at once.
+    pub max_streams_per_account: usize,
+    /// Told after every request of this API: a coarse class of the route (see [`Route::class`]) and the status.
+    /// Never gets an id, a token, a title or a path. The app uses it for its diagnostic recorder.
+    pub on_request: Option<RequestHook>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -87,6 +100,10 @@ impl AbsConfig {
             grace: Mutex::new(auth::Grace::default()),
             audio: None,
             listen: None,
+            sessions: play::Sessions::default(),
+            streams: Arc::new(play::StreamCounter::default()),
+            max_streams_per_account: play::MAX_STREAMS_PER_ACCOUNT,
+            on_request: None,
             index_cache: Mutex::new(None),
         }
     }
@@ -185,9 +202,54 @@ pub enum Route {
     ListeningSessions,
     SessionLocal,
     SessionLocalAll,
+    Play(String),
+    SessionGet(String),
+    SessionSync(String),
+    SessionClose(String),
+    File(String, String),
+    FileDownload(String, String),
 }
 
 impl Route {
+    /// A coarse name of the kind of request, for counters and the diagnostic recorder (never an id).
+    pub fn class(&self) -> &'static str {
+        match self {
+            Route::Ping | Route::Status => "status",
+            Route::Login => "login",
+            Route::Refresh => "refresh",
+            Route::Logout => "logout",
+            Route::Authorize | Route::Me => "me",
+            Route::Libraries
+            | Route::Library(_)
+            | Route::LibraryItems(_)
+            | Route::LibrarySub(..)
+            | Route::Collections
+            | Route::Playlists
+            | Route::BatchGet
+            | Route::Item(_)
+            | Route::Author(_)
+            | Route::AuthorImage => "catalogue",
+            Route::Cover(_) => "cover",
+            Route::MeProgress
+            | Route::ProgressGet(_)
+            | Route::ProgressPatch(_)
+            | Route::ProgressBatch
+            | Route::ProgressDelete(_)
+            | Route::ItemsInProgress
+            | Route::ListeningStats
+            | Route::ListeningSessions
+            | Route::SessionLocal
+            | Route::SessionLocalAll => "progress",
+            Route::MeBookmarks | Route::BookmarkPut(_) | Route::BookmarkDelete(..) => "bookmark",
+            Route::Play(_)
+            | Route::SessionGet(_)
+            | Route::SessionSync(_)
+            | Route::SessionClose(_) => "session",
+            Route::File(..) => "file",
+            Route::FileDownload(..) => "download",
+        }
+    }
+
     /// Does this route change a listening place, bookmark or session (so a read-only server refuses it)?
     pub fn writes_progress(&self) -> bool {
         matches!(
@@ -199,6 +261,8 @@ impl Route {
                 | Route::BookmarkDelete(..)
                 | Route::SessionLocal
                 | Route::SessionLocalAll
+                | Route::SessionSync(_)
+                | Route::SessionClose(_)
         )
     }
 }
@@ -258,6 +322,16 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         (_, ["api", "me", "listening-sessions"]) if get => Some(Route::ListeningSessions),
         ("POST", ["api", "session", "local"]) => Some(Route::SessionLocal),
         ("POST", ["api", "session", "local-all"]) => Some(Route::SessionLocalAll),
+        ("POST", ["api", "items", id, "play"]) => Some(Route::Play((*id).into())),
+        (_, ["api", "session", id]) if get => Some(Route::SessionGet((*id).into())),
+        ("POST", ["api", "session", id, "sync"]) => Some(Route::SessionSync((*id).into())),
+        ("POST", ["api", "session", id, "close"]) => Some(Route::SessionClose((*id).into())),
+        (_, ["api", "items", id, "file", ino]) if get => {
+            Some(Route::File((*id).into(), (*ino).into()))
+        }
+        (_, ["api", "items", id, "file", ino, "download"]) if get => {
+            Some(Route::FileDownload((*id).into(), (*ino).into()))
+        }
         _ => None,
     }
 }
@@ -269,15 +343,28 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
         (method, segs),
         ("GET" | "HEAD", ["api", "items", _, "cover"])
             | ("GET" | "HEAD", ["api", "items", _, "file", _])
+            | ("GET" | "HEAD", ["api", "items", _, "file", _, "download"])
     )
 }
 
 /// Handles a request for which [`owns`] is true.
 pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
+    let (class, resp) = handle_classified(cfg, abs, req);
+    if let Some(hook) = &abs.on_request {
+        hook(class, resp.status);
+    }
+    resp
+}
+
+fn handle_classified(
+    cfg: &ServerConfig,
+    abs: &AbsConfig,
+    req: &Request,
+) -> (&'static str, Response) {
     let mut inner = req.clone();
     inner.path = below_base(&req.path).to_string();
     let Some(segs) = inner.segments() else {
-        return bad_request();
+        return ("unknown", bad_request());
     };
     let segs: Vec<&str> = segs.iter().map(String::as_str).collect();
     let Some(route) = route(&req.method, &segs) else {
@@ -287,11 +374,12 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
             if let Err(d) =
                 auth::authenticate(cfg, abs, &inner, accepts_query_token(&req.method, &segs))
             {
-                return d.response();
+                return ("unknown", d.response());
             }
         }
-        return not_found();
+        return ("unknown", not_found());
     };
+    let class = route.class();
     let mut resp = match route {
         Route::Ping => json_response(200, &json!({"success": true})),
         Route::Status => status(),
@@ -300,12 +388,14 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
         Route::Logout => auth::logout(cfg, abs, &inner),
         other => {
             if cfg.read_only && other.writes_progress() {
-                return Response::text(405, "Server is read-only")
-                    .with_header("Allow", "GET, HEAD");
+                return (
+                    class,
+                    Response::text(405, "Server is read-only").with_header("Allow", "GET, HEAD"),
+                );
             }
             let query_ok = accepts_query_token(&req.method, &segs);
             match auth::authenticate(cfg, abs, &inner, query_ok) {
-                Ok(who) => authed(abs, &who, other, &inner),
+                Ok(who) => authed(abs, &who, other, &inner, cfg.read_only),
                 Err(d) => d.response(),
             }
         }
@@ -313,10 +403,16 @@ pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     if req.method == "HEAD" {
         resp.body.clear();
     }
-    resp
+    (class, resp)
 }
 
-fn authed(abs: &AbsConfig, who: &auth::Who, route: Route, req: &Request) -> Response {
+fn authed(
+    abs: &AbsConfig,
+    who: &auth::Who,
+    route: Route,
+    req: &Request,
+    read_only: bool,
+) -> Response {
     let u = &who.user;
     match route {
         Route::Authorize => user::me(abs, who, true),
@@ -345,6 +441,12 @@ fn authed(abs: &AbsConfig, who: &auth::Who, route: Route, req: &Request) -> Resp
         Route::ListeningSessions => progress::listening_sessions(),
         Route::SessionLocal => progress::session_local(abs, u, req),
         Route::SessionLocalAll => progress::session_local_all(abs, u, req),
+        Route::Play(id) => play::play(abs, u, &id, req, read_only),
+        Route::SessionGet(id) => play::get(abs, u, &id),
+        Route::SessionSync(id) => play::sync(abs, u, &id, req),
+        Route::SessionClose(id) => play::close(abs, u, &id, req),
+        Route::File(id, ino) => play::file(abs, u, &id, &ino, req, false),
+        Route::FileDownload(id, ino) => play::file(abs, u, &id, &ino, req, true),
         Route::Ping | Route::Status | Route::Login | Route::Refresh | Route::Logout => not_found(),
     }
 }

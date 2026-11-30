@@ -12434,3 +12434,108 @@ msgstr "Beendet die Wiedergabe, merkt sich die Stelle und kehrt zur Bibliothek z
 
 msgid "Play from Start"
 msgstr "Von vorn abspielen"
+
+msgid "Accounts and apps"
+msgstr "Konten und Apps"
+
+msgid "Address for the app"
+msgstr "Adresse für die App"
+
+msgid "Allow older apps (a login that never expires)"
+msgstr "Ältere Apps erlauben (eine Anmeldung, die nie abläuft)"
+
+msgid "App"
+msgstr "App"
+
+msgid "Apps log in with the user name bookx and the library password, or with an account made under Advanced. “Older apps” may get a login that never expires, for apps that cannot renew one (such as the KOReader audiobook plugin)."
+msgstr "Apps melden sich mit dem Benutzernamen bookx und dem Bibliothekspasswort an oder mit einem Konto, das unter „Erweitert“ angelegt wurde. „Ältere Apps“ können eine Anmeldung bekommen, die nie abläuft, für Apps, die keine erneuern können (etwa das Hörbuch-Plugin für KOReader)."
+
+msgid "Apps that are logged in"
+msgstr "Angemeldete Apps"
+
+msgid "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything."
+msgstr "Audiobookshelf-Apps können die in Bookx importierten Hörbücher abspielen und Ihre Stelle merken, gemeinsam mit dem Bookx-Player. Sie können nichts ändern oder löschen."
+
+msgid "Audiobookshelf-compatible server"
+msgstr "Audiobookshelf-kompatibler Server"
+
+msgid "Audiobookshelf-compatible server: accounts and apps"
+msgstr "Audiobookshelf-kompatibler Server: Konten und Apps"
+
+msgid "End every login of this account on every app"
+msgstr "Alle Anmeldungen dieses Kontos in allen Apps beenden"
+
+msgid "Lets Audiobookshelf apps (Voice, Audiobookshelf, Lissen, KOReader plugins, Home Assistant) play your imported audiobooks and keep your place. Off until you switch it on."
+msgstr "Lässt Audiobookshelf-Apps (Voice, Audiobookshelf, Lissen, KOReader-Plugins, Home Assistant) Ihre importierten Hörbücher abspielen und Ihre Stelle merken. Aus, bis Sie es einschalten."
+
+msgid "Log out"
+msgstr "Abmelden"
+
+msgid "Log out everywhere"
+msgstr "Überall abmelden"
+
+msgid "Log out {}"
+msgstr "{} abmelden"
+
+msgid "Log {} out of every app"
+msgstr "{} in allen Apps abmelden"
+
+msgid "Make a login that never expires for an older app; it is shown once"
+msgstr "Eine nie ablaufende Anmeldung für eine ältere App erstellen; sie wird nur einmal angezeigt"
+
+msgid "Make a token for {}"
+msgstr "Token für {} erstellen"
+
+msgid "Make token"
+msgstr "Token erstellen"
+
+msgid "No app is logged in."
+msgstr "Keine App ist angemeldet."
+
+msgid "Older app (made in Bookx)"
+msgstr "Ältere App (in Bookx erstellt)"
+
+msgid "Refresh the list"
+msgstr "Liste aktualisieren"
+
+msgid "Set a password (or add an account) before switching on the Audiobookshelf-compatible server."
+msgstr "Legen Sie ein Passwort fest (oder fügen Sie ein Konto hinzu), bevor Sie den Audiobookshelf-kompatiblen Server einschalten."
+
+msgid "The apps connect without encryption on your network: the password and the audio can be read by others on it. Use it on a network you trust, or turn on HTTPS under Advanced if your app accepts the certificate."
+msgstr "Die Apps verbinden sich in Ihrem Netzwerk unverschlüsselt: Passwort und Audio können von anderen im Netzwerk mitgelesen werden. Nutzen Sie es in einem vertrauenswürdigen Netzwerk oder schalten Sie unter „Erweitert“ HTTPS ein, wenn Ihre App das Zertifikat akzeptiert."
+
+msgid "The server is off or older apps are not allowed for this account."
+msgstr "Der Server ist aus oder ältere Apps sind für dieses Konto nicht erlaubt."
+
+msgid "This login for {} never expires. Copy it now: it is shown only once and Bookx keeps only a fingerprint. End it from the list of apps."
+msgstr "Diese Anmeldung für {} läuft nie ab. Kopieren Sie sie jetzt: Sie wird nur einmal angezeigt, Bookx speichert nur einen Fingerabdruck. Beenden Sie sie in der Liste der Apps."
+
+msgid "Token for an older app"
+msgstr "Token für eine ältere App"
+
+msgid "Who may log in, which apps are logged in, and tokens for older apps."
+msgstr "Wer sich anmelden darf, welche Apps angemeldet sind und Tokens für ältere Apps."
+
+msgid "logged in"
+msgstr "angemeldet"
+
+msgid "never expires"
+msgstr "läuft nie ab"
+
+msgid "never used"
+msgstr "nie benutzt"
+
+msgid "{} logins ended."
+msgstr "{} Anmeldungen beendet."
+
+msgid "{} · {} · last used {}"
+msgstr "{} · {} · zuletzt benutzt {}"
+
+msgid "Audiobookshelf-compatible server (apps that play your audiobooks)"
+msgstr "Audiobookshelf-kompatibler Server (Apps, die Ihre Hörbücher abspielen)"
+
+msgid "nothing: apps connect to this computer, only while it is switched on and only with a login"
+msgstr "nichts: Apps verbinden sich mit diesem Computer, nur solange es eingeschaltet ist und nur mit einer Anmeldung"
+
+msgid "your audiobooks and where you stopped listening"
+msgstr "Ihre Hörbücher und wo Sie aufgehört haben zu hören"

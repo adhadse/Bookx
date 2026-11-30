@@ -24,6 +24,7 @@ nav = [
     "reading.md",
     "read-aloud.md",
     "audiobooks.md",
+    "audiobookshelf.md",
     "editing.md",
     "search-and-replace.md",
     "converting.md",

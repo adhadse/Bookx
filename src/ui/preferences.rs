@@ -414,6 +414,8 @@ pub fn dev(arg: &str) {
         super::hardcover::dev(f);
     } else if let Some(f) = arg.strip_prefix("accounts-") {
         super::accounts::dev(f);
+    } else if let Some(f) = arg.strip_prefix("abs") {
+        super::sync_prefs::dev_abs(f);
     } else if let Some(f) = arg.strip_prefix("sync-account") {
         super::kosync::dev_account(f);
     } else if let Some(f) = arg.strip_prefix("sync-") {

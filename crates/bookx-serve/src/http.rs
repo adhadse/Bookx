@@ -154,6 +154,15 @@ impl Response {
         self
     }
 
+    /// Keeps `guard` alive until a streamed body has been sent (no effect on a body held in memory).
+    pub fn with_stream_guard(
+        mut self,
+        guard: std::sync::Arc<dyn std::any::Any + Send + Sync>,
+    ) -> Response {
+        self.stream = self.stream.take().map(|s| s.with_guard(guard));
+        self
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()

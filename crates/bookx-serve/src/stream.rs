@@ -33,6 +33,9 @@ pub struct FileBody {
     file: Arc<File>,
     start: u64,
     len: u64,
+    /// Dropped when the transfer is over (all clones of the body are gone): lets a caller count open
+    /// transfers per account.
+    guard: Option<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 impl PartialEq for FileBody {
@@ -44,7 +47,18 @@ impl Eq for FileBody {}
 
 impl FileBody {
     pub fn new(file: Arc<File>, start: u64, len: u64) -> FileBody {
-        FileBody { file, start, len }
+        FileBody {
+            file,
+            start,
+            len,
+            guard: None,
+        }
+    }
+
+    /// Keeps `guard` alive for as long as the body is being sent.
+    pub fn with_guard(mut self, guard: Arc<dyn std::any::Any + Send + Sync>) -> FileBody {
+        self.guard = Some(guard);
+        self
     }
 
     /// Number of bytes this body will send.
@@ -54,6 +68,10 @@ impl FileBody {
 
     pub fn is_empty(&self) -> bool {
         self.len == 0
+    }
+
+    pub(crate) fn guard(&self) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+        self.guard.clone()
     }
 
     pub(crate) fn file(&self) -> Arc<File> {
