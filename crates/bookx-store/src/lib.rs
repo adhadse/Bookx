@@ -23,6 +23,7 @@ pub mod guard;
 pub mod health;
 mod listen;
 pub mod notes;
+mod playlists;
 pub mod provenance;
 mod registry;
 mod store;
