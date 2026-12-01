@@ -104,6 +104,18 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.10.0-beta.1" date="2026-12-01" type="development">
+      <description>
+        <p>The Audiobookshelf-compatible server is complete, and every Bookx service works on one address and behind a reverse proxy.</p>
+        <ul>
+          <li>Audiobookshelf apps get live updates between devices, series, collections, playlists, listening statistics, e-book downloads and, when switched on, audiobooks linked to e-books</li>
+          <li>OPDS, the web page, KOReader sync, the Audiobookshelf server and MCP are tested together on one listener and behind nginx, Caddy, HAProxy, Traefik and Apache; the app shows the public address when a proxy is configured</li>
+          <li>Listening statistics are kept in the library database instead of a file (older files are imported once)</li>
+          <li>Every wiki section now carries a picture; new screenshots for the Audiobookshelf pages, the mini player and Deep Check</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.10.0-beta.1</url>
+    </release>
     <release version="0.9.0-beta.1" date="2026-11-30" type="development">
       <description>
         <p>Deep Check: find out before sending a book to an e-reader whether it will hang KOReader, and why.</p>
