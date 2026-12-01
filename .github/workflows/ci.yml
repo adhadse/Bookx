@@ -185,10 +185,13 @@ jobs:
           mkdir -p /opt/koreader && tar xJf /tmp/koreader.tar.xz -C /opt/koreader
           git clone --quiet https://github.com/stradichenko/audiobook.koplugin /opt/abs-plugin
           git -C /opt/abs-plugin checkout --quiet 4e865677ca8849d505073f7d17d07ca66165c5aa
+          git clone --quiet https://github.com/theryanmc/audiobookshelfbridge /opt/abs-bridge
+          git -C /opt/abs-bridge checkout --quiet f10395490875053ec8476fa6b4ce76c540bfb6ea
           {
             echo "ABS_PYTHON=/opt/abs-venv/bin/python"
             echo "KOREADER_DIR=/opt/koreader/lib/koreader"
             echo "ABS_PLUGIN_DIR=/opt/abs-plugin"
+            echo "ABS_BRIDGE_DIR=/opt/abs-bridge"
           } >> "$GITHUB_ENV"
       - name: Rust ${{ env.RUST_TOOLCHAIN }} with clippy, rustfmt and the LLVM tools of its compiler
         run: |

@@ -1,0 +1,28 @@
+{
+  "request": "GET /api/me/progress/<item>",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "id": "<id6>",
+    "userId": "<id7>",
+    "libraryItemId": "<id1>",
+    "episodeId": null,
+    "mediaItemId": "<id4>",
+    "mediaItemType": "book",
+    "duration": 0,
+    "progress": 0,
+    "currentTime": 0,
+    "isFinished": false,
+    "hideFromContinueListening": false,
+    "ebookLocation": "epubcfi(/6/2!/4/2/1:0)",
+    "ebookProgress": 0.4,
+    "lastUpdate": 1796065249907,
+    "startedAt": 1796065249907,
+    "finishedAt": null
+  },
+  "note": "after PATCH {ebookLocation, ebookProgress:0.4}: the two are independent of currentTime and progress on the recorded server (Bookx maps them to the listening place)"
+}

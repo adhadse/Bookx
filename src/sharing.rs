@@ -67,6 +67,9 @@ pub struct ShareSettings {
     /// Accounts (`bookx` and the names of `accounts`) that may get a token that never expires, for apps
     /// that cannot refresh a login.
     pub abs_legacy: Vec<String>,
+    /// Also show the audiobooks that are linked to an e-book (not only the imported ones), with the e-book, and
+    /// let the reader's place and the listening place follow each other.
+    pub abs_linked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +101,7 @@ impl Default for ShareSettings {
             guest_collections: Vec::new(),
             abs: false,
             abs_legacy: Vec::new(),
+            abs_linked: false,
         }
     }
 }
@@ -417,9 +421,10 @@ pub fn attach_abs(
     let watcher = Arc::new(bookx_store::CatalogWatcher::new(root));
     let (w_build, w_ver) = (watcher.clone(), watcher);
     let (lib_root, data) = (root.to_path_buf(), audio_data.to_path_buf());
+    let linked = settings.abs_linked;
     let cache = Arc::new(bookx_audiobooks::abs_model::CatalogueCache::new(
         Box::new(move || {
-            bookx_audiobooks::abs_model::catalogue_of(&lib_root, &w_build.books(), &data, true)
+            bookx_audiobooks::abs_model::catalogue_of(&lib_root, &w_build.books(), &data, !linked)
         }),
         Box::new(move || w_ver.version()),
         std::time::Duration::from_secs(30),

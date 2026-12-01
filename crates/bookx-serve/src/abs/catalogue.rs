@@ -338,9 +338,46 @@ pub fn item_min(abs: &AbsConfig, it: &AudioItem, ids: &ItemIds) -> Value {
             "size": it.size,
         }),
     );
+    if let Some(e) = &it.ebook {
+        if let Some(m) = o.get_mut("media") {
+            m["ebookFormat"] = json!(e.ext.trim_start_matches('.'));
+        }
+    }
     o.insert("numFiles".into(), json!(it.tracks.len()));
     o.insert("size".into(), json!(it.size));
     Value::Object(o)
+}
+
+/// The e-book of a linked audiobook as a file of the item (`ino` from the item and the file).
+fn ebook_file(abs: &AbsConfig, it: &AudioItem, ids: &ItemIds) -> Option<Value> {
+    let e = it.ebook.as_ref()?;
+    let name = e.rel_path.rsplit('/').next().unwrap_or(&e.rel_path);
+    Some(json!({
+        "ino": ebook_ino(&abs.secret, ids, e),
+        "metadata": {
+            "filename": name, "ext": e.ext,
+            "path": format!("/audiobooks/{}/{}", ids.item, name), "relPath": name,
+            "size": e.size, "mtimeMs": e.mtime_ms, "ctimeMs": e.mtime_ms, "birthtimeMs": e.mtime_ms
+        },
+        "isSupplementary": true,
+        "addedAt": it.added_ms, "updatedAt": it.updated_ms,
+        "fileType": "ebook",
+        "ebookFormat": e.ext.trim_start_matches('.')
+    }))
+}
+
+/// The id of the e-book file of an item; it changes with the file.
+pub fn ebook_ino(secret: &[u8], ids: &ItemIds, e: &bookx_core::contracts::EbookLink) -> String {
+    ino_of(
+        secret,
+        &[
+            &ids.item,
+            "ebook",
+            &e.rel_path,
+            &e.size.to_string(),
+            &e.mtime_ms.to_string(),
+        ],
+    )
 }
 
 fn audio_file(it: &AudioItem, ids: &ItemIds, i: usize) -> Value {
@@ -410,8 +447,11 @@ pub fn item_full(abs: &AbsConfig, it: &AudioItem, ids: &ItemIds, expanded: bool)
         "tags": it.tags,
         "audioFiles": audio_files,
         "chapters": chapters_json(it),
-        "ebookFile": null,
+        "ebookFile": ebook_file(abs, it, ids),
     });
+    if let Some(e) = &it.ebook {
+        media["ebookFormat"] = json!(e.ext.trim_start_matches('.'));
+    }
     if expanded {
         let tracks: Vec<Value> = (0..it.tracks.len())
             .map(|i| {
@@ -453,6 +493,14 @@ pub fn item_full(abs: &AbsConfig, it: &AudioItem, ids: &ItemIds, expanded: bool)
             })
         })
         .collect();
+    let mut files = files;
+    if let Some(mut f) = ebook_file(abs, it, ids) {
+        f["isSupplementary"] = json!(false);
+        if let Some(m) = f.as_object_mut() {
+            m.remove("ebookFormat");
+        }
+        files.push(f);
+    }
     o.insert("libraryFiles".into(), json!(files));
     Value::Object(o)
 }
@@ -568,6 +616,8 @@ enum Filter {
     Language(String),
     /// `finished`, `not-finished`, `in-progress` or `not-started` of the asking account.
     Progress(String),
+    /// `ebooks.<base64 of ebook | supplementary | no-ebook>`: with or without an e-book (a linked audiobook has one).
+    Ebook(bool),
     /// A group that exists in Audiobookshelf but not here (genres, progress, ...): selects nothing,
     /// so a screen for it is empty rather than wrong.
     Nothing,
@@ -615,9 +665,12 @@ fn parse_filter(raw: Option<&String>) -> Filter {
             }
             _ => Filter::Nothing,
         },
-        "issues" | "missing" | "invalid" | "ebooks" | "publishers" | "publishedDecades" => {
-            Filter::Nothing
-        }
+        "ebooks" => match decode(value).as_deref() {
+            Some("ebook" | "supplementary") => Filter::Ebook(true),
+            Some("no-ebook") => Filter::Ebook(false),
+            _ => Filter::Nothing,
+        },
+        "issues" | "missing" | "invalid" | "publishers" | "publishedDecades" => Filter::Nothing,
         _ => Filter::None,
     }
 }
@@ -637,6 +690,7 @@ fn filter_matches(
         Filter::Narrator(name) => it.narrator.eq_ignore_ascii_case(name),
         Filter::Tag(name) => it.tags.iter().any(|t| t.eq_ignore_ascii_case(name)),
         Filter::Language(l) => it.language.eq_ignore_ascii_case(l),
+        Filter::Ebook(want) => it.ebook.is_some() == *want,
         Filter::Progress(kind) => {
             let s = states.get(&n);
             match kind.as_str() {
@@ -1283,6 +1337,14 @@ mod tests {
         assert_eq!(f(format!("tags.{}", b("kids"))), Filter::Tag("kids".into()));
         assert_eq!(f("authors.!!!notbase64".into()), Filter::Nothing);
         assert_eq!(f("progress.abc".into()), Filter::Nothing);
+        assert_eq!(f(format!("ebooks.{}", b("ebook"))), Filter::Ebook(true));
+        assert_eq!(
+            f("ebooks.ZWJvb2s=".into()),
+            Filter::Ebook(true),
+            "what the KOReader bridge sends"
+        );
+        assert_eq!(f(format!("ebooks.{}", b("no-ebook"))), Filter::Ebook(false));
+        assert_eq!(f(format!("ebooks.{}", b("nonsense"))), Filter::Nothing);
         assert_eq!(f("whatever.abc".into()), Filter::None);
         assert_eq!(f("nodot".into()), Filter::None);
         assert_eq!(parse_filter(None), Filter::None);

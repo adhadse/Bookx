@@ -197,6 +197,13 @@ pub const ROUTES: &[Route] = &[
         "bearer or ?token",
     ),
     r!("abs", "GET", "/api/items/{id}/download", "bearer or ?token"),
+    r!("abs", "GET", "/api/items/{id}/ebook", "bearer or ?token"),
+    r!(
+        "abs",
+        "GET",
+        "/api/items/{id}/ebook/{file}",
+        "bearer or ?token"
+    ),
     r!(
         "abs",
         "GET",

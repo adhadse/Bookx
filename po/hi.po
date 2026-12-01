@@ -12638,3 +12638,9 @@ msgstr "उसने अनुरोध स्वीकार नहीं क�
 
 msgid "the address cannot be read"
 msgstr "पता पढ़ा नहीं जा सकता"
+
+msgid "Audiobooks linked to e-books"
+msgstr "ई-पुस्तकों से जुड़ी ऑडियोबुक"
+
+msgid "Also show audiobooks that are linked to an e-book, with the e-book. Where you read and where you listen follow each other."
+msgstr "ई-पुस्तक से जुड़ी ऑडियोबुक भी ई-पुस्तक के साथ दिखाता है। जहाँ आप पढ़ते हैं और जहाँ सुनते हैं, वे एक-दूसरे का अनुसरण करते हैं।"

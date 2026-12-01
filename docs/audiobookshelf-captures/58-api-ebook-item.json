@@ -1,0 +1,212 @@
+{
+  "request": "GET /api/items/<item>?expanded=1",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "id": "<id1>",
+    "ino": "120149989",
+    "oldLibraryItemId": null,
+    "libraryId": "<id2>",
+    "folderId": "<id3>",
+    "path": "/audiobooks/Bob Writer/Lone Book",
+    "relPath": "Bob Writer/Lone Book",
+    "isFile": false,
+    "mtimeMs": 1796065225590,
+    "ctimeMs": 1796065225590,
+    "birthtimeMs": 1796063828657,
+    "addedAt": 1796063841072,
+    "updatedAt": 1796065225835,
+    "isMissing": false,
+    "isInvalid": false,
+    "mediaType": "book",
+    "media": {
+      "id": "<id4>",
+      "metadata": {
+        "title": "LibriVox Weekly Poetry",
+        "subtitle": null,
+        "authors": [
+          {
+            "id": "<id5>",
+            "name": "John Greenleaf Whittier"
+          }
+        ],
+        "narrators": [],
+        "series": [],
+        "genres": [],
+        "publishedYear": null,
+        "publishedDate": null,
+        "publisher": null,
+        "description": null,
+        "isbn": null,
+        "asin": null,
+        "language": null,
+        "explicit": false,
+        "abridged": false,
+        "titleIgnorePrefix": "LibriVox Weekly Poetry",
+        "authorName": "John Greenleaf Whittier",
+        "authorNameLF": "Whittier, John Greenleaf",
+        "narratorName": "",
+        "seriesName": "",
+        "descriptionPlain": null
+      },
+      "coverPath": null,
+      "tags": [],
+      "numTracks": 1,
+      "numAudioFiles": 1,
+      "numChapters": 0,
+      "duration": 203.598005,
+      "size": 1631357,
+      "ebookFormat": "epub",
+      "libraryItemId": "<id1>",
+      "audioFiles": [
+        {
+          "index": 1,
+          "ino": "120149990",
+          "metadata": {
+            "filename": "lone.mp3",
+            "ext": ".mp3",
+            "path": "/audiobooks/Bob Writer/Lone Book/lone.mp3",
+            "relPath": "lone.mp3",
+            "size": 1629749,
+            "mtimeMs": 1796063828657,
+            "ctimeMs": 1796063828657,
+            "birthtimeMs": 1796063828657
+          },
+          "addedAt": 1796063841071,
+          "updatedAt": 1796063841071,
+          "trackNumFromMeta": null,
+          "discNumFromMeta": null,
+          "trackNumFromFilename": null,
+          "discNumFromFilename": null,
+          "manuallyVerified": false,
+          "exclude": false,
+          "error": null,
+          "format": "MP2/3 (MPEG audio layer 2/3)",
+          "duration": 203.598005,
+          "bitRate": 64000,
+          "language": null,
+          "codec": "mp3",
+          "timeBase": "1/14112000",
+          "channels": 1,
+          "channelLayout": "mono",
+          "chapters": [],
+          "embeddedCoverArt": null,
+          "metaTags": {
+            "tagAlbum": "LibriVox Weekly Poetry",
+            "tagArtist": "John Greenleaf Whittier",
+            "tagTitle": "Barbara Frietchie - Read by KH"
+          },
+          "mimeType": "audio/mpeg"
+        }
+      ],
+      "chapters": [],
+      "ebookFile": {
+        "ino": "120290751",
+        "metadata": {
+          "filename": "lone.epub",
+          "ext": ".epub",
+          "path": "/audiobooks/Bob Writer/Lone Book/lone.epub",
+          "relPath": "lone.epub",
+          "size": 1608,
+          "mtimeMs": 1796065225591,
+          "ctimeMs": 1796065225591,
+          "birthtimeMs": 1796065225590
+        },
+        "isSupplementary": true,
+        "addedAt": 1796065225814,
+        "updatedAt": 1796065225814,
+        "fileType": "ebook",
+        "ebookFormat": "epub"
+      },
+      "tracks": [
+        {
+          "index": 1,
+          "ino": "120149990",
+          "metadata": {
+            "filename": "lone.mp3",
+            "ext": ".mp3",
+            "path": "/audiobooks/Bob Writer/Lone Book/lone.mp3",
+            "relPath": "lone.mp3",
+            "size": 1629749,
+            "mtimeMs": 1796063828657,
+            "ctimeMs": 1796063828657,
+            "birthtimeMs": 1796063828657
+          },
+          "addedAt": 1796063841071,
+          "updatedAt": 1796063841071,
+          "trackNumFromMeta": null,
+          "discNumFromMeta": null,
+          "trackNumFromFilename": null,
+          "discNumFromFilename": null,
+          "manuallyVerified": false,
+          "exclude": false,
+          "error": null,
+          "format": "MP2/3 (MPEG audio layer 2/3)",
+          "duration": 203.598005,
+          "bitRate": 64000,
+          "language": null,
+          "codec": "mp3",
+          "timeBase": "1/14112000",
+          "channels": 1,
+          "channelLayout": "mono",
+          "chapters": [],
+          "embeddedCoverArt": null,
+          "metaTags": {
+            "tagAlbum": "LibriVox Weekly Poetry",
+            "tagArtist": "John Greenleaf Whittier",
+            "tagTitle": "Barbara Frietchie - Read by KH"
+          },
+          "mimeType": "audio/mpeg",
+          "title": "lone.mp3",
+          "startOffset": 0,
+          "contentUrl": "/api/items/<id1>/file/120149990"
+        }
+      ]
+    },
+    "numFiles": 2,
+    "size": 1631357,
+    "lastScan": 1796065225816,
+    "scanVersion": "2.38.0",
+    "libraryFiles": [
+      {
+        "ino": "120149990",
+        "metadata": {
+          "filename": "lone.mp3",
+          "ext": ".mp3",
+          "path": "/audiobooks/Bob Writer/Lone Book/lone.mp3",
+          "relPath": "lone.mp3",
+          "size": 1629749,
+          "mtimeMs": 1796063828657,
+          "ctimeMs": 1796063828657,
+          "birthtimeMs": 1796063828657
+        },
+        "isSupplementary": null,
+        "addedAt": 1796063840977,
+        "updatedAt": 1796063840977,
+        "fileType": "audio"
+      },
+      {
+        "ino": "120290751",
+        "metadata": {
+          "filename": "lone.epub",
+          "ext": ".epub",
+          "path": "/audiobooks/Bob Writer/Lone Book/lone.epub",
+          "relPath": "lone.epub",
+          "size": 1608,
+          "mtimeMs": 1796065225591,
+          "ctimeMs": 1796065225591,
+          "birthtimeMs": 1796065225590
+        },
+        "isSupplementary": false,
+        "addedAt": 1796065225814,
+        "updatedAt": 1796065225814,
+        "fileType": "ebook"
+      }
+    ]
+  },
+  "note": "an audiobook with an e-book in the same folder: `ebookFile` and `ebookFormat`; `libraryFiles` lists the e-book with fileType ebook"
+}

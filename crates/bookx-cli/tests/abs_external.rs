@@ -60,6 +60,11 @@ impl Drop for Running {
 }
 
 fn boot(extra: &[&str]) -> Running {
+    boot_with(extra, false)
+}
+
+/// `linked`: the audiobook belongs to an e-book (an EPUB of the same title) instead of being an imported one.
+fn boot_with(extra: &[&str], linked: bool) -> Running {
     let dir = std::env::temp_dir().join(format!("bookx-abs-ext-{}", uuid::Uuid::new_v4()));
     let lib = dir.join("lib");
     std::fs::create_dir_all(&lib).unwrap();
@@ -97,6 +102,9 @@ fn boot(extra: &[&str]) -> Running {
         "{}",
         String::from_utf8_lossy(&e)
     );
+    if linked {
+        link_to_an_ebook(&dir, &lib, &book, &env);
+    }
     let stop = env.stop.clone();
     let mut args: Vec<String> = [
         "bookx-cli",
@@ -340,4 +348,154 @@ fn python_socketio_with_its_default_transports_still_connects() {
     let (ok, text) = socket_probe(&py, &srv, "polling,websocket");
     assert!(ok, "{text}");
     assert!(text.contains("transport = polling"), "{text}");
+}
+
+/// Replaces the imported audiobook by an e-book (an EPUB with two chapters, named like the two parts) that has the
+/// audiobook folder linked to it.
+fn link_to_an_ebook(
+    dir: &std::path::Path,
+    lib: &std::path::Path,
+    folder: &std::path::Path,
+    env: &Env,
+) {
+    use bookx_core::convert::{Chapter, create_epub};
+    use bookx_core::formats::{AUDIOBOOK, Resource};
+    use bookx_core::opf::Metadata;
+    let md = Metadata {
+        title: "A Generated Tale".into(),
+        title_sort: "A Generated Tale".into(),
+        authors: vec!["Gen Erator".into()],
+        language: "en".into(),
+        ..Default::default()
+    };
+    let chapters = vec![
+        Chapter {
+            title: "Part One".into(),
+            body: format!("<h1>Part One</h1><p>{}</p>", "word ".repeat(300)),
+        },
+        Chapter {
+            title: "Part Two".into(),
+            body: format!("<h1>Part Two</h1><p>{}</p>", "word ".repeat(300)),
+        },
+    ];
+    let epub = dir.join("A Generated Tale.epub");
+    std::fs::write(&epub, create_epub(&md, &chapters, None).to_bytes().unwrap()).unwrap();
+    // the imported audiobook is not wanted here: a fresh library holds the e-book only
+    let _ = std::fs::remove_dir_all(lib);
+    std::fs::create_dir_all(lib).unwrap();
+    let args: Vec<String> = [
+        "bookx-cli",
+        "library",
+        "add",
+        &epub.to_string_lossy(),
+        "--library",
+        &lib.to_string_lossy(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let (mut o, mut e) = (Vec::new(), Vec::new());
+    assert_eq!(
+        run(&args, env, &mut o, &mut e),
+        0,
+        "{}",
+        String::from_utf8_lossy(&e)
+    );
+    let mut opened = bookx_store::open_library(lib).unwrap();
+    let id = opened.library.books[0].id;
+    opened
+        .library
+        .set_resources(
+            id,
+            vec![Resource {
+                kind: AUDIOBOOK.into(),
+                path: folder.to_string_lossy().into_owned(),
+                label: String::new(),
+            }],
+            "link".into(),
+        )
+        .unwrap();
+}
+
+fn bridge_dir() -> Option<(String, String)> {
+    if std::env::var("NET").is_ok_and(|v| v == "0") {
+        return None;
+    }
+    Some((
+        std::env::var("KOREADER_DIR").ok()?,
+        std::env::var("ABS_BRIDGE_DIR").ok()?,
+    ))
+}
+
+fn bridge_probe(srv: &Running, kr: &str, bridge: &str) -> (bool, String) {
+    let probe =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build-aux/abs-bridge-probe.lua");
+    let out = srv.dir.join("bridge-out");
+    let o = Command::new("./luajit")
+        .arg(probe)
+        .current_dir(kr)
+        .env("LD_LIBRARY_PATH", "./libs")
+        .env("BRIDGE", bridge)
+        .env("ABS_URL", format!("http://{}", srv.addr))
+        .env("ABS_USER", "bookx")
+        .env("ABS_PASS", "pw")
+        .env("OUT", &out)
+        .output()
+        .expect("luajit runs");
+    (
+        o.status.success(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ),
+    )
+}
+
+/// The KOReader plugin `audiobookshelfbridge` (its own `api.lua`, run by KOReader's LuaJIT): it signs in, lists the items
+/// that have an e-book, reads one, and downloads the EPUB through the file route. Needs `KOREADER_DIR` and `ABS_BRIDGE_DIR`.
+#[test]
+fn the_koreader_ebook_bridge_lists_and_downloads_the_ebook_of_a_linked_audiobook() {
+    let Some((kr, bridge)) = bridge_dir() else {
+        println!("skipped: KOREADER_DIR and ABS_BRIDGE_DIR are not set (or NET=0)");
+        return;
+    };
+    let srv = boot_with(&["--abs-linked"], true);
+    let (ok, text) = bridge_probe(&srv, &kr, &bridge);
+    println!("{text}");
+    assert!(ok, "{text}");
+    for step in [
+        "items with an e-book (filter ebooks.ZWJvb2s=) 1 item(s)",
+        "libraryFiles has the e-book file",
+        "GET /api/items/:id/file/:ino/download",
+        "the file is on disk with the listed size",
+        "GET /api/authors/:id?include=items,series",
+        "logout",
+    ] {
+        assert!(text.contains(step), "{step}: {text}");
+    }
+    let files: Vec<_> = std::fs::read_dir(srv.dir.join("bridge-out"))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert_eq!(files.len(), 1, "one file, no staging leftovers");
+    let got = std::fs::read(files[0].path()).unwrap();
+    assert_eq!(&got[..2], b"PK");
+    assert!(files[0].file_name().to_string_lossy().ends_with(".epub"));
+}
+
+/// Without `--abs-linked` the same library shows nothing for the bridge (an e-book with an audiobook is not served).
+#[test]
+fn without_the_linked_setting_the_bridge_finds_no_ebooks() {
+    let Some((kr, bridge)) = bridge_dir() else {
+        println!("skipped: KOREADER_DIR and ABS_BRIDGE_DIR are not set (or NET=0)");
+        return;
+    };
+    let srv = boot_with(&[], true);
+    let (ok, text) = bridge_probe(&srv, &kr, &bridge);
+    assert!(!ok, "{text}");
+    assert!(
+        text.contains("at least one e-book item") || text.contains("items with an e-book"),
+        "{text}"
+    );
 }

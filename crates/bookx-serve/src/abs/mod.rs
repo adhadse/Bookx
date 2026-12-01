@@ -16,6 +16,7 @@
 
 pub mod auth;
 pub mod catalogue;
+pub mod ebook;
 pub mod ids;
 pub mod memory;
 pub mod play;
@@ -90,6 +91,8 @@ pub struct AbsConfig {
     pub socket: socketio::SocketConfig,
     pub(crate) sockets: socketio::Sockets,
     pub(crate) polls: socketio::Polls,
+    /// The e-book places the apps sent (see `ebook`).
+    pub(crate) ebook_places: ebook::Places,
     /// Open sockets per account.
     pub(crate) sockets_per_account: Arc<play::StreamCounter>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
@@ -117,6 +120,7 @@ impl AbsConfig {
             socket: socketio::SocketConfig::default(),
             sockets: socketio::Sockets::default(),
             polls: socketio::Polls::default(),
+            ebook_places: ebook::Places::default(),
             sockets_per_account: Arc::new(play::StreamCounter::default()),
             index_cache: Mutex::new(None),
         }
@@ -222,6 +226,8 @@ pub enum Route {
     SessionClose(String),
     File(String, String),
     FileDownload(String, String),
+    /// `GET /api/items/:id/ebook[/:fileid]`: the e-book of a linked audiobook.
+    Ebook(String, Option<String>),
     Series(String),
     Collection(String),
     /// `GET /api/items/:id/download`: the audio files as one zip.
@@ -270,7 +276,7 @@ impl Route {
             | Route::SessionSync(_)
             | Route::SessionClose(_) => "session",
             Route::File(..) => "file",
-            Route::FileDownload(..) | Route::ItemDownload(_) => "download",
+            Route::FileDownload(..) | Route::ItemDownload(_) | Route::Ebook(..) => "download",
             Route::PublicTrack(..) => "file",
             Route::Scan(..) => "scan",
         }
@@ -360,6 +366,10 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         (_, ["api", "items", id, "file", ino, "download"]) if get => {
             Some(Route::FileDownload((*id).into(), (*ino).into()))
         }
+        (_, ["api", "items", id, "ebook"]) if get => Some(Route::Ebook((*id).into(), None)),
+        (_, ["api", "items", id, "ebook", file]) if get => {
+            Some(Route::Ebook((*id).into(), Some((*file).into())))
+        }
         (_, ["api", "items", id, "download"]) if get => Some(Route::ItemDownload((*id).into())),
         (_, ["public", "session", id, "track", index]) if get => {
             Some(Route::PublicTrack((*id).into(), (*index).into()))
@@ -379,6 +389,8 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
             | ("GET" | "HEAD", ["api", "items", _, "file", _])
             | ("GET" | "HEAD", ["api", "items", _, "file", _, "download"])
             | ("GET" | "HEAD", ["api", "items", _, "download"])
+            | ("GET" | "HEAD", ["api", "items", _, "ebook"])
+            | ("GET" | "HEAD", ["api", "items", _, "ebook", _])
     )
 }
 
@@ -484,6 +496,7 @@ fn authed(
         Route::File(id, ino) => play::file(abs, u, &id, &ino, req, false),
         Route::FileDownload(id, ino) => play::file(abs, u, &id, &ino, req, true),
         Route::ItemDownload(id) => play::item_download(abs, u, &id),
+        Route::Ebook(id, file) => play::ebook(abs, u, &id, file.as_deref(), req),
         Route::Scan(id, item) => catalogue::scan(abs, u, &id, item),
         Route::Ping
         | Route::Status

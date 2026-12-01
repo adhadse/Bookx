@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bookx_audio::format::Format;
-use bookx_core::contracts::{AudioCatalogue, AudioChapter, AudioItem, AudioTrack};
+use bookx_core::contracts::{AudioCatalogue, AudioChapter, AudioItem, AudioTrack, EbookLink};
 use bookx_core::library::{Book, Library};
 
 use crate::catalogue::{audio_path, is_own};
@@ -39,6 +39,51 @@ fn year_of(published: &str) -> Option<i32> {
         .take_while(char::is_ascii_digit)
         .collect();
     y.parse().ok().filter(|y| (1..=9999).contains(y))
+}
+
+/// The mime type and the format name an e-book is served as; `None` for a file the apps cannot open.
+fn ebook_kind(ext: &str) -> Option<(&'static str, &'static str)> {
+    Some(match ext {
+        ".epub" => ("application/epub+zip", "epub"),
+        ".pdf" => ("application/pdf", "pdf"),
+        ".mobi" => ("application/x-mobipocket-ebook", "mobi"),
+        ".azw3" => ("application/vnd.amazon.ebook", "azw3"),
+        ".cbz" => ("application/vnd.comicbook+zip", "cbz"),
+        ".cbr" => ("application/vnd.comicbook-rar", "cbr"),
+        _ => return None,
+    })
+}
+
+/// The e-book of a book that has an audiobook linked: the file, and the points where text and audio match (from the
+/// chapter titles, as the player's *continue in audiobook* does; a plain share of the book when the e-book cannot be
+/// opened or has no matching titles).
+fn ebook_link(
+    lib_root: &Path,
+    b: &Book,
+    audio: &bookx_audio::model::AudioBook,
+) -> Option<EbookLink> {
+    let rel = b.file_for(bookx_core::formats::Target::Generic).to_string();
+    let path = lib_root.join(&rel);
+    let ext = Path::new(&rel)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{}", e.to_ascii_lowercase()))?;
+    let (mime, _) = ebook_kind(&ext)?;
+    let meta = std::fs::metadata(&path).ok().filter(|m| m.is_file())?;
+    let reader = lib_root.join(b.file_for(bookx_core::formats::Target::Reader));
+    let anchors = bookx_core::book::OpenBook::open(&reader)
+        .ok()
+        .map(|ebook| bookx_audio::link::anchor_points(&crate::link::text_chapters(&ebook), audio))
+        .filter(|a| a.len() >= 2)
+        .unwrap_or_else(|| vec![(0.0, 0), (1.0, audio.total_ms)]);
+    Some(EbookLink {
+        rel_path: rel,
+        size: meta.len(),
+        mtime_ms: meta.modified().ok().map_or(0, ms),
+        mime: mime.to_string(),
+        ext,
+        anchors,
+    })
 }
 
 /// One book as an item; `None` when it is not an audiobook. A book whose audio is gone is listed
@@ -118,6 +163,9 @@ pub fn item_of(lib_root: &Path, b: &Book, data: &Path) -> Option<AudioItem> {
         })
         .collect();
     item.missing = !all_there;
+    if !is_own(b) {
+        item.ebook = ebook_link(lib_root, b, book);
+    }
     Some(item)
 }
 
@@ -225,6 +273,96 @@ mod tests {
                 .all(|t| !t.rel_path.starts_with('/') && !t.rel_path.contains(".."))
         );
         assert!(i.root.is_absolute());
+    }
+
+    /// A real EPUB of two chapters whose titles are the ones of the audiobook's chapters.
+    fn write_epub(path: &Path, titles: &[&str]) {
+        use std::io::Write;
+        let f = std::fs::File::create(path).unwrap();
+        let mut w = zip::ZipWriter::new(f);
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        w.start_file("mimetype", stored).unwrap();
+        w.write_all(b"application/epub+zip").unwrap();
+        w.start_file("META-INF/container.xml", stored).unwrap();
+        w.write_all(br#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#).unwrap();
+        let items: String = (0..titles.len())
+            .map(|i| {
+                format!(r#"<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>"#)
+            })
+            .collect();
+        let spine: String = (0..titles.len())
+            .map(|i| format!(r#"<itemref idref="c{i}"/>"#))
+            .collect();
+        w.start_file("OEBPS/content.opf", stored).unwrap();
+        w.write_all(format!(r#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:1</dc:identifier><dc:title>A Tale</dc:title><dc:language>en</dc:language></metadata><manifest>{items}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine>{spine}</spine></package>"#).as_bytes()).unwrap();
+        let toc: String = titles
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!(r#"<li><a href="c{i}.xhtml">{t}</a></li>"#))
+            .collect();
+        w.start_file("OEBPS/nav.xhtml", stored).unwrap();
+        w.write_all(format!(r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>{toc}</ol></nav></body></html>"#).as_bytes()).unwrap();
+        for i in 0..titles.len() {
+            w.start_file(format!("OEBPS/c{i}.xhtml"), stored).unwrap();
+            w.write_all(
+                format!(
+                    "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>{}</p></body></html>",
+                    "word ".repeat(100)
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+        }
+        w.finish().unwrap();
+    }
+
+    #[test]
+    fn an_ebook_with_a_linked_audiobook_gets_its_file_and_anchor_points() {
+        let (mut lib, data, id, dir) = setup(&[2, 3]);
+        // the audiobook becomes a linked one: an e-book that points to the folder
+        let epub = lib.root.join("a-tale.epub");
+        write_epub(&epub, &["Part 1", "Part 2"]);
+        let b = lib.books.iter_mut().find(|b| b.id == id).unwrap();
+        b.meta
+            .identifiers
+            .retain(|i| !i.scheme.eq_ignore_ascii_case(crate::catalogue::MARKER));
+        b.file = "a-tale.epub".into();
+        b.resources[0].path = dir.to_string_lossy().into_owned();
+        let own = catalogue(&lib, &data, true);
+        assert!(
+            own.items.is_empty(),
+            "an e-book with a linked audiobook is not served unless asked"
+        );
+        let c = catalogue(&lib, &data, false);
+        let item = &c.items[0];
+        let e = item.ebook.as_ref().expect("the e-book");
+        assert_eq!(
+            (e.rel_path.as_str(), e.ext.as_str(), e.mime.as_str()),
+            ("a-tale.epub", ".epub", "application/epub+zip")
+        );
+        assert_eq!(e.size, std::fs::metadata(&epub).unwrap().len());
+        let a = &e.anchors;
+        assert!(
+            a.len() >= 2 && a[0].0 == 0.0 && a.last().unwrap().0 == 1.0,
+            "{a:?}"
+        );
+        assert_eq!(a.last().unwrap().1, item.duration_ms);
+        assert!(
+            a.windows(2).all(|w| w[0].0 <= w[1].0 && w[0].1 <= w[1].1),
+            "increasing: {a:?}"
+        );
+        // an e-book the apps cannot open is not offered, an unreadable one gets a plain share of the book
+        std::fs::write(lib.root.join("a-tale.txt"), "x").unwrap();
+        lib.books.iter_mut().find(|b| b.id == id).unwrap().file = "a-tale.txt".into();
+        assert!(catalogue(&lib, &data, false).items[0].ebook.is_none());
+        std::fs::write(lib.root.join("broken.epub"), "not a zip").unwrap();
+        lib.books.iter_mut().find(|b| b.id == id).unwrap().file = "broken.epub".into();
+        let e = catalogue(&lib, &data, false).items[0]
+            .ebook
+            .clone()
+            .unwrap();
+        assert_eq!(e.anchors, vec![(0.0, 0), (1.0, item.duration_ms)]);
     }
 
     #[test]

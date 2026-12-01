@@ -185,6 +185,28 @@ somewhere else since. A book that is finished stays finished until you move away
 <figcaption markdown="1">Diagram: one place, two players.</figcaption>
 </figure>
 
+## Audiobooks linked to e-books
+
+An audiobook you linked to an e-book (Bookx shows the two together) is not shown to the apps by default, because only the
+audiobooks Bookx imported are. To include them, switch on **Audiobooks linked to e-books** in the Audiobookshelf group of
+**Preferences → Sync** (or start `bookx-cli serve --abs --abs-linked`). The server restarts to apply it. Then, for such a book:
+
+* the app sees the audiobook **and the e-book file** (`ebookFormat`, and the file under *files*), and can download the e-book
+  (the KOReader plugin *audiobookshelfbridge* lists the books that have an e-book and downloads them to the reader);
+* the place in the e-book and the place in the audio are **one place**: an app that reports where the reader is in the e-book
+  (`ebookProgress`) moves your listening place, and the other way round, using the same matching of chapter titles as
+  *Continue in audiobook* in Bookx. The reader's own location text (an EPUB CFI) is given back to the app that sent it, as long
+  as you have not moved on, and is forgotten when the server stops.
+
+<figure markdown="1">
+![Diagram: an e-book with a linked audiobook shares one place with the apps](assets/abs-linked-light.png#only-light)
+![Diagram: an e-book with a linked audiobook shares one place with the apps](assets/abs-linked-dark.png#only-dark)
+<figcaption markdown="1">Diagram: the e-book and the audiobook are one place. A screenshot of the switch is still to come.</figcaption>
+</figure>
+
+Only EPUB, PDF, MOBI, AZW3, CBZ and CBR files are offered as e-books. A file that is not an EPUB is matched by the share of
+the book only.
+
 ## Security
 
 * **Off by default**, and only while the library server runs.
@@ -220,7 +242,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
 * **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. Playlists are empty for now. Cover images are sent as they are, not resized.
 * Listening statistics are not kept for the apps.
-* Only audiobooks that Bookx imported are shown, not e-books with a linked audiobook.
+* Audiobooks linked to e-books are only shown when you switch on *Audiobooks linked to e-books* (above).
 * If you move or replace the audio files after Bookx scanned them, the app gets *not found* for them until you open the
   book in Bookx again.
 
