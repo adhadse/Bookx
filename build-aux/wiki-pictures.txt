@@ -23,5 +23,5 @@ shortcuts.md: shortcuts-window shortcut-rebind
 audiobooks.md: audiobook-player library-add-menu abs-overview cli-library-add-audio audiobook-library audiobook-mini-bar audiobook-mini-bar-detail audiobook-mini-narrow audiobook-mini-editor audiobook-resume audiobook-stats
 command-line.md: cli-audiobooks-list cli-abs-tokens cli-serve-abs
 deep-check.md: cli-deep-bad cli-deep-status cli-deep-install deep-check-scope cli-deep-good deep-check-flow
-audiobookshelf.md: abs-overview abs-prefs-on abs-qr abs-accounts abs-apps abs-accounts-older abs-token abs-advanced-https abs-account-form abs-library-accounts abs-place abs-linked abs-limits cli-serve-abs cli-abs-ping abs-privacy-row abs-connection-check abs-password
+audiobookshelf.md: abs-overview abs-prefs-on abs-qr abs-accounts abs-apps abs-accounts-older abs-token abs-advanced-https abs-account-form abs-library-accounts abs-place abs-linked abs-limits cli-serve-abs cli-abs-ping abs-privacy-row abs-connection-check abs-password abs-linked-switch
 reverse-proxy.md: proxy-overview proxy-services proxy-one-address proxy-routes proxy-address proxy-start proxy-nginx proxy-caddy proxy-traefik proxy-haproxy proxy-apache proxy-websocket proxy-streaming proxy-tls proxy-hosts proxy-limits proxy-mcp proxy-fixed-address proxy-firewall proxy-check proxy-troubleshooting proxy-tested
