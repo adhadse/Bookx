@@ -760,20 +760,11 @@ fn the_proxy_relays_an_upgraded_connection_both_ways() {
 
 /// The Audiobookshelf Socket.IO endpoint of the library server through a proxy: the upgrade must
 /// reach Bookx unchanged and be answered `101` with the accept key.
-// TODO(Audiobookshelf Phase 2, Socket.IO PR): remove `ignore` when `GET /socket.io/?EIO=4&transport=websocket`
-// upgrades on the library server (the transport needs `with_upgrades`), add the route to
-// `routes::ROUTES` and run `build-aux/proxy-tests.sh`: the real-proxy test already passes an upgrade to an echo server.
-#[test]
-#[ignore = "waits for the Socket.IO endpoint of the Audiobookshelf Phase 2 PR"]
-fn the_socketio_endpoint_upgrades_through_a_proxy() {
-    let topo = build(Spec {
-        xfp: true,
-        ..Spec::new().mounted()
-    });
+fn upgrade_status(topo: &Topo, path: &str) -> (u16, Option<String>) {
     let mut c = topo.client.conn();
     c.send_request(
         "GET",
-        "/socket.io/?EIO=4&transport=websocket",
+        path,
         &[
             ("Connection", "Upgrade"),
             ("Upgrade", "websocket"),
@@ -783,11 +774,98 @@ fn the_socketio_endpoint_upgrades_through_a_proxy() {
         b"",
     );
     let r = c.read_reply(true).expect("an answer");
-    assert_eq!(r.status, 101, "{:?}", r.headers);
-    assert_eq!(
-        r.header("sec-websocket-accept"),
-        Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
-    );
+    (r.status, r.header("sec-websocket-accept").map(String::from))
+}
+
+/// The Audiobookshelf Socket.IO endpoint of the library server through a proxy: the upgrade must
+/// reach Bookx unchanged and be answered `101` with the accept key, whichever way the prefix is
+/// told (the proxy strips it and says so, the proxy keeps it and Bookx is told) and with TLS ended
+/// at the proxy.
+#[test]
+fn the_socketio_endpoint_upgrades_through_a_proxy() {
+    let cases = [
+        (
+            "stripped, X-Forwarded-Prefix",
+            Spec {
+                xfp: true,
+                ..Spec::new().mounted()
+            },
+        ),
+        (
+            "kept in the path, --public-prefix",
+            Spec {
+                mount: MOUNT,
+                static_prefix: true,
+                ..Spec::new()
+            },
+        ),
+        ("no prefix at all", Spec::new()),
+        (
+            "TLS ended at the proxy",
+            Spec {
+                tls: true,
+                xfp: true,
+                ..Spec::new().mounted()
+            },
+        ),
+        (
+            "two proxies",
+            Spec {
+                chain: true,
+                xfp: true,
+                ..Spec::new().mounted()
+            },
+        ),
+    ];
+    for (what, spec) in cases {
+        let topo = build(spec);
+        let (st, accept) = upgrade_status(&topo, "/socket.io/?EIO=4&transport=websocket");
+        assert_eq!(st, 101, "{what}");
+        assert_eq!(
+            accept.as_deref(),
+            Some("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+            "{what}"
+        );
+    }
+}
+
+/// The long-polling transport (the Python client starts with it) through the same proxies: the open
+/// packet comes back and a request of another kind of path is not taken for the socket.
+#[test]
+fn the_socketio_polling_transport_works_through_a_proxy_and_other_paths_are_not_the_socket() {
+    for (what, spec) in [
+        (
+            "stripped",
+            Spec {
+                xfp: true,
+                ..Spec::new().mounted()
+            },
+        ),
+        (
+            "kept, --public-prefix",
+            Spec {
+                mount: MOUNT,
+                static_prefix: true,
+                ..Spec::new()
+            },
+        ),
+        (
+            "TLS at the proxy",
+            Spec {
+                tls: true,
+                xfp: true,
+                ..Spec::new().mounted()
+            },
+        ),
+    ] {
+        let topo = build(spec);
+        let r = topo.client.get("/socket.io/?EIO=4&transport=polling", &[]);
+        assert_eq!(r.status, 200, "{what}");
+        assert!(String::from_utf8_lossy(&r.body).starts_with("0{"), "{what}");
+        // another path with the upgrade headers is a plain 404 of the library server, not a socket
+        let (st, _) = upgrade_status(&topo, "/not-the-socket?EIO=4&transport=websocket");
+        assert_eq!(st, 404, "{what}");
+    }
 }
 
 #[test]
