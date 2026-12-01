@@ -104,27 +104,32 @@ time recorded in the catalogue, else 404 (moved, replaced or deleted); a catalog
 ## The matrix: client x endpoint
 
 Verification: **R** replay of a recording of Audiobookshelf 2.38.0, **F** fake client in Rust (`tests/abs_*.rs`), **E** the real client code runs against
-Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's source only, **-** the client does not use it, **x** not implemented
-(the client works without it, or does not need it). **Nothing here has run on a phone.**
+Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's source only, **P** run on a phone (nothing yet), **-** the client does not use it, **x** not
+implemented (the client works without it, or does not need it). **Nothing here has run on a phone**; the list to do is `docs/audiobookshelf-manual-test.md`.
 
-| Endpoint | Voice | Official app | Lissen | KOReader plugin | aioaudiobookshelf (Music Assistant, Home Assistant) |
-|---|---|---|---|---|---|
-| `/status`, `/ping` | S R F | S R F | S | E (legacy login) | E |
-| `POST /login`, `/auth/refresh`, `/logout`, `/api/authorize`, `/api/me` | S R F | S R F | S R F | E (token never expires) | E (refresh: F) |
-| `/api/libraries`, `.../items`, `batch/get`, `items/:id` | S R F | S R F | S R F | E | E |
-| `/api/items/:id/cover` | S F | S F | S F | S | - (E for URLs) |
-| `personalized`, `series`, `collections`, `authors`, `search`, `filterdata` | - | S R F (series and collections empty) | S R F | - | F |
-| `/api/me/progress`, `PATCH`, `items-in-progress`, bookmarks | S R F | S R F | S R F | E (`session/local`) | E |
-| `session/local`, `local-all` | - | S R F | S R F | E (bare array is a no-op like the real server) | F |
-| `items/:id/play`, `session/:id` `sync` `close` | S R F | S R F | S R F | - | E |
-| `items/:id/file/:ino` (Range) | S F | S F | S F | S | E |
-| `file/:ino/download` | - | S F | - | S | - |
-| `/public/session/:id/track/:index`, `items/:id/download` | - | - | - | - | S F |
-| Socket.IO (`init`, `user_updated`, `user_item_progress_updated`, `user_session_closed`) | - | to run | - | - | S R (python-socketio, websocket and polling) |
-| web client, HLS, podcasts, admin routes | - | x | - | - | x |
+| Endpoint | Voice | Official app | Lissen | KOReader audiobook plugin | KOReader e-book bridge | aioaudiobookshelf (Music Assistant, Home Assistant) |
+|---|---|---|---|---|---|---|
+| `/status`, `/ping` | S R F | S R F | S | E (legacy login) | E | E |
+| `POST /login`, `/auth/refresh`, `/logout`, `/api/authorize`, `/api/me` | S R F | S R F | S R F | E (token never expires) | E (`x-return-tokens`) | E (refresh: F) |
+| `/api/libraries`, `.../items`, `batch/get`, `items/:id` | S R F | S R F | S R F | E | E | E |
+| `.../items?filter=ebooks.<base64>`, series and author filters | - | - | - | - | E | - |
+| `/api/items/:id/cover` | S F | S F | S F | S | S | - (E for URLs) |
+| `personalized` (incl. `continue-series`, `recent-series`), `series`, `collections`, `authors`, `search`, `filterdata`, `stats` | - | S R F | S R F | - | E (search, authors) | F |
+| `/api/series/:id`, `/api/collections[/:id]`, `/api/authors/:id?include=items,series` | - | S R F | - | - | E (authors) | F |
+| `/api/playlists`, `.../item`, `batch/*`, `collection/:id` | - | S R F | - | - | - | F |
+| `/api/me/progress`, `PATCH`, `items-in-progress`, bookmarks | S R F | S R F | S R F | E (`session/local`) | - | E |
+| `ebookLocation` / `ebookProgress` (mapped to the listening place) | - | S F | - | - | - | - |
+| `session/local`, `local-all` | - | S R F | S R F | E (bare array is a no-op like the real server) | - | F |
+| `items/:id/play`, `session/:id` `sync` `close` | S R F | S R F | S R F | - | - | E |
+| `me/listening-stats`, `me/listening-sessions` | - | S R F | - | - | - | F |
+| `items/:id/file/:ino` (Range) | S F | S F | S F | S | - | E |
+| `file/:ino/download` (audio and the e-book of a linked audiobook) | - | S F | - | S | E | - |
+| `items/:id/ebook`, `items/:id/download` (zip), `/public/session/:id/track/:index` | - | - | - | - | - | S F |
+| Socket.IO (`init`, `user_updated`, `user_item_progress_updated`, `user_session_closed`, `playlist_*`) | - | S F (cloud icon) | - | - | - | S R (python-socketio, websocket and polling) |
+| web client, HLS, podcasts, admin routes | - | x | - | - | - | x |
 
-Open points for a phone test (release task): Voice and the official app against a Bookx on the home network over plain http; the official
-app's home screen with the Bookx shelves (the empty series and collections tabs); Lissen login; a download in the official app.
+Reading the table: a cell with **E** means the real code of that client ran against a Bookx and did what it does for a user (signed in, listed, downloaded). The official
+app's own e-book reader and the stats screens are the places where only the source was read.
 
 ## Differences from Audiobookshelf that clients may notice
 
@@ -132,7 +137,7 @@ app's home screen with the Bookx shelves (the empty series and collections tabs)
 * `user.token` is the access token (1 hour), unless the account was given `--abs-legacy-token` **and** the client did not send
   `x-return-tokens: true`: then it is a token that never expires, a new one for every such login (only a hash is stored, so a
   token cannot be shown again; up to 10 per account, the oldest is revoked).
-* No cookies, no web client, no OpenID. Socket.IO is minimal (below). `/status` has no `ConfigPath`/`MetadataPath`.
+* No cookies, no web client, no OpenID. Socket.IO is minimal (below). Series, collections, playlists, listening statistics and the e-book of a linked audiobook are served (steps 7 to 9); the web client, podcasts, HLS and every administrator route are not. `/status` has no `ConfigPath`/`MetadataPath`.
 * A refresh token that was just exchanged may be sent again for 60 seconds and gets the same new tokens (a client that lost the answer retries). A repeat after that, or after Bookx restarted, revokes the whole login and the app has to log in again.
 * Rate limit: the failed-login limit of the other Bookx servers (10 failures per minute per address, then 429), not Audiobookshelf's.
 
