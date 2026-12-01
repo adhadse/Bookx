@@ -156,6 +156,8 @@ pub const ROUTES: &[Route] = &[
     r!("abs", "GET", "/api/libraries/{id}/items", "bearer"),
     r!("abs", "GET", "/api/libraries/{id}/{sub}", "bearer"),
     r!("abs", "GET", "/api/collections", "bearer"),
+    r!("abs", "GET", "/api/collections/{id}", "bearer"),
+    r!("abs", "GET", "/api/series/{id}", "bearer"),
     r!("abs", "GET", "/api/playlists", "bearer"),
     r!("abs", "POST", "/api/items/batch/get", "bearer"),
     r!("abs", "GET", "/api/items/{id}", "bearer"),

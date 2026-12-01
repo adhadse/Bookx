@@ -129,6 +129,8 @@ This table is produced from the code: a test fails when a route is added to the 
 | abs | GET | `/api/libraries/{id}/items` | bearer |
 | abs | GET | `/api/libraries/{id}/{sub}` | bearer |
 | abs | GET | `/api/collections` | bearer |
+| abs | GET | `/api/collections/{id}` | bearer |
+| abs | GET | `/api/series/{id}` | bearer |
 | abs | GET | `/api/playlists` | bearer |
 | abs | POST | `/api/items/batch/get` | bearer |
 | abs | GET | `/api/items/{id}` | bearer |
