@@ -20,6 +20,7 @@ pub mod ids;
 pub mod memory;
 pub mod play;
 pub mod progress;
+pub mod socketio;
 pub mod user;
 
 use std::sync::{Arc, Mutex};
@@ -83,6 +84,13 @@ pub struct AbsConfig {
     /// Told after every request of this API: a coarse class of the route (see [`Route::class`]) and the status.
     /// Never gets an id, a token, a title or a path. The app uses it for its diagnostic recorder.
     pub on_request: Option<RequestHook>,
+    /// What the routes tell the open sockets.
+    pub events: socketio::Events,
+    pub socket: socketio::SocketConfig,
+    pub(crate) sockets: socketio::Sockets,
+    pub(crate) polls: socketio::Polls,
+    /// Open sockets per account.
+    pub(crate) sockets_per_account: Arc<play::StreamCounter>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
 }
 
@@ -104,6 +112,11 @@ impl AbsConfig {
             streams: Arc::new(play::StreamCounter::default()),
             max_streams_per_account: play::MAX_STREAMS_PER_ACCOUNT,
             on_request: None,
+            events: socketio::Events::default(),
+            socket: socketio::SocketConfig::default(),
+            sockets: socketio::Sockets::default(),
+            polls: socketio::Polls::default(),
+            sockets_per_account: Arc::new(play::StreamCounter::default()),
             index_cache: Mutex::new(None),
         }
     }
@@ -208,6 +221,12 @@ pub enum Route {
     SessionClose(String),
     File(String, String),
     FileDownload(String, String),
+    /// `GET /api/items/:id/download`: the audio files as one zip.
+    ItemDownload(String),
+    /// `GET /public/session/:id/track/:index`: no login, the session id is the credential.
+    PublicTrack(String, String),
+    /// `POST /api/libraries/:id/scan` and `POST /api/items/:id/scan`: Bookx owns the files, so there is nothing to scan.
+    Scan(String, bool),
 }
 
 impl Route {
@@ -246,7 +265,9 @@ impl Route {
             | Route::SessionSync(_)
             | Route::SessionClose(_) => "session",
             Route::File(..) => "file",
-            Route::FileDownload(..) => "download",
+            Route::FileDownload(..) | Route::ItemDownload(_) => "download",
+            Route::PublicTrack(..) => "file",
+            Route::Scan(..) => "scan",
         }
     }
 
@@ -332,6 +353,12 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         (_, ["api", "items", id, "file", ino, "download"]) if get => {
             Some(Route::FileDownload((*id).into(), (*ino).into()))
         }
+        (_, ["api", "items", id, "download"]) if get => Some(Route::ItemDownload((*id).into())),
+        (_, ["public", "session", id, "track", index]) if get => {
+            Some(Route::PublicTrack((*id).into(), (*index).into()))
+        }
+        ("POST", ["api", "libraries", id, "scan"]) => Some(Route::Scan((*id).into(), false)),
+        ("POST", ["api", "items", id, "scan"]) => Some(Route::Scan((*id).into(), true)),
         _ => None,
     }
 }
@@ -344,6 +371,7 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
         ("GET" | "HEAD", ["api", "items", _, "cover"])
             | ("GET" | "HEAD", ["api", "items", _, "file", _])
             | ("GET" | "HEAD", ["api", "items", _, "file", _, "download"])
+            | ("GET" | "HEAD", ["api", "items", _, "download"])
     )
 }
 
@@ -386,6 +414,7 @@ fn handle_classified(
         Route::Login => auth::login(cfg, abs, &inner),
         Route::Refresh => auth::refresh(cfg, abs, &inner),
         Route::Logout => auth::logout(cfg, abs, &inner),
+        Route::PublicTrack(session, index) => play::public_track(abs, &session, &index, &inner),
         other => {
             if cfg.read_only && other.writes_progress() {
                 return (
@@ -445,7 +474,14 @@ fn authed(
         Route::SessionClose(id) => play::close(abs, u, &id, req),
         Route::File(id, ino) => play::file(abs, u, &id, &ino, req, false),
         Route::FileDownload(id, ino) => play::file(abs, u, &id, &ino, req, true),
-        Route::Ping | Route::Status | Route::Login | Route::Refresh | Route::Logout => not_found(),
+        Route::ItemDownload(id) => play::item_download(abs, u, &id),
+        Route::Scan(id, item) => catalogue::scan(abs, u, &id, item),
+        Route::Ping
+        | Route::Status
+        | Route::Login
+        | Route::Refresh
+        | Route::Logout
+        | Route::PublicTrack(..) => not_found(),
     }
 }
 

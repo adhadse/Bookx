@@ -68,6 +68,14 @@ pub const SERVICES: &[Service] = &[
         auth: "`Authorization: Bearer` access token from `POST /login`",
     },
     Service {
+        id: "abs_live",
+        name: "Audiobookshelf live updates (Socket.IO over WebSocket or long polling)",
+        listener: "library server, port 8080, at `/socket.io/` (also under `/audiobookshelf`)",
+        default: "with the Audiobookshelf-compatible API",
+        switch: "with the Audiobookshelf-compatible API",
+        auth: "the access token, sent as the first message of the socket (within 10 seconds)",
+    },
+    Service {
         id: "mcp",
         name: "MCP server for AI assistants",
         listener: "its own listener, you choose the port",
@@ -185,6 +193,21 @@ pub const ROUTES: &[Route] = &[
         "GET",
         "/api/items/{id}/file/{ino}/download",
         "bearer or ?token",
+    ),
+    r!("abs", "GET", "/api/items/{id}/download", "bearer or ?token"),
+    r!(
+        "abs",
+        "GET",
+        "/public/session/{id}/track/{index}",
+        "public (the session id)",
+    ),
+    r!("abs", "POST", "/api/libraries/{id}/scan", "bearer"),
+    r!("abs", "POST", "/api/items/{id}/scan", "bearer"),
+    r!(
+        "abs_live",
+        "GET,POST",
+        "/socket.io/",
+        "token in the first message",
     ),
     r!("mcp", "POST,DELETE", "/mcp", "bearer"),
 ];
@@ -526,6 +549,7 @@ mod tests {
                 .replace("{name}", "Ann")
                 .replace("{document}", "0123456789abcdef0123456789abcdef")
                 .replace("{ino}", "x1")
+                .replace("{index}", "1")
                 .replace("{time}", "1")
                 .replace("{id}", "x1");
             for m in rt.methods.split(',') {
@@ -533,7 +557,9 @@ mod tests {
                     &cfg,
                     &Request::new(m, &path).with_header("host", "localhost"),
                 );
-                let kind = (rt.auth != "public" && rt.auth != "none").then_some(resp.status);
+                let by_session = rt.auth.starts_with("public (the session");
+                let kind = (rt.auth != "public" && rt.auth != "none" && !by_session)
+                    .then_some(resp.status);
                 // a secured route says 401 (or 405 for a write), never "no such route"
                 if let Some(st) = kind {
                     assert!(
@@ -542,6 +568,11 @@ mod tests {
                         rt.service,
                         resp.body_str()
                     );
+                } else if by_session {
+                    // the session id is the credential: an unknown one is 404, but never a request for a login
+                    assert_ne!(resp.status, 401, "{m} {path}");
+                } else if rt.service == "abs_live" {
+                    // the endpoint lives in the transport (upgrade and polling), which `handle` does not see
                 } else {
                     assert_ne!(resp.status, 404, "{m} {path}: {}", resp.body_str());
                 }

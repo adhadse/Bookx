@@ -15,6 +15,7 @@ reverse proxy. The user-facing guide is the wiki page `wiki/docs/reverse-proxy.m
 | KOReader progress sync (KOSync) | library server, port 8080, under `/bookx` | off | app: Preferences → Sync → KOReader; `bookx-cli serve --kosync FILE` | `x-auth-user` and `x-auth-key` headers (own accounts) |
 | KOReader highlights and notes (Bookx plugin) | library server, port 8080, under `/bookx` | on with KOSync (app only) | app: Preferences → Sync → highlights and notes | same as KOSync |
 | Audiobookshelf-compatible API | library server, port 8080, at the root and under `/audiobookshelf` | off | app: Preferences → Sync → Audiobookshelf; `bookx-cli serve --abs` | `Authorization: Bearer` access token from `POST /login` |
+| Audiobookshelf live updates (Socket.IO over WebSocket or long polling) | library server, port 8080, at `/socket.io/` (also under `/audiobookshelf`) | with the Audiobookshelf-compatible API | with the Audiobookshelf-compatible API | the access token, sent as the first message of the socket (within 10 seconds) |
 | MCP server for AI assistants | its own listener, you choose the port | off | `bookx-cli mcp --http ADDR:PORT` | `Authorization: Bearer` token |
 <!-- services:end -->
 
@@ -90,6 +91,11 @@ fails `cargo test -p bookx-serve routes`. Refresh with `BOOKX_BLESS=1 cargo test
 | abs | POST | `/api/session/{id}/close` | bearer |
 | abs | GET | `/api/items/{id}/file/{ino}` | bearer or ?token |
 | abs | GET | `/api/items/{id}/file/{ino}/download` | bearer or ?token |
+| abs | GET | `/api/items/{id}/download` | bearer or ?token |
+| abs | GET | `/public/session/{id}/track/{index}` | public (the session id) |
+| abs | POST | `/api/libraries/{id}/scan` | bearer |
+| abs | POST | `/api/items/{id}/scan` | bearer |
+| abs_live | GET,POST | `/socket.io/` | token in the first message |
 | mcp | POST,DELETE | `/mcp` | bearer |
 <!-- routes:end -->
 

@@ -747,7 +747,7 @@ fn mutating_routes_do_not_exist() {
     let h = format!("Authorization: Bearer {t}\r\n");
     for (m, p) in [
         ("DELETE", format!("/api/libraries/{id}")),
-        ("POST", format!("/api/libraries/{id}/scan")),
+        ("POST", format!("/api/libraries/{id}/match")),
         ("PATCH", "/api/items/x/media".to_string()),
         ("DELETE", "/api/items/x".to_string()),
         ("POST", "/api/items/batch/delete".to_string()),

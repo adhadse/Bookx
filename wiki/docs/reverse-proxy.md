@@ -152,6 +152,11 @@ This table is produced from the code: a test fails when a route is added to the 
 | abs | POST | `/api/session/{id}/close` | bearer |
 | abs | GET | `/api/items/{id}/file/{ino}` | bearer or ?token |
 | abs | GET | `/api/items/{id}/file/{ino}/download` | bearer or ?token |
+| abs | GET | `/api/items/{id}/download` | bearer or ?token |
+| abs | GET | `/public/session/{id}/track/{index}` | public (the session id) |
+| abs | POST | `/api/libraries/{id}/scan` | bearer |
+| abs | POST | `/api/items/{id}/scan` | bearer |
+| abs_live | GET,POST | `/socket.io/` | token in the first message |
 | mcp | POST,DELETE | `/mcp` | bearer |
 <!-- routes:end -->
 ## Root, sub-path or its own name

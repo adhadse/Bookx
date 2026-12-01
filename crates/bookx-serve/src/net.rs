@@ -69,6 +69,7 @@ use tokio_rustls::TlsAcceptor;
 
 use crate::http::{Request, Response};
 use crate::stream::{self, FileBody};
+use crate::ws::{WsApp, WsStream};
 
 /// Everything the transport limits. All fields are public so callers (and tests) can tighten them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -822,6 +823,10 @@ struct Shared {
     slots: Arc<Semaphore>,
     throttle: Mutex<AuthThrottle>,
     tls: Option<TlsAcceptor>,
+    /// Takes over requests that ask for a WebSocket; `None`: they are answered like any request.
+    ws: Option<Arc<dyn WsApp>>,
+    /// Turns true when the transport stops, so upgraded connections end.
+    ws_stop: watch::Sender<bool>,
 }
 
 impl Shared {
@@ -872,6 +877,18 @@ impl Running {
         handler: Handler,
         tls: Option<Arc<rustls::ServerConfig>>,
     ) -> Result<Running> {
+        Running::start_ws(bind, port, limits, handler, tls, None)
+    }
+
+    /// [`start_tls`](Self::start_tls) with an application that takes over WebSocket upgrades.
+    pub fn start_ws(
+        bind: &str,
+        port: u16,
+        limits: Limits,
+        handler: Handler,
+        tls: Option<Arc<rustls::ServerConfig>>,
+        ws: Option<Arc<dyn WsApp>>,
+    ) -> Result<Running> {
         let listener = std::net::TcpListener::bind((bind, port))
             .with_context(|| format!("binding {bind}:{port}"))?;
         listener
@@ -896,6 +913,8 @@ impl Running {
             state_cv: Condvar::new(),
             throttle: Mutex::new(throttle),
             tls: tls.map(TlsAcceptor::from),
+            ws,
+            ws_stop: watch::channel(false).0,
         });
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -943,6 +962,7 @@ impl Running {
             return;
         };
         self.shared.stopping.store(true, Ordering::SeqCst);
+        let _ = self.shared.ws_stop.send(true);
         let _ = self.stop_tx.send(Stop::Graceful);
         let released = self.wait_state(Duration::from_secs(3), |st| !st.accepting);
         debug_assert!(released);
@@ -1176,7 +1196,8 @@ where
         .half_close(true)
         .max_buf_size(lim.max_header_bytes.max(8192))
         .max_headers(lim.max_headers)
-        .serve_connection(TokioIo::new(io), svc);
+        .serve_connection(TokioIo::new(io), svc)
+        .with_upgrades();
     tokio::pin!(conn);
     let mut graceful = false;
     loop {
@@ -1258,7 +1279,8 @@ fn take_stream(sh: &Arc<Shared>, ip: IpAddr) -> Result<StreamPermit, Response> {
 type ReadTask = tokio::task::JoinHandle<io::Result<Vec<u8>>>;
 
 struct FileStream {
-    file: Arc<std::fs::File>,
+    file: Option<Arc<std::fs::File>>,
+    src: Option<stream::Source>,
     pos: u64,
     left: u64,
     pending: Option<ReadTask>,
@@ -1289,6 +1311,7 @@ impl Body {
     fn file(s: &FileBody, permit: Option<StreamPermit>, serving: Option<Serving>) -> Body {
         Body(Inner::File(Box::new(FileStream {
             file: s.file(),
+            src: s.source(),
             pos: s.start(),
             left: s.len(),
             pending: None,
@@ -1332,10 +1355,12 @@ impl HttpBody for Body {
                 s.serving = None;
                 return Poll::Ready(None);
             }
-            let (file, pos) = (s.file.clone(), s.pos);
+            let (file, src, pos) = (s.file.clone(), s.src.clone(), s.pos);
             let want = s.left.min(stream::CHUNK as u64) as usize;
-            s.pending = Some(tokio::task::spawn_blocking(move || {
-                stream::read_chunk(&file, pos, want)
+            s.pending = Some(tokio::task::spawn_blocking(move || match (file, src) {
+                (Some(file), _) => stream::read_chunk(&file, pos, want),
+                (None, Some(src)) => stream::read_source(&src, want),
+                _ => Err(io::Error::other("no body")),
             }));
         }
     }
@@ -1355,6 +1380,69 @@ impl HttpBody for Body {
     }
 }
 
+/// A request that asks for a WebSocket and has a plausible head: the application decides, then the
+/// connection switches protocols and the application owns it.
+async fn upgrade_ws(
+    sh: &Arc<Shared>,
+    ip: IpAddr,
+    mut req: hyper::Request<Incoming>,
+    app: Arc<dyn WsApp>,
+    serving: Serving,
+) -> hyper::Response<Body> {
+    let (target, headers) = (
+        req.uri()
+            .path_and_query()
+            .map_or_else(|| "/".to_string(), |p| p.to_string()),
+        req.headers().clone(),
+    );
+    let mut request = Request::new("GET", &target);
+    for (k, v) in &headers {
+        if let Ok(v) = v.to_str() {
+            request
+                .headers
+                .push((k.as_str().to_string(), v.to_string()));
+        }
+    }
+    let refuse = |r: Response| to_hyper_with(r, false, Some(true), None, None);
+    let key = request.header("sec-websocket-key").unwrap_or("");
+    if request.header("sec-websocket-version") != Some("13") || !crate::ws::valid_key(key) {
+        return refuse(
+            Response::text(400, "Bad WebSocket handshake")
+                .with_header("Sec-WebSocket-Version", "13"),
+        );
+    }
+    let accept = crate::ws::accept_key(key);
+    let run = match app.accept(&request, ip) {
+        Ok(run) => run,
+        Err(r) => return refuse(r),
+    };
+    let on = hyper::upgrade::on(&mut req);
+    let stop = sh.ws_stop.subscribe();
+    tokio::spawn(async move {
+        // the transport's request deadlines stay off for as long as the connection is this one
+        let _serving = serving;
+        if let Ok(up) = on.await {
+            let io: Box<dyn WsStream> = Box::new(TokioIo::new(up));
+            run(io, stop).await;
+        }
+    });
+    let mut r = hyper::Response::new(Body::empty());
+    *r.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
+    let h = r.headers_mut();
+    h.insert(
+        hyper::header::UPGRADE,
+        hyper::header::HeaderValue::from_static("websocket"),
+    );
+    h.insert(
+        hyper::header::CONNECTION,
+        hyper::header::HeaderValue::from_static("Upgrade"),
+    );
+    if let Ok(v) = hyper::header::HeaderValue::from_str(&accept) {
+        h.insert("sec-websocket-accept", v);
+    }
+    r
+}
+
 async fn respond(
     sh: Arc<Shared>,
     ctl: Arc<Ctl>,
@@ -1363,6 +1451,17 @@ async fn respond(
 ) -> hyper::Response<Body> {
     ctl.serving.store(true, Ordering::Release);
     let serving = Serving(ctl.clone());
+    if let Some(app) = sh.ws.clone() {
+        let wants = req.method() == hyper::Method::GET
+            && req
+                .headers()
+                .get(hyper::header::UPGRADE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
+        if wants && !sh.stopping.load(Ordering::SeqCst) {
+            return upgrade_ws(&sh, ip, req, app, serving).await;
+        }
+    }
     let served = ctl.served.fetch_add(1, Ordering::Relaxed) + 1;
     let lim = &sh.limits;
     let head_only = req.method() == hyper::Method::HEAD;
@@ -1442,6 +1541,9 @@ async fn handle(
             .map_err(|_| err(408, "Request timeout"))?
             .map_err(|_| err(400, "Bad request body"))?;
         request.body = collected.to_bytes().to_vec();
+    }
+    if let Some(fut) = sh.ws.as_ref().and_then(|app| app.http(&request, ip)) {
+        return Ok((fut.await, None));
     }
     let presented = request.header("authorization").is_some()
         || request.header("x-auth-key").is_some()

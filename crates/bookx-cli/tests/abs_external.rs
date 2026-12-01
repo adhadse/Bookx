@@ -276,3 +276,68 @@ fn aioaudiobookshelf_plays_streams_syncs_and_closes() {
         assert!(text.contains(step), "{step}: {text}");
     }
 }
+
+fn socket_py() -> Option<String> {
+    let py = python()?;
+    Command::new(&py)
+        .args(["-c", "import socketio, aiohttp"])
+        .output()
+        .is_ok_and(|o| o.status.success())
+        .then_some(py)
+}
+
+fn socket_probe(py: &str, srv: &Running, transports: &str) -> (bool, String) {
+    let script =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build-aux/abs-socketio-probe.py");
+    let o = Command::new(py)
+        .arg(script)
+        .args([
+            "--url",
+            &format!("http://{}", srv.addr),
+            "--user",
+            "bookx",
+            "--password",
+            "pw",
+            "--transports",
+            transports,
+        ])
+        .output()
+        .expect("python runs");
+    (
+        o.status.success(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ),
+    )
+}
+
+/// The python-socketio client (the one aioaudiobookshelf uses for its live updates) over the WebSocket.
+#[test]
+fn python_socketio_gets_init_and_the_events_a_real_server_sends() {
+    let Some(py) = socket_py() else {
+        println!("skipped: no Python with python-socketio (or NET=0)");
+        return;
+    };
+    let srv = boot(&[]);
+    let (ok, text) = socket_probe(&py, &srv, "websocket");
+    assert!(ok, "{text}");
+    for e in ["INIT OK", "USER EVENT", "PROGRESS EVENT", "CLOSED EVENT"] {
+        assert!(text.contains(e), "{e}: {text}");
+    }
+}
+
+/// The library's default (and aioaudiobookshelf, so Music Assistant) starts with long polling: Bookx answers it and
+/// advertises no upgrade, so the client stays on polling and gets the same events.
+#[test]
+fn python_socketio_with_its_default_transports_still_connects() {
+    let Some(py) = socket_py() else {
+        println!("skipped: no Python with python-socketio (or NET=0)");
+        return;
+    };
+    let srv = boot(&[]);
+    let (ok, text) = socket_probe(&py, &srv, "polling,websocket");
+    assert!(ok, "{text}");
+    assert!(text.contains("transport = polling"), "{text}");
+}

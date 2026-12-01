@@ -652,8 +652,14 @@ impl Server {
         limits.handler_threads = config.threads.max(1);
         let (bind, port, tls) = (config.bind.clone(), config.port, config.tls.clone());
         let cfg = Arc::new(config);
+        let ws: Option<Arc<dyn crate::ws::WsApp>> = cfg.abs.clone().map(|abs| {
+            Arc::new(crate::abs::socketio::AbsSocket {
+                cfg: cfg.clone(),
+                abs,
+            }) as Arc<dyn crate::ws::WsApp>
+        });
         let handler: net::Handler = Arc::new(move |req| handle(&cfg, req));
-        let running = net::Running::start_tls(&bind, port, limits, handler, tls.clone())?;
+        let running = net::Running::start_ws(&bind, port, limits, handler, tls.clone(), ws)?;
         Ok(ServerHandle {
             addr: running.addr(),
             tls: tls.is_some(),

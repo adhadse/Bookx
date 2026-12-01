@@ -338,7 +338,7 @@ Tests: `nothing_outside_the_book_can_be_reached_and_a_changed_file_is_not_served
 transport's 64 streams / 16 per address; open sessions are memory-only, 50 per account, 1000 in all, idle ones forgotten after 24 h (`the_number_of_sessions_is_bounded...`);
 `hostile_ids_bodies_and_ranges_on_the_playback_routes`; a 3 GiB sparse file read in 100 ranges (`a_huge_file_is_read_in_ranges_without_loading_it`). *No process:* no ffmpeg, no HLS
 (`tests/abs_source_rules.rs` fails if the module starts a process, deletes or writes a library file, or opens a file other than through the contained open). No new dependency.
-Not done: the token-less `/public/session/:id/track/:index` URL (a session id would be a bearer secret in a URL); `?token=` in a URL (the app's player) is accepted on the file and cover routes only.
+`?token=` in a URL (the app's player) is accepted on the file, download and cover routes only.
 
 ### 2026-11-29: Audiobookshelf-compatible API, step 3 (progress, bookmarks, local sessions), issue #64
 
@@ -731,3 +731,30 @@ itself, which the book would meet on the device anyway). Checklist:
   exploited by the book to misuse them).
 * **Regression test:** new feature; the failing-before tests are the real hang (`the_whole_chain_finds_the_font…`) and the survivors checks.
 
+
+### 2026-11-30: Audiobookshelf-compatible API, step 6 (Socket.IO, archive download, public track), issue #64
+
+**Untrusted input / listener / secret.** New attack surface on the existing library listener (no new port).
+
+* *WebSocket and Engine.IO/Socket.IO parsing (`ws.rs`, `abs/socketio.rs`):* hand-written; the client frame must be masked, text only, 1 MiB per message
+  (the length is checked from the header, before a byte of payload is buffered), continuation frames reassembled up to the same cap, control frames at most
+  125 bytes, UTF-8 checked, 200 messages per 10 s, 20 malformed Socket.IO packets then close. Tests: `ws::tests` (every byte split of valid frames, every
+  violation), `tests/abs_socket.rs` (handshake, close codes, flood, limits), `tests/evil_ws.rs` (random bytes after the handshake, random frames and packets,
+  truncated and malformed upgrades, random polling sids and bodies; the server stays up and answers `/ping`).
+* *Who may connect:* the upgrade goes through the host guard (a wrong `Host` is 403) and refuses a request with an `Origin` that is not the host (a web page
+  of another site cannot open the socket). The socket authenticates by access token within 10 s or is closed; 4 sockets per account, 16 unauthenticated in all
+  (`503` beyond), 256 polling sessions. A refresh token and an expired token are `auth_failed`. A bad token costs the same as a bad `Authorization` (it is
+  not counted twice in the failed-login throttle, since the check does not pass the HTTP layer; the 10-second window and the 20-packet cap bound guessing per
+  socket, the 16-socket cap bounds the number of sockets).
+* *What leaves:* only events for the account that owns the socket (`Pushed.user == socket user`, tested with a second account). `user_updated` carries the
+  socket's own access token (as Audiobookshelf does) and the account's progress and bookmarks, nothing of another account.
+* *Shutdown:* sockets get a `stop` signal and close with 1001; `Server::shutdown` does not wait for them.
+* *Archive download (`zipstream.rs`):* the names come from the catalogue (`rel_path`) and are checked again (no `..`, `.`, leading `/`, backslash or NUL, 512
+  bytes); tracks are opened through `open_contained` and must still match size and mtime; at most 2000 files; no zip64 so 4 GiB per file and in all, over that
+  is `413` before a byte is sent; the archive length is exact before the first byte, the CRC is computed while streaming (no second read, no temp file, memory
+  is one 64 KiB chunk); counted as one transfer of the account (the same guard as a file).
+* *Public track (`/public/session/:id/track/:index`):* no login, so the credential is the session id (a v4 UUID, 122 bits, only valid while the session is open
+  and idle ones are dropped after 24 h); it serves only that session's tracks, the same file rules as `file/:ino`, counted against the session owner. Because the id can be in a URL
+  that an app logs, it is a bearer secret as long as the session is open; closing the session (the app does at the end of listening) ends it.
+* *No new dependency, no `unsafe`, no process.* `tests/abs_source_rules.rs` still passes and also checks that the single-file and the archive route open tracks only through the one helper.
+* *Scan routes:* do nothing (Bookx owns the files); they answer only for a library or item the account may see.

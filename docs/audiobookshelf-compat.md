@@ -78,7 +78,9 @@ position (`Book.position`, the progress bar in the library) is not updated by th
 | `GET /api/session/:id`, `POST /api/session/:id/sync`, `POST /api/session/:id/close` | yes (29, 31) | yes | aioaudiobookshelf | `sync`/`close` move the place with the rules of step 3 and add `timeListened` (at most 24 h per call) to the session log (`audio_session`, source `play`); a body may be empty or `{}`; an unknown or foreign session is 404 |
 | `GET /api/items/:id/file/:ino` (also `HEAD`) | yes (27, 28: status, type, `Content-Range`) | yes | aioaudiobookshelf (206 range) | `Range`, `If-Range`, `ETag`, `Last-Modified`, `304`, `416`; `?token=` accepted; bodies are streamed in 64 KiB pieces with the transport's caps (64 streams, 16 per address, files up to 1 MiB take no slot) |
 | `GET /api/items/:id/file/:ino/download` | no | yes | no | the same with `Content-Disposition: attachment` |
-| `GET /public/session/:id/track/:index` | not implemented | | | the token-less track URL used by the web client and Chromecast; the apps use `file/:ino` |
+| `GET /api/items/:id/download` | no | yes | no | the audio files of the item as one stored zip (no compression, no zip64: a file or the whole archive of 4 GiB or more is `413`, more than 2000 files `422`), streamed with an exact `Content-Length`; the CRC-32 is taken while the bytes pass; `?token=` accepted; a file that changed since the scan makes it `404` before anything is sent, one that shrinks while it is sent ends the connection |
+| `GET /public/session/:id/track/:index` (1-based) | no | no | no | no login: the session id (a random UUID from `play`) is the credential, the session must still be open, the track counts against its owner's transfers; used by Chromecast and the web client, the apps use `file/:ino` |
+| `POST /api/libraries/:id/scan`, `POST /api/items/:id/scan` | no | no | no | nothing to scan (Bookx owns the files): `200 OK` / `{"result":"UPTODATE"}` for a library or item the account may see, `404` otherwise |
 
 Safety of the file route (tests in `tests/abs_play.rs`, rules in `tests/abs_source_rules.rs`): the request names an item and a file id; both must be
 visible to the account (a hidden item and a foreign file id are 404); the path comes only from the catalogue, never from the request; the file is opened
@@ -117,8 +119,9 @@ Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's sou
 | `items/:id/play`, `session/:id` `sync` `close` | S R F | S R F | S R F | - | E |
 | `items/:id/file/:ino` (Range) | S F | S F | S F | S | E |
 | `file/:ino/download` | - | S F | - | S | - |
-| `/public/session/:id/track/:index` | - | - | - | - | x |
-| Socket.IO, web client, HLS, podcasts, admin routes | - | x (cloud icon, no bookmark button in the player) | - | - | x |
+| `/public/session/:id/track/:index`, `items/:id/download` | - | - | - | - | S F |
+| Socket.IO (`init`, `user_updated`, `user_item_progress_updated`, `user_session_closed`) | - | to run | - | - | S R (python-socketio, websocket and polling) |
+| web client, HLS, podcasts, admin routes | - | x | - | - | x |
 
 Open points for a phone test (release task): Voice and the official app against a Bookx on the home network over plain http; the official
 app's home screen with the Bookx shelves (the empty series and collections tabs); Lissen login; a download in the official app.
@@ -129,6 +132,26 @@ app's home screen with the Bookx shelves (the empty series and collections tabs)
 * `user.token` is the access token (1 hour), unless the account was given `--abs-legacy-token` **and** the client did not send
   `x-return-tokens: true`: then it is a token that never expires, a new one for every such login (only a hash is stored, so a
   token cannot be shown again; up to 10 per account, the oldest is revoked).
-* No cookies, no Socket.IO, no web client, no OpenID. `/status` has no `ConfigPath`/`MetadataPath`.
+* No cookies, no web client, no OpenID. Socket.IO is minimal (below). `/status` has no `ConfigPath`/`MetadataPath`.
 * A refresh token that was just exchanged may be sent again for 60 seconds and gets the same new tokens (a client that lost the answer retries). A repeat after that, or after Bookx restarted, revokes the whole login and the app has to log in again.
 * Rate limit: the failed-login limit of the other Bookx servers (10 failures per minute per address, then 429), not Audiobookshelf's.
+
+## Socket.IO (step 6)
+
+Engine.IO v4 / Socket.IO v4, written for Bookx (`ws.rs`, `abs/socketio.rs`), no dependency. The handshake was recorded from Audiobookshelf 2.38.0 and
+is tested against python-socketio (the client of aioaudiobookshelf, so Music Assistant) over both transports.
+
+| What | Bookx |
+|---|---|
+| Path | `/socket.io/` (also under `/audiobookshelf/` and `--public-prefix`), `EIO=4` only |
+| Transports | WebSocket, and long polling (the python client starts with polling). The open packet advertises no upgrade, so a polling client stays on polling |
+| Open packet | `pingInterval 25000`, `pingTimeout 20000`, `maxPayload 1048576`; the server pings, a missing pong closes the socket |
+| Auth | `40`, then `42["auth", ACCESS_TOKEN]` within 10 s: `init {userId, username}` (no `usersOnline`: nobody is an admin); a bad token is `auth_failed {"message":"Invalid token"}` and the socket stays open for another try; a refresh token is not accepted |
+| Events sent | `user_updated` (the user object with the socket's own token, after a progress PATCH, a bookmark added or removed), `user_item_progress_updated {id, sessionId, deviceDescription, data}` (after a session sync, after `session/local` moved the place), `user_session_closed "<id>"` (after a close). Only to the sockets of the account the change belongs to |
+| Not sent | `user_stream_update`, `user_online/offline`, every `item_*`, `playlist_*`, `collection_*`, scan and task events (nothing changes the library from the app side) |
+| Limits | 1 MiB per message, 200 messages per 10 s, 4 sockets per account (the fifth gets `auth_failed "Too many connections"`), 16 sockets that have not authenticated yet, 256 polling sessions, text only; unmasked frames, bad UTF-8, binary and oversize messages close with 1002/1007/1003/1009 |
+
+Behind a reverse proxy: the WebSocket needs the `Upgrade` and `Connection` headers (the configurations in `docs/reverse-proxy/` have them), a long-polling request is held open for up to 25 seconds so the proxy's read timeout must be longer (the defaults are), and the path follows `--public-prefix` / `X-Forwarded-Prefix` like every other route. Tested through the in-process proxy (stripped prefix, kept prefix with `--public-prefix`, no prefix, TLS ended at the proxy, two proxies: `tests/network_proxy.rs`) and through nginx, Caddy, HAProxy, Traefik and Apache in containers (`build-aux/proxy-tests.sh`). A browser page of another site cannot open the socket (the `Origin` must be the `Host`); apps send no `Origin`.
+
+`build-aux/abs-socketio-probe.py` runs the same client against any server (`--url`, `--user/--password`); against Audiobookshelf 2.38.0 it shows the
+events above, plus `user_stream_update` that Bookx does not send.

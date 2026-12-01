@@ -103,6 +103,11 @@ impl Sessions {
         closed
     }
 
+    /// An open session by its id alone (the id is the credential of the public track route).
+    pub(crate) fn find(&self, id: &str) -> Option<OpenSession> {
+        self.map().get(id).cloned()
+    }
+
     /// The session of this account, if it is open.
     fn get(&self, user: &str, id: &str) -> Option<OpenSession> {
         self.map().get(id).filter(|s| s.user == user).cloned()
@@ -426,10 +431,25 @@ fn apply_sync(
                 ..Update::default()
             };
             let _ = progress::apply(abs, u, idx, n, &up, Mode::Always);
+            progress::publish_progress(abs, u, idx, n, id, &device_description(&updated.device));
         }
     }
     persist(abs, &u.listen_user, &updated);
     Some(Some(updated))
+}
+
+/// "model manufacturer / app" as Audiobookshelf describes a device in progress events.
+fn device_description(device: &Value) -> String {
+    let f = |k: &str| device.get(k).and_then(Value::as_str).unwrap_or("");
+    let hw = format!("{} {}", f("manufacturer"), f("model"))
+        .trim()
+        .to_string();
+    match (hw.is_empty(), f("clientName").is_empty()) {
+        (true, true) => String::new(),
+        (true, false) => f("clientName").to_string(),
+        (false, true) => hw,
+        (false, false) => format!("{hw} / {}", f("clientName")),
+    }
 }
 
 fn ok() -> Response {
@@ -453,6 +473,8 @@ pub fn close(abs: &AbsConfig, u: &AbsUser, id: &str, req: &Request) -> Response 
         Some(Some(_)) => {
             if let Some(s) = abs.sessions.close(&u.name, id) {
                 persist(abs, &u.listen_user, &s);
+                abs.events
+                    .publish(&u.name, super::socketio::Push::SessionClosed(s.id.clone()));
             }
             ok()
         }
@@ -474,32 +496,115 @@ pub fn file(
     let Some(t) = idx.track_of(n, ino) else {
         return not_found();
     };
+    send_track(abs, &u.name, &idx, n, t, req, download)
+}
+
+/// One audio file of an item, with ranges, counted against the account's open transfers.
+fn send_track(
+    abs: &AbsConfig,
+    account: &str,
+    idx: &Index,
+    n: usize,
+    t: usize,
+    req: &Request,
+    download: bool,
+) -> Response {
     let it = idx.item(n);
     let track = &it.tracks[t];
-    let Some(guard) = abs.streams.take(&u.name, abs.max_streams_per_account) else {
+    let Some(guard) = abs.streams.take(account, abs.max_streams_per_account) else {
         return Response::text(429, "Too many open files for this account")
             .with_header("Retry-After", "2");
     };
-    let Some(file) = crate::stream::open_contained(&it.root, &track.rel_path) else {
+    let Some(file) = open_track(&it.root, track) else {
         return not_found();
     };
-    // the file must still be the one the catalogue described
-    let Ok(meta) = file.metadata() else {
-        return not_found();
-    };
-    let mtime = meta
-        .modified()
-        .ok()
-        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-    if meta.len() != track.size || mtime != track.mtime_ms {
-        return not_found();
-    }
     let name = track.rel_path.rsplit('/').next().unwrap_or("audio");
     let disposition = download.then(|| crate::server::content_disposition(name));
     crate::stream::respond(req, file, &track.mime, disposition.as_deref())
         .with_header("Cache-Control", "private, max-age=0")
         .with_stream_guard(Arc::new(guard))
+}
+
+/// Opens a track, and only when it is still the file the catalogue described.
+fn open_track(
+    root: &std::path::Path,
+    track: &bookx_core::contracts::AudioTrack,
+) -> Option<std::fs::File> {
+    let file = crate::stream::open_contained(root, &track.rel_path)?;
+    let meta = file.metadata().ok()?;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    (meta.len() == track.size && mtime == track.mtime_ms).then_some(file)
+}
+
+/// `GET /api/items/:id/download`: the audio files of the item as one stored zip archive, streamed.
+pub fn item_download(abs: &AbsConfig, u: &AbsUser, id: &str) -> Response {
+    let Some((idx, n)) = visible_item(abs, u, id) else {
+        return not_found();
+    };
+    let it = idx.item(n);
+    let Some(guard) = abs.streams.take(&u.name, abs.max_streams_per_account) else {
+        return Response::text(429, "Too many open files for this account")
+            .with_header("Retry-After", "2");
+    };
+    let mut entries = Vec::new();
+    for track in &it.tracks {
+        let Some(file) = open_track(&it.root, track) else {
+            return not_found();
+        };
+        entries.push(crate::zipstream::Entry {
+            name: track.rel_path.clone(),
+            file,
+            size: track.size,
+        });
+    }
+    match crate::zipstream::plan(entries) {
+        Ok((len, reader)) => {
+            let mut r = Response::new(200, "application/zip", Vec::new());
+            r.stream = Some(crate::stream::FileBody::from_reader(len, reader));
+            let base = if it.title.trim().is_empty() {
+                "audiobook"
+            } else {
+                it.title.trim()
+            };
+            r.with_header(
+                "Content-Disposition",
+                &crate::server::content_disposition(&format!("{base}.zip")),
+            )
+            .with_header("Cache-Control", "private, max-age=0")
+            .with_stream_guard(Arc::new(guard))
+        }
+        Err(crate::zipstream::PlanError::TooBig) => Response::text(
+            413,
+            "This book is too big for one archive: download its files one by one",
+        ),
+        Err(_) => Response::text(422, "This book cannot be archived"),
+    }
+}
+
+/// `GET /public/session/:id/track/:index`: a track of an open session, no login. The session id (a random
+/// UUID the player got from `play`) is the credential, like the signed URL of a cast device; the track counts
+/// against the session owner's open transfers and the session must still be open.
+pub fn public_track(abs: &AbsConfig, session: &str, index: &str, req: &Request) -> Response {
+    let Some(s) = abs.sessions.find(session) else {
+        return not_found();
+    };
+    let Ok(i) = index.parse::<usize>() else {
+        return not_found();
+    };
+    let Some(idx) = abs.index() else {
+        return not_found();
+    };
+    let Some(n) = idx.find(&s.item_id) else {
+        return not_found();
+    };
+    if i == 0 || i > idx.item(n).tracks.len() {
+        return not_found();
+    }
+    send_track(abs, &s.user, &idx, n, i - 1, req, false)
 }
 
 #[cfg(test)]
