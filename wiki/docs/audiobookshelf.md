@@ -199,9 +199,15 @@ audiobooks Bookx imported are. To include them, switch on **Audiobooks linked to
   as you have not moved on, and is kept in the library.
 
 <figure markdown="1">
+![The switch Audiobooks linked to e-books in the Audiobookshelf group of Preferences, switched off](assets/abs-linked-switch-light.png#only-light)
+![The switch Audiobooks linked to e-books in the Audiobookshelf group of Preferences, switched off](assets/abs-linked-switch-dark.png#only-dark)
+<figcaption markdown="1">The switch is off until you turn it on.</figcaption>
+</figure>
+
+<figure markdown="1">
 ![Diagram: an e-book with a linked audiobook shares one place with the apps](assets/abs-linked-light.png#only-light)
 ![Diagram: an e-book with a linked audiobook shares one place with the apps](assets/abs-linked-dark.png#only-dark)
-<figcaption markdown="1">Diagram: the e-book and the audiobook are one place. A screenshot of the switch is still to come.</figcaption>
+<figcaption markdown="1">Diagram: the e-book and the audiobook are one place.</figcaption>
 </figure>
 
 Only EPUB, PDF, MOBI, AZW3, CBZ and CBR files are offered as e-books. A file that is not an EPUB is matched by the share of
