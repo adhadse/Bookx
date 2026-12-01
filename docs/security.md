@@ -758,3 +758,18 @@ itself, which the book would meet on the device anyway). Checklist:
   that an app logs, it is a bearer secret as long as the session is open; closing the session (the app does at the end of listening) ends it.
 * *No new dependency, no `unsafe`, no process.* `tests/abs_source_rules.rs` still passes and also checks that the single-file and the archive route open tracks only through the one helper.
 * *Scan routes:* do nothing (Bookx owns the files); they answer only for a library or item the account may see.
+
+### 2026-12-01: Audiobookshelf-compatible API, step 8 (e-book of a linked audiobook, KOReader bridge), issue #64
+
+**Widens a capability, off by default** (`abs_linked`, `--abs-linked`): with it on, the e-book file of a book that has an audiobook linked is sent to the logged-in apps, and
+the audio of a *linked* folder (a folder anywhere on the disk that the user linked) is served as well, not only imported audiobooks.
+
+* *Path:* the e-book is opened with `open_contained` inside the library folder from the catalogue's relative path, never from the request; size and mtime must still match
+  (a changed file is 404); the same per-account transfer counter and the same `Range` rules as the audio; the file id in the URL must be the item's own (a hash of the item,
+  path, size and time). A linked audio folder is opened inside *its own* root, as before for imported books. `tests/abs_source_rules.rs` still passes.
+* *Untrusted input:* `ebookProgress` is a number in 0 to 1 (anything else is ignored); `ebookLocation` is an opaque string kept per account in memory, at most 2000 bytes, at most
+  20 000 entries (a full table drops another entry), never parsed, never written to disk or a log, returned only to the account that sent it.
+* *Parsing of the e-book:* the catalogue build opens the EPUB to read the chapter titles and sizes (the same code as *Continue in audiobook*, `OpenBook`); a file that does not
+  open gives a plain share of the book. That happens once per catalogue build (cached 30 s), by the user's own library files.
+* *Privacy:* nothing new leaves unless the user switched it on; the apps get titles, authors and files they could not see before.
+* *Dependencies:* none. CI downloads the plugin audiobookshelfbridge at a pinned commit for the real-client test.

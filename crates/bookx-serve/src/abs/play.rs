@@ -494,6 +494,15 @@ pub fn file(
         return not_found();
     };
     let Some(t) = idx.track_of(n, ino) else {
+        // the e-book of a linked audiobook is a file of the item as well (the KOReader bridge downloads it this way)
+        if idx
+            .item(n)
+            .ebook
+            .as_ref()
+            .is_some_and(|e| super::catalogue::ebook_ino(&abs.secret, &idx.ids[n], e) == ino)
+        {
+            return ebook(abs, u, id, Some(ino), req);
+        }
         return not_found();
     };
     send_track(abs, &u.name, &idx, n, t, req, download)

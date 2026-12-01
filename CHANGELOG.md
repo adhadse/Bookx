@@ -12,6 +12,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   Music Assistant, the Python client, the apps' cloud icon) now get it: they are told when your place or bookmarks change on another device, when a session ends.
   The apps can also download a whole book as one zip (`/api/items/:id/download`, up to 4 GiB), a playing session's tracks can be fetched without a login by a
   cast device (`/public/session/:id/track/:index`), and the apps' "scan" buttons answer instead of failing. Limits: 4 live connections per account, 1 MiB per message.
+- **Audiobookshelf-compatible server: audiobooks linked to e-books** (#64, beta). A new switch, *Audiobooks linked to e-books* (Preferences → Sync, or
+  `bookx-cli serve --abs --abs-linked`), also shows the audiobooks that are linked to an e-book, with the e-book file: the KOReader plugin *audiobookshelfbridge*
+  lists those books and downloads the EPUB, and where the e-book reader is and where you listen follow each other (`ebookProgress`). Off until you switch it on.
 - **Audiobookshelf-compatible server: series, collections and a fuller home screen** (#64, beta). The apps now list your series (from each book's series name and
   number), your tags as collections, *Continue Series* and *Recent Series* shelves, and search finds authors, narrators, series and tags.
 

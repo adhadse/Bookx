@@ -12711,3 +12711,9 @@ msgstr "no aceptó la solicitud"
 
 msgid "the address cannot be read"
 msgstr "la dirección no se puede leer"
+
+msgid "Audiobooks linked to e-books"
+msgstr "Audiolibros vinculados a libros electrónicos"
+
+msgid "Also show audiobooks that are linked to an e-book, with the e-book. Where you read and where you listen follow each other."
+msgstr "Muestra también los audiolibros vinculados a un libro electrónico, con el libro. El punto donde lee y el punto donde escucha se siguen."

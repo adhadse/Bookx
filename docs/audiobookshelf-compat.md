@@ -176,3 +176,23 @@ Fixed on the way (recorded differences): `titleIgnorePrefix` of items is now "Ho
 
 Differences kept: a collection of the real server is made by a user, Bookx has no such thing, so tags stand in; `libraryFiles` of the expanded items is the list of the track
 files only. Not here: playlists (they belong to the account: step 9), listening statistics and sessions (step 9), genres (Bookx has none).
+
+## E-books of linked audiobooks (step 8)
+
+Off by default: `bookx-cli serve --abs --abs-linked` or the switch *Audiobooks linked to e-books* (Preferences → Sync). Then the audiobooks that are linked to an
+e-book (not only the imported ones) are items, with the e-book as a file of the item. Recorded from Audiobookshelf 2.38.0 with an e-book next to the audio
+(captures 58, 59):
+
+| What | Answer |
+|---|---|
+| minified item | `media.ebookFormat` ("epub") only when there is an e-book |
+| expanded item | `media.ebookFile {ino, metadata{filename, ext, path, relPath, size, times}, isSupplementary, fileType: "ebook", ebookFormat}` and `media.ebookFormat`; `libraryFiles` lists the e-book with `fileType: "ebook"` |
+| `GET /api/items/:id/ebook[/:fileid]` | the file with ranges and validators, `Content-Type` of the format, `?token=` accepted; a wrong file id or an item without e-book is 404; counted as one transfer of the account |
+| `GET /api/items/:id/file/:ino/download` | also serves the e-book when `ino` is its id: the KOReader bridge downloads the e-book this way |
+| `filter=ebooks.<base64>` of the item list | `ebook` / `supplementary` (has an e-book), `no-ebook`; the bridge sends `ebooks.ZWJvb2s%3D` |
+| `ebookProgress`, `ebookLocation` of the progress | Bookx **maps** the two places (the real server keeps them apart): `ebookProgress` is the share of the e-book text at the listening position, through the anchor points of the link (chapters with the same title, interpolated between them: the same rule as *Continue in audiobook*); `PATCH {ebookProgress}` without a time moves the listening position (`currentTime` wins when both are sent; values outside 0 to 1 and non-numbers are ignored); `ebookLocation` is remembered per account in memory and given back only while the place still matches (within 0.2 % of the text) |
+
+An item without an e-book answers `ebookLocation: null, ebookProgress: 0` and ignores what a client sends. The e-book files are opened inside the library
+folder with the same checks as the audio (a changed file is 404). Verified with the real api.lua of the KOReader plugin *audiobookshelfbridge* run by
+KOReader's LuaJIT against both Audiobookshelf 2.38.0 and Bookx (`build-aux/abs-bridge-probe.lua`, `tests/abs_external.rs`, CI step *Real Audiobookshelf clients*).
+Not verified: the official app's own e-book reader against the mapping (no phone).

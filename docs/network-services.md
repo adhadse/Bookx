@@ -94,6 +94,8 @@ fails `cargo test -p bookx-serve routes`. Refresh with `BOOKX_BLESS=1 cargo test
 | abs | GET | `/api/items/{id}/file/{ino}` | bearer or ?token |
 | abs | GET | `/api/items/{id}/file/{ino}/download` | bearer or ?token |
 | abs | GET | `/api/items/{id}/download` | bearer or ?token |
+| abs | GET | `/api/items/{id}/ebook` | bearer or ?token |
+| abs | GET | `/api/items/{id}/ebook/{file}` | bearer or ?token |
 | abs | GET | `/public/session/{id}/track/{index}` | public (the session id) |
 | abs | POST | `/api/libraries/{id}/scan` | bearer |
 | abs | POST | `/api/items/{id}/scan` | bearer |

@@ -733,6 +733,9 @@ msgstr ""
 msgid "Also reading"
 msgstr ""
 
+msgid "Also show audiobooks that are linked to an e-book, with the e-book. Where you read and where you listen follow each other."
+msgstr ""
+
 msgid "Alternative text"
 msgstr ""
 
@@ -974,6 +977,9 @@ msgid "Audiobooks Found"
 msgstr ""
 
 msgid "Audiobooks finished this year"
+msgstr ""
+
+msgid "Audiobooks linked to e-books"
 msgstr ""
 
 msgid "Audiobookshelf apps can play the audiobooks you imported into Bookx and keep your place, shared with the Bookx player. They cannot change or delete anything."

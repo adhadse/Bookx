@@ -380,3 +380,59 @@ fn another_account_has_its_own_ebook_place() {
         "mine"
     );
 }
+
+#[test]
+fn the_ebook_is_a_file_of_the_item_and_the_list_can_be_filtered_by_it_like_the_koreader_bridge_does()
+ {
+    let f = start();
+    let mut s = login(&f, "ann", "annpw");
+    let (linked, plain) = (s.id("Linked"), s.id("Plain"));
+    let ino = s.json(&format!("/api/items/{linked}?expanded=1"))["media"]["ebookFile"]["ino"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // the bridge builds this URL from the `ino` of the libraryFiles entry with fileType "ebook"
+    let r = s.get(&format!("/api/items/{linked}/file/{ino}/download"));
+    assert_eq!(r.status, 200);
+    assert_eq!(r.body, EPUB);
+    assert!(
+        r.header("content-disposition")
+            .unwrap()
+            .contains("attachment")
+    );
+    assert_eq!(
+        s.get(&format!("/api/items/{plain}/file/{ino}/download"))
+            .status,
+        404,
+        "an id of another item's file"
+    );
+    let titles = |v: &Value| -> Vec<String> {
+        v["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| {
+                i["media"]["metadata"]["title"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect()
+    };
+    let lib = s.lib.clone();
+    // "ebook" in base64, percent-encoded as the bridge sends it
+    let with = s.json(&format!(
+        "/api/libraries/{lib}/items?filter=ebooks.ZWJvb2s%3D&sort=media.metadata.title"
+    ));
+    assert_eq!(titles(&with), ["Linked"]);
+    let without = s.json(&format!(
+        "/api/libraries/{lib}/items?filter=ebooks.bm8tZWJvb2s%3D"
+    ));
+    assert_eq!(titles(&without), ["Plain"]);
+    assert_eq!(
+        titles(&s.json(&format!(
+            "/api/libraries/{lib}/items?filter=ebooks.bm9uc2Vuc2U%3D"
+        ))),
+        Vec::<String>::new()
+    );
+}

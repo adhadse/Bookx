@@ -616,6 +616,8 @@ enum Filter {
     Language(String),
     /// `finished`, `not-finished`, `in-progress` or `not-started` of the asking account.
     Progress(String),
+    /// `ebooks.<base64 of ebook | supplementary | no-ebook>`: with or without an e-book (a linked audiobook has one).
+    Ebook(bool),
     /// A group that exists in Audiobookshelf but not here (genres, progress, ...): selects nothing,
     /// so a screen for it is empty rather than wrong.
     Nothing,
@@ -663,9 +665,12 @@ fn parse_filter(raw: Option<&String>) -> Filter {
             }
             _ => Filter::Nothing,
         },
-        "issues" | "missing" | "invalid" | "ebooks" | "publishers" | "publishedDecades" => {
-            Filter::Nothing
-        }
+        "ebooks" => match decode(value).as_deref() {
+            Some("ebook" | "supplementary") => Filter::Ebook(true),
+            Some("no-ebook") => Filter::Ebook(false),
+            _ => Filter::Nothing,
+        },
+        "issues" | "missing" | "invalid" | "publishers" | "publishedDecades" => Filter::Nothing,
         _ => Filter::None,
     }
 }
@@ -685,6 +690,7 @@ fn filter_matches(
         Filter::Narrator(name) => it.narrator.eq_ignore_ascii_case(name),
         Filter::Tag(name) => it.tags.iter().any(|t| t.eq_ignore_ascii_case(name)),
         Filter::Language(l) => it.language.eq_ignore_ascii_case(l),
+        Filter::Ebook(want) => it.ebook.is_some() == *want,
         Filter::Progress(kind) => {
             let s = states.get(&n);
             match kind.as_str() {
@@ -1331,6 +1337,14 @@ mod tests {
         assert_eq!(f(format!("tags.{}", b("kids"))), Filter::Tag("kids".into()));
         assert_eq!(f("authors.!!!notbase64".into()), Filter::Nothing);
         assert_eq!(f("progress.abc".into()), Filter::Nothing);
+        assert_eq!(f(format!("ebooks.{}", b("ebook"))), Filter::Ebook(true));
+        assert_eq!(
+            f("ebooks.ZWJvb2s=".into()),
+            Filter::Ebook(true),
+            "what the KOReader bridge sends"
+        );
+        assert_eq!(f(format!("ebooks.{}", b("no-ebook"))), Filter::Ebook(false));
+        assert_eq!(f(format!("ebooks.{}", b("nonsense"))), Filter::Nothing);
         assert_eq!(f("whatever.abc".into()), Filter::None);
         assert_eq!(f("nodot".into()), Filter::None);
         assert_eq!(parse_filter(None), Filter::None);

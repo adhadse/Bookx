@@ -109,13 +109,25 @@ def abs_place(scheme):
     return c.done()
 
 
+def abs_linked(scheme):
+    c = Canvas(920, 300, scheme)
+    c.tag()
+    c.box(20, 70, 220, 150, "The e-book", ["a book of your library", "with an audiobook linked", "(Bookx shows both)"])
+    c.box(350, 70, 220, 150, "One place", ["chapters with the same title", "are matched, the rest is", "worked out by share of text"], accent=True)
+    c.box(680, 70, 220, 150, "An app", ["listens, or reads the", "e-book it downloaded", "from the server"])
+    c.arrow(244, 125, 348, 125, "same place", both=True)
+    c.arrow(572, 125, 678, 125, "ebookProgress", both=True)
+    c.text(460, 252, "Off until you switch on Audiobooks linked to e-books. The e-book file is only sent to the apps you logged in.", 14, colour="dim", anchor="ma")
+    return c.done()
+
+
 def abs_limits(scheme):
     c = Canvas(920, 240, scheme)
     c.tag()
     c.box(20, 50, 420, 150, "What an app can do", ["browse the audiobooks of its account", "stream and download the original files", "remember the place and keep bookmarks",
                                                   "show covers (as stored, not resized)"], accent=True)
-    c.box(480, 50, 420, 150, "What it cannot do", ["change, upload or delete books or files", "play e-books or podcasts", "get live updates between devices (no Socket.IO)",
-                                                  "transcode: the device must play the file as it is"])
+    c.box(480, 50, 420, 150, "What it cannot do", ["change, upload or delete books or files", "play podcasts or run a transcoder", "manage the server (no admin screens, no web client)",
+                                                  "get anything but the original audio file"])
     return c.done()
 
 
@@ -150,7 +162,7 @@ def _proxy(name):
     return draw
 
 
-DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope,
+DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-linked": abs_linked, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope,
     "proxy-overview": _proxy("proxy-overview"),
     "proxy-services": _proxy("proxy-services"),
     "proxy-one-address": _proxy("proxy-one-address"),
