@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::auth::Who;
-use super::{AbsConfig, AbsUser, COMPAT_VERSION, ids, json_response};
+use super::{AbsConfig, AbsUser, ids, json_response};
 use crate::http::Response;
 
 /// The user object. `token` is the string the client authenticates with.
@@ -45,16 +45,16 @@ pub fn login_payload(abs: &AbsConfig, u: &AbsUser, token: &str) -> Value {
     json!({
         "user": user_json(abs, u, token),
         "userDefaultLibraryId": ids::library_id(&abs.secret),
-        "serverSettings": server_settings(),
+        "serverSettings": server_settings(abs),
         "ereaderDevices": [],
         "Source": "bookx"
     })
 }
 
 /// The server settings object. The values are neutral: nothing here says how Bookx is set up.
-pub fn server_settings() -> Value {
+pub fn server_settings(abs: &AbsConfig) -> Value {
     let mut v: Value = serde_json::from_str(SETTINGS).unwrap_or(Value::Null);
-    v["version"] = json!(COMPAT_VERSION);
+    v["version"] = json!(abs.compat_version);
     v
 }
 

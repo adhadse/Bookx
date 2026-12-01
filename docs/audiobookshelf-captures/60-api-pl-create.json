@@ -1,0 +1,197 @@
+{
+  "request": "POST /api/playlists",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "id": "<id1>",
+    "name": "Evening",
+    "libraryId": "<id2>",
+    "userId": "<id3>",
+    "description": "for later",
+    "lastUpdate": 1796102496983,
+    "createdAt": 1796102496983,
+    "items": [
+      {
+        "libraryItemId": "<id4>",
+        "libraryItem": {
+          "id": "<id4>",
+          "ino": "120149981",
+          "oldLibraryItemId": null,
+          "libraryId": "<id2>",
+          "folderId": "<id5>",
+          "path": "/audiobooks/Ann Author/The Saga/Vol 1 - Saga Book 1",
+          "relPath": "Ann Author/The Saga/Vol 1 - Saga Book 1",
+          "isFile": false,
+          "mtimeMs": 1796063828652,
+          "ctimeMs": 1796063828652,
+          "birthtimeMs": 1796063828650,
+          "addedAt": 1796063841156,
+          "updatedAt": 1796063841156,
+          "isMissing": false,
+          "isInvalid": false,
+          "mediaType": "book",
+          "media": {
+            "id": "<id6>",
+            "metadata": {
+              "title": "Librivox Weekly Poetry",
+              "subtitle": null,
+              "authors": [
+                {
+                  "id": "<id7>",
+                  "name": "John Greenleaf Whittier"
+                }
+              ],
+              "narrators": [],
+              "series": [
+                {
+                  "id": "<id8>",
+                  "name": "The Saga",
+                  "sequence": "1"
+                }
+              ],
+              "genres": [],
+              "publishedYear": null,
+              "publishedDate": null,
+              "publisher": null,
+              "description": null,
+              "isbn": null,
+              "asin": null,
+              "language": null,
+              "explicit": false,
+              "abridged": false,
+              "titleIgnorePrefix": "Librivox Weekly Poetry",
+              "authorName": "John Greenleaf Whittier",
+              "authorNameLF": "Whittier, John Greenleaf",
+              "narratorName": "",
+              "seriesName": "The Saga #1",
+              "descriptionPlain": null
+            },
+            "coverPath": null,
+            "tags": [],
+            "numTracks": 1,
+            "numAudioFiles": 1,
+            "numChapters": 0,
+            "duration": 211.931066,
+            "size": 1696414,
+            "libraryItemId": "<id4>",
+            "audioFiles": [
+              {
+                "index": 1,
+                "ino": "120149982",
+                "metadata": {
+                  "filename": "part1.mp3",
+                  "ext": ".mp3",
+                  "path": "/audiobooks/Ann Author/The Saga/Vol 1 - Saga Book 1/part1.mp3",
+                  "relPath": "part1.mp3",
+                  "size": 1696414,
+                  "mtimeMs": 1796063828652,
+                  "ctimeMs": 1796063828652,
+                  "birthtimeMs": 1796063828652
+                },
+                "addedAt": 1796063841155,
+                "updatedAt": 1796063841155,
+                "trackNumFromMeta": null,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 1,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 211.931066,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                  "tagAlbum": "Librivox Weekly Poetry",
+                  "tagArtist": "John Greenleaf Whittier",
+                  "tagTitle": "Barbara Frietchie - Read by LF"
+                },
+                "mimeType": "audio/mpeg"
+              }
+            ],
+            "chapters": [],
+            "ebookFile": null,
+            "tracks": [
+              {
+                "index": 1,
+                "ino": "120149982",
+                "metadata": {
+                  "filename": "part1.mp3",
+                  "ext": ".mp3",
+                  "path": "/audiobooks/Ann Author/The Saga/Vol 1 - Saga Book 1/part1.mp3",
+                  "relPath": "part1.mp3",
+                  "size": 1696414,
+                  "mtimeMs": 1796063828652,
+                  "ctimeMs": 1796063828652,
+                  "birthtimeMs": 1796063828652
+                },
+                "addedAt": 1796063841155,
+                "updatedAt": 1796063841155,
+                "trackNumFromMeta": null,
+                "discNumFromMeta": null,
+                "trackNumFromFilename": 1,
+                "discNumFromFilename": null,
+                "manuallyVerified": false,
+                "exclude": false,
+                "error": null,
+                "format": "MP2/3 (MPEG audio layer 2/3)",
+                "duration": 211.931066,
+                "bitRate": 64000,
+                "language": null,
+                "codec": "mp3",
+                "timeBase": "1/14112000",
+                "channels": 1,
+                "channelLayout": "mono",
+                "chapters": [],
+                "embeddedCoverArt": null,
+                "metaTags": {
+                  "tagAlbum": "Librivox Weekly Poetry",
+                  "tagArtist": "John Greenleaf Whittier",
+                  "tagTitle": "Barbara Frietchie - Read by LF"
+                },
+                "mimeType": "audio/mpeg",
+                "title": "part1.mp3",
+                "startOffset": 0,
+                "contentUrl": "/api/items/<id4>/file/120149982"
+              }
+            ]
+          },
+          "numFiles": 1,
+          "size": 1696414,
+          "lastScan": 1796063841155,
+          "scanVersion": "2.38.0",
+          "libraryFiles": [
+            {
+              "ino": "120149982",
+              "metadata": {
+                "filename": "part1.mp3",
+                "ext": ".mp3",
+                "path": "/audiobooks/Ann Author/The Saga/Vol 1 - Saga Book 1/part1.mp3",
+                "relPath": "part1.mp3",
+                "size": 1696414,
+                "mtimeMs": 1796063828652,
+                "ctimeMs": 1796063828652,
+                "birthtimeMs": 1796063828652
+              },
+              "isSupplementary": null,
+              "addedAt": 1796063841131,
+              "updatedAt": 1796063841131,
+              "fileType": "audio"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "note": "create: {libraryId, name, description, items:[{libraryItemId}]}; duplicates in `items` are kept"
+}

@@ -20,6 +20,7 @@ pub mod ebook;
 pub mod ids;
 pub mod memory;
 pub mod play;
+pub mod playlists;
 pub mod progress;
 pub mod shelves;
 pub mod socketio;
@@ -38,6 +39,18 @@ use bookx_core::contracts::TokenStore;
 /// to do from it: Voice needs at least 2.26.0 (the access and refresh token scheme), the official
 /// app uses the same threshold. 2.38.0 is the release the recorded conformance fixtures come from.
 pub const COMPAT_VERSION: &str = "2.38.0";
+
+/// The most open audio transfers one account may have (`--abs-max-streams`).
+pub const MAX_STREAMS_LIMIT: usize = 64;
+
+/// `x.y.z` of digits, each part at most 4 digits: what an app compares with its own minimum.
+pub fn valid_version(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit()))
+}
 
 /// The account of the person at this computer: its listening place is the one of the desktop player.
 pub const OWNER_NAME: &str = "bookx";
@@ -92,7 +105,11 @@ pub struct AbsConfig {
     pub(crate) sockets: socketio::Sockets,
     pub(crate) polls: socketio::Polls,
     /// The e-book places the apps sent (see `ebook`).
-    pub(crate) ebook_places: ebook::Places,
+    pub ebook_places: Arc<dyn bookx_core::contracts::EbookPlaceStore>,
+    /// The accounts' playlists (none: playlists are empty and cannot be made).
+    pub playlists: Option<Arc<dyn bookx_core::contracts::PlaylistStore>>,
+    /// The version told to apps (`serverVersion`), `2.38.0` unless changed.
+    pub compat_version: String,
     /// Open sockets per account.
     pub(crate) sockets_per_account: Arc<play::StreamCounter>,
     pub(crate) index_cache: Mutex<Option<Arc<catalogue::Index>>>,
@@ -120,7 +137,9 @@ impl AbsConfig {
             socket: socketio::SocketConfig::default(),
             sockets: socketio::Sockets::default(),
             polls: socketio::Polls::default(),
-            ebook_places: ebook::Places::default(),
+            ebook_places: Arc::new(ebook::Places::default()),
+            playlists: None,
+            compat_version: COMPAT_VERSION.to_string(),
             sockets_per_account: Arc::new(play::StreamCounter::default()),
             index_cache: Mutex::new(None),
         }
@@ -201,6 +220,13 @@ pub enum Route {
     LibrarySub(String, String),
     Collections,
     Playlists,
+    PlaylistCreate,
+    PlaylistOne(String),
+    PlaylistFromCollection(String),
+    PlaylistItemAdd(String),
+    PlaylistItemRemove(String, String),
+    PlaylistBatchAdd(String),
+    PlaylistBatchRemove(String),
     BatchGet,
     Item(String),
     Cover(String),
@@ -253,6 +279,13 @@ impl Route {
             | Route::LibrarySub(..)
             | Route::Collections
             | Route::Playlists
+            | Route::PlaylistCreate
+            | Route::PlaylistOne(_)
+            | Route::PlaylistFromCollection(_)
+            | Route::PlaylistItemAdd(_)
+            | Route::PlaylistItemRemove(..)
+            | Route::PlaylistBatchAdd(_)
+            | Route::PlaylistBatchRemove(_)
             | Route::BatchGet
             | Route::Item(_)
             | Route::Author(_)
@@ -295,6 +328,12 @@ impl Route {
                 | Route::SessionLocalAll
                 | Route::SessionSync(_)
                 | Route::SessionClose(_)
+                | Route::PlaylistCreate
+                | Route::PlaylistFromCollection(_)
+                | Route::PlaylistItemAdd(_)
+                | Route::PlaylistItemRemove(..)
+                | Route::PlaylistBatchAdd(_)
+                | Route::PlaylistBatchRemove(_)
         )
     }
 }
@@ -332,6 +371,22 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         }
         (_, ["api", "collections"]) if get => Some(Route::Collections),
         (_, ["api", "playlists"]) if get => Some(Route::Playlists),
+        ("POST", ["api", "playlists"]) => Some(Route::PlaylistCreate),
+        (_, ["api", "playlists", id]) if get => Some(Route::PlaylistOne((*id).into())),
+        ("PATCH" | "DELETE", ["api", "playlists", id]) => Some(Route::PlaylistOne((*id).into())),
+        ("POST", ["api", "playlists", "collection", id]) => {
+            Some(Route::PlaylistFromCollection((*id).into()))
+        }
+        ("POST", ["api", "playlists", id, "item"]) => Some(Route::PlaylistItemAdd((*id).into())),
+        ("DELETE", ["api", "playlists", id, "item", item]) => {
+            Some(Route::PlaylistItemRemove((*id).into(), (*item).into()))
+        }
+        ("POST", ["api", "playlists", id, "batch", "add"]) => {
+            Some(Route::PlaylistBatchAdd((*id).into()))
+        }
+        ("POST", ["api", "playlists", id, "batch", "remove"]) => {
+            Some(Route::PlaylistBatchRemove((*id).into()))
+        }
         (_, ["api", "collections", id]) if get => Some(Route::Collection((*id).into())),
         (_, ["api", "series", id]) if get => Some(Route::Series((*id).into())),
         ("POST", ["api", "items", "batch", "get"]) => Some(Route::BatchGet),
@@ -429,13 +484,16 @@ fn handle_classified(
     let class = route.class();
     let resp = match route {
         Route::Ping => json_response(200, &json!({"success": true})),
-        Route::Status => status(),
+        Route::Status => status(abs),
         Route::Login => auth::login(cfg, abs, &inner),
         Route::Refresh => auth::refresh(cfg, abs, &inner),
         Route::Logout => auth::logout(cfg, abs, &inner),
         Route::PublicTrack(session, index) => play::public_track(abs, &session, &index, &inner),
         other => {
-            if cfg.read_only && other.writes_progress() {
+            let writes = other.writes_progress()
+                || (matches!(other, Route::PlaylistOne(_))
+                    && !matches!(req.method.as_str(), "GET" | "HEAD"));
+            if cfg.read_only && writes {
                 return (
                     class,
                     Response::text(405, "Server is read-only").with_header("Allow", "GET, HEAD"),
@@ -470,7 +528,18 @@ fn authed(
         Route::Collections => shelves::collections(abs, u),
         Route::Series(id) => shelves::series(abs, u, &id, &req.query_params()),
         Route::Collection(id) => shelves::collection(abs, u, &id),
-        Route::Playlists => catalogue::empty_named("playlists"),
+        Route::Playlists => playlists::list(abs, u),
+        Route::PlaylistCreate => playlists::create(abs, u, req),
+        Route::PlaylistOne(id) => match req.method.as_str() {
+            "PATCH" => playlists::update(abs, u, &id, req),
+            "DELETE" => playlists::delete(abs, u, &id),
+            _ => playlists::one(abs, u, &id),
+        },
+        Route::PlaylistFromCollection(id) => playlists::from_collection(abs, u, &id),
+        Route::PlaylistItemAdd(id) => playlists::add_item(abs, u, &id, req),
+        Route::PlaylistItemRemove(id, item) => playlists::remove_item(abs, u, &id, &item),
+        Route::PlaylistBatchAdd(id) => playlists::batch_add(abs, u, &id, req),
+        Route::PlaylistBatchRemove(id) => playlists::batch_remove(abs, u, &id, req),
         Route::BatchGet => catalogue::batch_get(abs, u, req),
         Route::Item(id) => catalogue::item(abs, u, &id, req),
         Route::Cover(id) => catalogue::cover(abs, u, &id, req),
@@ -507,12 +576,12 @@ fn authed(
     }
 }
 
-fn status() -> Response {
+fn status(abs: &AbsConfig) -> Response {
     json_response(
         200,
         &json!({
             "app": "audiobookshelf",
-            "serverVersion": COMPAT_VERSION,
+            "serverVersion": abs.compat_version,
             "isInit": true,
             "language": "en-us",
             "authMethods": ["local"],
@@ -520,4 +589,31 @@ fn status() -> Response {
             "implementation": "bookx",
         }),
     )
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::valid_version;
+
+    #[test]
+    fn a_version_is_three_numbers() {
+        for ok in ["2.38.0", "0.0.0", "10.20.3000"] {
+            assert!(valid_version(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "2",
+            "2.38",
+            "2.38.0.1",
+            "2.38.x",
+            "v2.38.0",
+            "2..0",
+            "2.38.00000",
+            " 2.38.0",
+            "2.38.0\n",
+            "-1.0.0",
+        ] {
+            assert!(!valid_version(bad), "{bad:?}");
+        }
+    }
 }

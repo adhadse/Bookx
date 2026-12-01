@@ -207,6 +207,26 @@ bookx-cli edit book.epub OEBPS/ch1.xhtml --select-text "some words"
 Starts Bookx with the book open in the editor (it is added to the library if needed). The names after the file are
 opened in tabs; `--select-text` selects the first occurrence in the last one. `bookx --edit …` does the same.
 
+### abs
+
+```bash
+bookx-cli abs tokens list                       # the apps that are logged in: id, account, kind, app, times
+bookx-cli abs tokens list --user kid --json
+bookx-cli abs tokens revoke ID                  # one token, or `FAMILY` (the part of the id before the slash) for a whole login
+bookx-cli abs tokens revoke --user kid          # every login of an account
+bookx-cli abs tokens revoke --all
+```
+
+<figure markdown="1">
+![A terminal: bookx-cli abs tokens list and its output](assets/cli-abs-tokens-light.png#only-light)
+![A terminal: bookx-cli abs tokens list and its output](assets/cli-abs-tokens-dark.png#only-dark)
+<figcaption markdown="1">`bookx-cli abs tokens list` after an app logged in (real output).</figcaption>
+</figure>
+
+The logins of the apps of the [Audiobookshelf-compatible server](audiobookshelf.md), the same list as *Accounts and apps* in
+the app. A token's secret is never shown. Ending a token makes the app log in again; it takes effect at once, also on a
+server that is running. A login is a family of an access and a refresh token: ending either one ends the family.
+
 ### serve
 
 ```bash
@@ -237,6 +257,8 @@ accounts (`--user` or `--account`; the user `bookx` is you at this computer). It
 address other than `127.0.0.1` it needs `--tls-cert`/`--tls-key`, or `--allow-cleartext` if you accept that passwords
 and tokens cross your home network unencrypted (the Android apps allow plain `http`). `--abs-legacy-token NAME` lets
 that account get a token that never expires, only for apps that cannot refresh a login (the KOReader audiobook plugin).
+`--abs-linked` also serves the audiobooks that are linked to an e-book. `--abs-max-streams N` (1 to 64, default 4) is how many
+audio files one account may have open at once, and `--abs-compat-version X.Y.Z` the server version told to the apps (default 2.38.0; raise it when an app asks for a newer server).
 `--data-dir` says where the scan cache of audiobooks lives (the same default as `bookx-cli audiobooks`).
 To publish it (or `mcp --http`) under a name such as `https://bookx.lan/books`, see
 [Put Bookx behind a reverse proxy](reverse-proxy.md), which lists every service and the configurations of nginx, Caddy, Traefik, HAProxy and Apache.

@@ -4,7 +4,8 @@ use std::sync::Mutex;
 
 use anyhow::Result;
 use bookx_core::contracts::{
-    ListenBookmark, ListenSession, ListenState, ListenStore, TokenRecord, TokenState, TokenStore,
+    ListenBookmark, ListenSession, ListenState, ListenStore, Playlist, PlaylistStore, TokenRecord,
+    TokenState, TokenStore,
 };
 
 #[derive(Default)]
@@ -239,5 +240,66 @@ mod tests {
         m.put(&t("h/1", "c")).unwrap();
         assert_eq!(m.list(Some("c")).len(), 1);
         assert_eq!(m.revoke_user("c").unwrap(), 1);
+    }
+}
+
+/// A [`PlaylistStore`] in memory, for tests.
+#[derive(Default)]
+pub struct MemoryPlaylists(Mutex<Vec<Playlist>>);
+
+impl MemoryPlaylists {
+    pub fn new() -> MemoryPlaylists {
+        MemoryPlaylists::default()
+    }
+}
+
+impl PlaylistStore for MemoryPlaylists {
+    fn playlists(&self, user: &str) -> Vec<Playlist> {
+        let mut v: Vec<Playlist> = self
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|p| p.user == user)
+            .cloned()
+            .collect();
+        v.sort_by(|a, b| (a.created_ms, &a.id).cmp(&(b.created_ms, &b.id)));
+        v
+    }
+
+    fn playlist(&self, user: &str, id: &str) -> Option<Playlist> {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|p| p.user == user && p.id == id)
+            .cloned()
+    }
+
+    fn put_playlist(&self, p: &Playlist) -> Result<()> {
+        if p.name.trim().is_empty() || p.books.len() > bookx_core::contracts::PLAYLIST_MAX_BOOKS {
+            anyhow::bail!("not a valid playlist");
+        }
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        match all.iter_mut().find(|x| x.id == p.id) {
+            Some(x) if x.user != p.user => anyhow::bail!("the playlist belongs to another account"),
+            Some(x) => *x = p.clone(),
+            None => {
+                if all.iter().filter(|x| x.user == p.user).count()
+                    >= bookx_core::contracts::PLAYLIST_MAX
+                {
+                    anyhow::bail!("too many playlists");
+                }
+                all.push(p.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn delete_playlist(&self, user: &str, id: &str) -> Result<bool> {
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let n = all.len();
+        all.retain(|p| !(p.user == user && p.id == id));
+        Ok(all.len() != n)
     }
 }

@@ -363,6 +363,51 @@ pub trait TokenStore: Send + Sync {
     fn purge(&self, now_ms: i64, before_ms: i64) -> Result<usize>;
 }
 
+/// Most playlists an account may have, books in one, and the longest name and description (bytes).
+pub const PLAYLIST_MAX: usize = 200;
+pub const PLAYLIST_MAX_BOOKS: usize = 2000;
+pub const PLAYLIST_MAX_NAME: usize = 200;
+pub const PLAYLIST_MAX_DESCRIPTION: usize = 2000;
+
+/// A list of audiobooks that belongs to one account of the Audiobookshelf-compatible server.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Playlist {
+    pub id: String,
+    pub user: String,
+    pub name: String,
+    pub description: String,
+    pub created_ms: i64,
+    pub updated_ms: i64,
+    /// Book ids in order (a book may be listed twice, as in Audiobookshelf).
+    pub books: Vec<u64>,
+}
+
+/// Playlists in the library's database. A playlist never holds a foreign key to a book: a book that is gone is
+/// dropped when the list is shown, the list stays.
+pub trait PlaylistStore: Send + Sync {
+    /// The account's playlists, oldest first.
+    fn playlists(&self, user: &str) -> Vec<Playlist>;
+    fn playlist(&self, user: &str, id: &str) -> Option<Playlist>;
+    /// Adds the playlist or replaces the one with the same id (and its books) in one step. Fails when it is too big,
+    /// when the account has too many or when the id belongs to another account.
+    fn put_playlist(&self, p: &Playlist) -> Result<()>;
+    fn delete_playlist(&self, user: &str, id: &str) -> Result<bool>;
+}
+
+/// Where an e-book reader said it was (`ebookLocation`) for a linked audiobook, with the share of the text it meant.
+pub trait EbookPlaceStore: Send + Sync {
+    fn ebook_place(&self, user: &str, book: u64) -> Option<(String, f64)>;
+    /// Remembers the place; an empty location forgets it.
+    fn put_ebook_place(
+        &self,
+        user: &str,
+        book: u64,
+        location: &str,
+        share: f64,
+        now_ms: i64,
+    ) -> Result<()>;
+}
+
 /// Runs transforms in order, stopping at the first error.
 pub fn run_pipeline(
     book: &mut OpenBook,

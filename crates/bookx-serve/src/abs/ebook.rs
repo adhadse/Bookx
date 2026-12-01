@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use bookx_core::contracts::EbookLink;
+use bookx_core::contracts::{EbookLink, EbookPlaceStore};
 
 /// A stored location is dropped when the place it describes is further than this (a share of the text) from the place.
 const SAME_PLACE: f64 = 0.002;
@@ -60,7 +60,42 @@ pub fn progress_of(e: &EbookLink, position_ms: u64, finished: bool) -> f64 {
     }
 }
 
-/// What the accounts last said about the reader's place, by (account, book).
+/// Whether a stored location still describes the place at `share`.
+pub fn still_there(stored_share: f64, share: f64) -> bool {
+    (stored_share - share).abs() <= SAME_PLACE
+}
+
+/// The remembered location of `book` for `user` when it still describes `share`.
+pub fn location_for(
+    store: &dyn EbookPlaceStore,
+    user: &str,
+    book: u64,
+    share: f64,
+) -> Option<String> {
+    store
+        .ebook_place(user, book)
+        .filter(|(_, s)| still_there(*s, share))
+        .map(|(l, _)| l)
+}
+
+/// Remembers what a reader said; too long or empty forgets the place.
+pub fn remember(
+    store: &dyn EbookPlaceStore,
+    user: &str,
+    book: u64,
+    location: &str,
+    share: f64,
+    now_ms: i64,
+) {
+    let loc = if location.len() > MAX_LOCATION {
+        ""
+    } else {
+        location
+    };
+    let _ = store.put_ebook_place(user, book, loc, share, now_ms);
+}
+
+/// What the accounts last said about the reader's place, by (account, book), in memory.
 #[derive(Default)]
 pub struct Places(Mutex<HashMap<(String, u64), (String, f64)>>);
 
@@ -69,36 +104,42 @@ impl Places {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Remembers `location` as the place at `share`; an empty or over-long string forgets the place.
-    pub fn put(&self, user: &str, book: u64, location: &str, share: f64) {
-        let mut m = self.map();
-        if location.is_empty() || location.len() > MAX_LOCATION || !share.is_finite() {
-            m.remove(&(user.to_string(), book));
-            return;
-        }
-        if m.len() >= MAX_PLACES && !m.contains_key(&(user.to_string(), book)) {
-            // the table is full: forget an arbitrary other place rather than grow
-            if let Some(k) = m.keys().next().cloned() {
-                m.remove(&k);
-            }
-        }
-        m.insert((user.to_string(), book), (location.to_string(), share));
-    }
-
-    /// The stored location when it still describes `share`.
-    pub fn get(&self, user: &str, book: u64, share: f64) -> Option<String> {
-        self.map()
-            .get(&(user.to_string(), book))
-            .filter(|(_, s)| (s - share).abs() <= SAME_PLACE)
-            .map(|(l, _)| l.clone())
-    }
-
     pub fn len(&self) -> usize {
         self.map().len()
     }
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+impl EbookPlaceStore for Places {
+    fn ebook_place(&self, user: &str, book: u64) -> Option<(String, f64)> {
+        self.map().get(&(user.to_string(), book)).cloned()
+    }
+
+    fn put_ebook_place(
+        &self,
+        user: &str,
+        book: u64,
+        location: &str,
+        share: f64,
+        _now_ms: i64,
+    ) -> anyhow::Result<()> {
+        let mut m = self.map();
+        let key = (user.to_string(), book);
+        if location.is_empty() || location.len() > MAX_LOCATION || !share.is_finite() {
+            m.remove(&key);
+            return Ok(());
+        }
+        if m.len() >= MAX_PLACES && !m.contains_key(&key) {
+            // the table is full: forget an arbitrary other place rather than grow
+            if let Some(k) = m.keys().next().cloned() {
+                m.remove(&k);
+            }
+        }
+        m.insert(key, (location.to_string(), share));
+        Ok(())
     }
 }
 
@@ -145,14 +186,24 @@ mod tests {
     #[test]
     fn a_location_is_given_back_only_while_it_still_describes_the_place() {
         let p = Places::default();
-        p.put("ann", 1, "epubcfi(/6/2)", 0.4);
-        assert_eq!(p.get("ann", 1, 0.4).as_deref(), Some("epubcfi(/6/2)"));
-        assert_eq!(p.get("ann", 1, 0.4015).as_deref(), Some("epubcfi(/6/2)"));
-        assert_eq!(p.get("ann", 1, 0.5), None, "the listener moved on");
-        assert_eq!(p.get("bob", 1, 0.4), None, "another account");
-        p.put("ann", 1, "", 0.4);
+        remember(&p, "ann", 1, "epubcfi(/6/2)", 0.4, 1);
+        assert_eq!(
+            location_for(&p, "ann", 1, 0.4).as_deref(),
+            Some("epubcfi(/6/2)")
+        );
+        assert_eq!(
+            location_for(&p, "ann", 1, 0.4015).as_deref(),
+            Some("epubcfi(/6/2)")
+        );
+        assert_eq!(
+            location_for(&p, "ann", 1, 0.5),
+            None,
+            "the listener moved on"
+        );
+        assert_eq!(location_for(&p, "bob", 1, 0.4), None, "another account");
+        remember(&p, "ann", 1, "", 0.4, 2);
         assert!(p.is_empty(), "an empty location forgets");
-        p.put("ann", 1, &"x".repeat(MAX_LOCATION + 1), 0.4);
+        remember(&p, "ann", 1, &"x".repeat(MAX_LOCATION + 1), 0.4, 3);
         assert!(p.is_empty());
     }
 
@@ -160,7 +211,7 @@ mod tests {
     fn the_table_does_not_grow_without_bound() {
         let p = Places::default();
         for i in 0..(MAX_PLACES as u64 + 50) {
-            p.put("ann", i, "c", 0.1);
+            p.put_ebook_place("ann", i, "c", 0.1, 0).unwrap();
         }
         assert_eq!(p.len(), MAX_PLACES);
     }

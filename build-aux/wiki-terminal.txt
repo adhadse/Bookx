@@ -26,6 +26,12 @@ setup = $CLI library add "$FIX"/Audiobooks/*
 show = curl -s http://localhost:8080/ping
 run = $CLI serve --abs --user bookx:correct-horse --port 8080 >/dev/null 2>&1 & S=$!; sleep 2; curl -s http://localhost:8080/ping; echo; kill $S
 
+[cli-abs-tokens]
+page = command-line.md
+setup = $CLI library add "$FIX"/Audiobooks/* ;; $CLI serve --abs --user bookx:correct-horse --port 8081 >/dev/null 2>&1 & S=$!; sleep 2; curl -s -X POST http://localhost:8081/login -H 'content-type: application/json' -H 'x-return-tokens: true' -H 'User-Agent: Voice/1.4.2 (Android 14)' -d '{"username":"bookx","password":"correct-horse"}' >/dev/null; kill $S; sleep 1
+show = bookx-cli abs tokens list
+run = $CLI abs tokens list
+
 # Deep Check (docs/deep-check-design.md). Needs KOReader: the first run downloads it (about 30 MB) into --probe-cache.
 # Run with: --demo-books target/debug/examples/demo_books --probe-cache ~/.cache/bookx-wikishots-probe
 

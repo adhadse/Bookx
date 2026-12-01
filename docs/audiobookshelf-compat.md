@@ -175,7 +175,7 @@ are checked field by field in both directions (`tests/abs_conformance_shelves.rs
 Fixed on the way (recorded differences): `titleIgnorePrefix` of items is now "Hobbit, The" (the prefix moves to the end; only "The" and "A"; "An" stays), not "Hobbit".
 
 Differences kept: a collection of the real server is made by a user, Bookx has no such thing, so tags stand in; `libraryFiles` of the expanded items is the list of the track
-files only. Not here: playlists (they belong to the account: step 9), listening statistics and sessions (step 9), genres (Bookx has none).
+files only. Not here: listening statistics and sessions (`listening-stats` and `listening-sessions` answer empty; they move to the database in the next step), genres (Bookx has none).
 
 ## E-books of linked audiobooks (step 8)
 
@@ -196,3 +196,27 @@ An item without an e-book answers `ebookLocation: null, ebookProgress: 0` and ig
 folder with the same checks as the audio (a changed file is 404). Verified with the real api.lua of the KOReader plugin *audiobookshelfbridge* run by
 KOReader's LuaJIT against both Audiobookshelf 2.38.0 and Bookx (`build-aux/abs-bridge-probe.lua`, `tests/abs_external.rs`, CI step *Real Audiobookshelf clients*).
 Not verified: the official app's own e-book reader against the mapping (no phone).
+
+## Playlists, tokens and options (step 9)
+
+Playlists live in the library's database (schema **v12**: `abs_playlist`, `abs_playlist_book`, per account, no foreign key to `books`; a list holds up to 2000 books, an account up to 200
+lists, a name 200 bytes, a description 2000). The shapes, error texts and odd rules were recorded from Audiobookshelf 2.38.0 (captures 60 to 65):
+
+| Route | Answer |
+|---|---|
+| `GET /api/playlists`, `GET /api/libraries/:id/playlists` | `{playlists: [...]}`, `{results, total, limit, page}` of the account's own lists |
+| `POST /api/playlists` | `{libraryId, name, description?, items?:[{libraryItemId}]}`; no name `400 Invalid playlist data`; an unknown or invisible book `400 Library item not found`; another library `500 Failed to create playlist`; duplicates inside `items` are kept |
+| `GET`, `PATCH`, `DELETE /api/playlists/:id` | a list of another account or an unknown id is `404 Playlist not found`; `PATCH` takes `name` (empty is ignored), `description`, and `items` only to reorder (a different length is `400 ... Length mismatch`); `DELETE` answers `OK` |
+| `POST /api/playlists/:id/item`, `/batch/add` | the playlist; a book already in it is `400 Item already in playlist`; an empty batch `400` |
+| `DELETE /api/playlists/:id/item/:itemId`, `POST .../batch/remove` | the playlist; a book that is not there is `404 Media item not found in playlist` (ignored in a batch); **removing the last book removes the playlist** |
+| `POST /api/playlists/collection/:id` | a playlist of the books of a collection (a tag) |
+| Socket.IO | `playlist_added`, `playlist_updated`, `playlist_removed` with the playlist, to the sockets of that account |
+
+A read-only server (`--read-only`) refuses every change of a list (`405`). A book that is gone, or that an account may not see, is left out of its list when shown; the list stays.
+`ebookLocation` is kept in the database (`audio_ebook_place`, 5000 per account, 2000 bytes each) and given back only while the place still matches.
+
+`bookx-cli abs tokens list|revoke` shows and ends the logins (`revoke ID | FAMILY | --user NAME | --all`; a secret is never printed; an ended token stops working at once, also on a running server).
+`--abs-max-streams N` (1 to 64, default 4) and `--abs-compat-version X.Y.Z` (the `serverVersion` told to the apps, default 2.38.0; also used for `scanVersion`) are options of `serve --abs`.
+
+Updating a library to v12 first copies the database (`...db.pre-v11-<time>`, the two newest are kept), changes it in one transaction and checks it afterwards (`tests/playlists_migration.rs` proves
+that no book, text index, listening place, bookmark, session or token is lost, and that a failing update leaves the v11 library as it was).
