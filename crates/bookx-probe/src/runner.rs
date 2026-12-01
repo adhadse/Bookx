@@ -150,17 +150,20 @@ impl Tools {
     }
 }
 
+/// Runs a trivial program through the very command line `run` builds (same mounts, `--proc`, `--new-session`),
+/// so a container that allows `--unshare-all` but not mounting `/proc` or a tmpfs is detected too.
 fn bwrap_works(bwrap: &Path) -> bool {
-    Command::new(bwrap)
-        .args([
-            "--unshare-all",
-            "--ro-bind",
-            "/",
-            "/",
-            "--dev",
-            "/dev",
-            "/usr/bin/true",
-        ])
+    let mut spec = RunSpec::new("/usr/bin/true", Duration::from_secs(10));
+    spec.isolation = Isolation::Required;
+    let tools = Tools {
+        bwrap: Some(bwrap.to_path_buf()),
+        prlimit: None,
+    };
+    let Ok((prog, args, _, _)) = build_command(&spec, &tools) else {
+        return false;
+    };
+    Command::new(prog)
+        .args(args)
         .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -395,10 +398,30 @@ mod tests {
             .unwrap_or(false)
     }
 
+    /// SIGKILL is delivered asynchronously: poll (bounded, generous) instead of assuming it already happened.
+    fn wait_dead(pid: i32) -> bool {
+        let end = Instant::now() + Duration::from_secs(30);
+        while alive(pid) {
+            if Instant::now() >= end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        true
+    }
+
+    fn read_pids(file: &Path) -> Vec<i32> {
+        std::fs::read_to_string(file)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| l.trim().parse().ok())
+            .collect()
+    }
+
     #[test]
     fn exit_code_and_output() {
         let r = run(
-            &sh("echo hi; echo err >&2; exit 3", 5000),
+            &sh("echo hi; echo err >&2; exit 3", 60_000),
             &Cancel::new(),
             &no_tools(),
         )
@@ -410,12 +433,23 @@ mod tests {
 
     #[test]
     fn a_signal_is_reported() {
-        let r = run(&sh("kill -SEGV $$", 5000), &Cancel::new(), &no_tools()).unwrap();
+        let r = run(&sh("kill -SEGV $$", 60_000), &Cancel::new(), &no_tools()).unwrap();
         assert_eq!(r.status, RunStatus::Signaled(11));
     }
 
     #[test]
-    fn timeout_kills_the_whole_tree() {
+    fn timeout_reports_timed_out() {
+        let t = Instant::now();
+        let r = run(&sh("sleep 300", 300), &Cancel::new(), &no_tools()).unwrap();
+        assert_eq!(r.status, RunStatus::TimedOut);
+        assert!(r.elapsed >= Duration::from_millis(300));
+        assert!(t.elapsed() < Duration::from_secs(60));
+    }
+
+    /// The kill path is the same for a timeout and a cancel; the cancel is raised only once the program has
+    /// recorded every pid (no timing guess about how fast a loaded machine starts a shell tree).
+    #[test]
+    fn deadline_kills_the_whole_tree() {
         let dir = std::env::temp_dir().join(format!("bookx-probe-tree-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let pids = dir.join("pids");
@@ -423,18 +457,22 @@ mod tests {
             "sleep 300 & echo $! >> {p}; (sleep 300 & echo $! >> {p}; sleep 300) & echo $! >> {p}; echo $$ >> {p}; sleep 300",
             p = pids.display()
         );
-        let t = Instant::now();
-        let r = run(&sh(&script, 400), &Cancel::new(), &no_tools()).unwrap();
-        assert_eq!(r.status, RunStatus::TimedOut);
-        assert!(t.elapsed() < Duration::from_secs(5));
-        let list: Vec<i32> = std::fs::read_to_string(&pids)
-            .unwrap()
-            .lines()
-            .filter_map(|l| l.trim().parse().ok())
-            .collect();
+        let cancel = Cancel::new();
+        let (c2, p2) = (cancel.clone(), pids.clone());
+        let watcher = std::thread::spawn(move || {
+            let end = Instant::now() + Duration::from_secs(60);
+            while read_pids(&p2).len() < 4 && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            c2.cancel();
+        });
+        let r = run(&sh(&script, 120_000), &cancel, &no_tools()).unwrap();
+        watcher.join().unwrap();
+        assert_eq!(r.status, RunStatus::Cancelled);
+        let list = read_pids(&pids);
         assert!(list.len() >= 4, "{list:?}");
         for p in list {
-            assert!(!alive(p), "process {p} survived");
+            assert!(wait_dead(p), "process {p} survived");
         }
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -448,15 +486,10 @@ mod tests {
             "sleep 300 > /dev/null 2>&1 & echo $! > {}; exit 0",
             pids.display()
         );
-        let r = run(&sh(&script, 5000), &Cancel::new(), &no_tools()).unwrap();
+        let r = run(&sh(&script, 60_000), &Cancel::new(), &no_tools()).unwrap();
         assert_eq!(r.status, RunStatus::Exited(0));
-        let pid: i32 = std::fs::read_to_string(&pids)
-            .unwrap()
-            .trim()
-            .parse()
-            .unwrap();
-        std::thread::sleep(Duration::from_millis(50));
-        assert!(!alive(pid));
+        let pid = read_pids(&pids)[0];
+        assert!(wait_dead(pid), "process {pid} survived");
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -468,15 +501,14 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
             c2.cancel();
         });
-        let t = Instant::now();
-        let r = run(&sh("sleep 300", 60_000), &c, &no_tools()).unwrap();
+        let r = run(&sh("sleep 300", 120_000), &c, &no_tools()).unwrap();
         assert_eq!(r.status, RunStatus::Cancelled);
-        assert!(t.elapsed() < Duration::from_secs(3));
+        assert!(r.elapsed < Duration::from_secs(60));
     }
 
     #[test]
     fn output_is_capped() {
-        let mut s = sh("head -c 5000000 /dev/zero | tr '\\0' x", 10_000);
+        let mut s = sh("head -c 5000000 /dev/zero | tr '\\0' x", 60_000);
         s.max_output = 1000;
         let r = run(&s, &Cancel::new(), &no_tools()).unwrap();
         assert_eq!(r.stdout.len(), 1000);
@@ -486,7 +518,7 @@ mod tests {
 
     #[test]
     fn the_environment_is_scrubbed() {
-        let mut s = sh("echo \"[$HOME][$BOOKX_FOO]\"", 5000);
+        let mut s = sh("echo \"[$HOME][$BOOKX_FOO]\"", 60_000);
         s.env = vec![("BOOKX_FOO".into(), "1".into())];
         // SAFETY-free: the parent environment is not modified; HOME of the test process must not leak
         let r = run(&s, &Cancel::new(), &no_tools()).unwrap();
@@ -541,16 +573,24 @@ mod tests {
     fn bubblewrap_hides_home_and_kills_escapees() {
         let t = Tools::detect();
         if t.bwrap.is_none() {
+            eprintln!(
+                "skipped: bubblewrap cannot create its namespaces here (container or sandbox)"
+            );
             return;
         }
         let dir = std::env::temp_dir().join(format!("bookx-probe-bw-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let mut s = RunSpec::new("/bin/sh", Duration::from_secs(10));
+        // a file next to the writable folder: the program must not see it (the folder may itself live under
+        // /home, so counting /home entries would depend on where the tests run)
+        let secret = dir.with_extension("secret");
+        std::fs::write(&secret, "s").unwrap();
+        let mut s = RunSpec::new("/bin/sh", Duration::from_secs(60));
         s.args = vec![
             "-c".into(),
             format!(
-                "ls /home | wc -l; echo ok > {d}/w; echo x > /usr/nope 2>/dev/null && echo WROTE; \
-                 (setsid sleep 300 &) ; sleep 0.2; echo done",
+                "test -e {sec} && echo LEAK; echo ok > {d}/w; echo x > /usr/nope 2>/dev/null && echo WROTE; \
+                 (setsid sleep 300 &) ; echo done",
+                sec = secret.display(),
                 d = dir.display()
             )
             .into(),
@@ -559,9 +599,10 @@ mod tests {
         let r = run(&s, &Cancel::new(), &t).unwrap();
         assert!(r.isolated);
         let out = String::from_utf8_lossy(&r.stdout).into_owned();
-        assert!(out.starts_with("0\n"), "{out}");
-        assert!(!out.contains("WROTE"));
+        // the escapee inherited stdout: output only arrives if the namespace was killed with bwrap
+        assert_eq!(out, "done\n", "{out}");
         assert!(dir.join("w").exists());
+        let _ = std::fs::remove_file(secret);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

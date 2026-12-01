@@ -133,10 +133,12 @@ mod tests {
         if let Some(m) = marker {
             testepub::set(&mut f, "OEBPS/ch1.xhtml", m.as_bytes().to_vec());
         }
+        // unique per call: tests run in parallel threads of one process and share the pid
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
         let p = std::env::temp_dir().join(format!(
             "bookx-mock-{}-{}.epub",
             std::process::id(),
-            marker.unwrap_or("none")
+            SEQ.fetch_add(1, Ordering::SeqCst)
         ));
         std::fs::write(&p, to_bytes(&f)).unwrap();
         let o = e.probe(
