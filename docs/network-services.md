@@ -68,6 +68,8 @@ fails `cargo test -p bookx-serve routes`. Refresh with `BOOKX_BLESS=1 cargo test
 | abs | GET | `/api/libraries/{id}/items` | bearer |
 | abs | GET | `/api/libraries/{id}/{sub}` | bearer |
 | abs | GET | `/api/collections` | bearer |
+| abs | GET | `/api/collections/{id}` | bearer |
+| abs | GET | `/api/series/{id}` | bearer |
 | abs | GET | `/api/playlists` | bearer |
 | abs | POST | `/api/items/batch/get` | bearer |
 | abs | GET | `/api/items/{id}` | bearer |

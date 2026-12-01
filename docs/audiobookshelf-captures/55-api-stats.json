@@ -1,0 +1,80 @@
+{
+  "request": "GET /api/libraries/<lib>/stats",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "largestItems": [
+      {
+        "id": "<id12>",
+        "title": "LibriVox Weekly Poetry",
+        "size": 6629480
+      },
+      {
+        "id": "<id6>",
+        "title": "Librivox Weekly Poetry",
+        "size": 3326163
+      },
+      {
+        "id": "<id3>",
+        "title": "Librivox Weekly Poetry",
+        "size": 1696414
+      },
+      {
+        "id": "<id8>",
+        "title": "Librivox Weekly Poetry",
+        "size": 1696414
+      },
+      {
+        "id": "<id14>",
+        "title": "LibriVox Weekly Poetry",
+        "size": 1629749
+      }
+    ],
+    "totalAuthors": 1,
+    "authorsWithCount": [
+      {
+        "id": "<id11>",
+        "name": "John Greenleaf Whittier",
+        "count": 5
+      }
+    ],
+    "totalGenres": 0,
+    "genresWithCount": [],
+    "totalItems": 5,
+    "longestItems": [
+      {
+        "id": "<id12>",
+        "title": "LibriVox Weekly Poetry",
+        "duration": 828.184672
+      },
+      {
+        "id": "<id6>",
+        "title": "Librivox Weekly Poetry",
+        "duration": 415.529071
+      },
+      {
+        "id": "<id3>",
+        "title": "Librivox Weekly Poetry",
+        "duration": 211.931066
+      },
+      {
+        "id": "<id8>",
+        "title": "Librivox Weekly Poetry",
+        "duration": 211.931066
+      },
+      {
+        "id": "<id14>",
+        "title": "LibriVox Weekly Poetry",
+        "duration": 203.598005
+      }
+    ],
+    "totalSize": 14978220,
+    "totalDuration": 1871.1738799999998,
+    "numAudioTracks": 9
+  },
+  "note": "has `largestItems`"
+}

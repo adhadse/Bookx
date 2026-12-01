@@ -1,0 +1,19 @@
+{
+  "request": "GET /api/series/<series>",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "id": "<id1>",
+    "name": "The Saga",
+    "nameIgnorePrefix": "Saga, The",
+    "description": null,
+    "addedAt": 1796063841112,
+    "updatedAt": 1796063841112,
+    "libraryId": "<id2>"
+  },
+  "note": "no `books`"
+}

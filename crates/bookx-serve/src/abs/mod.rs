@@ -20,6 +20,7 @@ pub mod ids;
 pub mod memory;
 pub mod play;
 pub mod progress;
+pub mod shelves;
 pub mod socketio;
 pub mod user;
 
@@ -221,6 +222,8 @@ pub enum Route {
     SessionClose(String),
     File(String, String),
     FileDownload(String, String),
+    Series(String),
+    Collection(String),
     /// `GET /api/items/:id/download`: the audio files as one zip.
     ItemDownload(String),
     /// `GET /public/session/:id/track/:index`: no login, the session id is the credential.
@@ -247,6 +250,8 @@ impl Route {
             | Route::BatchGet
             | Route::Item(_)
             | Route::Author(_)
+            | Route::Series(_)
+            | Route::Collection(_)
             | Route::AuthorImage => "catalogue",
             Route::Cover(_) => "cover",
             Route::MeProgress
@@ -321,6 +326,8 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
         }
         (_, ["api", "collections"]) if get => Some(Route::Collections),
         (_, ["api", "playlists"]) if get => Some(Route::Playlists),
+        (_, ["api", "collections", id]) if get => Some(Route::Collection((*id).into())),
+        (_, ["api", "series", id]) if get => Some(Route::Series((*id).into())),
         ("POST", ["api", "items", "batch", "get"]) => Some(Route::BatchGet),
         (_, ["api", "items", id]) if get => Some(Route::Item((*id).into())),
         (_, ["api", "items", id, "cover"]) if get => Some(Route::Cover((*id).into())),
@@ -448,7 +455,9 @@ fn authed(
         Route::Library(id) => catalogue::library(abs, u, &id, req),
         Route::LibraryItems(id) => catalogue::library_items(abs, u, &id, req),
         Route::LibrarySub(id, sub) => catalogue::library_sub(abs, u, &id, &sub, req),
-        Route::Collections => catalogue::empty_named("collections"),
+        Route::Collections => shelves::collections(abs, u),
+        Route::Series(id) => shelves::series(abs, u, &id, &req.query_params()),
+        Route::Collection(id) => shelves::collection(abs, u, &id),
         Route::Playlists => catalogue::empty_named("playlists"),
         Route::BatchGet => catalogue::batch_get(abs, u, req),
         Route::Item(id) => catalogue::item(abs, u, &id, req),

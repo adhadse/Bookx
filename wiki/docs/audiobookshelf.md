@@ -218,7 +218,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 
 * Live updates between devices (Socket.IO) are minimal: an app that listens gets your place and bookmarks when another device changes them. There is no web interface, no podcasts, no transcoding or HLS: the original files are
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
-* Series, collections and playlists are empty. Cover images are sent as they are, not resized.
+* **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. Playlists are empty for now. Cover images are sent as they are, not resized.
 * Listening statistics are not kept for the apps.
 * Only audiobooks that Bookx imported are shown, not e-books with a linked audiobook.
 * If you move or replace the audio files after Bookx scanned them, the app gets *not found* for them until you open the

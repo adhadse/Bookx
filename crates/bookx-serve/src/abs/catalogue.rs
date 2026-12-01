@@ -171,6 +171,20 @@ impl AbsConfig {
 }
 
 /// "The Hobbit" sorts as "Hobbit".
+/// The title the way Audiobookshelf sorts it: a leading "The" or "A" moves to the end ("Hobbit, The"); "An" and a
+/// prefix without anything after it stay (recorded from 2.38.0).
+pub fn title_ignore_prefix(t: &str) -> String {
+    let t = t.trim();
+    for p in ["the ", "a "] {
+        if t.len() > p.len() && t.is_char_boundary(p.len()) && t[..p.len()].eq_ignore_ascii_case(p)
+        {
+            let word = if p == "a " { "A" } else { "The" };
+            return format!("{}, {word}", t[p.len()..].trim_start());
+        }
+    }
+    t.to_string()
+}
+
 fn strip_prefix_title(t: &str) -> &str {
     let t = t.trim();
     for p in ["the ", "a "] {
@@ -233,7 +247,7 @@ fn cover_path(it: &AudioItem, ids: &ItemIds) -> Value {
 fn media_metadata_min(it: &AudioItem) -> Value {
     json!({
         "title": it.title,
-        "titleIgnorePrefix": strip_prefix_title(&it.title),
+        "titleIgnorePrefix": title_ignore_prefix(&it.title),
         "subtitle": null,
         "authorName": it.authors.join(", "),
         "authorNameLF": last_first(&it.authors),
@@ -674,6 +688,7 @@ pub fn library(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Respo
 
 fn filterdata(abs: &AbsConfig, idx: &Index, vis: &[usize]) -> Value {
     let authors = authors_of(abs, idx, vis);
+    let series = super::shelves::all_series(idx, vis);
     let langs: std::collections::BTreeSet<&str> = vis
         .iter()
         .map(|&n| idx.item(n).language.as_str())
@@ -687,14 +702,14 @@ fn filterdata(abs: &AbsConfig, idx: &Index, vis: &[usize]) -> Value {
         "authors": authors.iter().map(|a| json!({"id": a["id"], "name": a["name"]})).collect::<Vec<_>>(),
         "genres": [],
         "tags": vis.iter().flat_map(|&n| idx.item(n).tags.iter().cloned()).collect::<std::collections::BTreeSet<_>>(),
-        "series": [],
+        "series": series.iter().map(|s| json!({"id": s.id, "name": s.name})).collect::<Vec<_>>(),
         "narrators": narrators,
         "languages": langs,
         "publishers": [],
         "publishedDecades": [],
         "bookCount": vis.len(),
         "authorCount": authors.len(),
-        "seriesCount": 0,
+        "seriesCount": series.len(),
         "podcastCount": 0,
         "numIssues": 0,
         "loadedAt": abs.now()
@@ -884,7 +899,9 @@ pub fn library_sub(abs: &AbsConfig, who: &AbsUser, id: &str, sub: &str, req: &Re
     let vis = idx.visible(&who.access);
     match sub {
         "personalized" => json_response(200, &personalized(abs, who, &idx, &vis)),
-        "series" | "collections" | "playlists" => json_response(200, &empty_list(&q)),
+        "series" => super::shelves::series_list(abs, who, &idx, &vis, &q),
+        "collections" => super::shelves::collections_list(abs, &idx, &vis, &q),
+        "playlists" => json_response(200, &empty_list(&q)),
         "authors" => json_response(200, &json!({"authors": authors_of(abs, &idx, &vis)})),
         "narrators" => json_response(200, &json!({"narrators": narrators_of(&idx, &vis)})),
         "filterdata" => json_response(200, &filterdata(abs, &idx, &vis)),
@@ -912,11 +929,7 @@ fn personalized(abs: &AbsConfig, who: &AbsUser, idx: &Index, vis: &[usize]) -> V
     }
     let mut states = super::progress::states_of(abs, who, idx);
     states.sort_by_key(|(n, s)| std::cmp::Reverse((s.updated_ms, *n)));
-    let with_progress = |n: usize, at: i64| {
-        let mut v = item_min(abs, idx.item(n), &idx.ids[n]);
-        v["progressLastUpdate"] = json!(at);
-        v
-    };
+    let with_progress = |n: usize, _at: i64| item_min(abs, idx.item(n), &idx.ids[n]);
     let going: Vec<Value> = states
         .iter()
         .filter(|(_, s)| !s.finished && s.position_ms > 0)
@@ -941,6 +954,32 @@ fn personalized(abs: &AbsConfig, who: &AbsUser, idx: &Index, vis: &[usize]) -> V
             total,
         ));
     }
+    let cont: Vec<Value> = super::shelves::continue_series(idx, vis, &states)
+        .into_iter()
+        .take(SHELF)
+        .map(|(n, _)| {
+            let mut v = item_min(abs, idx.item(n), &idx.ids[n]);
+            // this shelf names the series and the number of the book (recorded from 2.38.0)
+            let it = idx.item(n);
+            if let Some(id) = &idx.ids[n].series {
+                v["media"]["metadata"]["series"] = json!({
+                    "id": id, "name": it.series.trim(), "sequence": it.series_index.map(seq)
+                });
+            }
+            v
+        })
+        .collect();
+    if !cont.is_empty() {
+        let total = cont.len();
+        shelves.push(shelf(
+            "continue-series",
+            "Continue Series",
+            "LabelContinueSeries",
+            "book",
+            cont,
+            total,
+        ));
+    }
     let book = |n: usize| item_min(abs, idx.item(n), &idx.ids[n]);
     let mut recent = vis.to_vec();
     recent.sort_by_key(|&n| std::cmp::Reverse((idx.item(n).added_ms, n)));
@@ -952,6 +991,11 @@ fn personalized(abs: &AbsConfig, who: &AbsUser, idx: &Index, vis: &[usize]) -> V
     let authors = authors_of(abs, idx, vis);
     let total_authors = authors.len();
     let mut newest = authors;
+    for a in &mut newest {
+        if let Some(o) = a.as_object_mut() {
+            o.remove("lastFirst");
+        }
+    }
     newest.sort_by_key(|a| std::cmp::Reverse(a["addedAt"].as_i64().unwrap_or(0)));
     newest.truncate(SHELF);
     let n_recent = vis.len().min(SHELF);
@@ -963,6 +1007,22 @@ fn personalized(abs: &AbsConfig, who: &AbsUser, idx: &Index, vis: &[usize]) -> V
         recent,
         n_recent,
     ));
+    let series: Vec<Value> = super::shelves::recent_series(idx, vis)
+        .iter()
+        .take(SHELF)
+        .map(|s| super::shelves::series_json(abs, idx, s, true))
+        .collect();
+    if !series.is_empty() {
+        let total = series.len();
+        shelves.push(shelf(
+            "recent-series",
+            "Recent Series",
+            "LabelRecentSeries",
+            "series",
+            series,
+            total,
+        ));
+    }
     shelves.push(shelf(
         "discover",
         "Discover",
@@ -1003,10 +1063,31 @@ fn stats(idx: &Index, vis: &[usize], abs: &AbsConfig) -> Value {
     let size: u64 = vis.iter().map(|&n| idx.item(n).size).sum();
     let tracks: usize = vis.iter().map(|&n| idx.item(n).tracks.len()).sum();
     let authors = authors_of(abs, idx, vis);
+    let mut by_len = vis.to_vec();
+    by_len.sort_by_key(|&n| std::cmp::Reverse((idx.item(n).duration_ms, n)));
+    let longest: Vec<Value> = by_len
+        .iter()
+        .take(SHELF)
+        .map(|&n| json!({"id": idx.ids[n].item, "title": idx.item(n).title, "duration": secs(idx.item(n).duration_ms)}))
+        .collect();
+    let mut by_size = vis.to_vec();
+    by_size.sort_by_key(|&n| std::cmp::Reverse((idx.item(n).size, n)));
+    let largest: Vec<Value> = by_size
+        .iter()
+        .take(SHELF)
+        .map(|&n| json!({"id": idx.ids[n].item, "title": idx.item(n).title, "size": idx.item(n).size}))
+        .collect();
+    let mut counted: Vec<&Value> = authors.iter().collect();
+    counted.sort_by_key(|a| std::cmp::Reverse(a["numBooks"].as_u64().unwrap_or(0)));
+    let top_authors: Vec<Value> = counted
+        .iter()
+        .take(SHELF)
+        .map(|a| json!({"id": a["id"], "name": a["name"], "count": a["numBooks"]}))
+        .collect();
     json!({
         "totalItems": vis.len(), "totalAuthors": authors.len(), "totalGenres": 0,
-        "totalDuration": secs(dur), "longestItems": [], "numAudioTracks": tracks,
-        "totalSize": size, "authorsWithCount": [], "genresWithCount": []
+        "totalDuration": secs(dur), "longestItems": longest, "numAudioTracks": tracks,
+        "totalSize": size, "largestItems": largest, "authorsWithCount": top_authors, "genresWithCount": []
     })
 }
 
@@ -1040,9 +1121,49 @@ fn search(abs: &AbsConfig, idx: &Index, vis: &[usize], q: &HashMap<String, Strin
             }
         }
     }
+    let (mut authors, mut narrators, mut series, mut tags) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    if !needle.is_empty() {
+        let has = |t: &str| t.to_lowercase().contains(&needle);
+        authors = authors_of(abs, idx, vis)
+            .into_iter()
+            .filter(|a| a["name"].as_str().is_some_and(has))
+            .take(limit)
+            .map(|mut a| {
+                if let Some(o) = a.as_object_mut() {
+                    o.remove("lastFirst");
+                }
+                a
+            })
+            .collect();
+        narrators = narrators_of(idx, vis)
+            .into_iter()
+            .filter(|a| a["name"].as_str().is_some_and(has))
+            .take(limit)
+            .collect();
+        series = super::shelves::all_series(idx, vis)
+            .iter()
+            .filter(|s| has(&s.name))
+            .take(limit)
+            .map(|s| super::shelves::series_search_json(abs, idx, s))
+            .collect();
+        let mut count: std::collections::BTreeMap<String, u64> = Default::default();
+        for &n in vis {
+            for t in &idx.item(n).tags {
+                if has(t) && !t.eq_ignore_ascii_case(super::shelves::KIND_TAG) {
+                    *count.entry(t.clone()).or_default() += 1;
+                }
+            }
+        }
+        tags = count
+            .into_iter()
+            .take(limit)
+            .map(|(name, n)| json!({"name": name, "numItems": n}))
+            .collect();
+    }
     json_response(
         200,
-        &json!({"book": books, "narrators": [], "tags": [], "genres": [], "series": [], "authors": []}),
+        &json!({"book": books, "narrators": narrators, "tags": tags, "genres": [], "series": series, "authors": authors}),
     )
 }
 
@@ -1051,7 +1172,7 @@ pub fn empty_named(name: &str) -> Response {
     json_response(200, &json!({ name: [] }))
 }
 
-/// `GET /api/authors/:id` (with `include=items` the books).
+/// `GET /api/authors/:id` (`include=items` the books, `include=series` the author's series with their books).
 pub fn author(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Response {
     let Some(idx) = abs.index() else {
         return not_found();
@@ -1064,17 +1185,48 @@ pub fn author(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Respon
         return not_found();
     };
     let mut a = a;
-    if req
-        .query_params()
-        .get("include")
-        .is_some_and(|i| i.split(',').any(|p| p == "items"))
-    {
-        let items: Vec<Value> = vis
+    if let Some(o) = a.as_object_mut() {
+        o.remove("numBooks");
+        o.remove("lastFirst");
+    }
+    let q = req.query_params();
+    let include = |what: &str| {
+        q.get("include")
+            .is_some_and(|i| i.split(',').any(|p| p == what))
+    };
+    let books: Vec<usize> = vis
+        .iter()
+        .copied()
+        .filter(|&n| idx.ids[n].authors.iter().any(|x| x == id))
+        .collect();
+    if include("items") {
+        let items: Vec<Value> = books
             .iter()
-            .filter(|&&n| idx.ids[n].authors.iter().any(|x| x == id))
             .map(|&n| item_min(abs, idx.item(n), &idx.ids[n]))
             .collect();
         a["libraryItems"] = json!(items);
+    }
+    if include("series") {
+        let series: Vec<Value> = super::shelves::all_series(&idx, &books)
+            .iter()
+            .map(|s| {
+                let items: Vec<Value> = s
+                    .books
+                    .iter()
+                    .map(|&n| {
+                        let mut v = item_min(abs, idx.item(n), &idx.ids[n]);
+                        let it = idx.item(n);
+                        v["media"]["metadata"]["series"] = json!({
+                            "id": s.id, "name": s.name, "nameIgnorePrefix": title_ignore_prefix(&s.name),
+                            "sequence": it.series_index.map(seq)
+                        });
+                        v
+                    })
+                    .collect();
+                json!({"id": s.id, "name": s.name, "items": items})
+            })
+            .collect();
+        a["series"] = json!(series);
     }
     json_response(200, &a)
 }
@@ -1101,6 +1253,12 @@ mod tests {
 
     #[test]
     fn titles_and_authors_are_prepared_the_way_the_apps_sort_them() {
+        assert_eq!(title_ignore_prefix("The Hobbit"), "Hobbit, The");
+        assert_eq!(title_ignore_prefix("a tale"), "tale, A");
+        assert_eq!(title_ignore_prefix("An Apple"), "An Apple");
+        assert_eq!(title_ignore_prefix("Theory"), "Theory");
+        assert_eq!(title_ignore_prefix("The"), "The");
+        assert_eq!(title_ignore_prefix("The A Mix"), "A Mix, The");
         assert_eq!(strip_prefix_title("The Hobbit"), "Hobbit");
         assert_eq!(strip_prefix_title("A Tale"), "Tale");
         assert_eq!(strip_prefix_title("Theodore"), "Theodore");
