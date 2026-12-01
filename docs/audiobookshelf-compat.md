@@ -175,7 +175,7 @@ are checked field by field in both directions (`tests/abs_conformance_shelves.rs
 Fixed on the way (recorded differences): `titleIgnorePrefix` of items is now "Hobbit, The" (the prefix moves to the end; only "The" and "A"; "An" stays), not "Hobbit".
 
 Differences kept: a collection of the real server is made by a user, Bookx has no such thing, so tags stand in; `libraryFiles` of the expanded items is the list of the track
-files only. Not here: listening statistics and sessions (`listening-stats` and `listening-sessions` answer empty; they move to the database in the next step), genres (Bookx has none).
+files only. Not here: listening statistics and sessions (`listening-stats` and `listening-sessions` are answered from the session log, below), genres (Bookx has none).
 
 ## E-books of linked audiobooks (step 8)
 
@@ -220,3 +220,16 @@ A read-only server (`--read-only`) refuses every change of a list (`405`). A boo
 
 Updating a library to v12 first copies the database (`...db.pre-v11-<time>`, the two newest are kept), changes it in one transaction and checks it afterwards (`tests/playlists_migration.rs` proves
 that no book, text index, listening place, bookmark, session or token is lost, and that a failing update leaves the v11 library as it was).
+
+## Listening sessions and stats (step 9b)
+
+`audio_session` (written by `play`/`sync`/`close` and by `session/local`) now answers the apps' statistics screens, recorded from Audiobookshelf 2.38.0 (captures 66 and 67):
+
+| Route | Answer |
+|---|---|
+| `GET /api/me/listening-sessions?itemsPerPage=&page=` | `{sessions, total, numPages, page, itemsPerPage}` newest first (default 10, at most 100); a session has the recorded fields (`displayTitle`, `timeListening`, `startTime`, `currentTime`, `deviceInfo`, `mediaMetadata`, `date`, `dayOfWeek`...). The device record holds only the app's name (Bookx keeps no more) and no address |
+| `GET /api/me/listening-stats` | `{totalTime, items{id: {id, timeListening, mediaMetadata}}, days{date: seconds}, dayOfWeek{name: seconds}, today, recentSessions}` of the newest 5000 sessions of the account, UTC days; a book the account may no longer see is not counted |
+
+Each account sees only its own sessions. The listening statistics of the desktop player (`bookx_lookup::stats`) are a separate record (schema **v13**, `stats_*` tables, scope `audio`) that
+replaces `listening.json`: written row by row, read once from the old file (renamed `listening.json.migrated`), tests in `bookx-store/tests/stats_migration.rs` and `bookx-audiobooks` (`stats.rs`),
+Broadway scenario `audio_stats_import`.

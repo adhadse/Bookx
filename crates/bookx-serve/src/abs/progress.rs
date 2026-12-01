@@ -750,19 +750,140 @@ pub fn session_local_all(abs: &AbsConfig, u: &AbsUser, req: &Request) -> Respons
     json_response(200, &json!({"results": results}))
 }
 
-/// `GET /api/me/listening-stats`: nothing is counted yet, which is a valid answer.
-pub fn listening_stats() -> Response {
+/// The sessions the stats are made of: the newest this many (a long history is cut, not refused).
+const STATS_SESSIONS: usize = 5000;
+
+fn weekday_name(d: chrono::Weekday) -> &'static str {
+    match d {
+        chrono::Weekday::Mon => "Monday",
+        chrono::Weekday::Tue => "Tuesday",
+        chrono::Weekday::Wed => "Wednesday",
+        chrono::Weekday::Thu => "Thursday",
+        chrono::Weekday::Fri => "Friday",
+        chrono::Weekday::Sat => "Saturday",
+        chrono::Weekday::Sun => "Sunday",
+    }
+}
+
+fn day_of(ms: i64) -> chrono::DateTime<chrono::Utc> {
+    use chrono::TimeZone;
+    chrono::Utc
+        .timestamp_millis_opt(ms)
+        .single()
+        .unwrap_or_default()
+}
+
+/// A stored session as the apps read it. The record keeps what Bookx knows (the app's name, the times, the places); the rest
+/// of the device record is empty.
+fn session_view(abs: &AbsConfig, u: &AbsUser, idx: &Index, s: &ListenSession) -> Option<Value> {
+    use chrono::Datelike;
+    let n = idx
+        .find_book(s.book_id)
+        .filter(|&n| u.access.allows_tags(&idx.item(n).tags))?;
+    let (it, ids) = (idx.item(n), &idx.ids[n]);
+    let full = super::catalogue::item_full(abs, it, ids, false);
+    let when = day_of(s.started_ms);
+    let name = |v: &str| json!(v);
+    Some(json!({
+        "id": s.id, "userId": u.id(abs), "libraryId": abs.library_id(), "libraryItemId": ids.item,
+        "bookId": ids.media, "episodeId": null, "mediaType": "book",
+        "mediaMetadata": full["media"]["metadata"], "chapters": full["media"]["chapters"],
+        "displayTitle": it.title, "displayAuthor": it.authors.join(", "), "coverPath": full["media"]["coverPath"],
+        "duration": it.duration_ms as f64 / 1000.0, "playMethod": 0, "mediaPlayer": "unknown",
+        "deviceInfo": {
+            "id": super::ids::derive(&abs.secret, "device", &format!("{}\0{}", u.name, s.device)), "userId": u.id(abs),
+            "deviceId": s.device, "ipAddress": "", "clientVersion": "", "manufacturer": "", "model": "",
+            "sdkVersion": "", "clientName": name(&s.device), "deviceName": name(&s.device)
+        },
+        "serverVersion": abs.compat_version,
+        "date": when.format("%Y-%m-%d").to_string(), "dayOfWeek": weekday_name(when.weekday()),
+        "timeListening": s.listened_ms / 1000, "startTime": s.start_pos_ms as f64 / 1000.0,
+        "currentTime": s.end_pos_ms as f64 / 1000.0, "startedAt": s.started_ms, "updatedAt": s.updated_ms
+    }))
+}
+
+/// `GET /api/me/listening-stats`: what the account's sessions add up to (the newest 5000), per book, per day and per weekday.
+pub fn listening_stats(abs: &AbsConfig, u: &AbsUser) -> Response {
+    use chrono::Datelike;
+    let (Some(store), Some(idx)) = (abs.listen.as_ref(), abs.index()) else {
+        return empty_stats();
+    };
+    let (all, _) = store.sessions(&u.listen_user, STATS_SESSIONS, 0);
+    let today = day_of(abs.now()).format("%Y-%m-%d").to_string();
+    let (mut total, mut items, mut days, mut dow) = (
+        0u64,
+        serde_json::Map::new(),
+        std::collections::BTreeMap::<String, u64>::new(),
+        std::collections::BTreeMap::<String, u64>::new(),
+    );
+    let mut recent = Vec::new();
+    for s in &all {
+        let Some(n) = idx
+            .find_book(s.book_id)
+            .filter(|&n| u.access.allows_tags(&idx.item(n).tags))
+        else {
+            continue;
+        };
+        let secs = s.listened_ms / 1000;
+        total += secs;
+        let when = day_of(s.started_ms);
+        *days.entry(when.format("%Y-%m-%d").to_string()).or_default() += secs;
+        *dow.entry(weekday_name(when.weekday()).to_string())
+            .or_default() += secs;
+        let ids = &idx.ids[n];
+        let e = items.entry(ids.item.clone()).or_insert_with(|| {
+            let full = super::catalogue::item_full(abs, idx.item(n), ids, false);
+            json!({"id": ids.item, "timeListening": 0, "mediaMetadata": full["media"]["metadata"]})
+        });
+        e["timeListening"] = json!(e["timeListening"].as_u64().unwrap_or(0) + secs);
+        if recent.len() < 10 {
+            recent.extend(session_view(abs, u, &idx, s));
+        }
+    }
+    json_response(
+        200,
+        &json!({
+            "totalTime": total, "items": items, "days": days, "dayOfWeek": dow,
+            "today": days.get(&today).copied().unwrap_or(0), "recentSessions": recent
+        }),
+    )
+}
+
+fn empty_stats() -> Response {
     json_response(
         200,
         &json!({"totalTime": 0, "items": {}, "days": {}, "dayOfWeek": {}, "today": 0, "recentSessions": []}),
     )
 }
 
-/// `GET /api/me/listening-sessions`.
-pub fn listening_sessions() -> Response {
+/// `GET /api/me/listening-sessions?itemsPerPage=&page=`: the account's sessions, newest first.
+pub fn listening_sessions(abs: &AbsConfig, u: &AbsUser, req: &Request) -> Response {
+    let q = req.query_params();
+    let per = q
+        .get("itemsPerPage")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(10)
+        .min(100);
+    let page = q
+        .get("page")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .unwrap_or(0)
+        .min(1_000_000);
+    let (Some(store), Some(idx)) = (abs.listen.as_ref(), abs.index()) else {
+        return json_response(
+            200,
+            &json!({"sessions": [], "total": 0, "numPages": 0, "page": page, "itemsPerPage": per}),
+        );
+    };
+    let (rows, total) = store.sessions(&u.listen_user, per, page.saturating_mul(per));
+    let sessions: Vec<Value> = rows
+        .iter()
+        .filter_map(|s| session_view(abs, u, &idx, s))
+        .collect();
     json_response(
         200,
-        &json!({"sessions": [], "total": 0, "numPages": 0, "itemsPerPage": 10}),
+        &json!({"sessions": sessions, "total": total, "numPages": total.div_ceil(per), "page": page, "itemsPerPage": per}),
     )
 }
 

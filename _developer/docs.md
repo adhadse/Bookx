@@ -377,3 +377,5 @@ Audiobookshelf-compatible server (Preferences → Sync, `src/ui/abs_share.rs`): 
 Audiobookshelf first run (`src/ui/abs_share.rs`): `prefs:abs-password=show|copy|change`, `prefs:abs-copy=user|address`, `prefs:abs-check`, and `prefs:abs-dump` also prints `prefs_abs_login: user=".." password=".." others=".." check=".." copied=what:chars|none shown=chars|none hint=B` (never a password, only its length); scenario `abs_first_run` in `build-aux/ui-tests-sync.sh`.
 
 Audiobooks linked to e-books (`src/ui/abs_share.rs`): `prefs:abs-linked=on|off` (the switch under the server switch; the dump has `linked=`), scenario `abs_linked` in `build-aux/ui-tests-sync.sh`; `bookx-cli serve --abs --abs-linked` is the same setting for the command line.
+
+Listening statistics (`src/app.rs`, `src/ui/mod.rs`): `audio:legacy-stats=ID:SECS` writes the `listening.json` an older Bookx leaves, `audio:stats-import` moves it into the database now (`audio_stats_import: done sessions=N finished=M | nofile | unreadable | error ..`), `audio:stats-files` lists the `listening.json*` files (`audio_stats_files:`); scenario `audio_stats_import` in `build-aux/ui-tests-audiobook.sh`.

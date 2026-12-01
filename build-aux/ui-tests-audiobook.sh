@@ -121,6 +121,19 @@ scenario audio_stats "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:play,wait:
     has "^audio_stats: .*top=\[\(3, "; check "the book is in the most listened list" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
+# An old `listening.json` (what an older Bookx leaves) is read into the library's database once and renamed `.migrated`:
+# `audio:legacy-stats=ID:SECS` writes one, `audio:stats-import` moves it now (`audio_stats_import: done sessions=N finished=M`),
+# `audio:stats-files` lists the files (`audio_stats_files: ...`).
+scenario audio_stats_import "audio:add=$AUD/Tale,audio:legacy-stats=3:900,audio:stats-files,audio:stats,audio:stats-import,audio:stats-files,audio:stats,audio:stats-import,quit" '
+    F=$(grep "^audio_stats_files:" <<<"$OUT")
+    sed -n 1p <<<"$F" | grep -q "^audio_stats_files: listening.json$"; check "an older Bookx leaves listening.json" $?
+    sed -n 2p <<<"$F" | grep -q "^audio_stats_files: listening.json.migrated$"; check "after the import the file is only renamed to .migrated" $?
+    has "^audio_stats_import: done sessions=1 finished=1$"; check "the import moves the session and the finished book into the database" $?
+    sed -n 1p <<<"$(grep "^audio_stats:" <<<"$OUT")" | grep -q "^audio_stats: none$"; check "before the import the database has no listening and the file is not read behind its back" $?
+    sed -n 2p <<<"$(grep "^audio_stats:" <<<"$OUT")" | grep -q "total=900 .*finished_year=1"; check "after it the Listening group shows the old session and the finished book, from the database" $?
+    has "^audio_stats_import: nofile$"; check "a second import finds nothing and changes nothing" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
+
 scenario audio_finish "audio:add=$AUD/Tale,audio:open=3,wait:400,audio:seek=57000,audio:play,wait:1500,audio:dump,audio:close,wait:900,audio:stats,quit" '
     sed -n 1p <<<"$(grep "^audio: state" <<<"$OUT")" | grep -q "state=Ended pos=60000"; check "the book plays to its end" $?
     audio_book "$LIB" 3 "b[\"progress\"]>=0.98"; check "the library marks it finished" $?

@@ -789,3 +789,16 @@ afterwards, and `tests/playlists_migration.rs` is the data-loss test (every olde
 * *Options:* `--abs-max-streams` is bounded (1 to 64) and `--abs-compat-version` is three numbers; both are refused before the server starts. They change what is told to apps and how many transfers an account may
   open; they open no port and do not change authentication.
 * *No new dependency.*
+
+### 2026-12-01: listening statistics in the database and the session screens (step 9b), issue #64
+
+**User data and a schema change** (v13; copy first, one transaction, verified: `bookx-store/tests/stats_migration.rs` is the data-loss test: books, text index, listening places, bookmarks, playlists and e-book places of a real v12 library
+are counted before and after, and a failing update rolls back).
+
+* *Untrusted input:* `listening.json` is a file written by an older Bookx, but a copied library or a synced folder can bring any file: it is parsed with the same size-free `serde_json` as before, **never trusted**: a row that
+  ends before it starts, has a non-finite position, an over-long book id or a date that is not `YYYY-MM-DD` makes the import fail as a whole (nothing written, the file kept); an unreadable file is moved aside, never deleted or overwritten;
+  the settings text is bounded (4096 bytes) and an invalid one is replaced by the defaults.
+* *Deleting:* the import renames, never removes; a second file is renamed with a number, so no earlier backup is overwritten.
+* *Server:* `listening-sessions` and `listening-stats` read only the asking account's rows (`audio_session` keyed by the account), skip books the account may not see, cap the page size at 100 and the stats at the newest 5000
+  sessions, and put no address of an app in the answer. No new route is writable.
+* *No new dependency* (`bookx-audiobooks` depends on `bookx-lookup`, already a workspace crate).

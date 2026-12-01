@@ -189,11 +189,48 @@ impl Shared {
         self.guard.borrow().store.clone()
     }
 
-    /// Copies the audiobook state files into the listening tables on a worker thread (the files stay).
+    /// The statistics of listening in the catalogue's database.
+    pub fn stats_store(&self) -> std::sync::Arc<dyn crate::core::contracts::ListenStatsStore> {
+        self.guard.borrow().store.clone()
+    }
+
+    /// Reads an old `listening.json` into the database once (and renames it), now. Dev hooks and tests; `None` without a
+    /// settings folder.
+    pub fn import_stats_now(&self) -> Option<anyhow::Result<bookx_audiobooks::stats::Imported>> {
+        let data = crate::audiobook::data_dir()?;
+        Some(bookx_audiobooks::stats::import_json(
+            &*self.stats_store(),
+            &crate::audiobook::listening_stats_path(&data),
+        ))
+    }
+
+    /// Copies the audiobook state files into the listening tables, and an old `listening.json` into the statistics tables,
+    /// on a worker thread (the state files stay; the statistics file is renamed `.migrated`).
     pub fn start_listen_import(&self) {
         let Some(data) = crate::audiobook::data_dir() else {
             return;
         };
+        {
+            let (db, path) = (
+                self.stats_store(),
+                crate::audiobook::listening_stats_path(&data),
+            );
+            std::thread::spawn(
+                move || match bookx_audiobooks::stats::import_json(&*db, &path) {
+                    Ok(bookx_audiobooks::stats::Imported::Done {
+                        sessions, finished, ..
+                    }) => {
+                        tracing::info!(
+                            sessions,
+                            finished,
+                            "listening statistics moved into the library"
+                        );
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("listening statistics were not imported: {e:#}"),
+                },
+            );
+        }
         let sources = bookx_audiobooks::listen::audio_sources(&self.lib.borrow());
         if sources.is_empty() {
             return;

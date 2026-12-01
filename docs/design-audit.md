@@ -97,7 +97,7 @@ Steps:
    as `.migrated` like the old catalogue was. **Listening statistics are part of this step**: the sessions, goals and settings
    of audiobook listening (`~/.config/bookx/audiobooks/listening.json`, `bookx_lookup::stats::StatsStore`) move into the
    database next to the reading statistics, and `audio_session` (created in v11, unused so far) becomes their table; the
-   Audiobookshelf-compatible server's session log uses the same table. Until then `listening.json` stays as it is. The saved
+   Audiobookshelf-compatible server's session log uses the same table. **Done for the listening statistics (schema v13, own tables `stats_*`, scope `audio`)**: `listening.json` is imported once and renamed `.migrated`; `audio_session` stays the Audiobookshelf session log and now answers `listening-stats` and `listening-sessions`. The reading statistics (`stats.json`) are still a file. The saved
    place of a listener (position, speed, finished, bookmarks) already lives only in the database since v11; its old per-book
    files are imported once and renamed to `.state.json.migrated`.
 5. Settings file gets a `version` and per-version steps.

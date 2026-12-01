@@ -166,6 +166,23 @@ impl StatsStore {
         })
     }
 
+    /// A store made of what a database holds; the sessions are put in order of their start.
+    pub fn from_parts(
+        config: StatsConfig,
+        goals: Goals,
+        mut sessions: Vec<Session>,
+        finished: Vec<FinishedBook>,
+    ) -> Result<Self> {
+        config.validate()?;
+        sessions.sort_by_key(|s| s.start);
+        Ok(Self {
+            config,
+            goals,
+            sessions,
+            finished,
+        })
+    }
+
     pub fn sessions(&self) -> &[Session] {
         &self.sessions
     }
@@ -625,6 +642,45 @@ mod tests {
 
     fn date(y: i32, m: u32, d: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn a_store_made_of_parts_has_its_sessions_in_order_and_refuses_bad_settings() {
+        let s = |h: u32| Session {
+            book_id: "1".into(),
+            start: utc(2026, 1, 1, h, 0, 0),
+            end: utc(2026, 1, 1, h, 10, 0),
+            pages: 0,
+            words: 0,
+            characters: 0,
+            start_pos: 0.0,
+            end_pos: 0.1,
+        };
+        let st = StatsStore::from_parts(
+            StatsConfig::default(),
+            Goals {
+                daily_minutes: Some(5),
+                yearly_books: None,
+            },
+            vec![s(9), s(7), s(8)],
+            vec![FinishedBook {
+                book_id: "1".into(),
+                date: date(2026, 1, 2),
+            }],
+        )
+        .unwrap();
+        let hours: Vec<u32> = st
+            .sessions()
+            .iter()
+            .map(|x| chrono::Timelike::hour(&x.start))
+            .collect();
+        assert_eq!(hours, [7, 8, 9]);
+        assert_eq!((st.goals.daily_minutes, st.finished().len()), (Some(5), 1));
+        let bad = StatsConfig {
+            min_session_secs: -1,
+            ..StatsConfig::default()
+        };
+        assert!(StatsStore::from_parts(bad, Goals::default(), vec![], vec![]).is_err());
     }
 
     fn sess(book: &str, start: DateTime<Utc>, secs: i64, words: u64) -> Session {

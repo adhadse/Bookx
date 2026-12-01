@@ -16,7 +16,8 @@ use std::time::Instant;
 use bookx_audio::model::AudioBook;
 use bookx_audio::player::{AudioSink, Event, Player, State as PlayState};
 use bookx_audio::state::State;
-use bookx_lookup::stats::{ActiveSession, StatsConfig, StatsStore};
+use bookx_core::contracts::ListenStatsStore;
+use bookx_lookup::stats::{ActiveSession, StatsStore};
 use bookx_tts::SleepTimer;
 use chrono::{DateTime, Utc};
 
@@ -88,7 +89,7 @@ pub struct Listening {
     pub book_id: u64,
     pub sleep: SleepTimer,
     store: Arc<dyn ListenStore>,
-    stats_path: PathBuf,
+    stats_db: Arc<dyn ListenStatsStore>,
     stats: StatsStore,
     session: Option<ActiveSession>,
     armed: Option<u64>,
@@ -109,11 +110,11 @@ impl Listening {
     pub fn open(
         loaded: Loaded,
         book_id: u64,
-        data: &Path,
         sink: Box<dyn AudioSink>,
         on_progress: Box<dyn FnMut(Progress)>,
         catalogue_pos: Option<ReadPos>,
         store: Arc<dyn ListenStore>,
+        stats_db: Arc<dyn ListenStatsStore>,
     ) -> Listening {
         let mut state = bookx_audiobooks::listen::load_state(&*store, book_id);
         let a = loaded.book.clone();
@@ -125,10 +126,7 @@ impl Listening {
             }
         }
         let start = a.resume_position(state.position_ms);
-        let stats_path = listening_stats_path(data);
-        let stats = StatsStore::load(&stats_path)
-            .or_else(|_| StatsStore::new(StatsConfig::default()))
-            .unwrap_or_default();
+        let stats = bookx_audiobooks::stats::load(&*stats_db);
         let player = Player::start(loaded.book, loaded.root, sink, start, state.speed);
         Listening {
             player,
@@ -137,7 +135,7 @@ impl Listening {
             book_id,
             sleep: SleepTimer::Off,
             store,
-            stats_path,
+            stats_db,
             stats,
             session: None,
             armed: None,
@@ -282,8 +280,7 @@ impl Listening {
         if let Some(s) = self.session.take() {
             let frac = self.book.progress(self.position_ms());
             let session = s.finish(wall, frac, 0, 0, 0);
-            let _ = self.stats.record(session);
-            let _ = self.stats.save(&self.stats_path);
+            let _ = bookx_audiobooks::stats::record(&*self.stats_db, &mut self.stats, session);
         }
     }
 
@@ -304,9 +301,12 @@ impl Listening {
                     let mut p = self.progress(true);
                     p.position_ms = self.book.total_ms;
                     (self.on_progress)(p);
-                    self.stats
-                        .mark_finished(&self.book_id.to_string(), wall.date_naive());
-                    let _ = self.stats.save(&self.stats_path);
+                    let _ = bookx_audiobooks::stats::mark_finished(
+                        &*self.stats_db,
+                        &mut self.stats,
+                        &self.book_id.to_string(),
+                        wall.date_naive(),
+                    );
                     self.last_playing = false;
                     return;
                 }
@@ -384,8 +384,11 @@ impl Listening {
 }
 
 /// The listening statistics as the statistics window shows them, `None` before the first session.
-pub fn listening_summary(data: &Path, now: DateTime<Utc>) -> Option<crate::reading_stats::Summary> {
-    let store = StatsStore::load(&listening_stats_path(data)).ok()?;
+pub fn listening_summary(
+    db: &dyn ListenStatsStore,
+    now: DateTime<Utc>,
+) -> Option<crate::reading_stats::Summary> {
+    let store = bookx_audiobooks::stats::load(db);
     if store.sessions().is_empty() && store.finished().is_empty() {
         return None;
     }
@@ -471,8 +474,7 @@ mod tests {
         data: &Path,
         sink: Box<dyn AudioSink>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
-        let store: Arc<dyn ListenStore> =
-            Arc::new(bookx_store::SqliteStore::open(&data.join("test.db")).unwrap());
+        let store = Arc::new(bookx_store::SqliteStore::open(&data.join("test.db")).unwrap());
         listening_with(src, data, sink, store)
     }
 
@@ -480,7 +482,7 @@ mod tests {
         src: &Path,
         data: &Path,
         sink: Box<dyn AudioSink>,
-        store: Arc<dyn ListenStore>,
+        store: Arc<bookx_store::SqliteStore>,
     ) -> (Listening, Rc<RefCell<Vec<Progress>>>) {
         let (b, root) = load_book_at(src, data).unwrap();
         let seen = Rc::new(RefCell::new(Vec::new()));
@@ -492,10 +494,10 @@ mod tests {
                 source: src.to_path_buf(),
             },
             7,
-            data,
             sink,
             Box::new(move |p| s2.borrow_mut().push(p)),
             None,
+            store.clone(),
             store,
         );
         (l, seen)
@@ -530,8 +532,7 @@ mod tests {
 
     #[test]
     fn the_place_is_kept_only_in_the_store_and_no_state_file_appears() {
-        let store: Arc<dyn ListenStore> =
-            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap());
+        let store = Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap());
         let data = tmp();
         let src = folder(&[10, 10]);
         let (mut l, _) = listening_with(
@@ -594,13 +595,13 @@ mod tests {
                 source: src,
             },
             1,
-            &data,
             Box::new(NullSink { speedup: 0.0 }),
             Box::new(|_| {}),
             Some(ReadPos {
                 spine: 1,
                 frac: 0.5,
             }),
+            Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap()),
             Arc::new(bookx_store::SqliteStore::open_in_memory().unwrap()),
         );
         assert_eq!(l.position_ms(), 13_000);
@@ -676,7 +677,9 @@ mod tests {
         let p = *seen.borrow().last().unwrap();
         assert_eq!((p.fraction, p.finished), (1.0, true));
         assert!(l.state.finished);
-        let store = StatsStore::load(&listening_stats_path(&data)).unwrap();
+        let store = bookx_audiobooks::stats::load(
+            &bookx_store::SqliteStore::open(&data.join("test.db")).unwrap(),
+        );
         assert_eq!(store.finished().len(), 1);
         // a session of 30 s is recorded when playing is paused later: own data folder (the run above may
         // have recorded a session of its own) and a book that cannot end before the pause on a slow machine
@@ -694,7 +697,9 @@ mod tests {
         l2.player.pause();
         wait(|| !l2.is_playing());
         l2.tick(Instant::now(), w1 + chrono::Duration::seconds(30));
-        let store = StatsStore::load(&listening_stats_path(&data)).unwrap();
+        let store = bookx_audiobooks::stats::load(
+            &bookx_store::SqliteStore::open(&data.join("test.db")).unwrap(),
+        );
         assert_eq!(store.sessions().len(), 1);
         assert_eq!(store.sessions()[0].duration_secs(), 30);
         l2.close(Utc::now());
