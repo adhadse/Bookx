@@ -12,6 +12,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
   Music Assistant, the Python client, the apps' cloud icon) now get it: they are told when your place or bookmarks change on another device, when a session ends.
   The apps can also download a whole book as one zip (`/api/items/:id/download`, up to 4 GiB), a playing session's tracks can be fetched without a login by a
   cast device (`/public/session/:id/track/:index`), and the apps' "scan" buttons answer instead of failing. Limits: 4 live connections per account, 1 MiB per message.
+- **Listening statistics now live in the library's database** (schema 13). The *Listening* numbers of the statistics window used to be in a file, `listening.json`, next to your
+  settings; Bookx reads it once at start-up, moves it into the library (so it is part of backups and travels with the library) and renames the old file `listening.json.migrated`; nothing
+  is deleted. The apps of the Audiobookshelf-compatible server now get their own *listening stats* and *sessions* screens from what they played.
 - **Audiobookshelf-compatible server: playlists, logins from the command line** (#64, beta). Playlists made in an app are kept in the library, per account, and the
   reader's place of an e-book (`ebookLocation`) survives a restart. `bookx-cli abs tokens list|revoke` shows and ends the logins of the apps; `--abs-max-streams` and
   `--abs-compat-version` are new options of `serve --abs`. The library database is updated to version 12 (a copy of the old one is kept first).

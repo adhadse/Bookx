@@ -26,6 +26,7 @@ pub mod notes;
 mod playlists;
 pub mod provenance;
 mod registry;
+mod stats;
 mod store;
 mod works;
 

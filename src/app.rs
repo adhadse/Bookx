@@ -1432,6 +1432,63 @@ impl SimpleComponent for App {
                                 "{}",
                                 crate::ui::audiobook_player::dev_stats(&self.shared)
                             ),
+                            // `audio:legacy-stats=ID:SECS` writes the `listening.json` an older Bookx leaves (one session of
+                            // SECS seconds of book ID, and the book finished); `audio:stats-import` moves it into the
+                            // database now; `audio:stats-files` says which files are there
+                            "legacy-stats" => {
+                                let (id, secs) = val.split_once(':').unwrap_or(("0", "0"));
+                                let secs: i64 = secs.parse().unwrap_or(0);
+                                if let Some(data) = crate::audiobook::data_dir() {
+                                    let mut st = bookx_lookup::stats::StatsStore::default();
+                                    let start = self.shared.now() - chrono::Duration::days(2);
+                                    let _ = st.record(bookx_lookup::stats::Session {
+                                        book_id: id.to_string(),
+                                        start,
+                                        end: start + chrono::Duration::seconds(secs),
+                                        pages: 0,
+                                        words: 0,
+                                        characters: 0,
+                                        start_pos: 0.0,
+                                        end_pos: 0.5,
+                                    });
+                                    st.mark_finished(id, start.date_naive());
+                                    let _ = st.save(&crate::audiobook::listening_stats_path(&data));
+                                }
+                            }
+                            "stats-import" => {
+                                let r = self.shared.import_stats_now();
+                                let line = match r {
+                                    None => "no data folder".to_string(),
+                                    Some(Ok(bookx_audiobooks::stats::Imported::Done {
+                                        sessions,
+                                        finished,
+                                        ..
+                                    })) => format!("done sessions={sessions} finished={finished}"),
+                                    Some(Ok(bookx_audiobooks::stats::Imported::NoFile)) => {
+                                        "nofile".into()
+                                    }
+                                    Some(Ok(bookx_audiobooks::stats::Imported::Unreadable(_))) => {
+                                        "unreadable".into()
+                                    }
+                                    Some(Err(e)) => format!("error {e}"),
+                                };
+                                eprintln!("audio_stats_import: {line}");
+                            }
+                            "stats-files" => {
+                                let names = crate::audiobook::data_dir()
+                                    .and_then(|d| std::fs::read_dir(d).ok())
+                                    .map(|r| {
+                                        let mut v: Vec<String> = r
+                                            .flatten()
+                                            .map(|e| e.file_name().to_string_lossy().into_owned())
+                                            .filter(|n| n.starts_with("listening.json"))
+                                            .collect();
+                                        v.sort();
+                                        v.join(",")
+                                    })
+                                    .unwrap_or_default();
+                                eprintln!("audio_stats_files: {names}");
+                            }
                             // `audio:close` is the Close of the player (stops and saves), `audio:back`
                             // the back arrow (minimises)
                             "close" => {

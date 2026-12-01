@@ -1,0 +1,378 @@
+{
+  "request": "GET /api/me/listening-sessions?itemsPerPage=10&page=0",
+  "request_headers": {},
+  "request_body": null,
+  "status": 200,
+  "response_headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "response_body": {
+    "total": 6,
+    "numPages": 1,
+    "page": 0,
+    "itemsPerPage": 10,
+    "sessions": [
+      {
+        "id": "<id6>",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id1>",
+        "bookId": "<id9>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "Librivox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [
+            {
+              "id": "<id3>",
+              "name": "The Saga",
+              "sequence": "2"
+            }
+          ],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "Librivox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 415.529071,
+        "playMethod": 0,
+        "mediaPlayer": "unknown",
+        "deviceInfo": {
+          "id": "<id10>",
+          "userId": "<id7>",
+          "deviceId": "dev1",
+          "ipAddress": "<ip>",
+          "clientVersion": "1.4",
+          "manufacturer": "Google",
+          "model": "Pixel",
+          "sdkVersion": "",
+          "clientName": "Voice",
+          "deviceName": "Google Pixel"
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-12-01",
+        "dayOfWeek": "Tuesday",
+        "timeListening": 30,
+        "startTime": 0,
+        "currentTime": 30,
+        "startedAt": 1796109554787,
+        "updatedAt": 1796109555213
+      },
+      {
+        "id": "<id11>",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id4>",
+        "bookId": "<id12>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "Librivox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [
+            {
+              "id": "<id3>",
+              "name": "The Saga",
+              "sequence": "1"
+            }
+          ],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "Librivox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 211.931066,
+        "playMethod": 0,
+        "mediaPlayer": "unknown",
+        "deviceInfo": {
+          "id": "<id10>",
+          "userId": "<id7>",
+          "deviceId": "dev1",
+          "ipAddress": "<ip>",
+          "clientVersion": "1.4",
+          "manufacturer": "Google",
+          "model": "Pixel",
+          "sdkVersion": "",
+          "clientName": "Voice",
+          "deviceName": "Google Pixel"
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-12-01",
+        "dayOfWeek": "Tuesday",
+        "timeListening": 30,
+        "startTime": 0,
+        "currentTime": 30,
+        "startedAt": 1796109554143,
+        "updatedAt": 1796109554571
+      },
+      {
+        "id": "<id13>",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id5>",
+        "bookId": "<id14>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "LibriVox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "LibriVox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 828.184672,
+        "playMethod": 0,
+        "mediaPlayer": "unknown",
+        "deviceInfo": {
+          "id": "<id15>",
+          "userId": "<id7>",
+          "deviceId": "probe",
+          "ipAddress": "<ip>",
+          "clientVersion": "2.38.0",
+          "manufacturer": "",
+          "model": "",
+          "sdkVersion": "",
+          "clientName": "probe",
+          "deviceName": ""
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-11-30",
+        "dayOfWeek": "Monday",
+        "timeListening": 3,
+        "startTime": 14.414727449417114,
+        "currentTime": 15,
+        "startedAt": 1796046297429,
+        "updatedAt": 1796046297434
+      },
+      {
+        "id": "ls1",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id5>",
+        "bookId": "<id14>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "LibriVox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "LibriVox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 828.184672,
+        "playMethod": null,
+        "mediaPlayer": null,
+        "deviceInfo": {
+          "id": "<id16>",
+          "userId": "<id7>",
+          "deviceId": "d9",
+          "ipAddress": "<ip>",
+          "clientVersion": "2.38.0",
+          "manufacturer": "",
+          "model": "",
+          "sdkVersion": "",
+          "clientName": "Unknown",
+          "deviceName": ""
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-11-30",
+        "dayOfWeek": "Monday",
+        "timeListening": 5,
+        "startTime": 0,
+        "currentTime": 60,
+        "startedAt": 1796027766265,
+        "updatedAt": 1796027771265
+      },
+      {
+        "id": "<id17>",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id5>",
+        "bookId": "<id14>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "LibriVox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "LibriVox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 828.184672,
+        "playMethod": 0,
+        "mediaPlayer": "unknown",
+        "deviceInfo": {
+          "id": "<id18>",
+          "userId": "<id7>",
+          "deviceId": "x2",
+          "ipAddress": "<ip>",
+          "clientVersion": "2.38.0",
+          "manufacturer": "",
+          "model": "",
+          "sdkVersion": "",
+          "clientName": "probe",
+          "deviceName": ""
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-11-30",
+        "dayOfWeek": "Monday",
+        "timeListening": 5,
+        "startTime": 40.5,
+        "currentTime": 50,
+        "startedAt": 1796027763727,
+        "updatedAt": 1796027765233
+      },
+      {
+        "id": "<id19>",
+        "userId": "<id7>",
+        "libraryId": "<id8>",
+        "libraryItemId": "<id5>",
+        "bookId": "<id14>",
+        "episodeId": null,
+        "mediaType": "book",
+        "mediaMetadata": {
+          "title": "LibriVox Weekly Poetry",
+          "subtitle": null,
+          "authors": [
+            {
+              "id": "<id2>",
+              "name": "John Greenleaf Whittier"
+            }
+          ],
+          "narrators": [],
+          "series": [],
+          "genres": [],
+          "publishedYear": null,
+          "publishedDate": null,
+          "publisher": null,
+          "description": null,
+          "isbn": null,
+          "asin": null,
+          "language": null,
+          "explicit": false,
+          "abridged": false
+        },
+        "chapters": [],
+        "displayTitle": "LibriVox Weekly Poetry",
+        "displayAuthor": "John Greenleaf Whittier",
+        "coverPath": null,
+        "duration": 828.184672,
+        "playMethod": 0,
+        "mediaPlayer": "unknown",
+        "deviceInfo": {
+          "id": "<id20>",
+          "userId": "<id7>",
+          "deviceId": "x",
+          "ipAddress": "<ip>",
+          "clientVersion": "2.38.0",
+          "manufacturer": "",
+          "model": "",
+          "sdkVersion": "",
+          "clientName": "probe",
+          "deviceName": ""
+        },
+        "serverVersion": "2.38.0",
+        "date": "2026-11-30",
+        "dayOfWeek": "Monday",
+        "timeListening": 5,
+        "startTime": 20.5,
+        "currentTime": 30,
+        "startedAt": 1796027732242,
+        "updatedAt": 1796027733249
+      }
+    ]
+  },
+  "note": "newest first"
+}

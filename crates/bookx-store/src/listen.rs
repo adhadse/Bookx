@@ -250,6 +250,47 @@ impl ListenStore for SqliteStore {
         Ok(())
     }
 
+    fn sessions(&self, user: &str, limit: usize, offset: usize) -> (Vec<ListenSession>, usize) {
+        let conn = self.lock();
+        let total: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM audio_session WHERE user = ?1",
+                [user],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let Ok(mut st) = conn.prepare(
+            "SELECT id, book_id, started_ms, updated_ms, listened_ms, start_pos_ms, end_pos_ms, device, source
+             FROM audio_session WHERE user = ?1 ORDER BY updated_ms DESC, id LIMIT ?2 OFFSET ?3",
+        ) else {
+            return (Vec::new(), 0);
+        };
+        let rows = st.query_map(
+            params![
+                user,
+                i64::try_from(limit).unwrap_or(i64::MAX),
+                i64::try_from(offset).unwrap_or(i64::MAX)
+            ],
+            |r| {
+                Ok(ListenSession {
+                    id: r.get(0)?,
+                    book_id: r.get::<_, i64>(1)?.max(0) as u64,
+                    started_ms: r.get(2)?,
+                    updated_ms: r.get(3)?,
+                    listened_ms: r.get::<_, i64>(4)?.max(0) as u64,
+                    start_pos_ms: r.get::<_, i64>(5)?.max(0) as u64,
+                    end_pos_ms: r.get::<_, i64>(6)?.max(0) as u64,
+                    device: r.get(7)?,
+                    source: r.get(8)?,
+                })
+            },
+        );
+        match rows {
+            Ok(r) => (r.flatten().collect(), usize::try_from(total).unwrap_or(0)),
+            Err(_) => (Vec::new(), 0),
+        }
+    }
+
     fn session(&self, user: &str, id: &str) -> Option<ListenSession> {
         self.lock()
             .query_row(

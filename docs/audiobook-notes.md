@@ -57,8 +57,10 @@ NOT DONE (on purpose or for lack of time): see "Not done" below.
   resume) so it is exact; the position shown is what was written minus the pipe's latency.
 * **Sleep timer** reuses `bookx_tts::SleepTimer` (`Off`, `At`, `EndOfChapter`). End of chapter is exact: the engine cuts the
   chunk at the chapter end (`Player::pause_at`).
-* **Statistics.** Listening sessions are recorded with `bookx_lookup::stats::StatsStore` in `listening.json` next to the
-  reading statistics (same session rules: 5 s minimum, merge within 60 s, streak/day logic from `reading_stats::summarize`).
+* **Statistics.** Listening sessions are recorded with `bookx_lookup::stats::StatsStore` and kept in the library's database
+  (schema v13: `stats_session`, `stats_finished`, `stats_setting`, scope `audio`; `bookx_audiobooks::stats`). The player writes only the row it changed. An
+  older `listening.json` is read once at start-up, written to the database in one transaction, counted, and renamed `listening.json.migrated`
+  (never deleted; a second file gets `.migrated.1`; an unreadable one is set aside as `.corrupt`). Same session rules as the reading statistics (same session rules: 5 s minimum, merge within 60 s, streak/day logic from `reading_stats::summarize`).
   Kept apart from reading so reading speed (words per minute) and pages are not skewed; the statistics window has a
   *Listening* group.
 * **Speed** 0.5x to 3x with pitch preserved by WSOLA (40 ms windows, 10 ms search, correlation on every 4th sample). Speech

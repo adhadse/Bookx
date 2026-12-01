@@ -12,7 +12,10 @@ license = "GPL-3.0-or-later"
 anyhow = "1"
 bookx-audio = { path = "../bookx-audio" }
 bookx-core = { path = "../bookx-core" }
+bookx-lookup = { path = "../bookx-lookup" }
 chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 

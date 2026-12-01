@@ -137,11 +137,11 @@ pub fn open(shared: &SharedRef, id: u64, toast: Rc<dyn Fn(String)>) -> anyhow::R
     let listening = Listening::open(
         loaded,
         id,
-        &data,
         sink,
         on_progress,
         if own { pos } else { None },
         shared.listen_store(),
+        shared.stats_store(),
     );
 
     let narrator = book.narrator.clone();
@@ -1476,8 +1476,7 @@ pub fn pick(parent: Option<gtk::Window>, done: Rc<dyn Fn(Vec<std::path::PathBuf>
 
 /// The *Listening* group of the statistics window; `None` before the first listening session.
 pub fn listening_group(shared: &SharedRef) -> Option<adw::PreferencesGroup> {
-    let data = ab::data_dir()?;
-    let sum = ab::listening_summary(&data, shared.now())?;
+    let sum = ab::listening_summary(&*shared.stats_store(), shared.now())?;
     let g = adw::PreferencesGroup::new();
     g.set_title(&tr("Listening"));
     let row = |title: String, value: String| {
@@ -1520,10 +1519,7 @@ pub fn listening_group(shared: &SharedRef) -> Option<adw::PreferencesGroup> {
 
 /// `audio:stats` of the dev script: the numbers of the Listening group on one line.
 pub fn dev_stats(shared: &SharedRef) -> String {
-    let Some(data) = ab::data_dir() else {
-        return "audio_stats: no data folder".into();
-    };
-    match ab::listening_summary(&data, shared.now()) {
+    match ab::listening_summary(&*shared.stats_store(), shared.now()) {
         None => "audio_stats: none".into(),
         Some(s) => format!(
             "audio_stats: today={} total={} finished_year={} top={:?}",

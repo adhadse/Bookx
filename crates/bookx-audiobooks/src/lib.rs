@@ -21,6 +21,7 @@ pub mod link;
 pub mod listen;
 pub mod listing;
 pub mod progress;
+pub mod stats;
 
 pub use catalogue::{
     MARKER, audio_path, is_audio_source, is_audiobook, is_own, key_of, metadata_of,

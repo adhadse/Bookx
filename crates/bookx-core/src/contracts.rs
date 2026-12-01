@@ -193,6 +193,11 @@ pub trait ListenStore: Send + Sync {
     /// Adds the session, or updates the one of this user with the same id (a repeat is never a duplicate).
     fn put_session(&self, user: &str, s: &ListenSession) -> Result<()>;
     fn session(&self, user: &str, id: &str) -> Option<ListenSession>;
+    /// The user's sessions, newest first, `limit` of them from `offset`, and how many there are in all (a store that does
+    /// not keep a list answers none).
+    fn sessions(&self, _user: &str, _limit: usize, _offset: usize) -> (Vec<ListenSession>, usize) {
+        (Vec::new(), 0)
+    }
 }
 
 /// One audio file of an audiobook, as the servers see it (plain data; built by `bookx-audiobooks`).
@@ -361,6 +366,48 @@ pub trait TokenStore: Send + Sync {
     fn list(&self, user: Option<&str>) -> Vec<TokenRecord>;
     /// Forgets tokens that expired or were revoked before `before_ms`; returns how many.
     fn purge(&self, now_ms: i64, before_ms: i64) -> Result<usize>;
+}
+
+/// One stretch of listening (or reading) of the statistics, as a row. Times are Unix milliseconds, positions are book
+/// fractions in 0 to 1.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatsSessionRow {
+    pub book: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub pages: u32,
+    pub words: u64,
+    pub characters: u64,
+    pub start_pos: f64,
+    pub end_pos: f64,
+}
+
+/// A book finished on a day (`YYYY-MM-DD`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatsFinishedRow {
+    pub book: String,
+    pub date: String,
+}
+
+/// The statistics of a scope (`"audio"`: the listening of the player at this computer) in the library's database: the
+/// sessions, the books finished, and the settings and goals as one JSON text. A session is identified by its book and
+/// start, so writing a session that was merged into a longer one replaces its row.
+pub trait ListenStatsStore: Send + Sync {
+    /// Oldest first.
+    fn stats_sessions(&self, scope: &str) -> Vec<StatsSessionRow>;
+    fn stats_finished(&self, scope: &str) -> Vec<StatsFinishedRow>;
+    fn stats_settings(&self, scope: &str) -> Option<String>;
+    fn put_stats_session(&self, scope: &str, row: &StatsSessionRow) -> Result<()>;
+    fn put_stats_finished(&self, scope: &str, row: &StatsFinishedRow) -> Result<()>;
+    fn put_stats_settings(&self, scope: &str, json: &str) -> Result<()>;
+    /// Writes everything given in one transaction (the import of an old file): all of it or none.
+    fn put_stats_all(
+        &self,
+        scope: &str,
+        sessions: &[StatsSessionRow],
+        finished: &[StatsFinishedRow],
+        settings: Option<&str>,
+    ) -> Result<()>;
 }
 
 /// Most playlists an account may have, books in one, and the longest name and description (bytes).

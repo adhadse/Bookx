@@ -192,6 +192,20 @@ impl ListenStore for MemoryListen {
         Ok(())
     }
 
+    fn sessions(&self, user: &str, limit: usize, offset: usize) -> (Vec<ListenSession>, usize) {
+        let mut all: Vec<ListenSession> = self
+            .sessions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|(u, _)| u == user)
+            .map(|(_, s)| s.clone())
+            .collect();
+        all.sort_by(|a, b| (b.updated_ms, &a.id).cmp(&(a.updated_ms, &b.id)));
+        let total = all.len();
+        (all.into_iter().skip(offset).take(limit).collect(), total)
+    }
+
     fn session(&self, user: &str, id: &str) -> Option<ListenSession> {
         self.sessions
             .lock()
