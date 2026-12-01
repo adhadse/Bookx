@@ -231,6 +231,20 @@ pub fn client_ip(peer: IpAddr, forwarded_for: &[&str], trusted: &[ProxyNet]) -> 
     best
 }
 
+/// Is this header one a proxy adds to say how the client reached it (`X-Forwarded-For/Proto/Host/
+/// Port/Prefix`, `Forwarded`)?
+pub fn is_forwarding_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case("forwarded")
+        || name
+            .get(..12)
+            .is_some_and(|p| p.eq_ignore_ascii_case("x-forwarded-"))
+}
+
+/// Does this socket peer count as a trusted reverse proxy?
+pub fn is_trusted_peer(peer: IpAddr, trusted: &[ProxyNet]) -> bool {
+    trusted.iter().any(|n| n.contains(peer))
+}
+
 /// The application behind the transport.
 pub type Handler = Arc<dyn Fn(&Request) -> Response + Send + Sync>;
 
@@ -1042,7 +1056,14 @@ fn admit(
     {
         let mut st = lock(&shared.state);
         let from_ip = st.per_ip.get(&ip).copied().unwrap_or(0);
-        if st.total >= lim.max_connections || from_ip >= lim.max_connections_per_ip {
+        // every client of a trusted reverse proxy arrives from the proxy's address: its connections
+        // are bounded by the total only (the per-address share applies to everybody else)
+        let per_ip = if is_trusted_peer(ip, &lim.trusted_proxies) {
+            usize::MAX
+        } else {
+            lim.max_connections_per_ip
+        };
+        if st.total >= lim.max_connections || from_ip >= per_ip {
             drop(st);
             reject_busy(shared, tcp);
             return;
@@ -1474,6 +1495,7 @@ async fn handle(
     head_only: bool,
 ) -> Result<(Response, Option<StreamPermit>), HttpError> {
     let lim = &sh.limits;
+    let peer = ip;
     let (parts, body) = req.into_parts();
     let target = check_head(&parts, lim)?;
     let ip = if lim.trusted_proxies.is_empty() {
@@ -1495,7 +1517,13 @@ async fn handle(
         ));
     }
     let mut request = Request::new(parts.method.as_str(), &target);
+    // what a proxy says about the client is believed only from a trusted proxy; from anybody else
+    // it is client-controlled and never reaches the handlers
+    let believed = is_trusted_peer(peer, &lim.trusted_proxies);
     for (k, v) in &parts.headers {
+        if !believed && is_forwarding_header(k.as_str()) {
+            continue;
+        }
         let v = v
             .to_str()
             .map_err(|_| err(400, "Invalid characters in header"))?;

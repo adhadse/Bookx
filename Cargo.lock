@@ -757,6 +757,7 @@ dependencies = [
  "bookx-sources",
  "bookx-store",
  "chrono",
+ "rustls",
  "serde",
  "serde_json",
  "url",

@@ -1065,6 +1065,115 @@ fn start_server(
     }
 }
 
+/// `serve` with all of a proxy's settings prints the addresses to give to other devices, and answers
+/// under the sub-path and for the public name.
+#[test]
+fn serve_prints_the_public_addresses_behind_a_proxy() {
+    let sb = Sandbox::new("serve-public");
+    sb.cli(&[
+        "library",
+        "add",
+        s(&sb.epub("a.epub", "Served", "Ann", "text.")),
+    ]);
+    let kosync = sb.path("ko.json");
+    let stop = Arc::new(AtomicBool::new(false));
+    let env = Env {
+        default_library: sb.lib(),
+        stop: stop.clone(),
+    };
+    let args: Vec<String> = [
+        "bookx-cli",
+        "serve",
+        "--port",
+        "0",
+        "--public-url",
+        "https://Books.Example.com/",
+        "--public-prefix",
+        "books",
+        "--trusted-proxy",
+        "127.0.0.1",
+        "--kosync",
+        s(&kosync),
+    ]
+    .iter()
+    .map(|x| x.to_string())
+    .collect();
+    let out = Shared::default();
+    let out2 = out.clone();
+    let h = std::thread::spawn(move || {
+        let mut o = out2;
+        let mut e = Vec::new();
+        run(&args, &env, &mut o, &mut e)
+    });
+    let t = Instant::now();
+    let text = loop {
+        let text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+        if text.contains("KOReader sync:") {
+            break text;
+        }
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "no addresses: {text}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(text.starts_with("serving on http://127.0.0.1:"), "{text}");
+    assert!(
+        text.contains("published at https://books.example.com/books\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  web page: https://books.example.com/books/\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  OPDS catalogue: https://books.example.com/books/opds\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  KOReader sync: https://books.example.com/books/bookx\n"),
+        "{text}"
+    );
+    // the public name is a name of this server without --allow-host, and the sub-path is served
+    let addr = text
+        .strip_prefix("serving on http://")
+        .and_then(|r| r.lines().next())
+        .unwrap()
+        .to_string();
+    let mut sock = TcpStream::connect(&addr).unwrap();
+    sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    write!(
+        sock,
+        "GET /books/healthcheck HTTP/1.1\r\nHost: books.example.com\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut buf = String::new();
+    let _ = sock.read_to_string(&mut buf);
+    assert!(buf.starts_with("HTTP/1.1 200"), "{buf}");
+    stop.store(true, Ordering::SeqCst);
+    assert_eq!(h.join().unwrap(), 0);
+}
+
+#[test]
+fn serve_refuses_a_bad_public_url_and_a_colliding_prefix() {
+    let sb = Sandbox::new("serve-bad-public");
+    sb.cli(&[
+        "library",
+        "add",
+        s(&sb.epub("a.epub", "Served", "Ann", "text.")),
+    ]);
+    for (flag, val) in [
+        ("--public-url", "books.example.com"),
+        ("--public-url", "https://x.org/books"),
+        ("--public-prefix", "/bookx"),
+        ("--public-prefix", "/api"),
+    ] {
+        let (code, _, err) = sb.cli(&["serve", "--port", "0", flag, val]);
+        assert_ne!(code, 0, "{flag} {val}");
+        assert!(err.contains(flag), "{err}");
+    }
+}
+
 #[test]
 fn serve_exposes_opds_and_downloads_then_stops() {
     let sb = Sandbox::new("serve");

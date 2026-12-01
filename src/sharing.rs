@@ -53,6 +53,10 @@ pub struct ShareSettings {
     pub trusted_proxies: String,
     /// The sub-path a reverse proxy publishes the server under, such as `/books`.
     pub public_prefix: String,
+    /// The address people reach the server at through the proxy, such as `https://books.example.com`
+    /// (scheme and host, no path). Empty: derived from the first allowed host name when a trusted
+    /// proxy is set. The windows and QR codes then show this address first.
+    pub public_url: String,
     /// Extra logins of the library server with the collections each may see (the settings file
     /// holds the Argon2id hash, never the password). No screen edits them yet.
     pub accounts: Vec<SharedAccount>,
@@ -92,6 +96,7 @@ impl Default for ShareSettings {
             allowed_hosts: String::new(),
             trusted_proxies: String::new(),
             public_prefix: String::new(),
+            public_url: String::new(),
             accounts: Vec::new(),
             guest_collections: Vec::new(),
             abs: false,
@@ -180,10 +185,45 @@ impl ShareSettings {
         }
         if bookx_serve::server::clean_public_prefix(&self.public_prefix).is_none() {
             return Some(tr(
-                "The sub-path must be a plain path such as /books (letters, digits, - and _).",
+                "The sub-path must be a plain path such as /books (letters, digits, - and _), and not start with a name Bookx uses itself (bookx, opds, api, app, ...).",
+            ));
+        }
+        if !self.public_url.trim().is_empty() && clean_public_url(&self.public_url).is_none() {
+            return Some(trf(
+                "“{}” is not a public address. Use the scheme and name only, such as https://books.example.com.",
+                &[&self.public_url.trim()],
             ));
         }
         None
+    }
+
+    /// `https://books.example.com`: the address of the proxy as typed, or (with a trusted proxy and
+    /// an allowed host name) the first host name over HTTPS. `None` when nothing says there is one.
+    pub fn public_origin(&self) -> Option<String> {
+        if let Some(o) = clean_public_url(&self.public_url) {
+            return Some(o);
+        }
+        if self.trusted_proxies.trim().is_empty() {
+            return None;
+        }
+        let host = bookx_serve::hostguard::parse_host_list(&self.allowed_hosts)
+            .ok()?
+            .into_iter()
+            .next()?;
+        let host = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host
+        };
+        Some(format!("https://{host}"))
+    }
+
+    /// The public address with the sub-path, no trailing slash: what other devices should type.
+    pub fn public_base(&self) -> Option<String> {
+        let origin = self.public_origin()?;
+        let prefix =
+            bookx_serve::server::clean_public_prefix(&self.public_prefix).unwrap_or_default();
+        Some(format!("{origin}{prefix}"))
     }
 
     /// Notes what the user asked of the server, to be saved. Switching off is always remembered;
@@ -238,6 +278,16 @@ pub fn server_config(
     cfg.allowed_hosts.extend(
         bookx_serve::hostguard::parse_host_list(&settings.allowed_hosts).unwrap_or_default(),
     );
+    // the name on the public address is a name of this server
+    if let Some(o) = settings.public_origin() {
+        if let Some(h) = url::Url::parse(&o)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+        {
+            cfg.allowed_hosts
+                .extend(bookx_serve::hostguard::parse_host_list(&h).unwrap_or_default());
+        }
+    }
     cfg.limits.trusted_proxies =
         bookx_serve::net::parse_proxy_list(&settings.trusted_proxies).unwrap_or_default();
     cfg.public_prefix =
@@ -593,8 +643,8 @@ pub fn last_login_text(l: Option<(i64, bool)>) -> String {
     }
 }
 
-/// The address to type into an Audiobookshelf app: the address of the server on the local network
-/// (the last one) without a path.
+/// The address to type into an Audiobookshelf app: the last address (the public one behind a proxy,
+/// else the one on the local network); behind a sub-path it ends in the sub-path.
 pub fn abs_url(urls: &[String]) -> Option<String> {
     urls.last().map(|u| u.trim_end_matches('/').to_string())
 }
@@ -748,7 +798,25 @@ pub fn urls(settings: &ShareSettings, actual_port: u16) -> Vec<String> {
             v.push(format!("{scheme}://{ip}:{actual_port}/"));
         }
     }
+    // the last address is the one to give to other devices: the public one when a proxy has one
+    if let Some(b) = settings.public_base() {
+        v.push(format!("{b}/"));
+    }
     v
+}
+
+pub use bookx_serve::server::clean_public_url;
+
+/// Lines for an address row: with a public address first and the others after it, else the plain list.
+pub fn address_lines(settings: &ShareSettings, urls: &[String]) -> Vec<String> {
+    match (settings.public_base(), urls.split_last()) {
+        (Some(_), Some((public, rest))) => {
+            let mut v = vec![public.clone()];
+            v.extend(rest.iter().map(|u| trf("On this network: {}", &[u])));
+            v
+        }
+        _ => urls.to_vec(),
+    }
 }
 
 /// The address of the interface used for outgoing traffic. Nothing is sent: connecting a UDP
@@ -1103,6 +1171,83 @@ mod tests {
         let v = urls(&lan, 8123);
         assert_eq!(v[0], "http://127.0.0.1:8123/");
         assert!(v.iter().all(|u| u.ends_with(":8123/")));
+    }
+
+    fn proxied(public: &str, hosts: &str, proxies: &str, prefix: &str) -> ShareSettings {
+        ShareSettings {
+            public_url: public.into(),
+            allowed_hosts: hosts.into(),
+            trusted_proxies: proxies.into(),
+            public_prefix: prefix.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn without_a_proxy_nothing_about_the_addresses_changes() {
+        let s = ShareSettings::default();
+        assert_eq!(s.public_origin(), None);
+        assert_eq!(s.public_base(), None);
+        let u = urls(&s, 8123);
+        assert_eq!(u, vec!["http://127.0.0.1:8123/"]);
+        assert_eq!(address_lines(&s, &u), u);
+        assert_eq!(kosync_url(&u).unwrap(), "http://127.0.0.1:8123/bookx");
+        assert_eq!(abs_url(&u).unwrap(), "http://127.0.0.1:8123");
+        // a host name alone (a LAN alias, no proxy) or a prefix alone does not invent an address
+        assert_eq!(proxied("", "nas.fritz.box", "", "").public_base(), None);
+        assert_eq!(proxied("", "", "", "/books").public_base(), None);
+        assert_eq!(proxied("", "", "127.0.0.1", "/books").public_base(), None);
+    }
+
+    #[test]
+    fn a_public_address_comes_last_with_the_prefix_and_feeds_the_other_addresses() {
+        let s = proxied("https://books.example.com", "", "", "/books");
+        assert_eq!(s.public_base().unwrap(), "https://books.example.com/books");
+        let u = urls(&s, 8123);
+        assert_eq!(
+            u,
+            vec!["http://127.0.0.1:8123/", "https://books.example.com/books/"]
+        );
+        // the local address stays first (the app talks to it), the public one is what is shown to others
+        assert_eq!(
+            kosync_url(&u).unwrap(),
+            "https://books.example.com/books/bookx"
+        );
+        assert_eq!(abs_url(&u).unwrap(), "https://books.example.com/books");
+        let lines = address_lines(&s, &u);
+        assert_eq!(lines[0], "https://books.example.com/books/");
+        assert!(lines[1].contains("http://127.0.0.1:8123/"), "{lines:?}");
+    }
+
+    #[test]
+    fn the_public_address_is_derived_from_a_trusted_proxy_and_a_host_name() {
+        let s = proxied("", "Books.Example.com:443, nas", "10.0.0.0/8", "");
+        assert_eq!(s.public_origin().unwrap(), "https://books.example.com");
+        assert_eq!(s.public_base().unwrap(), "https://books.example.com");
+        // an explicit address wins, with its port
+        let s = proxied("http://nas.lan:8081/", "books.example.com", "127.0.0.1", "");
+        assert_eq!(s.public_origin().unwrap(), "http://nas.lan:8081");
+    }
+
+    #[test]
+    fn a_bad_public_address_is_a_problem_with_the_text_named() {
+        let bad = proxied("books.example.com", "", "", "");
+        assert!(bad.problem().unwrap().contains("books.example.com"));
+        assert!(
+            proxied("https://books.example.com", "", "", "/books")
+                .problem()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn the_public_address_is_saved_with_the_settings_and_old_files_still_load() {
+        let s = proxied("https://books.example.com", "", "", "");
+        let back: ShareSettings =
+            serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.public_url, "https://books.example.com");
+        let old: ShareSettings = serde_json::from_str(r#"{"port":8080}"#).unwrap();
+        assert_eq!(old.public_url, "");
     }
 
     #[test]

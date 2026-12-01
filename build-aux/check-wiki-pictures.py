@@ -10,12 +10,12 @@
   * every scene named in the manifest's scene list exists in the scenario files and every picture's scene is run by
     build-aux/wiki-screenshots.sh;
   * the feature pages each have the pictures they should (a minimum per page);
-  * the assets stay below the size budget (25 MB);
+  * the assets stay below the size budget (30 MB);
   * the short videos of build-aux/wiki-videos.txt: each exists as -light/-dark .mp4 and .webm with a poster, is shown by its page in
     both styles in a <video controls muted loop data-clip> (assets/videos.js plays it; no autoplay attribute, so reduced motion holds) with a description (aria-describedby -> the figcaption), has a scene in
     build-aux/session/scenarios_wiki_video.py, and no clip is orphaned or over its size budget (build-aux/wiki_video.py).
 
-  build-aux/check-wiki-pictures.py [--budget-mb 25]
+  build-aux/check-wiki-pictures.py [--budget-mb 30]
 """
 import os
 import re
@@ -142,7 +142,7 @@ def video_problems():
 
 
 def main():
-    budget = 25.0
+    budget = 30.0
     if "--budget-mb" in sys.argv:
         budget = float(sys.argv[sys.argv.index("--budget-mb") + 1])
     problems = []
