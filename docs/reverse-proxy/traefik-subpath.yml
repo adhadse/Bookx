@@ -1,0 +1,23 @@
+# Bookx behind Traefik, published under https://bookx.lan/books/ . stripPrefix removes /books and
+# Traefik tells Bookx with X-Forwarded-Prefix. Tested by crates/bookx-serve/tests/network_real_proxy.rs.
+http:
+  routers:
+    bookx:
+      rule: "Host(`bookx.lan`) && PathPrefix(`/books`)"
+      entryPoints: [websecure]
+      tls: {}
+      middlewares: [bookx-strip]
+      service: bookx
+  middlewares:
+    bookx-strip:
+      stripPrefix:
+        prefixes: ["/books"]
+  services:
+    bookx:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:8080"
+tls:
+  certificates:
+    - certFile: /etc/ssl/bookx/bookx.lan.crt
+      keyFile: /etc/ssl/bookx/bookx.lan.key

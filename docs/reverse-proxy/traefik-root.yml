@@ -1,0 +1,18 @@
+# Bookx behind Traefik: everything at https://bookx.lan/ (dynamic configuration, file provider).
+# Traefik sets X-Forwarded-For/Proto/Host itself. Tested by crates/bookx-serve/tests/network_real_proxy.rs.
+http:
+  routers:
+    bookx:
+      rule: "Host(`bookx.lan`)"
+      entryPoints: [websecure]
+      tls: {}
+      service: bookx
+  services:
+    bookx:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:8080"
+tls:
+  certificates:
+    - certFile: /etc/ssl/bookx/bookx.lan.crt
+      keyFile: /etc/ssl/bookx/bookx.lan.key

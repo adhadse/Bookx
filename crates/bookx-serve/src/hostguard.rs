@@ -141,8 +141,22 @@ pub fn check(req: &Request, extra: &[String]) -> Option<Response> {
             ));
         }
     }
+    // behind a trusted proxy the page's own address is the name the browser used, which the
+    // proxy reports in `X-Forwarded-Host` (the transport drops that header from other peers); it
+    // has to pass the same check as `Host`
+    let public = req
+        .header("x-forwarded-host")
+        .and_then(|h| h.split(',').next())
+        .map(str::trim);
+    if let Some(h) = public {
+        if !host_allowed(h, extra) {
+            return Some(forbidden(
+                "Host not allowed: use the address shown in Bookx, or list this name in BOOKX_ALLOWED_HOSTS",
+            ));
+        }
+    }
     if let Some(o) = req.header("origin") {
-        if !origin_allowed(o, host, extra) {
+        if !origin_allowed(o, public.or(host), extra) {
             return Some(forbidden("Cross-origin requests are not allowed"));
         }
     }

@@ -1525,6 +1525,37 @@ impl SimpleComponent for App {
                                 }
                             }
                             "kodump" => crate::ui::share::dev_dump(&self.shared),
+                            // `share:proxy:HOSTS;PROXIES;PREFIX;PUBLIC` serves with the KOReader
+                            // switch on behind that proxy setup, `share:addrdump` prints the
+                            // addresses the windows show
+                            "proxy" => {
+                                let mut it = rest.splitn(4, ';');
+                                let mut f = || it.next().unwrap_or("").to_string();
+                                let (h, p, x, u) = (f(), f(), f(), f());
+                                let base = self.shared.cfg.borrow().share.clone();
+                                match crate::ui::proxy_settings::candidate(&base, &h, &p, &x, &u) {
+                                    Ok(mut s) => {
+                                        s.port = 0;
+                                        s.kosync = true;
+                                        self.shared.cfg.borrow_mut().share = s.clone();
+                                        match crate::ui::share::apply(&self.shared, &s, true) {
+                                            Ok(u) => eprintln!("share_started: {}", u.join(" ")),
+                                            Err(e) => eprintln!("share_error: {e}"),
+                                        }
+                                    }
+                                    Err(e) => eprintln!("share_error: {e}"),
+                                }
+                            }
+                            "addrdump" => {
+                                let s = self.shared.cfg.borrow().share.clone();
+                                let urls = self.shared.sharing.borrow().urls();
+                                eprintln!(
+                                    "share_addr: lines={} ko={} abs={}",
+                                    crate::sharing::address_lines(&s, &urls).join(" | "),
+                                    crate::sharing::kosync_url(&urls).unwrap_or_default(),
+                                    crate::sharing::abs_url(&urls).unwrap_or_default()
+                                );
+                            }
                             // `share:port0` serves on a free port from now on (parallel tests)
                             "port0" => {
                                 let mut c = self.shared.cfg.borrow_mut();

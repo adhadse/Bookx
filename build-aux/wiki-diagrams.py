@@ -139,7 +139,40 @@ def deep_check_scope(scheme):
     return c.done()
 
 
-DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope}
+def _proxy(name):
+    """A diagram of the reverse-proxy page: the layouts are in build-aux/proxy_diagrams.py, drawn on this Canvas."""
+    def draw(scheme):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("proxy_diagrams", os.path.join(HERE, "proxy_diagrams.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.draw(name, scheme, Canvas)
+    return draw
+
+
+DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope,
+    "proxy-overview": _proxy("proxy-overview"),
+    "proxy-services": _proxy("proxy-services"),
+    "proxy-one-address": _proxy("proxy-one-address"),
+    "proxy-routes": _proxy("proxy-routes"),
+    "proxy-address": _proxy("proxy-address"),
+    "proxy-start": _proxy("proxy-start"),
+    "proxy-nginx": _proxy("proxy-nginx"),
+    "proxy-caddy": _proxy("proxy-caddy"),
+    "proxy-traefik": _proxy("proxy-traefik"),
+    "proxy-haproxy": _proxy("proxy-haproxy"),
+    "proxy-apache": _proxy("proxy-apache"),
+    "proxy-websocket": _proxy("proxy-websocket"),
+    "proxy-streaming": _proxy("proxy-streaming"),
+    "proxy-tls": _proxy("proxy-tls"),
+    "proxy-hosts": _proxy("proxy-hosts"),
+    "proxy-limits": _proxy("proxy-limits"),
+    "proxy-mcp": _proxy("proxy-mcp"),
+    "proxy-fixed-address": _proxy("proxy-fixed-address"),
+    "proxy-firewall": _proxy("proxy-firewall"),
+    "proxy-check": _proxy("proxy-check"),
+    "proxy-troubleshooting": _proxy("proxy-troubleshooting"),
+    "proxy-tested": _proxy("proxy-tested")}
 
 
 def main(argv=None):

@@ -444,6 +444,10 @@ struct ServeArgs {
     /// The sub-path a reverse proxy publishes the server under, such as `/books`; links start with it
     #[arg(long = "public-prefix")]
     public_prefix: Option<String>,
+    /// The address people reach the server at through the proxy, scheme and name only (`https://books.example.com`).
+    /// The addresses printed at start use it, and its name is allowed in the `Host` header
+    #[arg(long = "public-url")]
+    public_url: Option<String>,
     /// Serve HTTPS: PEM certificate chain (needs --tls-key)
     #[arg(long, requires = "tls_key")]
     tls_cert: Option<PathBuf>,
@@ -1476,6 +1480,20 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
         cfg.public_prefix = bookx_serve::server::clean_public_prefix(p)
             .ok_or_else(|| anyhow!("--public-prefix {p}: expected a plain path such as /books"))?;
     }
+    let mut public_origin = None;
+    if let Some(u) = &a.public_url {
+        let o = bookx_serve::server::clean_public_url(u).ok_or_else(|| {
+            anyhow!("--public-url {u}: expected a scheme and a name only, such as https://books.example.com")
+        })?;
+        if let Some(h) = url::Url::parse(&o)
+            .ok()
+            .and_then(|x| x.host_str().map(str::to_string))
+        {
+            cfg.allowed_hosts
+                .extend(bookx_serve::hostguard::parse_host_list(&h).unwrap_or_default());
+        }
+        public_origin = Some(o);
+    }
     if let (Some(cert), Some(key)) = (&a.tls_cert, &a.tls_key) {
         cfg.tls = Some(bookx_serve::net::tls_config(cert, key)?);
     }
@@ -1508,8 +1526,20 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
             true,
         )));
     }
+    let (prefix, has_kosync, has_abs) = (
+        cfg.public_prefix.clone(),
+        cfg.kosync.is_some(),
+        cfg.abs.is_some(),
+    );
     let handle = Server::start(cfg)?;
     writeln!(out, "serving on {}", handle.base_url())?;
+    if let Some(o) = &public_origin {
+        writeln!(out, "published at {o}{prefix}")?;
+        for (what, url) in bookx_serve::server::published_addresses(o, &prefix, has_kosync, has_abs)
+        {
+            writeln!(out, "  {what}: {url}")?;
+        }
+    }
     out.flush()?;
     while !env.stop.load(Ordering::SeqCst) {
         std::thread::sleep(Duration::from_millis(50));
