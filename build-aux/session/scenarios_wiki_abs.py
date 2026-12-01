@@ -129,12 +129,11 @@ def _wiki_abs_prefs(c):
         time.sleep(3.5)
     ui(c, labels=True)
     wshot(c, "abs-prefs-on", crop=group_box(c, box), pad=0)
-    # the switch for audiobooks linked to e-books (wiki/docs/audiobookshelf.md, "Audiobooks linked to e-books"); the page
-    # shows a diagram until this picture is taken, then list `abs-linked-switch` in build-aux/wiki-pictures.txt
+    # the switch for audiobooks linked to e-books (wiki/docs/audiobookshelf.md, "Audiobooks linked to e-books")
     linked = [n for n in c.find(None, rx="^Audiobooks linked to e-books$") if n.showing and n.box[2] > 0]
     if linked:
         b = c.screen_box(linked[0])
-        wshot(c, "abs-linked-switch", crop=(box[0] + 250, b[1] - 24, box[2] - 6, b[3] + 40), pad=0)
+        wshot(c, "abs-linked-switch", crop=(box[0] + 250, b[1] - 1, box[2] - 6, b[3] + 1), pad=0)
     rows = [n for n in c.find(None, rx="^(Connection check|Last app login)$") if n.showing and n.box[2] > 0]
     if rows:
         top = min(c.screen_box(n)[1] for n in rows)
