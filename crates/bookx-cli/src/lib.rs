@@ -6,6 +6,7 @@
 //! `1` the command ran but found problems (for example `check` found errors),
 //! `2` usage or runtime failure.
 
+mod abs_cmd;
 mod add;
 mod audiobooks;
 mod backup;
@@ -206,6 +207,9 @@ enum Cmd {
     /// The audiobooks of the library and where a listener stopped (read only)
     #[command(subcommand)]
     Audiobooks(audiobooks::AudiobooksCmd),
+    /// The Audiobookshelf-compatible server: the logins of the apps (`abs tokens list`, `abs tokens revoke`)
+    #[command(subcommand)]
+    Abs(abs_cmd::AbsCmd),
     /// Fix highlights: `highlights repair` corrects colours and styles from what the e-readers say
     #[command(subcommand)]
     Highlights(highlights::HighlightsCmd),
@@ -474,6 +478,12 @@ struct ServeArgs {
     /// the e-book place and the listening place follow each other
     #[arg(long, requires = "abs")]
     abs_linked: bool,
+    /// Most audio files one account may have open at once (1 to 64, default 4)
+    #[arg(long, requires = "abs", value_name = "N")]
+    abs_max_streams: Option<usize>,
+    /// The server version told to the apps, `x.y.z` (default 2.38.0): raise it when an app wants a newer server
+    #[arg(long, requires = "abs", value_name = "X.Y.Z")]
+    abs_compat_version: Option<String>,
 }
 
 /// True for an address that only this computer can reach.
@@ -636,6 +646,7 @@ fn dispatch(
             migrate_note(root, err)?;
             audiobooks::run(c, root, out)
         }
+        Cmd::Abs(c) => abs_cmd::run(c, root, out),
         Cmd::Highlights(c) => {
             migrate_note(root, err)?;
             highlights::run(c, root, out)
@@ -1508,6 +1519,23 @@ fn serve(a: ServeArgs, root: &Path, env: &Env, out: &mut dyn Write) -> Result<i3
         let mut abs = bookx_serve::abs::AbsConfig::new(opened.store.clone(), secret);
         abs.legacy_accounts = a.abs_legacy_token.clone();
         abs.listen = Some(opened.store.clone());
+        abs.playlists = Some(opened.store.clone());
+        abs.ebook_places = opened.store.clone();
+        if let Some(n) = a.abs_max_streams {
+            if !(1..=bookx_serve::abs::MAX_STREAMS_LIMIT).contains(&n) {
+                bail!(
+                    "--abs-max-streams {n}: expected a number from 1 to {}",
+                    bookx_serve::abs::MAX_STREAMS_LIMIT
+                );
+            }
+            abs.max_streams_per_account = n;
+        }
+        if let Some(v) = &a.abs_compat_version {
+            if !bookx_serve::abs::valid_version(v) {
+                bail!("--abs-compat-version {v}: expected three numbers such as 2.38.0");
+            }
+            abs.compat_version = v.clone();
+        }
         let data = a
             .data_dir
             .clone()

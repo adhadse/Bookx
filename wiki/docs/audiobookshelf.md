@@ -196,7 +196,7 @@ audiobooks Bookx imported are. To include them, switch on **Audiobooks linked to
 * the place in the e-book and the place in the audio are **one place**: an app that reports where the reader is in the e-book
   (`ebookProgress`) moves your listening place, and the other way round, using the same matching of chapter titles as
   *Continue in audiobook* in Bookx. The reader's own location text (an EPUB CFI) is given back to the app that sent it, as long
-  as you have not moved on, and is forgotten when the server stops.
+  as you have not moved on, and is kept in the library.
 
 <figure markdown="1">
 ![Diagram: an e-book with a linked audiobook shares one place with the apps](assets/abs-linked-light.png#only-light)
@@ -240,7 +240,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 
 * Live updates between devices (Socket.IO) are minimal: an app that listens gets your place and bookmarks when another device changes them. There is no web interface, no podcasts, no transcoding or HLS: the original files are
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
-* **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. Playlists are empty for now. Cover images are sent as they are, not resized.
+* **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. **Playlists** you make in an app are kept in your library, per account (the book list of a playlist follows the order you gave it). Cover images are sent as they are, not resized.
 * Listening statistics are not kept for the apps.
 * Audiobooks linked to e-books are only shown when you switch on *Audiobooks linked to e-books* (above).
 * If you move or replace the audio files after Bookx scanned them, the app gets *not found* for them until you open the

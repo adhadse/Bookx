@@ -773,3 +773,19 @@ the audio of a *linked* folder (a folder anywhere on the disk that the user link
   open gives a plain share of the book. That happens once per catalogue build (cached 30 s), by the user's own library files.
 * *Privacy:* nothing new leaves unless the user switched it on; the apps get titles, authors and files they could not see before.
 * *Dependencies:* none. CI downloads the plugin audiobookshelfbridge at a pinned commit for the real-client test.
+
+### 2026-12-01: Audiobookshelf-compatible API, step 9 (playlists, e-book places, token commands, schema v12), issue #64
+
+**User data and a schema change.** Schema v12 adds `abs_playlist`, `abs_playlist_book` and `audio_ebook_place`; the update copies the database first (`.pre-v11-`), runs in one transaction, is verified
+afterwards, and `tests/playlists_migration.rs` is the data-loss test (every older row, book and text index counted before and after; a failing update rolled back; a library from a newer Bookx refused).
+
+* *Untrusted input:* playlist names (200 bytes, cut), descriptions (2000, cut), book lists (2000, an item id must resolve to a book the account may see), JSON bodies of any shape (only objects and arrays of the
+  expected form are read; the others are `400`); `ebookLocation` (opaque, 2000 bytes, 5000 per account, stored by bound parameter only, never parsed or logged).
+* *Authorization:* every playlist route is keyed by the account name: another account's id is `404`, not `403` (no existence oracle); a book an account may not see cannot be added, and is not shown if the
+  account's collections change later. `tests/abs_playlists.rs::a_playlist_belongs_to_its_account...`.
+* *No foreign keys to books:* removing a book never removes a list; a playlist is written whole in one transaction.
+* *Command line:* `abs tokens` opens the library database like the other commands; it prints ids, accounts and device names, **never the hash**; `revoke` needs a token id, a family, `--user` or `--all` (nothing
+  given is an error, not "everything").
+* *Options:* `--abs-max-streams` is bounded (1 to 64) and `--abs-compat-version` is three numbers; both are refused before the server starts. They change what is told to apps and how many transfers an account may
+  open; they open no port and do not change authentication.
+* *No new dependency.*

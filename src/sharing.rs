@@ -417,7 +417,9 @@ pub fn attach_abs(
         .filter(|n| names.contains(n))
         .cloned()
         .collect();
-    abs.listen = Some(store);
+    abs.listen = Some(store.clone());
+    abs.playlists = Some(store.clone());
+    abs.ebook_places = store;
     let watcher = Arc::new(bookx_store::CatalogWatcher::new(root));
     let (w_build, w_ver) = (watcher.clone(), watcher);
     let (lib_root, data) = (root.to_path_buf(), audio_data.to_path_buf());

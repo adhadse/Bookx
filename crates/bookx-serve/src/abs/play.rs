@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use super::catalogue::{Index, item_full, visible_item};
 use super::progress::{self, Mode, Update, ms_of_secs};
-use super::{AbsConfig, AbsUser, COMPAT_VERSION, bad_request, ids, json_response, not_found};
+use super::{AbsConfig, AbsUser, bad_request, ids, json_response, not_found};
 use crate::http::{Request, Response};
 
 /// Open sessions kept in all.
@@ -281,7 +281,7 @@ fn session_json(abs: &AbsConfig, u: &AbsUser, idx: &Index, n: usize, s: &OpenSes
         "playMethod": 0,
         "mediaPlayer": s.media_player,
         "deviceInfo": s.device,
-        "serverVersion": COMPAT_VERSION,
+        "serverVersion": abs.compat_version,
         "date": date,
         "dayOfWeek": dow,
         "timeListening": s.listened_ms as f64 / 1000.0,

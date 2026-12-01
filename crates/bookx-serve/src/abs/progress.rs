@@ -182,9 +182,12 @@ pub fn progress_json(
     let (location, ebook_progress) = match idx.item(n).ebook.as_ref() {
         Some(e) => {
             let share = super::ebook::progress_of(e, s.position_ms, s.finished);
-            let loc = abs
-                .ebook_places
-                .get(&u.listen_user, idx.item(n).book_id, share);
+            let loc = super::ebook::location_for(
+                abs.ebook_places.as_ref(),
+                &u.listen_user,
+                idx.item(n).book_id,
+                share,
+            );
             (loc.map_or(Value::Null, Value::from), json!(share))
         }
         None => (Value::Null, json!(0)),
@@ -392,8 +395,14 @@ fn patch_one(
         said_progress,
         body.get("ebookLocation").and_then(Value::as_str),
     ) {
-        abs.ebook_places
-            .put(&u.listen_user, idx.item(n).book_id, loc, p);
+        super::ebook::remember(
+            abs.ebook_places.as_ref(),
+            &u.listen_user,
+            idx.item(n).book_id,
+            loc,
+            p,
+            abs.now(),
+        );
     }
     Ok(())
 }

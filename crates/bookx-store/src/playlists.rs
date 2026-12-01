@@ -42,7 +42,9 @@ pub(crate) fn migrate_v12(tx: &Connection) -> Result<()> {
              share REAL NOT NULL,
              updated_ms INTEGER NOT NULL,
              PRIMARY KEY (user, book_id)
-         );",
+         );
+         DROP INDEX IF EXISTS audio_ebook_place_updated;
+         CREATE INDEX audio_ebook_place_updated ON audio_ebook_place(user, updated_ms);",
     )?;
     Ok(())
 }

@@ -76,6 +76,11 @@ pub enum Push {
         data: Value,
     },
     SessionClosed(String),
+    /// `playlist_added`, `playlist_updated`, `playlist_removed` with the playlist.
+    Playlist {
+        event: &'static str,
+        payload: Value,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -290,6 +295,7 @@ pub fn push_text(abs: &AbsConfig, who: &Who, p: &Push) -> String {
             &json!({"id": progress_id, "sessionId": session_id, "deviceDescription": device, "data": data}),
         ),
         Push::SessionClosed(id) => format!("42{}", json!(["user_session_closed", id])),
+        Push::Playlist { event, payload } => format!("42{}", json!([event, payload])),
     }
 }
 

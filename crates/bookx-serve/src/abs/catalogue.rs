@@ -18,7 +18,7 @@ use bookx_core::contracts::{AudioCatalogue, AudioItem};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{AbsConfig, AbsUser, COMPAT_VERSION, ids, json_response, not_found};
+use super::{AbsConfig, AbsUser, ids, json_response, not_found};
 use crate::accounts::Access;
 use crate::http::{Request, Response};
 
@@ -52,6 +52,7 @@ pub struct Index {
     pub cat: Arc<AudioCatalogue>,
     pub ids: Vec<ItemIds>,
     by_id: HashMap<String, usize>,
+    by_book: HashMap<u64, usize>,
     title_key: Vec<String>,
     author_key: Vec<String>,
 }
@@ -81,6 +82,7 @@ impl Index {
     pub fn build(cat: Arc<AudioCatalogue>, secret: &[u8]) -> Index {
         let mut ids_v = Vec::with_capacity(cat.items.len());
         let mut by_id = HashMap::with_capacity(cat.items.len());
+        let mut by_book = HashMap::with_capacity(cat.items.len());
         let mut title_key = Vec::with_capacity(cat.items.len());
         let mut author_key = Vec::with_capacity(cat.items.len());
         for (n, it) in cat.items.iter().enumerate() {
@@ -111,6 +113,7 @@ impl Index {
                 tracks,
                 item: item.clone(),
             });
+            by_book.insert(it.book_id, n);
             by_id.insert(item, n);
             title_key.push(strip_prefix_title(&it.title).to_lowercase());
             author_key.push(last_first(&it.authors).to_lowercase());
@@ -119,6 +122,7 @@ impl Index {
             cat,
             ids: ids_v,
             by_id,
+            by_book,
             title_key,
             author_key,
         }
@@ -126,6 +130,11 @@ impl Index {
 
     pub fn find(&self, id: &str) -> Option<usize> {
         self.by_id.get(id).copied()
+    }
+
+    /// The position of the book with this book id.
+    pub fn find_book(&self, book: u64) -> Option<usize> {
+        self.by_book.get(&book).copied()
     }
 
     pub fn item(&self, n: usize) -> &AudioItem {
@@ -479,7 +488,7 @@ pub fn item_full(abs: &AbsConfig, it: &AudioItem, ids: &ItemIds, expanded: bool)
     o.insert("numFiles".into(), json!(it.tracks.len()));
     o.insert("size".into(), json!(it.size));
     o.insert("lastScan".into(), json!(it.updated_ms));
-    o.insert("scanVersion".into(), json!(COMPAT_VERSION));
+    o.insert("scanVersion".into(), json!(abs.compat_version));
     let files: Vec<Value> = (0..it.tracks.len())
         .map(|i| {
             let a = audio_file(it, ids, i);
@@ -541,7 +550,7 @@ fn library_json(abs: &AbsConfig, idx: &Index) -> Value {
             "markAsFinishedTimeRemaining": 10
         },
         "lastScan": updated,
-        "lastScanVersion": COMPAT_VERSION,
+        "lastScanVersion": abs.compat_version,
         "createdAt": abs.created_ms,
         "lastUpdate": updated
     })
@@ -935,15 +944,6 @@ pub fn cover(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Respons
     crate::stream::respond(req, file, mime, None).with_header("Cache-Control", "private, max-age=0")
 }
 
-fn empty_list(q: &HashMap<String, String>) -> Value {
-    json!({
-        "results": [], "total": 0,
-        "limit": param_usize(q, "limit", 0), "page": param_usize(q, "page", 0),
-        "sortDesc": flag(q, "desc"), "minified": flag(q, "minified"),
-        "include": q.get("include").cloned().unwrap_or_default()
-    })
-}
-
 /// `GET /api/libraries/:id/<sub>` for the screens of the apps.
 pub fn library_sub(abs: &AbsConfig, who: &AbsUser, id: &str, sub: &str, req: &Request) -> Response {
     let Some(idx) = library_of(abs, id) else {
@@ -955,7 +955,7 @@ pub fn library_sub(abs: &AbsConfig, who: &AbsUser, id: &str, sub: &str, req: &Re
         "personalized" => json_response(200, &personalized(abs, who, &idx, &vis)),
         "series" => super::shelves::series_list(abs, who, &idx, &vis, &q),
         "collections" => super::shelves::collections_list(abs, &idx, &vis, &q),
-        "playlists" => json_response(200, &empty_list(&q)),
+        "playlists" => super::playlists::library_list(abs, who, &q),
         "authors" => json_response(200, &json!({"authors": authors_of(abs, &idx, &vis)})),
         "narrators" => json_response(200, &json!({"narrators": narrators_of(&idx, &vis)})),
         "filterdata" => json_response(200, &filterdata(abs, &idx, &vis)),

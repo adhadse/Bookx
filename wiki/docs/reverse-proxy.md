@@ -131,7 +131,13 @@ This table is produced from the code: a test fails when a route is added to the 
 | abs | GET | `/api/collections` | bearer |
 | abs | GET | `/api/collections/{id}` | bearer |
 | abs | GET | `/api/series/{id}` | bearer |
-| abs | GET | `/api/playlists` | bearer |
+| abs | GET,POST | `/api/playlists` | bearer |
+| abs | GET,PATCH,DELETE | `/api/playlists/{id}` | bearer |
+| abs | POST | `/api/playlists/collection/{id}` | bearer |
+| abs | POST | `/api/playlists/{id}/item` | bearer |
+| abs | DELETE | `/api/playlists/{id}/item/{item}` | bearer |
+| abs | POST | `/api/playlists/{id}/batch/add` | bearer |
+| abs | POST | `/api/playlists/{id}/batch/remove` | bearer |
 | abs | POST | `/api/items/batch/get` | bearer |
 | abs | GET | `/api/items/{id}` | bearer |
 | abs | GET | `/api/items/{id}/cover` | bearer or ?token |
