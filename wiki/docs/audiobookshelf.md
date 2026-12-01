@@ -241,7 +241,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 * Live updates between devices (Socket.IO) are minimal: an app that listens gets your place and bookmarks when another device changes them. There is no web interface, no podcasts, no transcoding or HLS: the original files are
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
 * **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. **Playlists** you make in an app are kept in your library, per account (the book list of a playlist follows the order you gave it). Cover images are sent as they are, not resized.
-* Listening statistics are not kept for the apps.
+* The apps' statistics screens show what the account played (the newest 5000 sessions), by book, day and weekday; Bookx keeps no more of an app than its name.
 * Audiobooks linked to e-books are only shown when you switch on *Audiobooks linked to e-books* (above).
 * If you move or replace the audio files after Bookx scanned them, the app gets *not found* for them until you open the
   book in Bookx again.
@@ -254,10 +254,12 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 
 ## What has been checked
 
-The protocol was checked against recorded answers of an Audiobookshelf 2.38.0 server and against two third-party client
-libraries that run unchanged (the Python library behind Music Assistant and Home Assistant, and the client module of the
-KOReader audiobook plugin). **Voice, the official app and Lissen have not been run on a phone yet**; they are expected to
-work from reading their source. See `docs/audiobookshelf-compat.md` in the source for the table, and
+The protocol was checked against recorded answers of an Audiobookshelf 2.38.0 server (the shapes of the login, the libraries, series,
+collections, playlists, statistics, e-books and the live events) and against three third-party clients whose own code runs unchanged: the Python
+library behind Music Assistant and Home Assistant, the client module of the KOReader audiobook plugin, and the e-book plugin *audiobookshelfbridge* of KOReader (it
+signs in, lists the books that have an e-book and downloads one). **Voice, the official app and Lissen have not been run on a phone yet**; they are expected to
+work from reading their source. The list that will be done on phones before the next release is [the phone checklist](https://github.com/adhadse/Bookx/blob/main/docs/audiobookshelf-manual-test.md), and
+[the compatibility table](https://github.com/adhadse/Bookx/blob/main/docs/audiobookshelf-compat.md) has every client and route. See also
 [Troubleshooting](troubleshooting.md) if an app cannot connect: check the address (with `http://` and the port), the user
 name `bookx`, that **Preferences → Sync** shows the server on, and the firewall.
 
