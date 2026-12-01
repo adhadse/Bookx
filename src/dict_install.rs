@@ -703,49 +703,69 @@ mod tests {
         assert!(p.has("de") && !p.has("en") && !p.universal);
     }
 
-    /// A one-file HTTP server for the download.
+    /// A one-file HTTP server for the download. The installer's HTTP client keeps connections for reuse, so every
+    /// answer says `Connection: close` and the server ends it cleanly: the whole request is read, the answer is
+    /// written and flushed, the sending side is shut down and what the client still sends is drained. Without
+    /// that, a client that reuses the connection of the first origin for the next one meets a closed socket
+    /// ("connection reset by peer") on a loaded machine. One thread per connection, so no request waits for another.
     fn serve(body: Vec<u8>) -> (String, std::thread::JoinHandle<()>) {
-        use std::io::BufRead;
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/d.tgz", l.local_addr().unwrap());
+        let body = std::sync::Arc::new(body);
         let h = std::thread::spawn(move || {
-            l.set_nonblocking(false).unwrap();
-            // no limit on connections: the installer may try an origin again (a bad checksum is retried), and a server that has
-            // stopped listening answers the next try with "connection reset", which made this test fail on a loaded machine
             for s in l.incoming() {
-                let Ok(mut s) = s else { continue };
-                let mut r = std::io::BufReader::new(s.try_clone().unwrap());
-                let mut line = String::new();
-                let mut range_from = 0usize;
-                while r.read_line(&mut line).unwrap_or(0) > 2 {
-                    if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
-                        range_from = v
-                            .trim()
-                            .trim_end_matches('-')
-                            .split('-')
-                            .next()
-                            .and_then(|n| n.parse().ok())
-                            .unwrap_or(0);
-                    }
-                    line.clear();
-                }
-                let part = &body[range_from.min(body.len())..];
-                let head = if range_from > 0 {
-                    format!(
-                        "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\n\r\n",
-                        part.len(),
-                        range_from,
-                        body.len() - 1,
-                        body.len()
-                    )
-                } else {
-                    format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", part.len())
-                };
-                let _ = s.write_all(head.as_bytes());
-                let _ = s.write_all(part);
+                let Ok(s) = s else { continue };
+                let body = body.clone();
+                std::thread::spawn(move || answer(s, &body));
             }
         });
         (url, h)
+    }
+
+    fn answer(mut s: std::net::TcpStream, body: &[u8]) {
+        use std::io::BufRead;
+        let Ok(c) = s.try_clone() else { return };
+        let mut r = std::io::BufReader::new(c);
+        let mut line = String::new();
+        let mut range_from = 0usize;
+        loop {
+            line.clear();
+            match r.read_line(&mut line) {
+                Ok(n) if n > 2 => {}
+                _ => break,
+            }
+            if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                range_from = v
+                    .trim()
+                    .trim_end_matches('-')
+                    .split('-')
+                    .next()
+                    .and_then(|n| n.parse().ok())
+                    .unwrap_or(0);
+            }
+        }
+        let part = &body[range_from.min(body.len())..];
+        let head = if range_from > 0 {
+            format!(
+                "HTTP/1.1 206 Partial Content\r\nConnection: close\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\n\r\n",
+                part.len(),
+                range_from,
+                body.len() - 1,
+                body.len()
+            )
+        } else {
+            format!(
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                part.len()
+            )
+        };
+        let _ = s.write_all(head.as_bytes());
+        let _ = s.write_all(part);
+        let _ = s.flush();
+        let _ = s.shutdown(std::net::Shutdown::Write);
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+        let mut sink = [0u8; 1024];
+        while matches!(std::io::Read::read(&mut r, &mut sink), Ok(n) if n > 0) {}
     }
 
     #[test]
