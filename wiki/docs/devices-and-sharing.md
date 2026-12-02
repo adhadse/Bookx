@@ -291,7 +291,7 @@ Kobo database handling.
 ### Cloud folders (WebDAV)
 
 Open the Devices window (main menu → **Devices**), go to its **Settings** page and fill in **Cloud folder (WebDAV)**:
-enter the address, user name and password, press **Check Connection**, and the folder behaves like a device. Sending never overwrites an existing file. The password is kept in the
+enter the address, user name and password, press **Check Connection** (no need to press Enter first), and the folder behaves like a device. Use the full address of the folder, for example `https://cloud.example/remote.php/dav/files/me/Books` on Nextcloud; Bookx adds `https://` if you leave it out. Sending never overwrites an existing file. The password is kept in the
 system keyring. To keep *backups* in a WebDAV folder, see [Backup and restore](backup-and-restore.md).
 
 ## Which sync do I need?
