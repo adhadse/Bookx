@@ -344,6 +344,12 @@ fn symlinks_traversal_and_special_files_are_refused() {
     std::os::unix::fs::symlink(&outside, root.join("dirlink")).unwrap();
     std::os::unix::fs::symlink(root.join("ok.epub"), root.join("inside.epub")).unwrap();
     std::fs::create_dir(root.join("sub")).unwrap();
+    std::os::unix::fs::symlink(outside.join("secret.epub"), outside.join("abslink.epub")).unwrap();
+    nix::unistd::mkfifo(&outside.join("absfifo.epub"), nix::sys::stat::Mode::S_IRWXU).unwrap();
+    std::fs::create_dir(outside.join("absdir.epub")).unwrap();
+    for n in ["secret.txt", "id_rsa", ".bashrc", ".hidden.epub", "passwd"] {
+        std::fs::write(outside.join(n), b"secret").unwrap();
+    }
     nix::unistd::mkfifo(&root.join("fifo.epub"), nix::sys::stat::Mode::S_IRWXU).unwrap();
 
     let name = outside.file_name().unwrap().to_string_lossy().to_string();
@@ -352,7 +358,17 @@ fn symlinks_traversal_and_special_files_are_refused() {
         "dirlink/secret.epub".to_string(),
         format!("../{name}/secret.epub"),
         format!("sub/../../{name}/secret.epub"),
-        outside.join("secret.epub").to_string_lossy().to_string(),
+        // absolute (linked) paths that are not a plain book file
+        outside.join("abslink.epub").to_string_lossy().to_string(),
+        outside.join("absfifo.epub").to_string_lossy().to_string(),
+        outside.join("absdir.epub").to_string_lossy().to_string(),
+        outside.join("missing.epub").to_string_lossy().to_string(),
+        outside.join("secret.txt").to_string_lossy().to_string(),
+        outside.join("id_rsa").to_string_lossy().to_string(),
+        outside.join(".bashrc").to_string_lossy().to_string(),
+        outside.join(".hidden.epub").to_string_lossy().to_string(),
+        outside.join("passwd").to_string_lossy().to_string(),
+        format!("{}/../{name}/secret.epub", outside.display()),
         "fifo.epub".to_string(),
         "sub".to_string(),
         "".to_string(),
@@ -360,6 +376,12 @@ fn symlinks_traversal_and_special_files_are_refused() {
         "ok.epub\0".to_string(),
     ];
     let mut books = vec![book(1, "ok.epub", None), book(2, "inside.epub", None)];
+    // a linked book: the absolute path of a regular book file outside the library folder
+    books.push(book(
+        3,
+        &outside.join("secret.epub").to_string_lossy(),
+        None,
+    ));
     for (i, h) in hostile.iter().enumerate() {
         assert!(open_contained(&root, h).is_none(), "{h:?}");
         books.push(book(i as u64 + 10, h, None));
@@ -373,6 +395,8 @@ fn symlinks_traversal_and_special_files_are_refused() {
     // a link that stays inside the root is fine
     assert_eq!(get(srv.addr(), "/download/2.epub", "").body, b"fine");
     assert_eq!(get(srv.addr(), "/download/1.epub", "").body, b"fine");
+    // a linked regular book file is served, which is the one deliberate exception
+    assert_eq!(get(srv.addr(), "/download/3.epub", "").body, b"secret");
     assert_eq!(srv.open_streams(), 0);
     std::fs::remove_dir_all(root).ok();
     std::fs::remove_dir_all(outside).ok();

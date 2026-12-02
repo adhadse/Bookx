@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- The OPDS server and web page now serve books and covers that are linked from a Calibre library outside the library folder (issue #73): they answered "not found", so apps showed no covers and could not download. Covers also carry a cache header, and the error says when a drive may be disconnected.
+
 ## [0.10.1-beta.1] - 2026-12-02
 
 Fixes from the first phone reports on the Audiobookshelf server: covers, and the official app asking for the password again.

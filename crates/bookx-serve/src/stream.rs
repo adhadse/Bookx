@@ -243,6 +243,65 @@ pub fn open_contained(root: &Path, rel: &str) -> Option<File> {
     Some(file)
 }
 
+/// What a registered file is for: it decides which extensions an absolute (linked) path may have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Registered {
+    Book,
+    Cover,
+}
+
+const BOOK_EXTENSIONS: &[&str] = &[
+    "epub", "kepub", "mobi", "azw", "azw3", "pdf", "fb2", "fbz", "cbz", "cbr", "cbt", "djvu",
+    "rtf", "docx", "odt", "htmlz", "txtz", "mp3", "m4a", "m4b", "ogg", "opus", "flac", "wav",
+];
+const COVER_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp"];
+
+/// True when `name` is an acceptable linked file name: not a dotfile and with an extension of the
+/// kind's list (case-insensitive).
+fn linked_name_ok(path: &Path, kind: Registered) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if name.starts_with('.') {
+        return false;
+    }
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    let ext = ext.to_ascii_lowercase();
+    let list = match kind {
+        Registered::Book => BOOK_EXTENSIONS,
+        Registered::Cover => COVER_EXTENSIONS,
+    };
+    list.contains(&ext.as_str())
+}
+
+/// Opens the file the catalogue registers for a book: a path below `root` (relative, contained
+/// as in [`open_contained`]) or the absolute path of a *linked* file (a Calibre library on a USB
+/// stick). The catalogue has no "linked" flag, so an absolute path is what marks a link and it
+/// is only served when it names a regular file that is not a dotfile and has the extension of a
+/// book, audio or comic format (`kind` [`Registered::Book`]) or of an image
+/// ([`Registered::Cover`]). The path comes from the catalogue, never from the request.
+///
+/// The file is opened first (`O_NOFOLLOW`, `O_NONBLOCK`: a final symlink is refused and a FIFO
+/// cannot block) and the kind is read from the open descriptor, so nothing can be swapped between a
+/// check and the open.
+pub fn open_registered(root: &Path, rel: &str, kind: Registered) -> Option<File> {
+    if !Path::new(rel).is_absolute() {
+        return open_contained(root, rel);
+    }
+    let path = Path::new(rel);
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+        || !linked_name_ok(path, kind)
+    {
+        return None;
+    }
+    let file = open_plain(path).ok()?;
+    file.metadata().ok()?.is_file().then_some(file)
+}
+
 fn http_date(t: SystemTime) -> String {
     chrono::DateTime::<chrono::Utc>::from(t)
         .format("%a, %d %b %Y %H:%M:%S GMT")
