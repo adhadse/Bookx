@@ -286,6 +286,14 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-12-02: OPDS serves books linked from a Calibre library outside the library folder (issue #73)
+
+Linked books keep absolute paths in the catalogue and were refused as "outside the library root". This is a deliberate widening of what the content server reads, so the rule is narrow:
+
+- **Path from a file or the network?** The path comes from the catalogue, never from the request (which carries a numeric id). Relative paths stay contained below the library root as before. The catalogue has no "linked" flag; an absolute path is what marks a link. An absolute path is served only when its file name is not a dotfile, has no `..` component, and its extension is a book, audio or comic format (`epub kepub mobi azw azw3 pdf fb2 fbz cbz cbr cbt djvu rtf docx odt htmlz txtz mp3 m4a m4b ogg opus flac wav`) for downloads, or an image extension for covers. It is opened with `O_NOFOLLOW | O_NONBLOCK` and only then checked to be a regular file from the open descriptor (no check-then-open gap; symlink, FIFO, directory, device and missing files give 404).
+- **What a hostile catalogue (restored backup, imported library file) can now read:** only files with those book, audio or image extensions that the Bookx account can read, one book id at a time. It cannot read `id_rsa`, dotfiles, `/etc/passwd`, `.txt` or any other extension, nor follow a symlink.
+- **Regression tests:** `server::tests::linked_calibre_files_outside_the_library_are_served` and `streaming::symlinks_traversal_and_special_files_are_refused` (the one deliberate exception: a linked regular book file is served).
+
 ### 2026-11-30: several services on one address, behind reverse proxies (tests and fixes)
 
 Checklist (section 8) for the change that proved the services coexist on one listener and behind real proxies (PR "Several services on one address…"):
