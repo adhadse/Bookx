@@ -29,7 +29,7 @@ use crate::net::{self, Limits};
 use crate::opds::{self, OpdsConfig};
 #[cfg(test)]
 use crate::stream::open_contained;
-use crate::stream::{self, open_registered};
+use crate::stream::{self, Registered, open_registered};
 use crate::xml::escape;
 
 /// A consistent view of the library for one request.
@@ -325,7 +325,7 @@ fn route_download(req: &Request, snap: &LibrarySnapshot, file: &str) -> Response
     let Some(book) = snap.books.iter().find(|b| b.id == id) else {
         return error(404, "Not found");
     };
-    let Some(file) = open_registered(&snap.root, &book.file) else {
+    let Some(file) = open_registered(&snap.root, &book.file, Registered::Book) else {
         return error(
             404,
             "The book file is missing or cannot be read (is its drive connected?)",
@@ -359,7 +359,7 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     let Some(cover) = &book.cover else {
         return error(404, "Not found");
     };
-    let Some(file) = open_registered(&snap.root, cover) else {
+    let Some(file) = open_registered(&snap.root, cover, Registered::Cover) else {
         return error(
             404,
             "The cover file is missing or cannot be read (is its drive connected?)",
@@ -926,9 +926,46 @@ mod tests {
         let mut d = book(2, "D", &dir.to_string_lossy());
         d.cover = Some(usb.join("missing.jpg").to_string_lossy().into_owned());
         let esc = book(3, "E", "../escape.epub");
-        let cfg = cfg_with(&root, vec![d, esc]);
-        for p in ["/download/2.epub", "/cover/2", "/download/3.epub"] {
-            assert_eq!(handle(&cfg, &Request::new("GET", p)).status, 404, "{p}");
+        // not a book / image by extension, a dotfile, a symlink, a fifo, a `..` in the path
+        for n in ["secret.txt", "id_rsa", ".bashrc", ".h.epub", "passwd"] {
+            std::fs::write(usb.join(n), b"secret").unwrap();
+        }
+        std::os::unix::fs::symlink(&epub, usb.join("link.epub")).unwrap();
+        nix::unistd::mkfifo(&usb.join("fifo.epub"), nix::sys::stat::Mode::S_IRWXU).unwrap();
+        let mut books = vec![d, esc];
+        for (i, n) in [
+            "secret.txt",
+            "id_rsa",
+            ".bashrc",
+            ".h.epub",
+            "passwd",
+            "link.epub",
+            "fifo.epub",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let mut b = book(10 + i as u64, "X", &usb.join(n).to_string_lossy());
+            b.cover = Some(usb.join(n).to_string_lossy().into_owned());
+            books.push(b);
+        }
+        let mut dd = book(30, "DD", &format!("{}/../x/a.epub", usb.display()));
+        dd.cover = Some(dir.join("secret.txt").to_string_lossy().into_owned());
+        books.push(dd);
+        let cfg = cfg_with(&root, books);
+        let mut paths = vec![
+            "/download/2.epub".to_string(),
+            "/cover/2".into(),
+            "/download/3.epub".into(),
+            "/download/30.epub".into(),
+            "/cover/30".into(),
+        ];
+        for i in 10..17 {
+            paths.push(format!("/download/{i}.epub"));
+            paths.push(format!("/cover/{i}"));
+        }
+        for p in paths {
+            assert_eq!(handle(&cfg, &Request::new("GET", &p)).status, 404, "{p}");
         }
         std::fs::remove_dir_all(root).ok();
         std::fs::remove_dir_all(usb).ok();
