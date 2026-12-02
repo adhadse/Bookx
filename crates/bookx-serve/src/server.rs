@@ -27,7 +27,9 @@ use crate::http::{Request, Response, constant_time_eq, mime_for_extension, parse
 use crate::kosync::KoSync;
 use crate::net::{self, Limits};
 use crate::opds::{self, OpdsConfig};
-use crate::stream::{self, open_contained};
+#[cfg(test)]
+use crate::stream::open_contained;
+use crate::stream::{self, open_registered};
 use crate::xml::escape;
 
 /// A consistent view of the library for one request.
@@ -323,8 +325,11 @@ fn route_download(req: &Request, snap: &LibrarySnapshot, file: &str) -> Response
     let Some(book) = snap.books.iter().find(|b| b.id == id) else {
         return error(404, "Not found");
     };
-    let Some(file) = open_contained(&snap.root, &book.file) else {
-        return error(404, "Not found");
+    let Some(file) = open_registered(&snap.root, &book.file) else {
+        return error(
+            404,
+            "The book file is missing or cannot be read (is its drive connected?)",
+        );
     };
     let author = book
         .meta
@@ -354,8 +359,11 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     let Some(cover) = &book.cover else {
         return error(404, "Not found");
     };
-    let Some(file) = open_contained(&snap.root, cover) else {
-        return error(404, "Not found");
+    let Some(file) = open_registered(&snap.root, cover) else {
+        return error(
+            404,
+            "The cover file is missing or cannot be read (is its drive connected?)",
+        );
     };
     let ext = Path::new(cover)
         .extension()
@@ -367,7 +375,8 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     } else {
         "image/jpeg"
     };
-    stream::respond(req, file, mime, None)
+    // a slow drive is read once: clients may keep the cover and revalidate it with the ETag
+    stream::respond(req, file, mime, None).with_header("Cache-Control", "private, max-age=3600")
 }
 
 fn route_index(
@@ -879,6 +888,50 @@ mod tests {
         );
         std::fs::remove_dir_all(root).ok();
         std::fs::remove_dir_all(outside).ok();
+    }
+
+    #[test]
+    fn linked_calibre_files_outside_the_library_are_served() {
+        let root = tmp();
+        let usb = tmp();
+        let dir = usb.join("Ünï Author & Co/Title (Vol #1) 100% +x (12)");
+        std::fs::create_dir_all(&dir).unwrap();
+        let epub = dir.join("Title (Vol #1) 100% +x - Ünï Author & Co.epub");
+        std::fs::write(&epub, b"0123456789").unwrap();
+        std::fs::write(dir.join("cover.jpg"), b"JPG").unwrap();
+        let mut b = book(1, "Title", &epub.to_string_lossy());
+        b.cover = Some(dir.join("cover.jpg").to_string_lossy().into_owned());
+        let cfg = cfg_with(&root, vec![b]);
+        let r = handle(&cfg, &Request::new("GET", "/download/1.epub"));
+        assert_eq!(
+            (r.status, r.body_bytes().as_slice()),
+            (200, &b"0123456789"[..])
+        );
+        let r = handle(
+            &cfg,
+            &Request::new("GET", "/download/1.epub").with_header("Range", "bytes=2-4"),
+        );
+        assert_eq!((r.status, r.body_bytes().as_slice()), (206, &b"234"[..]));
+        for p in ["/cover/1", "/cover/1/thumbnail"] {
+            let r = handle(&cfg, &Request::new("GET", p));
+            assert_eq!(
+                (r.status, r.body_bytes().as_slice()),
+                (200, &b"JPG"[..]),
+                "{p}"
+            );
+            assert!(r.header("etag").is_some());
+            assert_eq!(r.header("cache-control"), Some("private, max-age=3600"));
+        }
+        // a registered folder, a missing file and a relative escape are still refused
+        let mut d = book(2, "D", &dir.to_string_lossy());
+        d.cover = Some(usb.join("missing.jpg").to_string_lossy().into_owned());
+        let esc = book(3, "E", "../escape.epub");
+        let cfg = cfg_with(&root, vec![d, esc]);
+        for p in ["/download/2.epub", "/cover/2", "/download/3.epub"] {
+            assert_eq!(handle(&cfg, &Request::new("GET", p)).status, 404, "{p}");
+        }
+        std::fs::remove_dir_all(root).ok();
+        std::fs::remove_dir_all(usb).ok();
     }
 
     #[test]

@@ -243,6 +243,31 @@ pub fn open_contained(root: &Path, rel: &str) -> Option<File> {
     Some(file)
 }
 
+/// Opens the file the catalogue registers for a book: a path below `root` (relative, contained as
+/// in [`open_contained`]) or the absolute path of a *linked* file (a Calibre library on a USB
+/// stick). The path comes from the catalogue, never from the request; a relative path that leaves
+/// the root stays refused. The target must be a regular file (a final symlink is not followed).
+pub fn open_registered(root: &Path, rel: &str) -> Option<File> {
+    if !Path::new(rel).is_absolute() {
+        return open_contained(root, rel);
+    }
+    let path = std::fs::canonicalize(rel).ok()?;
+    let file = open_plain(&path).ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let now = std::fs::symlink_metadata(&path).ok()?;
+        if now.dev() != meta.dev() || now.ino() != meta.ino() {
+            return None;
+        }
+    }
+    Some(file)
+}
+
 fn http_date(t: SystemTime) -> String {
     chrono::DateTime::<chrono::Utc>::from(t)
         .format("%a, %d %b %Y %H:%M:%S GMT")
