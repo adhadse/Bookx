@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.10.1-beta.1] - 2026-12-02
+
+Fixes from the first phone reports on the Audiobookshelf server: covers, and the official app asking for the password again.
+
 ### Fixed
 
 - **Audiobookshelf-compatible server, first report from phones** (#64). **Covers now show in the Audiobookshelf app, Voice and Storii**: they ask for covers without a token (as Audiobookshelf allows), and Bookx
@@ -397,7 +401,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.10.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.10.1-beta.1...HEAD
+[0.10.1-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.10.1-beta.1
 [0.10.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.10.0-beta.1
 [0.9.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.9.0-beta.1
 [0.8.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.8.0-beta.1

@@ -104,6 +104,17 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.10.1-beta.1" date="2026-12-02" type="development">
+      <description>
+        <p>Fixes from the first phone reports on the Audiobookshelf-compatible server.</p>
+        <ul>
+          <li>Covers now show in the official Audiobookshelf app, Voice and Storii: like a real Audiobookshelf server, Bookx serves covers without a login</li>
+          <li>The official Audiobookshelf app no longer asks for the password again after every start</li>
+          <li>Refused requests leave a short reason in Copy Diagnostics (About), to find out why an app was turned away</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.10.1-beta.1</url>
+    </release>
     <release version="0.10.0-beta.1" date="2026-12-01" type="development">
       <description>
         <p>The Audiobookshelf-compatible server is complete, and every Bookx service works on one address and behind a reverse proxy.</p>
