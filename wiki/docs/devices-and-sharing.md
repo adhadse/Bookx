@@ -358,6 +358,9 @@ network; Bookx **Preferences → Sync** has an *OPDS server* group with the same
 - **OPDS** catalogue and a **web page** to browse and download books. Any OPDS reader app can use it.
 - A **password is required** before other devices can connect. The user name is `bookx`. In Preferences → Sync, the collapsed **Advanced** row holds
   *Allow other devices on the network*, the library password, the **port** (allow it in your firewall) and **HTTPS**.
+- Books **linked** from a Calibre library (imported without copying, for example from a USB stick) are served too:
+  covers and downloads are read from where the files are. If the drive is unplugged, those books answer "not found"
+  until it is connected again.
 - **Bookx sync** shares the server: the setup checklist turns on network access for you and makes the library password
   if there is none. See [Bookx sync (extended KOSync)](progress-sync.md).
 - **HTTPS**: use your own certificate and key (PEM files) or let Bookx make a self-signed one. Clients must trust a

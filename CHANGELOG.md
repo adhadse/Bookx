@@ -8,6 +8,7 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Fixed
 
+- The OPDS server and web page now serve books and covers that are linked from a Calibre library outside the library folder (issue #73): they answered "not found", so apps showed no covers and could not download. Covers also carry a cache header, and the error says when a drive may be disconnected.
 - **WebDAV (Nextcloud) address "that is not a web address: relative URL without a base"** (#69). Typing the address and pressing **Check Connection** without pressing Enter used to check an empty address, so a correct address was refused. The fields are now stored when the check starts. An address typed without `https://` gets it added, and the messages for a wrong address say what is wrong and show an example.
 
 ## [0.10.1-beta.1] - 2026-12-02
