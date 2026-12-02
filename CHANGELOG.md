@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- The **Margins** setting now works in single column and scroll mode on a wide window: the readable-width cap no longer hides it (issue #98).
+
 ## [0.10.1-beta.1] - 2026-12-02
 
 Fixes from the first phone reports on the Audiobookshelf server: covers, and the official app asking for the password again.

@@ -2054,6 +2054,22 @@ impl BookCanvas {
         });
     }
 
+    /// Test helper: `x:width` of each column in use, and the window width.
+    pub fn dev_columns(&self) -> String {
+        let s = self.st.borrow();
+        let cols: Vec<String> = column_geometry(&s)
+            .iter()
+            .map(|(x, w)| format!("{x:.0}:{w:.0}"))
+            .collect();
+        format!(
+            "layout={:?} width={} margin={} columns={}",
+            s.style.layout,
+            s.width,
+            s.style.margin,
+            cols.join(",")
+        )
+    }
+
     /// Test helper: where the layout of the chapter stands.
     pub fn dev_layout_state(&self) -> String {
         let s = self.st.borrow();
@@ -2968,6 +2984,19 @@ fn is_vertical(s: &State) -> bool {
     mode_of(s).is_vertical()
 }
 
+/// The margin at which a centred column is as wide as its cap (the default margin setting).
+const BASE_MARGIN: f64 = 56.0;
+const SINGLE_MAX_WIDTH: f64 = 760.0;
+const SCROLL_MAX_WIDTH: f64 = 780.0;
+
+/// Width of a centred column (single column and scroll mode). The cap keeps lines readable on a wide
+/// window, but it must not swallow the margin setting: the margin is taken off a window that is at most
+/// `cap` plus the default margins wide, so at the default margin the column is `cap` wide (as before)
+/// and every other margin changes it, however wide the window.
+fn centred_width(w: f64, m: f64, cap: f64) -> f64 {
+    (w.min(cap + 2.0 * BASE_MARGIN) - 2.0 * m).clamp(120.0, w.max(120.0))
+}
+
 /// (x, width) of each column, or of each page of a vertical book (the text of a page runs down;
 /// its width is what the columns of the flow stack in).
 fn column_geometry(s: &State) -> Vec<(f64, f64)> {
@@ -2980,7 +3009,7 @@ fn column_geometry(s: &State) -> Vec<(f64, f64)> {
             vec![(m, cw), (m + cw + gutter, cw)]
         }
         LayoutMode::SingleColumn => {
-            let cw = (w - 2.0 * m).clamp(120.0, 760.0);
+            let cw = centred_width(w, m, SINGLE_MAX_WIDTH);
             vec![((w - cw) / 2.0, cw)]
         }
         LayoutMode::Scroll if is_vertical(s) => {
@@ -2988,7 +3017,7 @@ fn column_geometry(s: &State) -> Vec<(f64, f64)> {
             vec![(m, (w - 2.0 * m).max(120.0))]
         }
         LayoutMode::Scroll => {
-            let cw = (w - 2.0 * m).clamp(120.0, 780.0);
+            let cw = centred_width(w, m, SCROLL_MAX_WIDTH);
             vec![((w - cw) / 2.0, cw)]
         }
     }
@@ -5498,6 +5527,26 @@ fn draw(s: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn centred_column_follows_the_margin_on_any_window() {
+        for cap in [SINGLE_MAX_WIDTH, SCROLL_MAX_WIDTH] {
+            assert_eq!(centred_width(1600.0, BASE_MARGIN, cap), cap);
+            assert_eq!(centred_width(600.0, BASE_MARGIN, cap), 600.0 - 112.0);
+            assert_eq!(centred_width(1600.0, 100.0, cap), cap + 112.0 - 200.0);
+            assert_eq!(centred_width(1600.0, 8.0, cap), cap + 112.0 - 16.0);
+            for w in [500.0, 900.0, 1600.0, 3000.0] {
+                let mut last = f64::MAX;
+                for m in (8..=160).step_by(4) {
+                    let cw = centred_width(w, m as f64, cap);
+                    assert!(cw <= last, "w={w} m={m}");
+                    assert!(cw >= 120.0 && cw <= w.max(120.0));
+                    last = cw;
+                }
+            }
+            assert!(centred_width(3000.0, 8.0, cap) > centred_width(3000.0, 160.0, cap));
+        }
+    }
 
     #[test]
     fn char_byte_conversion_handles_multibyte() {
