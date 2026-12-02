@@ -139,9 +139,13 @@ fn login_gives_access_and_refresh_tokens_like_a_2_26_server() {
     let u = &body["user"];
     assert_eq!(u["username"], "ann");
     assert_eq!(u["type"], "user");
-    assert_eq!(
+    assert_ne!(
         u["token"], u["accessToken"],
-        "an app asking for tokens gets no legacy one"
+        "an app asking for tokens gets no legacy one, and `token` is not the access token (the official app compares them)"
+    );
+    assert!(
+        !u["token"].as_str().unwrap().starts_with("bx"),
+        "and it is not a credential"
     );
     assert!(u["refreshToken"].as_str().unwrap().starts_with("bxr_"));
     assert!(body["userDefaultLibraryId"].as_str().unwrap().len() == 36);
@@ -237,7 +241,8 @@ fn the_query_token_works_only_where_a_player_cannot_set_a_header() {
         c.get(&format!("/api/authorize?token={access}"), "").status,
         401
     );
-    assert!(bookx_serve::abs::accepts_query_token(
+    // a cover needs no login at all (see the clients test), so it has no use for a query token
+    assert!(!bookx_serve::abs::accepts_query_token(
         "GET",
         &["api", "items", "x", "cover"]
     ));
@@ -770,7 +775,7 @@ fn the_request_hook_gets_only_a_class_and_a_status() {
     let seen: Arc<Mutex<Vec<(String, u16)>>> = Arc::default();
     let s2 = seen.clone();
     let f = start_with(move |_, abs| {
-        abs.on_request = Some(Arc::new(move |class, status| {
+        abs.on_request = Some(Arc::new(move |class, status, _why| {
             s2.lock().unwrap().push((class.to_string(), status));
         }));
     });
@@ -836,4 +841,178 @@ fn a_token_for_an_older_app_is_made_on_request_for_an_allowed_account_only() {
         bookx_serve::abs::auth::MAX_LEGACY
     );
     let _ = (cfg, t);
+}
+
+/// The check of the official Audiobookshelf app (`ServerConnectForm.vue`, `setUserAndConnection`): after `/api/authorize` with
+/// the stored token, `serverConfig.token === user.token || user.isOldToken` makes it **ask for the password again**.
+fn the_official_app_takes_this_for_an_old_login(stored: &str, user: &Value) -> bool {
+    user["token"] == stored || user["isOldToken"] == true
+}
+
+#[test]
+fn the_official_app_does_not_take_its_login_for_an_old_one() {
+    let f = start();
+    let mut c = f.client();
+    let r = login(&mut c, "ann", "annpw", MOBILE);
+    let (access, refresh) = tokens_of(&r);
+    // the login answer is what the app stores; the check is made on what `authorize` says later, every time it starts
+    for (what, user) in [
+        ("login", json_of(&r)["user"].clone()),
+        (
+            "authorize",
+            json_of(&c.post("/api/authorize", &bearer(&access), ""))
+                .get("user")
+                .cloned()
+                .unwrap(),
+        ),
+        ("me", json_of(&c.get("/api/me", &bearer(&access)))),
+    ] {
+        assert!(
+            !the_official_app_takes_this_for_an_old_login(&access, &user),
+            "{what}: token {} would make the app ask for the password",
+            user["token"]
+        );
+    }
+    // the same after a refresh (the app keeps the new access token)
+    let r = c.post(
+        "/auth/refresh",
+        &format!("x-refresh-token: {refresh}\r\n"),
+        "",
+    );
+    assert_eq!(r.status, 200);
+    let (access2, _) = tokens_of(&r);
+    assert!(!the_official_app_takes_this_for_an_old_login(
+        &access2,
+        &json_of(&r)["user"]
+    ));
+    let again = json_of(&c.post("/api/authorize", &bearer(&access2), ""));
+    assert!(!the_official_app_takes_this_for_an_old_login(
+        &access2,
+        &again["user"]
+    ));
+    // the same text every time and no credential in it
+    assert_eq!(
+        again["user"]["token"],
+        json_of(&c.post("/api/authorize", &bearer(&access), ""))["user"]["token"]
+    );
+    assert!(again["user"]["isOldToken"].is_null());
+}
+
+#[test]
+fn a_permanent_token_is_shown_to_the_client_that_has_it_and_flagged_as_old_like_the_real_server() {
+    let f = start();
+    let mut c = f.client();
+    // an app that cannot refresh (the KOReader plugin) logs in without asking for tokens and gets the permanent one
+    let r = login(&mut c, "ann", "annpw", "");
+    let permanent = json_of(&r)["user"]["token"].as_str().unwrap().to_string();
+    assert!(permanent.starts_with("bxl_"));
+    let a = json_of(&c.post("/api/authorize", &bearer(&permanent), ""));
+    assert_eq!(
+        a["user"]["token"],
+        permanent.as_str(),
+        "its own token, so it can go on"
+    );
+    assert_eq!(
+        a["user"]["isOldToken"], true,
+        "as recorded from Audiobookshelf 2.38.0"
+    );
+    let me = json_of(&c.get("/api/me", &bearer(&permanent)));
+    assert_eq!(
+        (me["token"].clone(), me["isOldToken"].clone()),
+        (json!(permanent), json!(true))
+    );
+    // an account without the permission gets none
+    let r = login(&mut c, "kid", "kidpw", "");
+    let t = json_of(&r)["user"]["token"].as_str().unwrap().to_string();
+    assert!(
+        t.starts_with("bxa_"),
+        "an app that did not ask for tokens and may have no permanent one gets the access token"
+    );
+}
+
+#[test]
+fn a_refusal_says_why_to_the_diagnostics_and_never_to_the_client() {
+    use std::sync::Mutex;
+    let seen: Arc<Mutex<Vec<(String, u16, String)>>> = Arc::default();
+    let s2 = seen.clone();
+    let f = start_with(move |_, abs| {
+        abs.on_request = Some(Arc::new(move |class, status, why| {
+            s2.lock()
+                .unwrap()
+                .push((class.to_string(), status, why.to_string()));
+        }));
+    });
+    let mut c = f.client();
+    let r = login(&mut c, "ann", "annpw", MOBILE);
+    let (access, refresh) = tokens_of(&r);
+    let take = || std::mem::take(&mut *seen.lock().unwrap());
+    take();
+    let why_of = |r: &Resp| {
+        assert!(r.header("x-bookx-why").is_none(), "the client is not told");
+        assert!(!r.text().contains("token") || r.status == 200 || r.text() == "Unauthorized");
+    };
+    // each refusal has its word
+    let r = c.get("/api/me", "");
+    why_of(&r);
+    let r2 = c.get("/api/me", &bearer("bxa_nothing-like-a-token"));
+    why_of(&r2);
+    let r3 = c.get("/api/me", &bearer(&refresh));
+    why_of(&r3);
+    f.advance(2 * 60 * 60 * 1000);
+    let r4 = c.get("/api/me", &bearer(&access));
+    why_of(&r4);
+    let bad = login(&mut c, "ann", "wrong", MOBILE);
+    why_of(&bad);
+    let got = take();
+    let words: Vec<&str> = got
+        .iter()
+        .map(|(_, s, w)| if *s == 401 { w.as_str() } else { "?" })
+        .collect();
+    assert_eq!(
+        words,
+        [
+            "no-token",
+            "unknown-token",
+            "wrong-kind-of-token",
+            "expired-token",
+            "bad-login"
+        ],
+        "{got:?}"
+    );
+    // a refresh: ok, then the old one again inside the grace, then after it (the login ends)
+    let r = c.post(
+        "/auth/refresh",
+        &format!("x-refresh-token: {refresh}\r\n"),
+        "",
+    );
+    assert_eq!(r.status, 200);
+    let again = c.post(
+        "/auth/refresh",
+        &format!("x-refresh-token: {refresh}\r\n"),
+        "",
+    );
+    assert_eq!(again.status, 200);
+    f.advance(5 * 60 * 1000);
+    let late = c.post(
+        "/auth/refresh",
+        &format!("x-refresh-token: {refresh}\r\n"),
+        "",
+    );
+    assert_eq!(late.status, 401);
+    let after = c.post(
+        "/auth/refresh",
+        &format!("x-refresh-token: {refresh}\r\n"),
+        "",
+    );
+    assert_eq!(after.status, 401);
+    let whys: Vec<(u16, String)> = take().into_iter().map(|(_, s, w)| (s, w)).collect();
+    assert_eq!(
+        whys,
+        [
+            (200, String::new()),
+            (200, "refresh-repeated-within-grace".to_string()),
+            (401, "refresh-token-used-twice-login-ended".to_string()),
+            (401, "refresh-token-used-twice-login-ended".to_string()),
+        ]
+    );
 }

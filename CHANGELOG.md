@@ -6,6 +6,13 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Audiobookshelf-compatible server, first report from phones** (#64). **Covers now show in the Audiobookshelf app, Voice and Storii**: they ask for covers without a token (as Audiobookshelf allows), and Bookx
+  wanted a login for them; Lissen, which sends one, already worked. **The Audiobookshelf app no longer asks for the password every time it starts**: it took its stored login for an old-style one because
+  Bookx put the access token itself in `user.token`, where Audiobookshelf puts the account's permanent token. The diagnostics (*About* → *Copy Diagnostics*) now say why a request was refused
+  (`expired-token`, `ended-login`, `bad-login`, ...) without anything that identifies you. The first phone evidence is recorded in `docs/audiobookshelf-compat.md`.
+
 ## [0.10.0-beta.1] - 2026-12-01
 
 The Audiobookshelf-compatible server is complete, and every Bookx service works on one address and behind a reverse proxy.

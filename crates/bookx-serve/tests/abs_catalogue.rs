@@ -576,14 +576,15 @@ fn covers_are_the_original_image_and_only_images() {
     assert_eq!(r.header("content-type"), Some("image/png"));
     assert_eq!(r.body, PNG, "no resizing: the original bytes");
     assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
-    // the token in the query works for a cover (an image view cannot set a header)
+    // a cover needs no login, as in Audiobookshelf: the official app and Voice ask for it without a token; a token in the
+    // query, a wrong one and none give the same answer
     let r = c.get(&format!("/api/items/{hid}/cover?token={t}"), "");
     assert_eq!(r.status, 200);
-    assert_eq!(c.get(&format!("/api/items/{hid}/cover"), "").status, 401);
+    assert_eq!(c.get(&format!("/api/items/{hid}/cover"), "").status, 200);
     assert_eq!(
         c.get(&format!("/api/items/{hid}/cover?token=bad"), "")
             .status,
-        401
+        200
     );
     // a range of the cover
     let r = c.get(

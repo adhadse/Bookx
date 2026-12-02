@@ -104,8 +104,8 @@ time recorded in the catalogue, else 404 (moved, replaced or deleted); a catalog
 ## The matrix: client x endpoint
 
 Verification: **R** replay of a recording of Audiobookshelf 2.38.0, **F** fake client in Rust (`tests/abs_*.rs`), **E** the real client code runs against
-Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's source only, **P** run on a phone (nothing yet), **-** the client does not use it, **x** not
-implemented (the client works without it, or does not need it). **Nothing here has run on a phone**; the list to do is `docs/audiobookshelf-manual-test.md`.
+Bookx (`crates/bookx-cli/tests/abs_external.rs`), **S** read in the client's source only, **P** run on a phone (reported by a user, see below), **-** the client does not use it, **x** not
+implemented (the client works without it, or does not need it). **Phone evidence so far is one user's report (below)**; the list to do is `docs/audiobookshelf-manual-test.md`.
 
 | Endpoint | Voice | Official app | Lissen | KOReader audiobook plugin | KOReader e-book bridge | aioaudiobookshelf (Music Assistant, Home Assistant) |
 |---|---|---|---|---|---|---|
@@ -238,3 +238,27 @@ that no book, text index, listening place, bookmark, session or token is lost, a
 Each account sees only its own sessions. The listening statistics of the desktop player (`bookx_lookup::stats`) are a separate record (schema **v13**, `stats_*` tables, scope `audio`) that
 replaces `listening.json`: written row by row, read once from the old file (renamed `listening.json.migrated`), tests in `bookx-store/tests/stats_migration.rs` and `bookx-audiobooks` (`stats.rs`),
 Broadway scenario `audio_stats_import`.
+
+## The first report from phones (0.10.0-beta.1, issue #64, Android, F-Droid apps)
+
+| App | What the user saw | Cause found | Fixed in |
+|---|---|---|---|
+| **Lissen** | works: library, covers, streaming, the place arrives in Bookx | (it sends `Authorization` with every cover request) | **P** |
+| **Audiobookshelf app** | lists everything, **no covers**; **asks for the password again** at each start | covers: for a server of 2.17 or newer it asks for covers **without a token** (`getDoesServerImagesRequireToken`), and Bookx wanted one. Password: after `/api/authorize` it compares `serverConfig.token === user.token \|\| user.isOldToken` and, if equal, forces a new login; Bookx put **the access token itself** in `user.token`, Audiobookshelf puts the account's permanent token (a different string, recorded from 2.38.0) | covers public; `user.token` no longer the access token |
+| **Voice** | lists and streams, **no covers** | its image loader (`UIAppStartInitializer`) is a plain OkHttp client without the account's token, so `GET .../cover?width=800&format=jpeg` came without `Authorization` | covers public |
+| **Storii** | logs in, home view, **no covers**; "server not reachable" until beta.1 (the live connection) | `coverUrl` builds the URL with `ts`/`raw`/`width` and **no** token or header; the earlier message was the Socket.IO connection, answered since 0.10.0-beta.1 | covers public |
+| **Vaani** | does not open | the phone's system web view is too old | not ours |
+
+Audiobookshelf 2.38.0 answers `GET /api/items/:id/cover?raw=1` **without any token** with `200 image/jpeg` (recorded), so Bookx now does the same: **a cover needs no login**, only the item
+id (an opaque value derived from the library's secret; it has to be known). The answers of `/api/authorize`, `/api/me`, the login with tokens and a refresh now say
+`user.token` = a fixed text that is no credential (`bookx-has-no-permanent-token`), except to a client that logged in with the permanent token an account may be allowed
+(`--abs-legacy-token`): that one gets its own token back and `isOldToken: true`, as Audiobookshelf does. The same is sent in the `user_updated` event of the live connection.
+
+Why a request was refused is now in the diagnostics (area *Audiobookshelf-compatible server*, key `why`): `no-token`, `unknown-token`, `expired-token`, `ended-login`,
+`wrong-kind-of-token`, `permanent-token-not-allowed`, `no-such-account`, `bad-login`, `refresh-*` (`refresh-repeated-within-grace` is a refresh sent twice within a minute and answered,
+`refresh-token-used-twice-login-ended` is the reuse that ends a login). The words never reach the app; they hold no token, name or path.
+
+**Still unknown without the user's phone:** whether the official app also loses its login in another way. One difference remains from Audiobookshelf: the real server accepts the same
+refresh token again and again (recorded: three refreshes with one token all answered 200), while Bookx rotates it and ends the login when an old one comes back after the one-minute grace
+(`docs/security.md`). An app that keeps two copies of the token and uses the older one late would be logged out by Bookx and not by Audiobookshelf; the new diagnostic word
+`refresh-token-used-twice-login-ended` shows whether that happens.

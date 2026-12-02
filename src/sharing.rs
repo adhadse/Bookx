@@ -439,19 +439,30 @@ pub fn attach_abs(
 /// What the diagnostic recorder keeps of a request of the Audiobookshelf-compatible API: the class of the
 /// route and the status, never an id, a token, a title or an address. Logins, failures and rejected files
 /// only: a page of a library is not worth a line.
-pub fn record_abs_request(class: &'static str, status: u16) {
+/// Which requests the diagnostic recorder keeps: logins and refreshes, every refusal (401, 403) with its reason, failures of
+/// the server, and files, downloads, sessions and covers that were not served. A page of the library is not worth a line.
+pub fn abs_request_is_kept(class: &str, status: u16, why: &str) -> bool {
+    matches!(class, "login" | "refresh")
+        || status >= 500
+        || status == 429
+        || status == 401
+        || status == 403
+        || (matches!(class, "file" | "download" | "session" | "cover") && status >= 400)
+        || !why.is_empty()
+}
+
+pub fn record_abs_request(class: &'static str, status: u16, why: &'static str) {
     if class == "login" {
         note_login((200..300).contains(&status));
     }
-    let interesting = matches!(class, "login" | "refresh")
-        || status >= 500
-        || status == 429
-        || (matches!(class, "file" | "download" | "session") && status >= 400);
-    if !interesting {
+    if !abs_request_is_kept(class, status, why) {
         return;
     }
     let mut t = crate::trace::event(crate::trace::Area::Abs, class);
     t.num("http", u64::from(status));
+    if !why.is_empty() {
+        t.word("why", why);
+    }
     match status {
         200..=399 => t.ok(),
         401 | 403 => t.fail_class(crate::trace::ErrorClass::Unauthorized),
@@ -1747,11 +1758,34 @@ mod tests {
     #[test]
     fn what_the_recorder_keeps_of_a_request_is_a_class_and_a_status() {
         // no panic, nothing for a page of the library, a line for a failed login
-        record_abs_request("catalogue", 200);
-        record_abs_request("login", 401);
-        record_abs_request("file", 404);
-        record_abs_request("file", 200);
-        record_abs_request("progress", 500);
+        record_abs_request("catalogue", 200, "");
+        record_abs_request("login", 401, "");
+        record_abs_request("file", 404, "");
+        record_abs_request("file", 200, "");
+        record_abs_request("progress", 500, "");
+        record_abs_request("me", 401, "no-token");
+    }
+
+    #[test]
+    fn a_refusal_is_kept_with_its_reason_and_a_normal_page_is_not() {
+        assert!(!abs_request_is_kept("catalogue", 200, ""));
+        assert!(!abs_request_is_kept("me", 200, ""));
+        assert!(!abs_request_is_kept("cover", 200, ""));
+        // every refusal, whatever the route, and the ones that say why even when the status is 200 (a repeated refresh)
+        assert!(abs_request_is_kept("me", 401, "expired-token"));
+        assert!(abs_request_is_kept("catalogue", 403, ""));
+        assert!(abs_request_is_kept("cover", 404, ""));
+        assert!(abs_request_is_kept(
+            "refresh",
+            200,
+            "refresh-repeated-within-grace"
+        ));
+        assert!(abs_request_is_kept("login", 200, ""));
+        assert!(abs_request_is_kept("progress", 500, ""));
+        // the words a request can carry are the ones of the server, none is a token or a name
+        for w in bookx_serve::abs::WHYS {
+            assert!(w.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "{w}");
+        }
     }
 
     #[test]
@@ -1886,11 +1920,11 @@ mod tests {
         assert!(last_login_text(Some((1_800_000_000, true))).starts_with("An app logged in at "));
         let bad = last_login_text(Some((1_800_000_000, false)));
         assert!(bad.contains("refused") && bad.contains("user name or the password"));
-        record_abs_request("login", 401);
+        record_abs_request("login", 401, "");
         assert_eq!(last_login().map(|l| l.1), Some(false));
-        record_abs_request("login", 200);
+        record_abs_request("login", 200, "");
         assert_eq!(last_login().map(|l| l.1), Some(true));
-        record_abs_request("catalogue", 401);
+        record_abs_request("catalogue", 401, "");
         assert_eq!(last_login().map(|l| l.1), Some(true), "only logins count");
     }
 }

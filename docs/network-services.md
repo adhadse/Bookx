@@ -79,7 +79,7 @@ fails `cargo test -p bookx-serve routes`. Refresh with `BOOKX_BLESS=1 cargo test
 | abs | POST | `/api/playlists/{id}/batch/remove` | bearer |
 | abs | POST | `/api/items/batch/get` | bearer |
 | abs | GET | `/api/items/{id}` | bearer |
-| abs | GET | `/api/items/{id}/cover` | bearer or ?token |
+| abs | GET | `/api/items/{id}/cover` | public (the item id) |
 | abs | GET | `/api/authors/{id}` | bearer |
 | abs | GET | `/api/authors/{id}/image` | bearer |
 | abs | GET | `/api/me/progress` | bearer |

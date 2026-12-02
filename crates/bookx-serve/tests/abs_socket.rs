@@ -236,10 +236,16 @@ fn a_change_of_progress_reaches_the_open_sockets_of_that_account_only() {
         let (name, u) = event(&w.text());
         assert_eq!(name, "user_updated");
         assert_eq!(u["username"], "ann");
-        assert_eq!(
+        assert_ne!(
             u["token"],
             ann.as_str(),
-            "the token of the app that is connected"
+            "not the access token: apps compare them"
+        );
+        assert!(
+            u["token"]
+                .as_str()
+                .is_some_and(|t| !t.is_empty() && !t.starts_with("bx")),
+            "and no credential"
         );
         assert_eq!(u["mediaProgress"][0]["currentTime"], 42.5);
     }

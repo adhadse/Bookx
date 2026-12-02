@@ -148,6 +148,11 @@ The Audiobookshelf password of another server does not work here, and neither do
 <figcaption markdown="1">**Show** opens the password in a small window (this is the made-up password of the test library). **Copy** copies it without showing it.</figcaption>
 </figure>
 
+If an app asks for the password **again and again**, even right after you typed it: that was a fault of Bookx with the official
+Audiobookshelf app (it took its stored login for an old-style one), fixed in the version after 0.10.0-beta.1. If it still does, copy the diagnostics (main menu → **About** →
+**Copy Diagnostics**): the area *Audiobookshelf-compatible server* has one line per refused request with a short reason such as `expired-token`,
+`ended-login` or `refresh-token-used-twice-login-ended`, and nothing that identifies you.
+
 If the app says the login is wrong, look at **Last app login** in the group: it says the app tried and was refused, which means the
 address is right and the name or password is not. Names are exact (`bookx`, not `Bookx`). If **Last app login** says no app has
 tried, the app never reached Bookx: check the address.
@@ -246,7 +251,7 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 
 * Live updates between devices (Socket.IO) are minimal: an app that listens gets your place and bookmarks when another device changes them. There is no web interface, no podcasts, no transcoding or HLS: the original files are
   always sent, so a device must be able to play them. Opus files are listed but some devices cannot play them.
-* **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. **Playlists** you make in an app are kept in your library, per account (the book list of a playlist follows the order you gave it). Cover images are sent as they are, not resized.
+* **Series** show up as in Audiobookshelf (from the series name and number of each book), **collections** are your Bookx tags (the tag *Audiobook* itself is left out), and the home screen has *Continue Series* and *Recent Series*. **Playlists** you make in an app are kept in your library, per account (the book list of a playlist follows the order you gave it). Cover images are sent as they are, not resized, and **without a login**: like Audiobookshelf, Bookx gives the cover of an item to anyone who has its (hard to guess) id, because several apps ask for covers without a token.
 * The apps' statistics screens show what the account played (the newest 5000 sessions), by book, day and weekday; Bookx keeps no more of an app than its name.
 * Audiobooks linked to e-books are only shown when you switch on *Audiobooks linked to e-books* (above).
 * If you move or replace the audio files after Bookx scanned them, the app gets *not found* for them until you open the
@@ -263,8 +268,11 @@ beyond this computer without HTTPS unless you pass `--allow-cleartext`.
 The protocol was checked against recorded answers of an Audiobookshelf 2.38.0 server (the shapes of the login, the libraries, series,
 collections, playlists, statistics, e-books and the live events) and against three third-party clients whose own code runs unchanged: the Python
 library behind Music Assistant and Home Assistant, the client module of the KOReader audiobook plugin, and the e-book plugin *audiobookshelfbridge* of KOReader (it
-signs in, lists the books that have an e-book and downloads one). **Voice, the official app and Lissen have not been run on a phone yet**; they are expected to
-work from reading their source. The list that will be done on phones before the next release is [the phone checklist](https://github.com/adhadse/Bookx/blob/main/docs/audiobookshelf-manual-test.md), and
+signs in, lists the books that have an e-book and downloads one). **The first report from phones** (Android, apps from F-Droid): **Lissen** worked, with covers and with
+its progress arriving in Bookx; **Voice**, the **Audiobookshelf app** and **Storii** logged in and listed and played the audiobooks but showed **no covers**
+(Bookx asked them for a login they do not send for covers), and the Audiobookshelf app asked for the password at every start. Both are fixed
+in the version after 0.10.0-beta.1 and covered by tests that replay what these apps send; **they have not been confirmed on a phone since**. Vaani does not start on a phone whose
+system web view is too old, which is not something Bookx can change. The list that will be done on phones before the next release is [the phone checklist](https://github.com/adhadse/Bookx/blob/main/docs/audiobookshelf-manual-test.md), and
 [the compatibility table](https://github.com/adhadse/Bookx/blob/main/docs/audiobookshelf-compat.md) has every client and route. See also
 [Troubleshooting](troubleshooting.md) if an app cannot connect: check the address (with `http://` and the port), the user
 name `bookx`, that **Preferences → Sync** shows the server on, and the firewall.

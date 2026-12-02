@@ -284,7 +284,10 @@ pub fn event(name: &str, payload: &Value) -> String {
 /// What a push becomes on the wire for the socket of `who`.
 pub fn push_text(abs: &AbsConfig, who: &Who, p: &Push) -> String {
     match p {
-        Push::UserUpdated => event("user_updated", &user::user_json(abs, &who.user, &who.raw)),
+        Push::UserUpdated => event(
+            "user_updated",
+            &user::user_json(abs, &who.user, &user::shown_token(who)),
+        ),
         Push::ItemProgress {
             progress_id,
             session_id,

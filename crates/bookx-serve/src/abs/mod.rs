@@ -67,7 +67,8 @@ pub fn system_clock() -> Clock {
 }
 
 /// See [`AbsConfig::on_request`].
-pub type RequestHook = Arc<dyn Fn(&'static str, u16) + Send + Sync>;
+/// Called with the class of the route, the status and, when the host should know why, a fixed word (`""` otherwise).
+pub type RequestHook = Arc<dyn Fn(&'static str, u16, &'static str) + Send + Sync>;
 
 /// What the Audiobookshelf-compatible routes need from the host.
 pub struct AbsConfig {
@@ -440,8 +441,7 @@ pub fn route(method: &str, segs: &[&str]) -> Option<Route> {
 pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
     matches!(
         (method, segs),
-        ("GET" | "HEAD", ["api", "items", _, "cover"])
-            | ("GET" | "HEAD", ["api", "items", _, "file", _])
+        ("GET" | "HEAD", ["api", "items", _, "file", _])
             | ("GET" | "HEAD", ["api", "items", _, "file", _, "download"])
             | ("GET" | "HEAD", ["api", "items", _, "download"])
             | ("GET" | "HEAD", ["api", "items", _, "ebook"])
@@ -449,11 +449,45 @@ pub fn accepts_query_token(method: &str, segs: &[&str]) -> bool {
     )
 }
 
+/// The words a refusal can carry (anything else is dropped before it reaches the diagnostics).
+pub const WHYS: [&str; 18] = [
+    "no-token",
+    "invalid-token",
+    "expired-token",
+    "unknown-token",
+    "ended-login",
+    "wrong-kind-of-token",
+    "permanent-token-not-allowed",
+    "no-such-account",
+    "bad-login",
+    "refresh-no-token",
+    "refresh-unknown-token",
+    "refresh-wrong-kind-of-token",
+    "refresh-repeated-within-grace",
+    "refresh-token-used-twice-login-ended",
+    "refresh-login-ended",
+    "refresh-token-expired",
+    "refresh-no-such-account",
+    "",
+];
+
 /// Handles a request for which [`owns`] is true.
 pub fn handle(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
-    let (class, resp) = handle_classified(cfg, abs, req);
+    let (class, mut resp) = handle_classified(cfg, abs, req);
+    // the reason travels in a header of the answer, the client never sees it
+    let why = match resp
+        .headers
+        .iter()
+        .position(|(k, _)| k.eq_ignore_ascii_case(auth::WHY))
+    {
+        Some(i) => {
+            let (_, v) = resp.headers.remove(i);
+            WHYS.iter().copied().find(|w| *w == v).unwrap_or("")
+        }
+        None => "",
+    };
     if let Some(hook) = &abs.on_request {
-        hook(class, resp.status);
+        hook(class, resp.status, why);
     }
     resp
 }
@@ -489,6 +523,8 @@ fn handle_classified(
         Route::Refresh => auth::refresh(cfg, abs, &inner),
         Route::Logout => auth::logout(cfg, abs, &inner),
         Route::PublicTrack(session, index) => play::public_track(abs, &session, &index, &inner),
+        // covers need no login in Audiobookshelf (since 2.17) and its apps ask for them without a token
+        Route::Cover(id) => catalogue::cover(abs, &id, &inner),
         other => {
             let writes = other.writes_progress()
                 || (matches!(other, Route::PlaylistOne(_))
@@ -542,7 +578,6 @@ fn authed(
         Route::PlaylistBatchRemove(id) => playlists::batch_remove(abs, u, &id, req),
         Route::BatchGet => catalogue::batch_get(abs, u, req),
         Route::Item(id) => catalogue::item(abs, u, &id, req),
-        Route::Cover(id) => catalogue::cover(abs, u, &id, req),
         Route::Author(id) => catalogue::author(abs, u, &id, req),
         Route::AuthorImage => not_found(),
         Route::MeProgress => progress::all(abs, u),
@@ -572,7 +607,8 @@ fn authed(
         | Route::Login
         | Route::Refresh
         | Route::Logout
-        | Route::PublicTrack(..) => not_found(),
+        | Route::PublicTrack(..)
+        | Route::Cover(_) => not_found(),
     }
 }
 

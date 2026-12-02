@@ -167,7 +167,12 @@ pub const ROUTES: &[Route] = &[
     r!("abs", "POST", "/api/playlists/{id}/batch/remove", "bearer"),
     r!("abs", "POST", "/api/items/batch/get", "bearer"),
     r!("abs", "GET", "/api/items/{id}", "bearer"),
-    r!("abs", "GET", "/api/items/{id}/cover", "bearer or ?token"),
+    r!(
+        "abs",
+        "GET",
+        "/api/items/{id}/cover",
+        "public (the item id)"
+    ),
     r!("abs", "GET", "/api/authors/{id}", "bearer"),
     r!("abs", "GET", "/api/authors/{id}/image", "bearer"),
     r!("abs", "GET", "/api/me/progress", "bearer"),
@@ -572,7 +577,7 @@ mod tests {
                     &cfg,
                     &Request::new(m, &path).with_header("host", "localhost"),
                 );
-                let by_session = rt.auth.starts_with("public (the session");
+                let by_session = rt.auth.starts_with("public (the ");
                 let kind = (rt.auth != "public" && rt.auth != "none" && !by_session)
                     .then_some(resp.status);
                 // a secured route says 401 (or 405 for a write), never "no such route"

@@ -109,11 +109,39 @@ pub enum Denied {
     Invalid,
     /// A genuine token whose time ran out: the app refreshes.
     Expired,
+    /// The token (or the password of a login) is not one this server knows.
+    Unknown,
+    /// A token of a login that was ended (logged out, revoked, a refresh token that was used twice).
+    Revoked,
+    /// A refresh token where an access token belongs, or the other way round.
+    WrongKind,
+    /// A never-expiring token of an account that is no longer allowed one.
+    LegacyOff,
+    /// The account of the token is gone.
+    NoAccount,
 }
 
+/// Header an answer carries so the host can say why a request was refused (a fixed word, never a token or a name). The
+/// request hook takes it off.
+pub const WHY: &str = "X-Bookx-Why";
+
 impl Denied {
+    /// The fixed word the diagnostics keep for this refusal.
+    pub fn why(self) -> &'static str {
+        match self {
+            Denied::Missing => "no-token",
+            Denied::Invalid => "invalid-token",
+            Denied::Expired => "expired-token",
+            Denied::Unknown => "unknown-token",
+            Denied::Revoked => "ended-login",
+            Denied::WrongKind => "wrong-kind-of-token",
+            Denied::LegacyOff => "permanent-token-not-allowed",
+            Denied::NoAccount => "no-such-account",
+        }
+    }
+
     pub fn response(self) -> Response {
-        let r = Response::text(401, "Unauthorized");
+        let r = Response::text(401, "Unauthorized").with_header(WHY, self.why());
         match self {
             Denied::Expired => r.with_header(NO_THROTTLE, "1"),
             _ => r,
@@ -229,17 +257,20 @@ pub fn authenticate_token(cfg: &ServerConfig, abs: &AbsConfig, raw: String) -> R
     if raw.len() > MAX_TOKEN {
         return Err(Denied::Invalid);
     }
-    let rec = abs.tokens.find(&hash_token(&raw)).ok_or(Denied::Invalid)?;
-    if !matches!(rec.kind, TokenKind::Access | TokenKind::Legacy) || rec.state != TokenState::Live {
-        return Err(Denied::Invalid);
+    let rec = abs.tokens.find(&hash_token(&raw)).ok_or(Denied::Unknown)?;
+    if !matches!(rec.kind, TokenKind::Access | TokenKind::Legacy) {
+        return Err(Denied::WrongKind);
+    }
+    if rec.state != TokenState::Live {
+        return Err(Denied::Revoked);
     }
     let now = abs.now();
     if rec.expired(now) {
         return Err(Denied::Expired);
     }
-    let user = find_user(cfg, abs, &rec.user).ok_or(Denied::Invalid)?;
+    let user = find_user(cfg, abs, &rec.user).ok_or(Denied::NoAccount)?;
     if rec.kind == TokenKind::Legacy && !abs.legacy_accounts.contains(&rec.user) {
-        return Err(Denied::Invalid);
+        return Err(Denied::LegacyOff);
     }
     if now - rec.last_used_ms >= TOUCH_EVERY_MS {
         let _ = abs.tokens.touch(&rec.id, now);
@@ -362,7 +393,7 @@ pub fn login(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
         return bad_request();
     };
     let Some(u) = check_password(cfg, abs, &name, &pw) else {
-        return Denied::Invalid.response();
+        return Response::text(401, "Unauthorized").with_header(WHY, "bad-login");
     };
     let device = device_of(req);
     let family = new_family();
@@ -382,9 +413,13 @@ pub fn login(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
         None
     };
     housekeeping(abs, &u.name);
-    let token = legacy
-        .as_ref()
-        .map_or(access.raw.as_str(), |l| l.raw.as_str());
+    // an app that asked for tokens knows `accessToken`, and `token` must differ from it (see `user::shown_token`); one that
+    // did not ask only knows `token`, so that is the access token (or the permanent one it was allowed)
+    let token = match (&legacy, wants_tokens) {
+        (Some(l), _) => l.raw.as_str(),
+        (None, true) => user::NO_PERMANENT_TOKEN,
+        (None, false) => access.raw.as_str(),
+    };
     session_payload(abs, &u, &access.raw, Some(&refresh.raw), token)
 }
 
@@ -396,23 +431,23 @@ fn refresh_token_of(req: &Request) -> Option<String> {
     string_field(&v, "refreshToken", MAX_TOKEN).filter(|t| !t.is_empty())
 }
 
-fn invalid_refresh() -> Response {
-    json_response(401, &json!({"error": "Invalid refresh token"}))
+fn invalid_refresh(why: &'static str) -> Response {
+    json_response(401, &json!({"error": "Invalid refresh token"})).with_header(WHY, why)
 }
 
 pub fn refresh(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     let Some(raw) = refresh_token_of(req) else {
-        return invalid_refresh();
+        return invalid_refresh("refresh-no-token");
     };
     if raw.len() > MAX_TOKEN {
-        return invalid_refresh();
+        return invalid_refresh("refresh-unknown-token");
     }
     let _one_at_a_time = abs.rotate.lock().unwrap_or_else(|e| e.into_inner());
     let Some(rec) = abs.tokens.find(&hash_token(&raw)) else {
-        return invalid_refresh();
+        return invalid_refresh("refresh-unknown-token");
     };
     if rec.kind != TokenKind::Refresh {
-        return invalid_refresh();
+        return invalid_refresh("refresh-wrong-kind-of-token");
     }
     match rec.state {
         TokenState::Live => {}
@@ -422,20 +457,21 @@ pub fn refresh(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
             let mut grace = abs.grace.lock().unwrap_or_else(|e| e.into_inner());
             if abs.grace_ms > 0 {
                 if let Some(body) = grace.recall(&rec.hash, now, abs.grace_ms) {
-                    return Response::new(200, "application/json; charset=utf-8", body);
+                    return Response::new(200, "application/json; charset=utf-8", body)
+                        .with_header(WHY, "refresh-repeated-within-grace");
                 }
             }
             // later (or after a restart): somebody has a copy, so the whole login ends
             let _ = abs.tokens.revoke_family(rec.family());
-            return invalid_refresh();
+            return invalid_refresh("refresh-token-used-twice-login-ended");
         }
-        TokenState::Revoked => return invalid_refresh(),
+        TokenState::Revoked => return invalid_refresh("refresh-login-ended"),
     }
     if rec.expired(abs.now()) {
-        return invalid_refresh();
+        return invalid_refresh("refresh-token-expired");
     }
     let Some(u) = find_user(cfg, abs, &rec.user) else {
-        return invalid_refresh();
+        return invalid_refresh("refresh-no-such-account");
     };
     let access = issue(abs, &u.name, TokenKind::Access, rec.family(), &rec.device);
     let next = issue(abs, &u.name, TokenKind::Refresh, rec.family(), &rec.device);
@@ -445,7 +481,13 @@ pub fn refresh(cfg: &ServerConfig, abs: &AbsConfig, req: &Request) -> Response {
     {
         return Response::text(500, "Internal error");
     }
-    let resp = session_payload(abs, &u, &access.raw, Some(&next.raw), &access.raw);
+    let resp = session_payload(
+        abs,
+        &u,
+        &access.raw,
+        Some(&next.raw),
+        user::NO_PERMANENT_TOKEN,
+    );
     if abs.grace_ms > 0 {
         let now = abs.now();
         abs.grace

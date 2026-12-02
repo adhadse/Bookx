@@ -3,7 +3,7 @@
 Everything of the server is tested by Bookx's own tests, against recordings of Audiobookshelf 2.38.0 and with the real code of three third-party clients
 (`aioaudiobookshelf`, the KOReader audiobook plugin, the KOReader e-book bridge). **No phone app has run against it.** This is the list to do before a release
 (0.10.0), by hand, on a home network. Record the result of every line in the table at the end and copy it into the release notes; open an issue for each failure with
-the **diagnostic report** (Preferences → Privacy → Diagnostics, area *Audiobookshelf-compatible server*: it holds routes and statuses only, no names or paths).
+the **diagnostic report** (main menu → About → Copy Diagnostics, area *Audiobookshelf-compatible server*: routes, statuses and a reason word for every refusal, no names or paths).
 
 ## Set up (once)
 
@@ -20,7 +20,7 @@ Terminal on the computer for the checks marked **(cli)**: `bookx-cli abs tokens 
 | # | Do | Expect |
 |---|---|---|
 | V1 | *Connect Audiobookshelf*: address, then `bookx` and the password | signs in; the library shows; wrong password says "That username or password isn't right." |
-| V2 | Open an audiobook, play | covers, title, chapters; plays; the position moves |
+| V2 | Open an audiobook, play | **covers on the shelf and in the player** (first report: none), title, chapters; plays; the position moves |
 | V3 | Pause, close the app, reopen | continues where it stopped; **(cli)** `audiobooks progress` shows the same place |
 | V4 | Play a little in Bookx's own player, then open the book in Voice | Voice starts at Bookx's place |
 | V5 | Bookmark in Voice, remove it | **(cli)** `audiobooks progress ID --json` lists, then no longer lists it |
@@ -32,7 +32,8 @@ Terminal on the computer for the checks marked **(cli)**: `bookx-cli abs tokens 
 
 | # | Do | Expect |
 |---|---|---|
-| A1 | *Connect to Server*: `http://ADDRESS`, `bookx`, password | signs in (iOS may need the address with `http://` and the port) |
+| A1 | *Connect to Server*: `http://ADDRESS`, `bookx`, password | signs in (iOS may need the address with `http://` and the port). **Close the app completely and open it again, three times, also after more than an hour: it must not ask for the password** (first report: it asked every time) |
+| A1b | Library, home, series: look at the covers | covers show (first report: none) |
 | A2 | Home screen | shelves: Continue Listening, Continue Series, Recently Added, Recent Series, Discover, Listen Again, Newest Authors; no error screens |
 | A3 | Series, Collections, Authors, Search | series show their books in order; collections are the tags; search finds a title, an author and a series |
 | A4 | Play, seek, change speed, sleep timer | works; the place is kept on the server (**(cli)** as V3) |
