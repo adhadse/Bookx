@@ -7,6 +7,23 @@ use super::auth::Who;
 use super::{AbsConfig, AbsUser, ids, json_response};
 use crate::http::Response;
 
+/// What `user.token` says in a user object that is not the answer of a login. In Audiobookshelf it is the account's permanent
+/// ("old") token, which is **not** the access token the client is using; the official app compares the two and, when they
+/// are equal, takes its login for an old-style one and **asks for the password again**. Bookx has no permanent token unless
+/// the owner allowed one for the account (`--abs-legacy-token`): that one is shown to the client that presents it (and the
+/// answer says `isOldToken`, as Audiobookshelf's does); every other client gets [`NO_PERMANENT_TOKEN`], a fixed text that is
+/// not a credential.
+pub fn shown_token(who: &Who) -> String {
+    if who.token.kind == bookx_core::contracts::TokenKind::Legacy {
+        who.raw.clone()
+    } else {
+        NO_PERMANENT_TOKEN.to_string()
+    }
+}
+
+/// See [`shown_token`].
+pub const NO_PERMANENT_TOKEN: &str = "bookx-has-no-permanent-token";
+
 /// The user object. `token` is the string the client authenticates with.
 pub fn user_json(abs: &AbsConfig, u: &AbsUser, token: &str) -> Value {
     let (media_progress, bookmarks) = super::progress::user_extras(abs, u);
@@ -108,9 +125,15 @@ const SETTINGS: &str = r#"{
 
 /// `GET /api/me` (the user object) and `/api/authorize` (the login payload without new tokens).
 pub fn me(abs: &AbsConfig, who: &Who, authorize: bool) -> Response {
-    if authorize {
-        json_response(200, &login_payload(abs, &who.user, &who.raw))
+    let token = shown_token(who);
+    let mut v = if authorize {
+        login_payload(abs, &who.user, &token)
     } else {
-        json_response(200, &user_json(abs, &who.user, &who.raw))
+        user_json(abs, &who.user, &token)
+    };
+    if who.token.kind == bookx_core::contracts::TokenKind::Legacy {
+        let user = if authorize { &mut v["user"] } else { &mut v };
+        user["isOldToken"] = json!(true);
     }
+    json_response(200, &v)
 }

@@ -802,3 +802,17 @@ are counted before and after, and a failing update rolls back).
 * *Server:* `listening-sessions` and `listening-stats` read only the asking account's rows (`audio_session` keyed by the account), skip books the account may not see, cap the page size at 100 and the stats at the newest 5000
   sessions, and put no address of an app in the answer. No new route is writable.
 * *No new dependency* (`bookx-audiobooks` depends on `bookx-lookup`, already a workspace crate).
+
+### 2026-12-02: covers without a login and `user.token` (first report from phones), issue #64
+
+**Widens a capability, as the real server does.** `GET /api/items/:id/cover` no longer needs a login: Audiobookshelf 2.38.0 answers it without any token (recorded), and the official app,
+Voice and Storii ask for covers that way (their image loaders send no token); a cover that needs a login is a missing cover in them.
+
+* *What it exposes:* the cover picture of an item to whoever has the item's id. The ids are derived from the library's secret (`ids::derive`), not from the book number or the title, and no list of them can be had without a
+  login, so they have to be known; an unknown id and an item without a cover are both `404`. An account that may not see a book (limited to collections) can still have its **cover** fetched by someone who has its id;
+  nothing else of the book (files, details, progress) is reachable. `tests/abs_cover_clients.rs::the_cover_of_a_book_an_account_may_not_see...` says so.
+* *Path and size:* unchanged: the file is the one the catalogue names, opened inside the library folder, image types only (by their first bytes), streamed, one range. No query parameter is read (`width`, `format`, `raw`, `ts`, `token`).
+* *Throttle:* a request without a token is not a failed login, so a home screen of covers cannot lock the address out of logging in (`asking_for_covers_without_a_token_never_counts...`).
+* *`user.token`:* a client that is not using the permanent token an account was allowed gets a fixed text that is no credential in `user.token`; it can no longer be mistaken for the access token. Nothing secret is added or removed.
+* *Diagnostics:* every refusal (401/403) is kept with a fixed reason word (`WHYS` in `abs/mod.rs`); the word travels in an internal header that the request hook takes off before the answer leaves, so a client never sees it
+  (`a_refusal_says_why_to_the_diagnostics_and_never_to_the_client`). No token, name, id or path is recorded.

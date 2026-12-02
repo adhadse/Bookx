@@ -925,8 +925,16 @@ fn sniff_image(head: &[u8]) -> Option<&'static str> {
 }
 
 /// `GET /api/items/:id/cover`: the original image (no resizing; `width`, `height`, `format` are ignored).
-pub fn cover(abs: &AbsConfig, who: &AbsUser, id: &str, req: &Request) -> Response {
-    let Some((idx, n)) = visible_item(abs, who, id) else {
+///
+/// **No login**: Audiobookshelf serves covers to anybody who has the id since 2.17, the official app (which then sends no
+/// token), Voice (whose image loader has none) and others rely on it, and a cover that needs a login is a missing cover in
+/// them (recorded from 2.38.0: `GET /api/items/:id/cover?raw=1` without any token is `200 image/jpeg`). The id is an opaque
+/// value derived from the library's secret, so it has to be known; an unknown id is 404 like an item without a cover.
+pub fn cover(abs: &AbsConfig, id: &str, req: &Request) -> Response {
+    let Some(idx) = abs.index() else {
+        return not_found();
+    };
+    let Some(n) = idx.find(id) else {
         return not_found();
     };
     let Some(rel) = idx.item(n).cover.as_deref() else {

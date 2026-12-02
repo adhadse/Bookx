@@ -140,7 +140,7 @@ This table is produced from the code: a test fails when a route is added to the 
 | abs | POST | `/api/playlists/{id}/batch/remove` | bearer |
 | abs | POST | `/api/items/batch/get` | bearer |
 | abs | GET | `/api/items/{id}` | bearer |
-| abs | GET | `/api/items/{id}/cover` | bearer or ?token |
+| abs | GET | `/api/items/{id}/cover` | public (the item id) |
 | abs | GET | `/api/authors/{id}` | bearer |
 | abs | GET | `/api/authors/{id}/image` | bearer |
 | abs | GET | `/api/me/progress` | bearer |
