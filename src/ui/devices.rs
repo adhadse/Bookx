@@ -799,19 +799,24 @@ impl DevWin {
         }
     }
 
+    /// Stores what is typed in the three fields. Entry rows only emit `apply` with an apply button,
+    /// so this also runs when the check starts, otherwise a check right after typing sees nothing.
+    fn store_dav(&self) {
+        let mut c = self.shared.cfg.borrow_mut();
+        c.device.webdav.url = self.dav_url.text().trim().to_string();
+        c.device.webdav.user = self.dav_user.text().trim().to_string();
+        c.device.webdav.password = self.dav_pass.text().to_string();
+        c.save();
+        dev::set_settings(c.device.clone());
+    }
+
     fn save_dav(self: &Rc<Self>) {
-        {
-            let mut c = self.shared.cfg.borrow_mut();
-            c.device.webdav.url = self.dav_url.text().trim().to_string();
-            c.device.webdav.user = self.dav_user.text().trim().to_string();
-            c.device.webdav.password = self.dav_pass.text().to_string();
-            c.save();
-            dev::set_settings(c.device.clone());
-        }
+        self.store_dav();
         self.reload_devices();
     }
 
     fn check_dav(self: &Rc<Self>) {
+        self.store_dav();
         let s = self.shared.cfg.borrow().device.webdav.clone();
         self.dav_status.set_label(&tr("Connecting"));
         let (tx, rx) = std::sync::mpsc::channel::<String>();
@@ -1449,6 +1454,11 @@ impl DevWin {
                 .join(","),
             self.last_summary.borrow(),
             self.status.label(),
+        );
+        eprintln!(
+            "devwin_dav: stored_url={:?} status={:?}",
+            self.shared.cfg.borrow().device.webdav.url,
+            self.dav_status.label()
         );
         for d in self.devices.borrow().iter() {
             eprintln!(
@@ -2122,6 +2132,13 @@ pub fn dev_command(
                 }
             } else if let Some(s) = other.strip_prefix("shelf=") {
                 w.shelf_row.set_text(s);
+            } else if let Some(arg) = other.strip_prefix("davcheck=") {
+                // `davcheck=<url>|<user>|<password>` types into the fields and presses Check Connection
+                let mut it = arg.split('|');
+                w.dav_url.set_text(it.next().unwrap_or(""));
+                w.dav_user.set_text(it.next().unwrap_or(""));
+                w.dav_pass.set_text(it.next().unwrap_or(""));
+                w.check_dav();
             } else if let Some(u) = other.strip_prefix("dav=") {
                 w.dav_url.set_text(u);
                 w.save_dav();

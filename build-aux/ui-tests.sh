@@ -1940,6 +1940,12 @@ scenario devwin_icons 'devwin:show,wait:1200,devwin:icons,quit' '
     has "^devwin_icons: checked=[0-9]+ pages=view-list-symbolic,emblem-system-symbolic missing=\\[\\]"; check "both tabs carry an icon and every icon of the Devices window exists in the theme" $?
     ! has "panicked|CRITICAL"; check "no errors" $?'
 
+# Check Connection right after typing the WebDAV address (no Enter, no apply): the typed address is used, not an empty one (#69)
+scenario devwin_dav_check 'devwin:show,wait:1200,devwin:davcheck=http://127.0.0.1:1/remote.php/dav/files/me/books|me|pw,wait:3000,devwin:dump,quit' '
+    has "^devwin_dav: stored_url=\"http://127.0.0.1:1/remote.php/dav/files/me/books\" "; check "the address typed without pressing Enter was stored when the check started" $?
+    ! has "^devwin_dav: .*(not a web address|relative URL)"; check "the check does not claim the address is not a web address" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
+
 scenario icons_exist 'library:select1,wait:600,library:icons,library:health=open,wait:800,library:icons,library:health=tab=duplicates,library:health=tab=attention,wait:300,library:icons,library:nav=notes,wait:600,library:icons,prefs:,wait:900,prefs:icons,quit' '
     [ "$(grep -c "^icons: checked=" <<<"$OUT")" -eq 4 ]; check "the walk over the windows ran four times" $?
     ! has "^icons: .*missing=\\[\"" ; check "no widget asks for an icon that is not in the theme" $?
