@@ -240,6 +240,15 @@ The **Text Appearance** button (the text-format button in the header bar, next t
 **text size** (smaller, bigger, back to 100 %), the **font**, **columns** (two, single, scroll), **line spacing** and
 **margins** with their values written next to the sliders, and **justify text**.
 
+The **margins** work in every layout. In single column and scroll mode the text is also limited to a readable width
+on a wide window; the margins still count: a bigger margin makes the column narrower and a smaller one wider.
+
+<figure markdown="1">
+![Margins in single column mode: a small and a big margin on the same window](assets/reader-margins-light.svg#only-light)
+![Margins in single column mode: a small and a big margin on the same window](assets/reader-margins-dark.svg#only-dark)
+<figcaption markdown="1">The same window with a small and with a big margin.</figcaption>
+</figure>
+
 The **More Text Options** button in that popover opens a window with the rest:
 
 - **Colours**: *Theme / Original / Custom* and the colour pickers.

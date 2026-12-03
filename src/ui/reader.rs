@@ -6719,6 +6719,23 @@ impl SimpleComponent for Reader {
                         ));
                     }
                     // how far the layout of the chapter is (see `layout_state` of the canvas)
+                    // `reader:columns` prints `columns: layout=.. width=.. margin=.. columns=X:W,..`;
+                    // `reader:set-look=layout:scroll|single|two+margin:N` changes the look as the popover does
+                    "columns" => eprintln!("columns: {}", self.canvas.dev_columns()),
+                    g if g.starts_with("set-look=") => {
+                        let mut p = self.shared.cfg.borrow().reader.clone();
+                        for kv in g[9..].split('+') {
+                            match kv.split_once(':') {
+                                Some(("layout", "scroll")) => p.layout = LayoutMode::Scroll,
+                                Some(("layout", "single")) => p.layout = LayoutMode::SingleColumn,
+                                Some(("layout", "two")) => p.layout = LayoutMode::TwoColumns,
+                                Some(("margin", v)) => p.margin = v.parse().unwrap_or(p.margin),
+                                _ => {}
+                            }
+                        }
+                        sender.input(Input::Prefs(p));
+                        return;
+                    }
                     "layout-state" => eprintln!("layout: {}", self.canvas.dev_layout_state()),
                     g if g.starts_with("goto=") => {
                         sender.input(Input::GoSpine(g[5..].parse().unwrap_or(0), Some(0.0), None));

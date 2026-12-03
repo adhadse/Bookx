@@ -1162,6 +1162,13 @@ scenario drop_cap_and_float "library:import=$ROOT/float-epub/lib,wait:2500,read:
     [ "$(sed -n 1p <<<"$A")" = "$(sed -n 2p <<<"$A")" ]; check "the text read back is identical with and without wrapping (nothing lost, nothing added)" $?
     sed -n 1p <<<"$A" | grep -q "Once upon a time"; check "the drop cap letter is still part of the text" $?'
 
+# Margins in single column and scroll mode (issue #98): the column cap used to swallow the margin on a wide window
+scenario margins_single_scroll 'read:1,wait:3500,reader:set-look=layout:single+margin:8,wait:600,reader:columns,reader:set-look=layout:single+margin:100,wait:600,reader:columns,reader:set-look=layout:scroll+margin:8,wait:600,reader:columns,reader:set-look=layout:scroll+margin:160,wait:600,reader:columns,quit' '
+    C=$(grep "^columns:" <<<"$OUT"); W() { sed -n "$1p" <<<"$C" | sed -E "s/.*columns=[0-9]+:([0-9]+).*/\1/"; }
+    W1=$(W 1); W2=$(W 2); W3=$(W 3); W4=$(W 4)
+    [ "$W1" -gt "$W2" ]; rc=$?; check "single column: a bigger margin narrows the column ($W1 -> $W2)" $rc
+    [ "$W3" -gt "$W4" ]; rc=$?; check "scroll: a bigger margin narrows the column ($W3 -> $W4)" $rc
+'
 scenario style_tweaks 'read:1,wait:3500,reader:dump,reader:ui-tweak:margin=100,reader:ui-tweak:line_height=1.9,reader:ui-tweak:spacing=1.5,wait:800,reader:ui-tweaks-state,reader:ui-tweak:css=p { text-indent: 3em },wait:1500,reader:dump,reader:ui-tweaks-state,reader:use-default,wait:300,reader:ui-tweak:margin=20,wait:800,reader:ui-tweaks-state,reader:reset-look,wait:1500,reader:ui-tweaks-state,reader:ui-tweak:optimal=off,reader:ui-tweak:hyphen=off,wait:800,reader:dump,quit' '
     T=$(grep "^tweaked:" <<<"$OUT"); I=$(grep "^indented:" <<<"$OUT"); S=$(grep "^tweaks:" <<<"$OUT")
     sed -n 1p <<<"$T" | grep -q "margin=100 line_spacing=1.9 paragraph=Some(1.5)"; check "margin, line height and paragraph spacing from the text appearance popover reach the canvas" $?
