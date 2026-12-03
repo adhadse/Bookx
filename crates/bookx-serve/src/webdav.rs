@@ -33,6 +33,8 @@ const BOOK_EXT: &[&str] = &[
     "epub", "kepub", "mobi", "azw", "azw3", "pdf", "fb2", "txt", "cbz", "djvu",
 ];
 
+const EXAMPLE_ADDRESS: &str = "https://cloud.example/remote.php/dav/files/me/Books";
+
 /// A WebDAV collection.
 pub struct WebDav {
     base: url::Url,
@@ -52,9 +54,24 @@ impl WebDav {
     /// `url` must be `http://` or `https://`; credentials belong in `user`/`password`, not in the
     /// URL. The URL is the folder everything happens in.
     pub fn new(url: &str, user: &str, password: &str) -> Result<WebDav> {
-        let mut base = url::Url::parse(url.trim()).context("that is not a web address")?;
+        let typed = url.trim();
+        if typed.is_empty() {
+            bail!("enter the WebDAV address, for example {EXAMPLE_ADDRESS}");
+        }
+        let with_scheme = if typed.contains("://") {
+            typed.to_string()
+        } else {
+            format!("https://{typed}")
+        };
+        let mut base = url::Url::parse(&with_scheme).map_err(|e| {
+            anyhow!(
+                "\"{typed}\" is not a web address ({e}); a correct one looks like {EXAMPLE_ADDRESS}"
+            )
+        })?;
         if !matches!(base.scheme(), "http" | "https") {
-            bail!("a WebDAV address starts with http:// or https://");
+            bail!(
+                "a WebDAV address starts with http:// or https://, for example {EXAMPLE_ADDRESS}"
+            );
         }
         if !base.username().is_empty() || base.password().is_some() {
             bail!("put the user name and password in their own fields, not in the address");
@@ -614,6 +631,44 @@ impl DeviceDriver for WebDavDriver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_addresses_are_accepted() {
+        for typed in [
+            "https://host/remote.php/dav/files/me/books",
+            "https://host/remote.php/dav/files/me/books/",
+            "  https://host/remote.php/dav/files/me/books\n",
+            "host/remote.php/dav/files/me/books",
+            "https://host:8443/remote.php/dav/files/me/books",
+            "https://bücher.example/remote.php/dav/files/me/My%20Books",
+            "https://host/remote.php/dav/files/me/My Books",
+        ] {
+            let d = WebDav::new(typed, "me", "pw").unwrap_or_else(|e| panic!("{typed:?}: {e:#}"));
+            assert!(d.base_url().starts_with("https://"), "{typed:?}");
+            assert!(d.base_url().ends_with('/'), "{typed:?}");
+        }
+    }
+
+    #[test]
+    fn bad_addresses_say_what_is_wrong_and_show_an_example() {
+        for (typed, needle) in [
+            ("", "enter the WebDAV address"),
+            ("   ", "enter the WebDAV address"),
+            ("ftp://host/x", "http:// or https://"),
+            ("https://", "not a web address"),
+            ("https://me:pw@host/x", "own fields"),
+        ] {
+            let e = format!("{:#}", WebDav::new(typed, "", "").err().unwrap());
+            assert!(e.contains(needle), "{typed:?}: {e}");
+            if !e.contains("own fields") {
+                assert!(
+                    e.contains("https://cloud.example/remote.php"),
+                    "{typed:?}: {e}"
+                );
+            }
+            assert!(!e.contains("relative URL without a base"), "{typed:?}: {e}");
+        }
+    }
     use std::collections::BTreeMap;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
