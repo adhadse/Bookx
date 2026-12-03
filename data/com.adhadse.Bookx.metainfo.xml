@@ -104,6 +104,17 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.11.0-beta.1" date="2026-12-03" type="development">
+      <description>
+        <p>Three fixes from user reports.</p>
+        <ul>
+          <li>Devices settings: Check Connection for a cloud folder (WebDAV) used the stored address instead of the one just typed, which gave "relative URL without a base"; an address typed without https:// now gets it added and a wrong address says what to type</li>
+          <li>Reader: the margin setting now changes the text column in single-column and scroll mode on any window width</li>
+          <li>OPDS and the download links: books linked from a Calibre library on another drive are served again (covers and downloads); only book, audio and image files can be served from outside the library folder</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.11.0-beta.1</url>
+    </release>
     <release version="0.10.1-beta.1" date="2026-12-02" type="development">
       <description>
         <p>Fixes from the first phone reports on the Audiobookshelf-compatible server.</p>
