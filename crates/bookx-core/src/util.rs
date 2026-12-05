@@ -118,12 +118,118 @@ pub fn has_excessive_nesting(text: &str) -> bool {
     false
 }
 
+/// Elements that have no content and no end tag in HTML; `<br/>` and friends stay as they are.
+const VOID_ELEMENTS: &[&str] = &[
+    "area", "base", "basefont", "bgsound", "br", "col", "command", "embed", "frame", "hr", "image",
+    "img", "input", "isindex", "keygen", "link", "meta", "param", "source", "track", "wbr",
+];
+
+/// Whether `text` is an XHTML document (EPUB content documents are): an XML declaration, or the
+/// XHTML namespace on the root element. Plain HTML (a description, a web page) is not.
+pub fn looks_like_xhtml(text: &str) -> bool {
+    let head = &text.as_bytes()[..text.len().min(4096)];
+    let head = String::from_utf8_lossy(head);
+    let t = head.trim_start_matches('\u{feff}').trim_start();
+    t.starts_with("<?xml") || head.contains("http://www.w3.org/1999/xhtml")
+}
+
+/// Turns the empty-element tags of an XHTML document (`<span class="pbm"/>`, `<a id="x"/>`,
+/// `<div/>`) into start and end tags, which is what the XML parser an EPUB reader must use makes of
+/// them. The HTML parser ignores the slash on a non-void element and would leave it open, so
+/// everything after it up to the end of the paragraph (or of the document) became its child.
+/// Void elements, comments, CDATA, processing instructions, quoted attribute values and the text
+/// of `<script>` and `<style>` are left alone. One linear pass.
+pub fn expand_empty_elements(text: &str) -> std::borrow::Cow<'_, str> {
+    let b = text.as_bytes();
+    if !text.contains("/>") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let n = b.len();
+    let skip_to = |from: usize, end: &[u8]| -> usize {
+        b[from.min(n)..]
+            .windows(end.len())
+            .position(|w| w == end)
+            .map_or(n, |p| from + p + end.len())
+    };
+    let mut out = String::with_capacity(n + 64);
+    let (mut i, mut copied) = (0usize, 0usize);
+    while i < n {
+        if b[i] != b'<' {
+            i += 1;
+            continue;
+        }
+        let rest = &b[i..];
+        if rest.starts_with(b"<!--") {
+            i = skip_to(i + 4, b"-->");
+        } else if rest.starts_with(b"<![CDATA[") {
+            i = skip_to(i + 9, b"]]>");
+        } else if rest.starts_with(b"<?") {
+            i = skip_to(i + 2, b"?>");
+        } else if rest.starts_with(b"<!") {
+            i = skip_to(i + 2, b">");
+        } else if rest.get(1).is_some_and(|c| c.is_ascii_alphabetic()) {
+            let name_end = b[i + 1..]
+                .iter()
+                .position(|&c| {
+                    !(c.is_ascii_alphanumeric() || matches!(c, b'-' | b':' | b'_' | b'.'))
+                })
+                .map_or(n, |p| i + 1 + p);
+            let name = text[i + 1..name_end].to_ascii_lowercase();
+            let (mut j, mut quote) = (name_end, 0u8);
+            while j < n {
+                let c = b[j];
+                if quote != 0 {
+                    if c == quote {
+                        quote = 0;
+                    }
+                } else if c == b'"' || c == b'\'' {
+                    quote = c;
+                } else if c == b'>' {
+                    break;
+                }
+                j += 1;
+            }
+            let end = (j + 1).min(n);
+            let local = name.rsplit(':').next().unwrap_or(&name);
+            if j < n && j > i && b[j - 1] == b'/' && !VOID_ELEMENTS.contains(&local) {
+                out.push_str(&text[copied..j - 1]);
+                out.push_str("></");
+                out.push_str(&text[i + 1..name_end]);
+                out.push('>');
+                copied = end;
+            } else if j < n && b[j - 1] != b'/' && matches!(local, "script" | "style") {
+                // raw text: nothing in it is markup
+                let close = format!("</{local}");
+                let lower = text[end..].to_ascii_lowercase();
+                let at = lower.find(&close).map_or(n, |p| end + p);
+                i = at;
+                continue;
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    if copied == 0 {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    out.push_str(&text[copied..]);
+    std::borrow::Cow::Owned(out)
+}
+
 /// `scraper::Html::parse_document` for text that may be hostile: html5ever compares every new
 /// attribute with the earlier ones of its element, so a flood of attributes (see
 /// [`has_attribute_flood`]) is parsed as an empty document instead of tying a thread up for minutes.
+///
+/// A document that is XHTML (see [`looks_like_xhtml`]) has its empty-element tags expanded first
+/// ([`expand_empty_elements`]), so that `<span class="pbm"/>` is an empty element as in XML and not
+/// an unclosed one as in HTML. Text that is not well formed XML is still read by the (forgiving) HTML parser.
 pub fn parse_html_document(text: &str) -> scraper::Html {
     if has_attribute_flood(text) || has_excessive_nesting(text) {
         return scraper::Html::parse_document("");
+    }
+    if looks_like_xhtml(text) {
+        return scraper::Html::parse_document(&expand_empty_elements(text));
     }
     scraper::Html::parse_document(text)
 }
@@ -674,5 +780,116 @@ mod tests {
         assert_eq!(title_sort("The Ünïcode"), "Ünïcode, The");
         assert_eq!(author_sort("Ada Lovelace"), "Lovelace, Ada");
         assert_eq!(percent_decode("a%20b%"), "a b%");
+    }
+}
+
+#[cfg(test)]
+mod xhtml_tests {
+    use super::*;
+    use scraper::Selector;
+
+    const PAGE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>
+<p>one<span aria-hidden="true" class="pbm"/><span class="pnum">12</span> two</p><p id="second">three</p></body></html>"#;
+
+    fn sel(h: &scraper::Html, q: &str) -> usize {
+        h.select(&Selector::parse(q).unwrap()).count()
+    }
+
+    #[test]
+    fn the_html_parser_alone_leaves_a_self_closed_span_open() {
+        // the bug of issue 120: what html5ever makes of `<span class="pbm"/>`
+        let h = scraper::Html::parse_document(PAGE);
+        assert_eq!(sel(&h, "span.pbm span.pnum"), 1, "pnum swallowed by pbm");
+        assert_eq!(sel(&h, "body > p#second"), 1);
+    }
+
+    #[test]
+    fn self_closed_elements_of_an_xhtml_document_are_empty() {
+        let h = parse_html_document(PAGE);
+        assert_eq!(sel(&h, "span.pbm span.pnum"), 0, "pbm is empty");
+        assert_eq!(sel(&h, "p > span.pbm"), 1);
+        assert_eq!(sel(&h, "p > span.pnum"), 1);
+        let pbm = h
+            .select(&Selector::parse("span.pbm").unwrap())
+            .next()
+            .unwrap();
+        assert_eq!(pbm.text().collect::<String>(), "");
+        assert_eq!(pbm.value().attr("aria-hidden"), Some("true"));
+        let p = h.select(&Selector::parse("p").unwrap()).next().unwrap();
+        assert_eq!(p.text().collect::<String>(), "one12 two");
+    }
+
+    #[test]
+    fn void_elements_comments_quotes_and_raw_text_are_left_alone() {
+        let src = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><style>a > b { x: y } p/>q</style><script>if (a<b && c/>d) {}</script></head><body><!-- <span/> --><p>a<br/>b<img src="x.png" alt="a/>b"/><a id="t"/>c</p><div title="x/>y"/>after</body></html>"#;
+        let out = expand_empty_elements(src);
+        assert!(out.contains("<br/>") && out.contains(r#"<img src="x.png" alt="a/>b"/>"#));
+        assert!(out.contains("<!-- <span/> -->"), "comments are not touched");
+        assert!(
+            out.contains("p/>q</style>") && out.contains("c/>d)"),
+            "raw text is not touched"
+        );
+        assert!(out.contains(r#"<a id="t"></a>"#));
+        assert!(out.contains(r#"<div title="x/>y"></div>after"#));
+        let h = parse_html_document(src);
+        assert_eq!(sel(&h, "a#t"), 1);
+        assert_eq!(sel(&h, "div > a"), 0);
+        let body = h.select(&Selector::parse("body").unwrap()).next().unwrap();
+        assert!(body.text().collect::<String>().ends_with("after"));
+    }
+
+    #[test]
+    fn plain_html_is_parsed_as_html() {
+        // no XML declaration, no XHTML namespace: HTML rules, nothing is rewritten
+        assert!(!looks_like_xhtml("<p>a<span/>b</p>"));
+        assert!(looks_like_xhtml("\u{feff}  <?xml version='1.0'?><html/>"));
+        assert!(looks_like_xhtml(
+            r#"<html xmlns="http://www.w3.org/1999/xhtml"></html>"#
+        ));
+        let h = parse_html_document(r#"<p>a<span class="s"/>b</p>"#);
+        let span = h
+            .select(&Selector::parse("span.s").unwrap())
+            .next()
+            .unwrap();
+        assert_eq!(
+            span.text().collect::<String>(),
+            "b",
+            "HTML: the slash is ignored"
+        );
+    }
+
+    #[test]
+    fn documents_without_empty_elements_are_not_copied() {
+        assert!(matches!(
+            expand_empty_elements("<p>no empties</p>"),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        assert!(matches!(
+            expand_empty_elements("<p>a<br/></p>"),
+            std::borrow::Cow::Borrowed(_)
+        ));
+    }
+
+    #[test]
+    fn hostile_input_does_not_panic() {
+        for s in [
+            "<",
+            "<a",
+            "<a/",
+            "<a/>",
+            "</",
+            "<!--",
+            "<![CDATA[",
+            "<?",
+            "<span class=\"x/>",
+            "<script>",
+            "<style/></style>",
+            "<é/>",
+            "<a é/>",
+        ] {
+            let _ = expand_empty_elements(s).len();
+            let _ = parse_html_document(&format!("<?xml version=\"1.0\"?>{s}"));
+        }
     }
 }

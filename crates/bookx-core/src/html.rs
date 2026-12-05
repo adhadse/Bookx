@@ -829,6 +829,23 @@ mod css_tests {
     }
 
     #[test]
+    fn a_self_closed_span_does_not_swallow_what_follows_it() {
+        // issue 120: `<span class="pbm"/>` is an empty element in XHTML. Read as HTML it stayed
+        // open and the rest of the paragraph (the page number, the text after it) became its
+        // content, so the style of `.pbm` leaked over all of it.
+        let html = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><p>one<span class="pbm"/> two <span class="pn">12</span> three</p></body></html>"#;
+        let st =
+            Styling::new(&[".pbm { font-style: italic } .pn { font-weight: bold }".to_string()]);
+        let d = parse_html_styled(html, "a.xhtml", Some(&st));
+        let s = styles(&d);
+        let get = |t: &str| s.iter().find(|(x, _)| x.contains(t)).unwrap().1.clone();
+        assert!(!get("two").italic, "{s:?}");
+        assert!(!get("three").italic && !get("three").bold, "{s:?}");
+        assert!(get("12").bold && !get("12").italic, "{s:?}");
+        assert_eq!(d.blocks[0].plain_text(), "one two 12 three");
+    }
+
+    #[test]
     fn without_a_stylesheet_nothing_changes() {
         let body = r#"<h1>T</h1><p>a <i>b</i> <span class="x">c</span></p>"#;
         let plain = parse_html(&format!("<html><body>{body}</body></html>"), "a.xhtml");
