@@ -21,6 +21,13 @@ pub struct Style {
     pub size_pct: Option<u16>,
     /// Text colour the book's CSS asks for (`None` = the reader's colour).
     pub color: Option<Rgb8>,
+    /// The colour the book asks for on a dark page (`@media (prefers-color-scheme: dark)`), when
+    /// it differs from [`Style::color`].
+    pub color_dark: Option<Rgb8>,
+    /// The colour is one the book put on this element (or on an ancestor below `body`), not just
+    /// the colour of the page text that every element inherits: a note reference, a page number,
+    /// a coloured word. Only those are kept in the reader's theme colours.
+    pub accent: bool,
     /// Ruby (furigana): the annotation that is set beside this text (`<ruby>` base and `<rt>`).
     pub ruby: Option<String>,
     /// `text-combine-upright`: characters of this text are set side by side in one em of a

@@ -352,37 +352,156 @@ fn val<T>(toks: &[Tok], parse: impl Fn(&[Tok]) -> Option<T>) -> Option<Val<T>> {
     parse(toks).map(Val::Set)
 }
 
+/// The CSS Color 4 named colours.
 const NAMED_COLORS: &[(&str, Color)] = &[
-    ("black", Color::rgb(0, 0, 0)),
-    ("silver", Color::rgb(192, 192, 192)),
-    ("gray", Color::rgb(128, 128, 128)),
-    ("grey", Color::rgb(128, 128, 128)),
-    ("white", Color::rgb(255, 255, 255)),
-    ("maroon", Color::rgb(128, 0, 0)),
-    ("red", Color::rgb(255, 0, 0)),
-    ("purple", Color::rgb(128, 0, 128)),
-    ("fuchsia", Color::rgb(255, 0, 255)),
-    ("magenta", Color::rgb(255, 0, 255)),
-    ("green", Color::rgb(0, 128, 0)),
-    ("lime", Color::rgb(0, 255, 0)),
-    ("olive", Color::rgb(128, 128, 0)),
-    ("yellow", Color::rgb(255, 255, 0)),
-    ("navy", Color::rgb(0, 0, 128)),
-    ("blue", Color::rgb(0, 0, 255)),
-    ("teal", Color::rgb(0, 128, 128)),
+    ("aliceblue", Color::rgb(240, 248, 255)),
+    ("antiquewhite", Color::rgb(250, 235, 215)),
     ("aqua", Color::rgb(0, 255, 255)),
-    ("cyan", Color::rgb(0, 255, 255)),
-    ("orange", Color::rgb(255, 165, 0)),
+    ("aquamarine", Color::rgb(127, 255, 212)),
+    ("azure", Color::rgb(240, 255, 255)),
+    ("beige", Color::rgb(245, 245, 220)),
+    ("bisque", Color::rgb(255, 228, 196)),
+    ("black", Color::rgb(0, 0, 0)),
+    ("blanchedalmond", Color::rgb(255, 235, 205)),
+    ("blue", Color::rgb(0, 0, 255)),
+    ("blueviolet", Color::rgb(138, 43, 226)),
     ("brown", Color::rgb(165, 42, 42)),
-    ("pink", Color::rgb(255, 192, 203)),
-    ("gold", Color::rgb(255, 215, 0)),
-    ("darkgray", Color::rgb(169, 169, 169)),
-    ("darkgrey", Color::rgb(169, 169, 169)),
-    ("lightgray", Color::rgb(211, 211, 211)),
-    ("lightgrey", Color::rgb(211, 211, 211)),
-    ("darkred", Color::rgb(139, 0, 0)),
+    ("burlywood", Color::rgb(222, 184, 135)),
+    ("cadetblue", Color::rgb(95, 158, 160)),
+    ("chartreuse", Color::rgb(127, 255, 0)),
+    ("chocolate", Color::rgb(210, 105, 30)),
+    ("coral", Color::rgb(255, 127, 80)),
+    ("cornflowerblue", Color::rgb(100, 149, 237)),
+    ("cornsilk", Color::rgb(255, 248, 220)),
+    ("crimson", Color::rgb(220, 20, 60)),
+    ("cyan", Color::rgb(0, 255, 255)),
     ("darkblue", Color::rgb(0, 0, 139)),
+    ("darkcyan", Color::rgb(0, 139, 139)),
+    ("darkgoldenrod", Color::rgb(184, 134, 11)),
+    ("darkgray", Color::rgb(169, 169, 169)),
     ("darkgreen", Color::rgb(0, 100, 0)),
+    ("darkgrey", Color::rgb(169, 169, 169)),
+    ("darkkhaki", Color::rgb(189, 183, 107)),
+    ("darkmagenta", Color::rgb(139, 0, 139)),
+    ("darkolivegreen", Color::rgb(85, 107, 47)),
+    ("darkorange", Color::rgb(255, 140, 0)),
+    ("darkorchid", Color::rgb(153, 50, 204)),
+    ("darkred", Color::rgb(139, 0, 0)),
+    ("darksalmon", Color::rgb(233, 150, 122)),
+    ("darkseagreen", Color::rgb(143, 188, 143)),
+    ("darkslateblue", Color::rgb(72, 61, 139)),
+    ("darkslategray", Color::rgb(47, 79, 79)),
+    ("darkslategrey", Color::rgb(47, 79, 79)),
+    ("darkturquoise", Color::rgb(0, 206, 209)),
+    ("darkviolet", Color::rgb(148, 0, 211)),
+    ("deeppink", Color::rgb(255, 20, 147)),
+    ("deepskyblue", Color::rgb(0, 191, 255)),
+    ("dimgray", Color::rgb(105, 105, 105)),
+    ("dimgrey", Color::rgb(105, 105, 105)),
+    ("dodgerblue", Color::rgb(30, 144, 255)),
+    ("firebrick", Color::rgb(178, 34, 34)),
+    ("floralwhite", Color::rgb(255, 250, 240)),
+    ("forestgreen", Color::rgb(34, 139, 34)),
+    ("fuchsia", Color::rgb(255, 0, 255)),
+    ("gainsboro", Color::rgb(220, 220, 220)),
+    ("ghostwhite", Color::rgb(248, 248, 255)),
+    ("gold", Color::rgb(255, 215, 0)),
+    ("goldenrod", Color::rgb(218, 165, 32)),
+    ("gray", Color::rgb(128, 128, 128)),
+    ("green", Color::rgb(0, 128, 0)),
+    ("greenyellow", Color::rgb(173, 255, 47)),
+    ("grey", Color::rgb(128, 128, 128)),
+    ("honeydew", Color::rgb(240, 255, 240)),
+    ("hotpink", Color::rgb(255, 105, 180)),
+    ("indianred", Color::rgb(205, 92, 92)),
+    ("indigo", Color::rgb(75, 0, 130)),
+    ("ivory", Color::rgb(255, 255, 240)),
+    ("khaki", Color::rgb(240, 230, 140)),
+    ("lavender", Color::rgb(230, 230, 250)),
+    ("lavenderblush", Color::rgb(255, 240, 245)),
+    ("lawngreen", Color::rgb(124, 252, 0)),
+    ("lemonchiffon", Color::rgb(255, 250, 205)),
+    ("lightblue", Color::rgb(173, 216, 230)),
+    ("lightcoral", Color::rgb(240, 128, 128)),
+    ("lightcyan", Color::rgb(224, 255, 255)),
+    ("lightgoldenrodyellow", Color::rgb(250, 250, 210)),
+    ("lightgray", Color::rgb(211, 211, 211)),
+    ("lightgreen", Color::rgb(144, 238, 144)),
+    ("lightgrey", Color::rgb(211, 211, 211)),
+    ("lightpink", Color::rgb(255, 182, 193)),
+    ("lightsalmon", Color::rgb(255, 160, 122)),
+    ("lightseagreen", Color::rgb(32, 178, 170)),
+    ("lightskyblue", Color::rgb(135, 206, 250)),
+    ("lightslategray", Color::rgb(119, 136, 153)),
+    ("lightslategrey", Color::rgb(119, 136, 153)),
+    ("lightsteelblue", Color::rgb(176, 196, 222)),
+    ("lightyellow", Color::rgb(255, 255, 224)),
+    ("lime", Color::rgb(0, 255, 0)),
+    ("limegreen", Color::rgb(50, 205, 50)),
+    ("linen", Color::rgb(250, 240, 230)),
+    ("magenta", Color::rgb(255, 0, 255)),
+    ("maroon", Color::rgb(128, 0, 0)),
+    ("mediumaquamarine", Color::rgb(102, 205, 170)),
+    ("mediumblue", Color::rgb(0, 0, 205)),
+    ("mediumorchid", Color::rgb(186, 85, 211)),
+    ("mediumpurple", Color::rgb(147, 112, 219)),
+    ("mediumseagreen", Color::rgb(60, 179, 113)),
+    ("mediumslateblue", Color::rgb(123, 104, 238)),
+    ("mediumspringgreen", Color::rgb(0, 250, 154)),
+    ("mediumturquoise", Color::rgb(72, 209, 204)),
+    ("mediumvioletred", Color::rgb(199, 21, 133)),
+    ("midnightblue", Color::rgb(25, 25, 112)),
+    ("mintcream", Color::rgb(245, 255, 250)),
+    ("mistyrose", Color::rgb(255, 228, 225)),
+    ("moccasin", Color::rgb(255, 228, 181)),
+    ("navajowhite", Color::rgb(255, 222, 173)),
+    ("navy", Color::rgb(0, 0, 128)),
+    ("oldlace", Color::rgb(253, 245, 230)),
+    ("olive", Color::rgb(128, 128, 0)),
+    ("olivedrab", Color::rgb(107, 142, 35)),
+    ("orange", Color::rgb(255, 165, 0)),
+    ("orangered", Color::rgb(255, 69, 0)),
+    ("orchid", Color::rgb(218, 112, 214)),
+    ("palegoldenrod", Color::rgb(238, 232, 170)),
+    ("palegreen", Color::rgb(152, 251, 152)),
+    ("paleturquoise", Color::rgb(175, 238, 238)),
+    ("palevioletred", Color::rgb(219, 112, 147)),
+    ("papayawhip", Color::rgb(255, 239, 213)),
+    ("peachpuff", Color::rgb(255, 218, 185)),
+    ("peru", Color::rgb(205, 133, 63)),
+    ("pink", Color::rgb(255, 192, 203)),
+    ("plum", Color::rgb(221, 160, 221)),
+    ("powderblue", Color::rgb(176, 224, 230)),
+    ("purple", Color::rgb(128, 0, 128)),
+    ("rebeccapurple", Color::rgb(102, 51, 153)),
+    ("red", Color::rgb(255, 0, 0)),
+    ("rosybrown", Color::rgb(188, 143, 143)),
+    ("royalblue", Color::rgb(65, 105, 225)),
+    ("saddlebrown", Color::rgb(139, 69, 19)),
+    ("salmon", Color::rgb(250, 128, 114)),
+    ("sandybrown", Color::rgb(244, 164, 96)),
+    ("seagreen", Color::rgb(46, 139, 87)),
+    ("seashell", Color::rgb(255, 245, 238)),
+    ("sienna", Color::rgb(160, 82, 45)),
+    ("silver", Color::rgb(192, 192, 192)),
+    ("skyblue", Color::rgb(135, 206, 235)),
+    ("slateblue", Color::rgb(106, 90, 205)),
+    ("slategray", Color::rgb(112, 128, 144)),
+    ("slategrey", Color::rgb(112, 128, 144)),
+    ("snow", Color::rgb(255, 250, 250)),
+    ("springgreen", Color::rgb(0, 255, 127)),
+    ("steelblue", Color::rgb(70, 130, 180)),
+    ("tan", Color::rgb(210, 180, 140)),
+    ("teal", Color::rgb(0, 128, 128)),
+    ("thistle", Color::rgb(216, 191, 216)),
+    ("tomato", Color::rgb(255, 99, 71)),
+    ("turquoise", Color::rgb(64, 224, 208)),
+    ("violet", Color::rgb(238, 130, 238)),
+    ("wheat", Color::rgb(245, 222, 179)),
+    ("white", Color::rgb(255, 255, 255)),
+    ("whitesmoke", Color::rgb(245, 245, 245)),
+    ("yellow", Color::rgb(255, 255, 0)),
+    ("yellowgreen", Color::rgb(154, 205, 50)),
     ("transparent", Color::TRANSPARENT),
 ];
 
@@ -419,7 +538,7 @@ fn channel(t: &Tok) -> Option<u8> {
     }
 }
 
-/// Parse a colour value (named, hex, `rgb()`, `rgba()`).
+/// Parse a colour value (named, hex, `rgb()`, `rgba()`, `hsl()`, `hsla()`).
 pub(crate) fn parse_color(toks: &[Tok]) -> Option<Color> {
     match toks {
         [Tok::Ident(s)] => {
@@ -445,6 +564,64 @@ pub(crate) fn parse_color(toks: &[Tok]) -> Option<Color> {
                 r: channel(parts[0])?,
                 g: channel(parts[1])?,
                 b: channel(parts[2])?,
+                a,
+            })
+        }
+        [Tok::Func(name, args)] if name == "hsl" || name == "hsla" => {
+            let parts: Vec<&Tok> = args
+                .iter()
+                .filter(|t| !matches!(t, Tok::Comma | Tok::Slash))
+                .collect();
+            if parts.len() != 3 && parts.len() != 4 {
+                return None;
+            }
+            let hue = match parts[0] {
+                Tok::Num(n) => *n,
+                Tok::Dim(n, u) => match u.as_str() {
+                    "deg" => *n,
+                    "rad" => n.to_degrees(),
+                    "turn" => n * 360.0,
+                    "grad" => n * 0.9,
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            let frac = |t: &Tok| match t {
+                Tok::Pct(p) => Some(p.clamp(0.0, 100.0) / 100.0),
+                Tok::Num(n) => Some(n.clamp(0.0, 100.0) / 100.0),
+                _ => None,
+            };
+            let (sat, light) = (frac(parts[1])?, frac(parts[2])?);
+            let a = match parts.get(3) {
+                None => 255,
+                Some(Tok::Num(n)) => (n.clamp(0.0, 1.0) * 255.0).round() as u8,
+                Some(Tok::Pct(p)) => (p.clamp(0.0, 100.0) / 100.0 * 255.0).round() as u8,
+                Some(_) => return None,
+            };
+            let h = hue.rem_euclid(360.0) / 360.0;
+            let q = if light < 0.5 {
+                light * (1.0 + sat)
+            } else {
+                light + sat - light * sat
+            };
+            let p = 2.0 * light - q;
+            let ch = |t: f64| {
+                let t = t.rem_euclid(1.0);
+                let v = if t < 1.0 / 6.0 {
+                    p + (q - p) * 6.0 * t
+                } else if t < 0.5 {
+                    q
+                } else if t < 2.0 / 3.0 {
+                    p + (q - p) * (2.0 / 3.0 - t) * 6.0
+                } else {
+                    p
+                };
+                (v * 255.0).round().clamp(0.0, 255.0) as u8
+            };
+            Some(Color {
+                r: ch(h + 1.0 / 3.0),
+                g: ch(h),
+                b: ch(h - 1.0 / 3.0),
                 a,
             })
         }
@@ -1044,6 +1221,100 @@ mod tests {
         assert_eq!(l("5"), None, "unitless non-zero is invalid");
         assert_eq!(l("3vw"), None);
         assert_eq!(l("foo"), None);
+    }
+
+    #[test]
+    fn every_colour_syntax_a_book_uses() {
+        let c = |s: &str| parse_color(&tokenize(s));
+        // hex: 3, 4, 6 and 8 digits
+        assert_eq!(c("#86681F"), Some(Color::rgb(0x86, 0x68, 0x1f)));
+        assert_eq!(c("#c9a"), Some(Color::rgb(0xcc, 0x99, 0xaa)));
+        assert_eq!(
+            c("#c9a8"),
+            Some(Color {
+                r: 0xcc,
+                g: 0x99,
+                b: 0xaa,
+                a: 0x88
+            })
+        );
+        assert_eq!(
+            c("#1F326380"),
+            Some(Color {
+                r: 0x1f,
+                g: 0x32,
+                b: 0x63,
+                a: 0x80
+            })
+        );
+        // rgb / rgba, old and new syntax, numbers and percentages
+        assert_eq!(c("rgb(31, 50, 99)"), Some(Color::rgb(31, 50, 99)));
+        assert_eq!(c("RGB(31 50 99)"), Some(Color::rgb(31, 50, 99)));
+        assert_eq!(c("rgb(100%, 0%, 50%)"), Some(Color::rgb(255, 0, 128)));
+        assert_eq!(
+            c("rgba(0,0,0,.5)"),
+            Some(Color {
+                r: 0,
+                g: 0,
+                b: 0,
+                a: 128
+            })
+        );
+        assert_eq!(
+            c("rgb(0 0 0 / 50%)"),
+            Some(Color {
+                r: 0,
+                g: 0,
+                b: 0,
+                a: 128
+            })
+        );
+        // hsl / hsla
+        assert_eq!(c("hsl(0, 100%, 50%)"), Some(Color::rgb(255, 0, 0)));
+        assert_eq!(c("hsl(120deg 100% 25%)"), Some(Color::rgb(0, 128, 0)));
+        assert_eq!(c("hsl(240, 100%, 50%)"), Some(Color::rgb(0, 0, 255)));
+        assert_eq!(c("hsl(0.5turn 100% 50%)"), Some(Color::rgb(0, 255, 255)));
+        assert_eq!(c("hsl(0, 0%, 50%)"), Some(Color::rgb(128, 128, 128)));
+        assert_eq!(c("hsl(-120, 100%, 50%)"), Some(Color::rgb(0, 0, 255)));
+        assert_eq!(
+            c("hsla(0, 100%, 50%, 0.5)"),
+            Some(Color {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 128
+            })
+        );
+        assert_eq!(c("hsl(10px, 50%, 50%)"), None);
+        assert_eq!(c("hsl(1, 2)"), None);
+        // the named colours of CSS Color 4
+        assert_eq!(c("rebeccapurple"), Some(Color::rgb(102, 51, 153)));
+        assert_eq!(c("DarkSlateGray"), Some(Color::rgb(47, 79, 79)));
+        assert_eq!(c("lightgoldenrodyellow"), Some(Color::rgb(250, 250, 210)));
+        assert_eq!(c("goldenrod"), Some(Color::rgb(218, 165, 32)));
+        assert_eq!(NAMED_COLORS.len(), 149);
+    }
+
+    #[test]
+    fn colour_keywords_and_important() {
+        use crate::css::values::{Decl, Val};
+        let first = |name: &str, v: &str| {
+            let (toks, imp) = split_important(tokenize(v));
+            (parse_declaration(name, &toks), imp)
+        };
+        assert_eq!(
+            first("color", "currentColor").0,
+            vec![Decl::Color(Val::Inherit)]
+        );
+        assert_eq!(
+            first("color", "#1F3263 !important"),
+            (
+                vec![Decl::Color(Val::Set(Color::rgb(0x1f, 0x32, 0x63)))],
+                true
+            )
+        );
+        assert_eq!(first("color", "inherit").0, vec![Decl::Color(Val::Inherit)]);
+        assert!(first("color", "bogus").0.is_empty());
     }
 
     #[test]

@@ -15,6 +15,7 @@ use bookx_text::highlight::HighlightStyle;
 
 use super::page_area::{Geometry, PageArea};
 use crate::a11y::{PageText, Step};
+use crate::book_colors::{ColorCtx, ColorSource};
 use crate::flow_window;
 use crate::gestures::{
     Swipe, TapAction, TapZones, classify_swipe, drag_selects, mirror_tap, right_is_forward,
@@ -65,6 +66,9 @@ pub struct CanvasStyle {
     pub layout: LayoutMode,
     /// Show the colours of the book (text and page) instead of the theme's.
     pub original_colors: bool,
+    /// Keep the book's readable accent colours (note references, page numbers ...) in the theme's
+    /// colours, see `crate::book_colors`.
+    pub book_accents: bool,
     /// Base weight of the text (100 to 900) when the reader asks for another than the font's own.
     pub weight: Option<i32>,
     /// Extra space between words in em (negative = tighter).
@@ -75,6 +79,27 @@ pub struct CanvasStyle {
     pub widows_orphans: usize,
     /// Fonts and sizes the book's CSS asks for are used (off: the reader's font everywhere).
     pub book_fonts: bool,
+}
+
+impl CanvasStyle {
+    /// Where the text colours come from, for a page of colour `page`.
+    fn color_ctx(&self, page: Rgb) -> ColorCtx {
+        ColorCtx {
+            source: if self.original_colors {
+                ColorSource::Book
+            } else if self.book_accents {
+                ColorSource::Accents
+            } else {
+                ColorSource::Reader
+            },
+            page,
+        }
+    }
+
+    /// The theme's page is dark (the book's `prefers-color-scheme: dark` rules apply).
+    fn page_is_dark(&self) -> bool {
+        self.color_ctx(self.palette.bg).dark()
+    }
 }
 
 impl Default for CanvasStyle {
@@ -98,6 +123,7 @@ impl Default for CanvasStyle {
             fixed: false,
             layout: LayoutMode::TwoColumns,
             original_colors: false,
+            book_accents: false,
             weight: None,
             word_spacing: 0.0,
             kerning: true,
@@ -767,6 +793,8 @@ impl BookCanvas {
                 || s.style.fixed != style.fixed
                 || s.style.layout != style.layout
                 || s.style.original_colors != style.original_colors
+                || s.style.book_accents != style.book_accents
+                || (style.book_accents && s.style.page_is_dark() != style.page_is_dark())
                 || s.style.weight != style.weight
                 || s.style.word_spacing != style.word_spacing
                 || s.style.kerning != style.kerning
@@ -878,6 +906,47 @@ impl BookCanvas {
                 _ => false,
             })
             .count()
+    }
+
+    /// Test helper: every run of text with its own foreground colour, as `text=#rrggbb` (the text
+    /// trimmed to 14 characters), in reading order.
+    pub fn dev_colored_runs(&self) -> Vec<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let mut out = Vec::new();
+        for it in &s.items {
+            let Kind::Text(t) = &it.kind else { continue };
+            let Some(list) = t.layout.attributes() else {
+                continue;
+            };
+            let text = t.layout.text();
+            for a in list.attributes() {
+                if a.type_() != pango::AttrType::Foreground {
+                    continue;
+                }
+                let Some(c) = a.downcast_ref::<pango::AttrColor>() else {
+                    continue;
+                };
+                let c = c.color();
+                let (a0, b0) = (a.start_index() as usize, a.end_index() as usize);
+                let b0 = b0.min(text.len());
+                if a0 >= b0 || !text.is_char_boundary(a0) || !text.is_char_boundary(b0) {
+                    continue;
+                }
+                let run: String = text[a0..b0]
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .take(14)
+                    .collect();
+                out.push(format!(
+                    "{run}=#{:02x}{:02x}{:02x}",
+                    c.red() >> 8,
+                    c.green() >> 8,
+                    c.blue() >> 8
+                ));
+            }
+        }
+        out
     }
 
     /// Test helper: `(margin, line spacing, paragraph spacing)` of the style in use.
@@ -3630,14 +3699,23 @@ fn markup_for(
     original_colors: bool,
     hy: Option<&Hyphenator>,
 ) -> Option<(String, String, bool)> {
-    let (part, is_link) = markup_part(span, palette, original_colors, hy, true)?;
+    let source = if original_colors {
+        ColorSource::Book
+    } else {
+        ColorSource::Reader
+    };
+    let colors = ColorCtx {
+        source,
+        page: palette.bg,
+    };
+    let (part, is_link) = markup_part(span, palette, &colors, hy, true)?;
     Some((markup_of(std::slice::from_ref(&part)), part.text, is_link))
 }
 
 fn markup_part(
     span: &Span,
     palette: &Palette,
-    original_colors: bool,
+    colors: &ColorCtx,
     hy: Option<&Hyphenator>,
     book_fonts: bool,
 ) -> Option<(Part, bool)> {
@@ -3682,10 +3760,13 @@ fn markup_part(
             attrs.push_str(&format!(" size=\"{}%\"", p.clamp(50, 300)));
         }
     }
-    if let (true, Some((r, g, b)), None) = (original_colors, style.color, link) {
+    let book_color = colors.text_color(style, link.is_some());
+    if let (Some((r, g, b)), None) = (book_color, link) {
         attrs.push_str(&format!(" foreground=\"#{r:02x}{g:02x}{b:02x}\""));
     }
-    if link.is_some() {
+    if let (Some((r, g, b)), Some(_)) = (book_color, link) {
+        attrs.push_str(&format!(" foreground=\"#{r:02x}{g:02x}{b:02x}\""));
+    } else if link.is_some() {
         let (r, g, b) = palette.link;
         attrs.push_str(&format!(
             " foreground=\"#{:02x}{:02x}{:02x}\"",
@@ -4081,6 +4162,7 @@ fn flow_slice(
     let ctx: &pango::Context = ctxs.pick(vertical, doc.orientation);
     let col_w = line_extent(s);
     let style = s.style.clone();
+    let colors = style.color_ctx(page_color(&style, Some(&doc)));
     let em = style.font_size * 96.0 / 72.0;
     let max_img_h = block_extent(s) * if s.style.fixed { 1.0 } else { 0.92 };
     let hy = style
@@ -4124,13 +4206,9 @@ fn flow_slice(
                     let decorated =
                         sty.ruby.is_some() || (vertical && sty.combine != TextCombine::None);
                     let hy_here = if decorated { None } else { hy.as_ref() };
-                    if let Some((mut part, is_link)) = markup_part(
-                        sp,
-                        &style.palette,
-                        style.original_colors,
-                        hy_here,
-                        style.book_fonts,
-                    ) {
+                    if let Some((mut part, is_link)) =
+                        markup_part(sp, &style.palette, &colors, hy_here, style.book_fonts)
+                    {
                         let start = cur.text.len();
                         if let Some(rt) = &sty.ruby {
                             // an annotation wider than its base spreads the base
@@ -5688,13 +5766,13 @@ mod colour_tests {
             },
             link: None,
         };
-        let (on, _, _) = markup_part(&span, &pal, false, None, true)
+        let (on, _, _) = markup_part(&span, &pal, &ColorCtx::reader(), None, true)
             .map(|(p, l)| (markup_of(std::slice::from_ref(&p)), 0, l))
             .unwrap();
         assert!(on.contains("font_scale=\"small-caps\""), "{on}");
         assert!(on.contains("font_family=\"EB Garamond\""), "{on}");
         assert!(on.contains("size=\"150%\""), "{on}");
-        let (off, _, _) = markup_part(&span, &pal, false, None, false)
+        let (off, _, _) = markup_part(&span, &pal, &ColorCtx::reader(), None, false)
             .map(|(p, l)| (markup_of(std::slice::from_ref(&p)), 0, l))
             .unwrap();
         assert!(
@@ -5711,7 +5789,7 @@ mod colour_tests {
             },
             link: None,
         };
-        let (m, _) = markup_part(&bad, &pal, false, None, true).unwrap();
+        let (m, _) = markup_part(&bad, &pal, &ColorCtx::reader(), None, true).unwrap();
         assert!(!m.open.contains("onload"), "{}", m.open);
     }
 
@@ -5769,6 +5847,64 @@ mod colour_tests {
         };
         let (m, _, is_link) = markup_for(&link, &pal, true, None).unwrap();
         assert!(is_link && !m.contains("#010203"), "{m}");
+    }
+
+    #[test]
+    fn accent_colours_of_the_book_show_in_the_theme_colours_when_readable() {
+        let pal = CanvasStyle::default().palette;
+        let acc = |color, dark, link: bool| Span::Text {
+            text: "1".into(),
+            style: Style {
+                color: Some(color),
+                color_dark: dark,
+                accent: true,
+                ..Default::default()
+            },
+            link: link.then(|| "n.xhtml#a".to_string()),
+        };
+        let theme = |page| ColorCtx {
+            source: ColorSource::Accents,
+            page,
+        };
+        let m = |span: &Span, c: &ColorCtx| markup_part(span, &pal, c, None, true).unwrap().0.open;
+        let navy = (0x1f, 0x32, 0x63);
+        let light_blue = (0x9d, 0xb2, 0xe6);
+        // a note reference (a link) in the book's colour on a light page
+        let on_light = m(&acc(navy, Some(light_blue), true), &theme((1.0, 1.0, 1.0)));
+        assert!(
+            on_light.contains("#1f3263") && !on_light.contains("#9db2e6"),
+            "{on_light}"
+        );
+        // the dark value on a dark page
+        let on_dark = m(
+            &acc(navy, Some(light_blue), true),
+            &theme((0.07, 0.07, 0.07)),
+        );
+        assert!(on_dark.contains("#9db2e6"), "{on_dark}");
+        // a colour that is not readable on a dark page is not used: the link colour stays
+        let hidden = m(&acc(navy, None, true), &theme((0.07, 0.07, 0.07)));
+        assert!(!hidden.contains("#1f3263"), "{hidden}");
+        // plain text with an accent colour (a page number)
+        let plain = m(&acc(navy, None, false), &theme((1.0, 1.0, 1.0)));
+        assert!(plain.contains("foreground=\"#1f3263\""), "{plain}");
+        // custom colours: the book has no say
+        let custom = ColorCtx {
+            source: ColorSource::Reader,
+            page: (1.0, 1.0, 1.0),
+        };
+        assert!(!m(&acc(navy, None, false), &custom).contains("foreground"));
+    }
+
+    #[test]
+    fn the_dark_page_is_told_from_the_light_one() {
+        let mut light = CanvasStyle::default();
+        light.book_accents = true;
+        let mut dark = light.clone();
+        dark.palette.bg = (0.05, 0.05, 0.05);
+        assert!(!light.page_is_dark() && dark.page_is_dark());
+        let mut sepia = light.clone();
+        sepia.palette.bg = (0.96, 0.93, 0.85);
+        assert!(!sepia.page_is_dark());
     }
 }
 

@@ -124,6 +124,43 @@ PY
 } >"$FL/src/OEBPS/c1.xhtml"
 (cd "$FL/src" && zip -q -X -0 "$FL/lib/floats.epub" mimetype && zip -q -X -r "$FL/lib/floats.epub" META-INF OEBPS)
 
+# an EPUB with print page markers, coloured note references and a centred table (issue 120): XHTML with
+# self-closing <span class="pbm"/>, `float: right` page numbers, `::before` content, `@media (prefers-color-scheme: dark)`
+PM="$ROOT/pagemark-epub"
+mkdir -p "$PM/src/META-INF" "$PM/src/OEBPS" "$PM/lib"
+printf 'application/epub+zip' >"$PM/src/mimetype"
+cp "$EP/src/META-INF/container.xml" "$PM/src/META-INF/"
+sed 's/css-test/pagemark-test/; s/Styled Book/Page Marks/; s/Css Author/Mark Author/' "$EP/src/OEBPS/content.opf" >"$PM/src/OEBPS/content.opf"
+cat >"$PM/src/OEBPS/s.css" <<'CSS'
+p { margin: 0; text-indent: 1.2em; text-align: justify }
+span.pnum { float: right; clear: right; font-size: 0.7em; color: #86681F; border-left: 1px solid #C9A44A; padding-left: 0.35em }
+span.pbm::before { content: "|"; color: #C9A44A }
+a.nref { color: #1F3263; font-weight: bold }
+span.wide { color: #cc0000 }
+span.pale { color: #ffee88 }
+.lbl::after { content: " (" attr(data-n) ")" }
+table { border-collapse: collapse; margin: 1em auto }
+div.box { width: 12em; margin: 0 auto }
+@media (prefers-color-scheme: dark) {
+  a.nref { color: #9DB2E6 }
+  span.pnum { color: #E0C060 }
+  span.wide { color: #ff8080 }
+}
+CSS
+python3 - "$PM/src/OEBPS/c1.xhtml" <<'PY'
+import sys
+lorem = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."
+h = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>c</title><link rel="stylesheet" type="text/css" href="s.css"/></head><body>'
+h += '<h1>Page Marks</h1>'
+h += f'<p>{lorem} Here the page changes mid-sentence:<span aria-hidden="true" class="pbm"/><span class="pnum" epub:type="pagebreak" id="p12" role="doc-pagebreak">12</span> and the sentence goes on after the marker. {lorem}<a class="nref" epub:type="noteref" href="#n1">NOTEREF</a> A <span class="wide">RED</span> word and a <span class="pale">PALE</span> word. Word<span aria-hidden="true" class="pbm"/><span class="pnum" id="p13">13</span>break inside. {lorem}</p>'
+h += f'<p>{lorem} {lorem} <span class="lbl" data-n="7">LABEL</span> tail text of the paragraph.</p>'
+h += '<table><tr><th>Lorem</th><th>Ipsum</th></tr><tr><td>Dolor</td><td>42</td></tr></table>'
+h += '<div class="box"><p>A narrow box of twelve em, centred by margin auto, with enough words in it to need several lines of text.</p></div>'
+h += f'<p>{lorem} {lorem} {lorem}</p><aside id="n1"><p>Note.</p></aside></body></html>'
+open(sys.argv[1], "w").write(h)
+PY
+(cd "$PM/src" && zip -q -X -0 "$PM/lib/pagemarks.epub" mimetype && zip -q -X -r "$PM/lib/pagemarks.epub" META-INF OEBPS)
+
 # a right-to-left EPUB (Arabic and Hebrew, page-progression-direction="rtl")
 RT="$ROOT/rtl-epub"
 mkdir -p "$RT/src/META-INF" "$RT/src/OEBPS" "$RT/lib"
@@ -2264,13 +2301,28 @@ scenario book_styles "library:import=$ROOT/css-epub/lib,wait:2500,read:3,wait:35
 
 scenario book_colors "library:import=$ROOT/css-epub/lib,wait:2500,read:3,wait:3500,reader:dump,reader:ui-colors-original,wait:1200,reader:dump,reader:ui-colors-custom,wait:1200,reader:dump,reader:ui-colors-theme,wait:1200,reader:dump,quit" '
     P=$(grep "^palette:" <<<"$OUT"); C=$(grep "^colored:" <<<"$OUT")
-    sed -n 1p <<<"$C" | grep -q "colored: 0"; check "with the theme colours the text colours of the book are not used" $?
+    sed -n 1p <<<"$C" | grep -Eq "colored: [1-9]"; check "with the theme colours the readable accent colours of the book are kept (the red words)" $?
     sed -n 2p <<<"$P" | grep -q "palette: fdf6e3/"; check "Original shows the page colour of the book" $?
     sed -n 2p <<<"$C" | grep -Eq "colored: [1-9]"; check "Original shows the text colours of the book" $?
     sed -n 3p <<<"$P" | grep -q "palette: 101010/ffcc00"; check "Custom uses the colours picked by the user" $?
     sed -n 3p <<<"$C" | grep -q "colored: 0"; check "Custom ignores the text colours of the book" $?
     sed -n 4p <<<"$P" | grep -qv "fdf6e3"; check "going back to the theme drops the book page colour" $?
-    sed -n 4p <<<"$C" | grep -q "colored: 0"; check "going back to the theme drops the book text colours" $?'
+    sed -n 4p <<<"$C" | grep -Eq "colored: [1-9]"; check "going back to the theme keeps only the accent colours (the page text stays the theme colour)" $?'
+
+scenario style_accent_colors "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:ui-probe,reader:dark,wait:1200,reader:ui-probe,reader:sepia,wait:1200,reader:ui-probe,reader:ui-colors-custom,wait:1200,reader:ui-probe,reader:ui-colors-original,wait:1200,reader:ui-probe,reader:ui-colors-theme,wait:1200,reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    P=$(grep "^probe-colors:" <<<"$OUT")
+    sed -n 1p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "light theme: a note reference has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -q "RED=#cc0000"; check "light theme: a coloured word has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -q "12=#86681f"; check "light theme: the page number has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -qv "PALE"; check "light theme: an unreadable pale yellow is dropped" $?
+    sed -n 2p <<<"$P" | grep -q "NOTEREF=#9db2e6"; check "dark theme: the note reference has the dark value of the book" $?
+    sed -n 2p <<<"$P" | grep -q "RED=#ff8080"; check "dark theme: a coloured word has its dark value" $?
+    sed -n 2p <<<"$P" | grep -q "12=#e0c060"; check "dark theme: the page number has its dark value" $?
+    sed -n 3p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "sepia counts as a light page" $?
+    sed -n 3p <<<"$P" | grep -qv "12="; check "on sepia the page number (#86681f, contrast under 4.5) is dropped" $?
+    sed -n 4p <<<"$P" | grep -qv "NOTEREF=#1f3263"; check "custom colours: the book has no say" $?
+    sed -n 5p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "original colours: the book colours" $?
+    sed -n 6p <<<"$P" | grep -qv "=#1f3263"; check "with the book styling switched off there are no colours" $?'
 
 scenario touch_gestures 'read:1,wait:3500,reader:dump,reader:ui-swipe:-120:5:200,wait:500,reader:dump,reader:ui-swipe:120:0:200,wait:500,reader:dump,reader:ui-swipe:-120:200:200,reader:ui-swipe:-20:0:100,reader:ui-swipe:-200:0:900,wait:400,reader:dump,quit' '
     page() { grep "^labels:" <<<"$OUT" | sed -n "$1p" | sed "s/^labels: \([0-9]*\) of.*/\1/"; }

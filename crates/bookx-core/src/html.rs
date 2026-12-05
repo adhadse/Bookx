@@ -25,6 +25,9 @@ struct Ctx {
 pub struct Styling {
     base: StyleSheetSet,
     author: StyleSheetSet,
+    /// The same sheets read for a dark page; only when some of them ask for
+    /// `prefers-color-scheme`.
+    author_dark: Option<StyleSheetSet>,
 }
 
 impl Styling {
@@ -35,16 +38,37 @@ impl Styling {
     /// The book's style sheets (`publisher`: obeyed or not) with the reader's own style sheet on
     /// top. The user's rules win over the book's, as in a browser.
     pub fn layered(sheets: &[String], user_css: &str, publisher: bool) -> Styling {
-        let mut author = StyleSheetSet::new().ignore_publisher_styles(!publisher);
-        for s in sheets {
-            author = author.add_author(s);
-        }
-        if !user_css.trim().is_empty() {
-            author = author.add_user(user_css);
-        }
+        let build = |dark: bool| {
+            let mut author = StyleSheetSet::new()
+                .ignore_publisher_styles(!publisher)
+                .prefers_dark(dark);
+            for s in sheets {
+                author = author.add_author(s);
+            }
+            if !user_css.trim().is_empty() {
+                author = author.add_user(user_css);
+            }
+            author
+        };
+        let scheme_aware = publisher
+            && sheets
+                .iter()
+                .chain(std::iter::once(&user_css.to_string()))
+                .any(|s| s.to_ascii_lowercase().contains("prefers-color-scheme"));
         Styling {
             base: StyleSheetSet::new(),
-            author,
+            author: build(false),
+            author_dark: scheme_aware.then(|| build(true)),
+        }
+    }
+}
+
+impl Styling {
+    /// The book's sheets as read for a light or a dark page.
+    fn sheet(&self, dark: bool) -> &StyleSheetSet {
+        match (&self.author_dark, dark) {
+            (Some(d), true) => d,
+            _ => &self.author,
         }
     }
 }
@@ -53,6 +77,8 @@ type CssPair = (ComputedStyle, ComputedStyle);
 
 struct Builder<'a> {
     styling: Option<&'a Styling>,
+    /// Read the book's sheets for a dark page.
+    dark: bool,
     base_dir: &'a str,
     this_path: &'a str,
     doc: Doc,
@@ -69,8 +95,50 @@ pub fn parse_html(source: &str, chapter_path: &str) -> Doc {
 /// Like [`parse_html`], applying the author's CSS when `styling` is given.
 pub fn parse_html_styled(source: &str, chapter_path: &str, styling: Option<&Styling>) -> Doc {
     let html = crate::util::parse_html_document(source);
+    let mut doc = build_doc(&html, chapter_path, styling, false);
+    if let Some(dark) = styling.filter(|s| s.author_dark.is_some()) {
+        merge_dark(&mut doc, &build_doc(&html, chapter_path, Some(dark), true));
+    }
+    doc
+}
+
+/// Puts the colours the book wants on a dark page (`dark`, the same chapter read for a dark
+/// page) next to those of `doc`. The two read the same markup, so they only differ in colours;
+/// if the shapes differ after all (a book that hides things per scheme) the dark colours are not used.
+fn merge_dark(doc: &mut Doc, dark: &Doc) {
+    let same_shape = doc.blocks.len() == dark.blocks.len()
+        && doc.blocks.iter().zip(&dark.blocks).all(|(a, b)| {
+            a.spans.len() == b.spans.len()
+                && a.spans.iter().zip(&b.spans).all(|(x, y)| match (x, y) {
+                    (Span::Text { text: t1, .. }, Span::Text { text: t2, .. }) => t1 == t2,
+                    (Span::Text { .. }, _) | (_, Span::Text { .. }) => false,
+                    _ => true,
+                })
+        });
+    if !same_shape {
+        return;
+    }
+    for (a, b) in doc.blocks.iter_mut().zip(&dark.blocks) {
+        for (x, y) in a.spans.iter_mut().zip(&b.spans) {
+            if let (Span::Text { style: sx, .. }, Span::Text { style: sy, .. }) = (x, y) {
+                if sy.color != sx.color {
+                    sx.color_dark = sy.color;
+                }
+                sx.accent |= sy.accent;
+            }
+        }
+    }
+}
+
+fn build_doc(
+    html: &scraper::Html,
+    chapter_path: &str,
+    styling: Option<&Styling>,
+    dark: bool,
+) -> Doc {
     let mut b = Builder {
         styling,
+        dark,
         base_dir: parent_dir(chapter_path),
         this_path: chapter_path,
         doc: Doc::default(),
@@ -355,7 +423,9 @@ impl<'a> Builder<'a> {
         let Some(st) = self.styling else {
             return Some(None);
         };
-        let author = st.author.compute_with_parent(el, parent.map(|p| &p.0));
+        let author = st
+            .sheet(self.dark)
+            .compute_with_parent(el, parent.map(|p| &p.0));
         let base = st.base.compute_with_parent(el, parent.map(|p| &p.1));
         if author.display == Display::None && base.display != Display::None {
             return None;
@@ -404,6 +474,12 @@ impl<'a> Builder<'a> {
         if author.color != base.color {
             if let Some(c) = author.color.filter(|c| c.a > 0) {
                 style.color = Some((c.r, c.g, c.b));
+                // the colour the page text has (set on html or body, inherited by everything)
+                // is not an accent; one an element sets differently from its parent is
+                let page_text = matches!(el.value().name(), "html" | "body");
+                if !page_text && Some(c) != parent.and_then(|p| p.0.color) {
+                    style.accent = true;
+                }
             }
         }
         match author.float {
@@ -450,7 +526,7 @@ impl<'a> Builder<'a> {
                         // `rt { display: none }` (the book's or the user's sheet) hides the furigana
                         let hidden = match (self.styling, ElementRef::wrap(c)) {
                             (Some(st), Some(r)) => {
-                                st.author
+                                st.sheet(self.dark)
                                     .compute_with_parent(r, css_here.map(|p| &p.0))
                                     .display
                                     == Display::None
@@ -1144,6 +1220,64 @@ mod block_css_tests {
         assert_eq!(color_of(0, 0), None);
         assert_eq!(color_of(1, 0), Some((255, 0, 0)));
         assert_eq!(color_of(1, 1), Some((0, 128, 0)));
+    }
+
+    fn style_of(d: &Doc, needle: &str) -> Style {
+        d.blocks
+            .iter()
+            .flat_map(|b| b.spans.iter())
+            .find_map(|s| match s {
+                Span::Text { text, style, .. } if text.contains(needle) => Some(style.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no span with {needle:?}"))
+    }
+
+    #[test]
+    fn the_colours_for_a_dark_page_come_from_the_dark_media_rules() {
+        let css = "body { color: #222; background: #fff } .n { color: #1F3263 } \
+                   @media (prefers-color-scheme: dark) { body { color: #ddd; background: #111 } .n { color: #9DB2E6 } }";
+        let d = styled(
+            "<p>text <a class=\"n\" href=\"#x\">1</a> <span class=\"n2\">z</span></p>",
+            css,
+        );
+        let n = style_of(&d, "1");
+        assert_eq!(n.color, Some((0x1f, 0x32, 0x63)));
+        assert_eq!(n.color_dark, Some((0x9d, 0xb2, 0xe6)));
+        assert!(n.accent);
+        assert_eq!(d.background, Some((255, 255, 255)));
+        // the page text colour is not an accent, but it has a dark value
+        let t = style_of(&d, "text");
+        assert_eq!(
+            (t.color, t.color_dark),
+            (Some((0x22, 0x22, 0x22)), Some((0xdd, 0xdd, 0xdd)))
+        );
+        assert!(!t.accent);
+    }
+
+    #[test]
+    fn books_without_scheme_rules_have_no_dark_colours() {
+        let d = styled("<p class=\"n\">x</p>", ".n { color: #1F3263 }");
+        let n = style_of(&d, "x");
+        assert_eq!(
+            (n.color, n.color_dark, n.accent),
+            (Some((0x1f, 0x32, 0x63)), None, true)
+        );
+    }
+
+    #[test]
+    fn colour_inheritance_important_and_current_color() {
+        let d = styled(
+            "<p class=\"a\">one <a class=\"l\" href=\"#q\">link</a> <span class=\"c\">cur</span> <span class=\"i\">imp</span></p>",
+            ".a { color: hsl(120, 100%, 25%) } a.l { color: inherit } .c { color: currentColor } \
+             .i { color: red !important } p .i { color: blue }",
+        );
+        let green = Some((0, 128, 0));
+        assert_eq!(style_of(&d, "one").color, green);
+        assert!(style_of(&d, "one").accent);
+        assert_eq!(style_of(&d, "link").color, green, "inherit");
+        assert_eq!(style_of(&d, "cur").color, green, "currentColor");
+        assert_eq!(style_of(&d, "imp").color, Some((255, 0, 0)), "!important");
     }
 
     #[test]

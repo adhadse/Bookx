@@ -19,6 +19,8 @@ pub struct Rule {
 #[derive(Debug, Clone, Copy)]
 pub struct MediaEnv {
     pub viewport_width: f64,
+    /// `prefers-color-scheme: dark` holds (the page the book is read on is dark).
+    pub dark: bool,
 }
 
 type Pe = ParseError<()>;
@@ -191,8 +193,16 @@ fn query_applies(q: &str, env: MediaEnv) -> bool {
 fn feature_applies(f: &str, env: MediaEnv) -> bool {
     let inner = f.trim().trim_start_matches('(').trim_end_matches(')');
     let Some((name, value)) = inner.split_once(':') else {
-        return false;
+        // `(prefers-color-scheme)`: the reader states a preference
+        return inner.trim() == "prefers-color-scheme";
     };
+    if name.trim() == "prefers-color-scheme" {
+        return match value.trim() {
+            "dark" => env.dark,
+            "light" => !env.dark,
+            _ => false,
+        };
+    }
     let toks = tokenize(value);
     let px = match toks.first() {
         Some(t) => match super::values::parse_len(t) {
@@ -217,6 +227,7 @@ mod tests {
 
     const ENV: MediaEnv = MediaEnv {
         viewport_width: 600.0,
+        dark: false,
     };
 
     fn parse(css: &str) -> Vec<Rule> {
@@ -387,6 +398,34 @@ mod tests {
         assert!(!a("screen and (min-width: foo)"));
         assert!(a("(width: 600px)"));
         assert!(!a("(width: 500px)"));
+    }
+
+    #[test]
+    fn prefers_color_scheme_follows_the_page() {
+        let light = ENV;
+        let dark = MediaEnv { dark: true, ..ENV };
+        assert!(media_applies("(prefers-color-scheme: light)", light));
+        assert!(!media_applies("(prefers-color-scheme: dark)", light));
+        assert!(media_applies("(prefers-color-scheme: dark)", dark));
+        assert!(!media_applies("(prefers-color-scheme: light)", dark));
+        assert!(media_applies(
+            "screen and (prefers-color-scheme: dark)",
+            dark
+        ));
+        assert!(!media_applies(
+            "print and (prefers-color-scheme: dark)",
+            dark
+        ));
+        assert!(media_applies("print, (PREFERS-COLOR-SCHEME: DARK)", dark));
+        assert!(media_applies("(prefers-color-scheme)", light));
+        assert!(!media_applies(
+            "(prefers-color-scheme: no-preference)",
+            dark
+        ));
+        assert!(media_applies("not (prefers-color-scheme: dark)", light));
+        let css = "p { color: red } @media (prefers-color-scheme: dark) { p { color: blue } }";
+        assert_eq!(parse_stylesheet(css, light, 0).0.len(), 1);
+        assert_eq!(parse_stylesheet(css, dark, 0).0.len(), 2);
     }
 
     #[test]

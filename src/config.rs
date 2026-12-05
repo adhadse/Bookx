@@ -237,6 +237,7 @@ impl ReaderPrefs {
     pub fn canvas_style(&self, system_dark: bool) -> CanvasStyle {
         CanvasStyle {
             original_colors: self.colors == ColorMode::Original,
+            book_accents: self.colors == ColorMode::Theme,
             palette: self.palette(system_dark),
             font_family: self.font_family.clone(),
             font_size: self.font_size,

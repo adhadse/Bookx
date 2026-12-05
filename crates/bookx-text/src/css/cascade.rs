@@ -229,6 +229,7 @@ pub struct StyleSheetSet {
     ignore_publisher_fonts: bool,
     base_font_size: f64,
     container_width: f64,
+    dark: bool,
 }
 
 impl Default for StyleSheetSet {
@@ -249,6 +250,7 @@ impl StyleSheetSet {
             ignore_publisher_fonts: false,
             base_font_size: 16.0,
             container_width: 600.0,
+            dark: false,
         };
         let (rules, next) = parse_stylesheet(UA_CSS, s.env(), 0);
         s.ua = rules;
@@ -259,6 +261,7 @@ impl StyleSheetSet {
     fn env(&self) -> MediaEnv {
         MediaEnv {
             viewport_width: self.container_width,
+            dark: self.dark,
         }
     }
 
@@ -305,6 +308,13 @@ impl StyleSheetSet {
         if px.is_finite() && px > 0.0 {
             self.container_width = px;
         }
+        self
+    }
+
+    /// The page is dark: `@media (prefers-color-scheme: dark)` applies, `light` does not. Set it
+    /// before adding stylesheets for `@media` to see it.
+    pub fn prefers_dark(mut self, on: bool) -> Self {
+        self.dark = on;
         self
     }
 
@@ -1126,6 +1136,30 @@ mod tests {
             .add_author("p { font-weight: bold; font-style: italic } p { font: 12px serif }");
         let x = st(&s, &h, "#x");
         assert_eq!((x.font_weight, x.font_style), (400, FontStyle::Normal));
+    }
+
+    #[test]
+    fn dark_scheme_rules_change_the_colour_only_on_a_dark_page() {
+        let h = page("<p id=x class=n>t</p>");
+        let css =
+            ".n { color: #1F3263 } @media (prefers-color-scheme: dark) { .n { color: #9DB2E6 } }";
+        let light = StyleSheetSet::new().add_author(css);
+        let dark = StyleSheetSet::new().prefers_dark(true).add_author(css);
+        assert_eq!(
+            st(&light, &h, "#x").color,
+            Some(Color::rgb(0x1f, 0x32, 0x63))
+        );
+        assert_eq!(
+            st(&dark, &h, "#x").color,
+            Some(Color::rgb(0x9d, 0xb2, 0xe6))
+        );
+        // !important and inheritance work the same way
+        let css = "p { color: red !important } .n { color: blue } span { color: currentColor }";
+        let s = StyleSheetSet::new().add_author(css);
+        assert_eq!(st(&s, &h, "#x").color, Some(Color::rgb(255, 0, 0)));
+        let h = page("<p style=\"color: #00f\"><span id=s>t</span></p>");
+        let s = StyleSheetSet::new().add_author("span { color: currentColor }");
+        assert_eq!(st(&s, &h, "#s").color, Some(Color::rgb(0, 0, 255)));
     }
 
     #[test]

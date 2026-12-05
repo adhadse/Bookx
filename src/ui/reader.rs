@@ -7120,6 +7120,10 @@ impl SimpleComponent for Reader {
                         self.apply_prefs();
                         return;
                     }
+                    "ui-probe" => {
+                        eprintln!("probe-colors: {}", self.canvas.dev_colored_runs().join(" "));
+                        return;
+                    }
                     "ui-bench" => {
                         let (layout, turns) = self.canvas.dev_bench();
                         eprintln!("bench: layout_ms={layout:.0} turns_ms={turns:.0}");
