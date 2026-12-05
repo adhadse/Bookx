@@ -2,8 +2,8 @@
 # `scenario NAME 'dev script' 'checks'` format as ui-tests-lib8.sh).
 #
 # Each scenario has its own state folder ($d/state = XDG_STATE_HOME: the log and the crash files). The version of
-# the app is replaced by BOOKX_TEST_VERSION in `report_beta*` (0.3.0-beta.1) and `report_stable*` (0.3.0); all other
-# scenarios never see the beta notice (it is off under a dev script unless a test version is set).
+# the app is replaced by BOOKX_TEST_VERSION in `report_old_beta*` (0.11.0-beta.1: tags of the past stay valid) and
+# `report_stable*` (0.12.0). Since 0.12.0 nothing is labelled beta: there is no first-start notice.
 #
 # Dev hooks (all `report:<cmd>`):
 #   open | open-crash        open the dialog (the second fills in "Bookx closed unexpectedly.")
@@ -17,8 +17,8 @@
 #   folder                   `report_folder: <log folder>`
 #   log-line=TEXT            writes a WARN line (no commas: they separate dev commands)
 #   crash-sim=TEXT           writes a crash file through the panic hook's writer (`report_crash: Some(Ok("…"))`)
-#   notices                  `report_notices: beta=<shown> crash=<shown> seen="…" due=<bool>`
-#   recheck | dismiss-beta | dismiss-crash | report-from-beta | report-from-crash
+#   notices                  `report_notices: crash=<shown>`
+#   recheck | dismiss-crash | report-from-crash
 
 scenario report_menu_palette 'library:wide,wait:300,library:menus,action:report-problem,wait:900,report:dump,report:preview,dialog:close,wait:400,palette:open,wait:700,palette:type=report a prob,wait:300,palette:dump,palette:pick,wait:900,report:dump,quit' '
     has "^mainmenu: .*Help \\[app.help\\] \\| Report a Problem \\[app.report-problem\\] \\| About Bookx"; check "the main menu lists Report a Problem between Help and About" $?
@@ -61,7 +61,7 @@ scenario report_toggles 'report:open,wait:800,report:log=off,report:library=off,
     has "^report_dump: .*log=false library=false"; check "the switches report their state" $?'
 
 scenario report_crash_start 'wait:1500,report:notices,report:report-from-crash,wait:900,report:dump,report:preview,report:notices,quit' '
-    has "^report_notices: beta=false crash=true"; check "a crash file from the last run shows the notice at start" $?
+    has "^report_notices: crash=true"; check "a crash file from the last run shows the notice at start" $?
     has "^report_dump: .*focus_on_entry=true"; check "Report opens the dialog" $?
     P=$(grep "^report_preview:" <<<"$OUT")
     grep -q "### Last crash.*closed unexpectedly" <<<"$P"; check "the report includes the crash text" $?
@@ -71,7 +71,7 @@ scenario report_crash_start 'wait:1500,report:notices,report:report-from-crash,w
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 scenario report_privacy_crash_hook 'wait:500,report:notices,report:crash-sim=boom in SENT-Title Book for sentuser,wait:200,report:recheck,report:notices,report:dismiss-crash,report:notices,quit' '
-    has "^report_notices: beta=false crash=false"; check "no notice without a crash" $?
+    has "^report_notices: crash=false"; check "no notice without a crash" $?
     has "^report_crash: Some\\(Ok\\(.*/state/bookx/crash-[0-9]{8}-[0-9]{6}\\.txt"; check "the panic hook writer wrote a crash file next to the log" $?
     [ "$(grep "^report_notices:" <<<"$OUT" | sed -n 2p | grep -c "crash=true")" = 1 ]; check "the next check shows the crash notice" $?
     [ "$(grep "^report_notices:" <<<"$OUT" | sed -n 3p | grep -c "crash=false")" = 1 ]; check "Dismiss hides it" $?
@@ -81,24 +81,18 @@ scenario report_privacy_crash_hook 'wait:500,report:notices,report:crash-sim=boo
     grep -q "backtrace:" "$F"; check "it has a backtrace (without RUST_BACKTRACE)" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-scenario report_beta_notice 'wait:1500,report:notices,report:dismiss-beta,report:notices,report:recheck,report:notices,quit' '
-    N=$(grep "^report_notices:" <<<"$OUT")
-    sed -n 1p <<<"$N" | grep -q "beta=true crash=false seen=\"\" due=true"; check "the first start of a beta version shows the notice" $?
-    sed -n 2p <<<"$N" | grep -q "beta=false .*seen=\"0.3.0-beta.1\" due=false"; check "Dismiss hides it and remembers the version" $?
-    sed -n 3p <<<"$N" | grep -q "beta=false"; check "it does not come back" $?
-    grep -q "\"beta_notice_seen\": \"0.3.0-beta.1\"" "$d/cfg/bookx/config.json"; check "the settings file keeps the version" $?
+scenario report_old_beta_version 'wait:1500,report:notices,report:open,wait:800,report:dump,quit' '
+    has "^report_notices: crash=false"; check "a version with an old -beta.N suffix shows no notice (nothing is labelled beta any more)" $?
+    ! has "kind=beta"; check "no beta notice is traced" $?
+    has "^report_dump: "; check "Report a Problem still opens" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
-scenario report_beta_seen 'wait:1500,report:notices,quit' '
-    has "^report_notices: beta=false crash=false seen=\"0.3.0-beta.1\" due=false"; check "a beta version whose notice was dismissed shows nothing at start" $?'
-
-scenario report_beta_report 'wait:1500,report:notices,report:report-from-beta,wait:900,report:dump,report:notices,quit' '
-    has "^report_notices: beta=true"; check "the beta notice is shown" $?
-    has "^report_dump: .*focus_on_entry=true"; check "its Report a Problem button opens the dialog" $?
-    [ "$(grep "^report_notices:" <<<"$OUT" | tail -1 | grep -c "beta=false")" = 1 ]; check "and counts as seen" $?'
+scenario report_old_seen_setting 'wait:1500,report:notices,quit' '
+    has "^report_notices: crash=false"; check "a settings file from before 0.12.0 (it has beta_notice_seen) loads and shows nothing" $?
+    ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
 
 scenario report_stable_no_notice 'wait:1500,report:notices,quit' '
-    has "^report_notices: beta=false crash=false seen=\"\" due=false"; check "a version without a pre-release part shows no notice" $?'
+    has "^report_notices: crash=false"; check "a plain release version shows no notice" $?'
 
 scenario report_dialog_fit_win11 'app:win-size=900x600,app:text-scale=1.5,wait:600,report:open,wait:900,a11y-audit:,report:dump,quit' '
     [ "$(grep -c "^dialog_fit: title=\"Report a Problem\"" <<<"$OUT")" -ge 1 ]; check "the dialog reports its size" $?

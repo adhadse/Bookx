@@ -3,7 +3,7 @@
 For maintainers. This is the exact procedure for a release: which version string, which tag, which GitHub Action runs
 in which order, what ends up on the release page and how to check it. Users read `wiki/docs/install.md` instead.
 
-Status: living | Last reviewed: 2026-11-23 | Owner: @adhadse
+Status: living | Last reviewed: 2026-12-05 | Owner: @adhadse
 
 ## Contents
 
@@ -23,8 +23,8 @@ Policy first: **GitHub Releases is the only official channel.** Flathub, Homebre
 | File | Built by | Notes |
 |---|---|---|
 | `bookx-<version>-linux-x86_64.tar.gz` | `release.yml` job `tarball` (`build-aux/tarball.sh`) | deterministic packing; unpacks to a folder of the same name |
-| `bookx_<version>_amd64.deb` | `tarball` (`cargo deb`) | Debian, Ubuntu. Inside, the package version is `0.3.0~beta.1` (cargo-deb rewrites `-` so the final release sorts higher): check on the first beta |
-| `bookx-<version>.x86_64.rpm` | `tarball` (`cargo generate-rpm`) | Fedora, openSUSE. The release job passes `0.3.0~beta.1` to cargo-generate-rpm (a hyphen is invalid in an RPM version; found on the first tag run): check with `rpm -qip` |
+| `bookx_<version>_amd64.deb` | `tarball` (`cargo deb`) | Debian, Ubuntu. Inside, the package version is the Cargo version (a plain `0.12.0`; an old `0.11.0-beta.1` became `0.11.0~beta.1`: cargo-deb rewrites `-` so the final release sorts higher). `0.12.0` sorts above `0.11.0~beta.1` (proved in `build-aux/tests/test_release_version.py`) |
+| `bookx-<version>.x86_64.rpm` | `tarball` (`cargo generate-rpm`) | Fedora, openSUSE. The release job passes the version through `build-aux/release-version.sh package-version` to cargo-generate-rpm (a hyphen is invalid in an RPM version, so an old `0.11.0-beta.1` becomes `0.11.0~beta.1`; a plain `0.12.0` is unchanged): check with `rpm -qip` |
 | `bookx-<version>-x86_64.flatpak` | `flatpak` (reusable `_flatpak.yml`) | single-file bundle, GNOME 51 runtime from Flathub |
 | `SHA256SUMS` | job `publish` | covers every file above |
 | `<file>.sigstore.json` | job `publish` | cosign keyless signature per file |
@@ -34,7 +34,7 @@ Policy first: **GitHub Releases is the only official channel.** Flathub, Homebre
 
 The packages are built on **Fedora 43** (glibc 2.42, GTK 4.20, libadwaita 1.8, the minimum Bookx needs): a binary runs on
 its build machine's glibc or newer, never older, so the build image is the floor. Never build the release on
-`fedora:latest`: the first beta did, needed glibc 2.44 and OpenSSL 4 and ran on Fedora 45 only. The `.rpm` has
+`fedora:latest`: the first release did, needed glibc 2.44 and OpenSSL 4 and ran on Fedora 45 only. The `.rpm` has
 `auto-req = "no"` (otherwise it requires the exact sonames of the build machine) and the `.deb` requires `libc6 (>= 2.42)`.
 The `distros` job of `release.yml` runs `build-aux/distro-matrix.sh dist`: it installs the package of each supported
 image (Fedora 43/44/45, Ubuntu 25.10/26.04, Debian testing, Arch) in a container, runs `bookx-cli --version` and starts
@@ -46,7 +46,7 @@ new distribution release comes out, add it to the list in the script and to the 
 ### Naming scheme
 
 Each file is named the way its ecosystem names its own (ripgrep, bat and KOReader do the same), always with the version
-exactly as in the tag without the `v` (`0.3.0-beta.2`):
+exactly as in the tag without the `v` (`0.12.0`):
 
 | Kind | Name |
 |---|---|
@@ -55,11 +55,11 @@ exactly as in the tag without the `v` (`0.3.0-beta.2`):
 | Fedora/openSUSE | `bookx-<version>.<x86_64\|aarch64>.rpm` |
 | Flatpak bundle | `bookx-<version>-<arch>.flatpak` |
 
-The tools write their own names (`bookx_0.3.0~beta.1-1_amd64.deb`); `build-aux/release-names.sh` renames them in the
+The tools write their own names (`bookx_0.12.0-1_amd64.deb`, or `bookx_0.11.0~beta.1-1_amd64.deb` for an old tag); `build-aux/release-names.sh` renames them in the
 `publish` job before checksums and signatures are made, fails if a kind is missing or doubled, and has a test
 (`build-aux/tests/test_release_names.py`). **No `~` in a file name:** GitHub rewrites it to `.` on upload, so the name in
-`SHA256SUMS` would not match the download. The packages inside still carry `0.3.0~beta.1` (so the final 0.3.0 sorts
-higher). A future macOS or Windows file would be `bookx-<version>-<arch>.dmg` / `bookx-<version>-windows-x64.zip`.
+`SHA256SUMS` would not match the download. The packages of an old suffixed tag still carry `0.11.0~beta.1` (so the final 0.11.0 sorts
+higher); a plain version has no `~`. A future macOS or Windows file would be `bookx-<version>-<arch>.dmg` / `bookx-<version>-windows-x64.zip`.
 
 **There is no AppImage.** Nothing in the repository builds one and we do not promise one: the Flatpak bundle is the
 portable, sandboxed single file. An AppImage would be a new packaging task (GTK 4 + libadwaita bundling, GSettings
@@ -67,15 +67,20 @@ schemas, pixbuf loaders), tracked in `docs/enhancements.md` if wanted. Do not me
 
 ## Tags and versions
 
-- One tag per release, **annotated**, named `v` + the version in `Cargo.toml`: `v0.3.0-beta.2`, `v0.3.0-beta.2`,
-  `v0.3.0-rc.1`, `v0.3.0`.
-- Every tag, also one with `-alpha`, `-beta` or `-rc`, is published as a normal release and marked **Latest** (owner decision
-  2026-11-23): a GitHub pre-release does not appear in the repository's Releases box. The beta status is in the name, the
-  notes and the app (About), not in GitHub's flag.
+- **Tags are `vX.Y.Z`. No beta suffix since 0.12.0** (owner decision 2026-12-05): releases and versions carry no
+  `-beta.N`, and Bookx is not labelled beta anywhere (README, wiki, About, Report a Problem, release notes). The numbers
+  stay 0.x because that is the honest maturity. One tag per release, **annotated**, named `v` + the version in
+  `Cargo.toml`: `v0.12.0`, `v0.12.1`, `v1.0.0`.
+- Tags of the past (`v0.11.0-beta.1`, `-rc.1`, `-alpha.1`) stay valid for the tooling and its tests (`build-aux/release-version.sh`,
+  `release-check.sh`), so history can be rebuilt; do not create new ones.
+- Every tag is published as a normal release and marked **Latest** (owner decision 2026-11-23): a GitHub pre-release
+  does not appear in the repository's Releases box.
+- Packages: a plain `0.12.0` sorts above every earlier `0.11.0~beta.1` for dpkg and rpm, and above the AUR's
+  `0.11.0beta.1` (`pkgver` drops hyphens only when there are any).
 - The tag must match the version in `Cargo.toml` exactly. `build-aux/release-check.sh vX.Y.Z` enforces it, and the
   workflow runs it, so a wrong tag fails before anything is built.
 - Never move or delete a pushed tag that has a published release. Fix forward with the next number
-  (`-beta.2`). Signatures and attestations name the tag, so a moved tag breaks verification for everybody.
+  (`v0.12.1`). Signatures and attestations name the tag, so a moved tag breaks verification for everybody.
 - The version appears in: every `crates/*/Cargo.toml` and the workspace `Cargo.toml`, `Cargo.lock`,
   `data/com.adhadse.Bookx.metainfo.xml` (`<release version="...">` with notes: the About dialog reads them),
   `CHANGELOG.md`, `build-aux/cargo-sources.json` (regenerated from `Cargo.lock`) and `_pkgver` in
@@ -99,21 +104,21 @@ You never start the build jobs by hand: **pushing the tag is the one action that
 ### Order inside `release.yml`
 
 ```
-tag v0.3.0-beta.2 pushed
+tag v0.12.0 pushed
    │
    ├── gates      the tagged commit passed CI: its `required` check, a green Nightly on it, or the merged pull request
    │              with a green `required` and an identical tree (build-aux/release-gate.py), else stop
    │      │
    │      ├── tarball   release-check.sh <tag> → cargo build --release → tarball.sh → .deb → .rpm
-   │      └── version   derives "0.3.0-beta.2" from the tag
-   │             └── flatpak   _flatpak.yml → bookx-0.3.0-beta.2-x86_64.flatpak
+   │      └── version   derives "0.12.0" from the tag (release-version.sh)
+   │             └── flatpak   _flatpak.yml → bookx-0.12.0-x86_64.flatpak
    │
    └── publish    (after tarball + flatpak) SHA256SUMS → attestation → cosign sign + verify
           │       → GitHub release, generated notes, marked Latest
           └── wiki      (after publish, tags only) wiki-deploy.yml builds the TAGGED commit and publishes it
 ```
 
-The docs go live after the release assets are out, also for betas (beta users need them). A Pages failure turns
+The docs go live after the release assets are out. A Pages failure turns
 `wiki` red but changes nothing about the release. `gates` is why a tag on a red commit does nothing. Emergency only: run the workflow manually with `skip_gates`.
 
 ## Procedure
@@ -127,12 +132,12 @@ Do the steps in this order. Everything before step 7 is reversible; the tag is n
 2. **Bump the version** everywhere listed above. Regenerate the Flatpak crate list and the lock file:
    `cargo update -w` (workspace only), then `python3 build-aux/flatpak-cargo-sources.py`.
 3. **Write the notes:** a `<release version="X" date="YYYY-MM-DD">` block in the metainfo (user-visible changes in
-   plain words, the beta limits) and a `CHANGELOG.md` entry.
+   plain words; `type="stable"` on the release) and a `CHANGELOG.md` entry.
 4. **Screenshots:** retake them first if the UI changed (`build-aux/wiki-screenshots.sh`). Do **not** run
    `build-aux/pin-screenshots.sh` before the tag exists: the Flatpak job validates the metainfo screenshot URLs and
-   they 404 until the tag is pushed, so CI goes red (found on the first beta). Pin only for a Flathub submission, as a
+   they 404 until the tag is pushed, so CI goes red (found on the first release). Pin only for a Flathub submission, as a
    follow-up commit after the tag.
-5. **Run the local gate:** `build-aux/release-check.sh v0.3.0-beta.2` (or `make release-check`), then the usual
+5. **Run the local gate:** `build-aux/release-check.sh v0.12.0` (or `make release-check`), then the usual
    `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
    `build-aux/lint-checks.sh`, `build-aux/ui-tests.sh`, `build-aux/wiki.sh` (AGENTS.md §4).
 6. **Commit and push to `main` through a PR** (or direct push while there is no branch protection). Wait for CI to be
@@ -140,25 +145,25 @@ Do the steps in this order. Everything before step 7 is reversible; the tag is n
 7. **Tag and push** (the only irreversible step; ask the owner first):
    ```bash
    git switch main && git pull --ff-only
-   git tag -a v0.3.0-beta.2 -m "Bookx 0.3.0-beta.2"
-   git push origin v0.3.0-beta.2
+   git tag -a v0.12.0 -m "Bookx 0.12.0"
+   git push origin v0.12.0
    ```
 8. **Watch `release.yml`** (Actions → Release): `gates` → `tarball` and `flatpak` → `publish`. Expect roughly
    30 to 60 minutes cold. If a job fails, fix forward: do not move the tag; make a new commit and tag
-   `-beta.2`. A release that failed before `publish` created nothing public, so you may delete that tag and push it
+   (`v0.12.1`). A release that failed before `publish` created nothing public, so you may delete that tag and push it
    again only if no release page exists for it.
 9. **Verify the artifacts** from the release page, on a machine that is not the build machine:
    ```bash
    sha256sum -c SHA256SUMS
-   gh attestation verify bookx-0.3.0-beta.2-x86_64.flatpak --repo adhadse/Bookx
-   cosign verify-blob --bundle bookx-0.3.0-beta.2-x86_64.flatpak.sigstore.json \
+   gh attestation verify bookx-0.12.0-x86_64.flatpak --repo adhadse/Bookx
+   cosign verify-blob --bundle bookx-0.12.0-x86_64.flatpak.sigstore.json \
      --certificate-identity-regexp '^https://github\.com/adhadse/Bookx/\.github/workflows/release\.yml@refs/tags/v' \
-     --certificate-oidc-issuer https://token.actions.githubusercontent.com bookx-0.3.0-beta.2-x86_64.flatpak
-   flatpak install --user ./bookx-0.3.0-beta.2-x86_64.flatpak      # starts, About says "Beta"
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com bookx-0.12.0-x86_64.flatpak
+   flatpak install --user ./bookx-0.12.0-x86_64.flatpak      # starts, About shows the version
    sudo apt install ./bookx_*_amd64.deb                      # or: sudo dnf install ./bookx-*.x86_64.rpm
    ```
-10. **Edit the release page:** replace the generated notes with the plain-words notes, add the beta warning and the
-    "Report a Problem" steps, keep it marked **Latest** (not pre-release).
+10. **Edit the release page:** replace the generated notes with the plain-words notes, add the "Report a Problem" steps and
+    the plain advice to keep a backup of anything you care about (no "beta software" sentence), keep it marked **Latest** (not pre-release).
 11. **Announce** only after step 9 passed.
 
 ## After the release
@@ -169,16 +174,16 @@ Do the steps in this order. Everything before step 7 is reversible; the tag is n
   content is right and only the deploy was missed), or type a tag. A docs hotfix needs a new tag; publishing `main` by hand
   (`ref` = `main`) puts unreleased features on the public site, so do it only knowingly.
 
-- Open a new `[Unreleased]` section in `CHANGELOG.md`; bump `main` to the next pre-release version when the next work
+- Open a new `[Unreleased]` section in `CHANGELOG.md`; bump `main` to the next version when the next work
   starts, not before.
 - Triage reports (GitHub issue forms; the in-app Report a Problem button fills them).
-- A stable `vX.Y.Z` follows the exit criteria in `docs/release-plan.md` (enough beta releases, downloads and no open
-  critical bugs). `-rc.N` is the last step before it.
+- A stable `vX.Y.Z` follows the exit criteria in `docs/release-plan.md` (enough releases, downloads and no open
+  critical bugs).
 
 ## Run the pieces locally
 
 ```bash
-build-aux/release-check.sh v0.3.0-beta.2        # versions, changelog, metainfo, Flatpak sources, plugin golden files
+build-aux/release-check.sh v0.12.0             # versions, changelog, metainfo, Flatpak sources, plugin golden files
 cargo build --release --locked -p bookx -p bookx-cli && build-aux/tarball.sh dist
 cargo deb --no-build -p bookx --output dist/ && cargo generate-rpm -p . -o dist/
 build-aux/flatpak.sh                              # Flatpak build with smoke tests

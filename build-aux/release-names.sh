@@ -8,8 +8,8 @@
 #
 #   build-aux/release-names.sh DIR VERSION [ARCH]     # ARCH default: x86_64
 #
-# <version> is the tag without the "v" (0.3.0-beta.1). The tools write their own names, and GitHub rewrites "~" in an
-# asset name to ".", so the file names carry the plain version (the packages inside still say 0.3.0~beta.1 so that the
+# <version> is the tag without the "v" (0.12.0). The tools write their own names, and GitHub rewrites "~" in an
+# asset name to ".", so the file names carry the plain version (the packages of an old suffixed tag still say 0.11.0~beta.1 so that the
 # final release sorts higher). Renames in DIR, removes the per-file .sha256 files (SHA256SUMS covers everything),
 # prints "old -> new". Fails if one of the four kinds is missing or ambiguous, so a release never goes out
 # half-renamed. docs/releasing.md has the scheme.

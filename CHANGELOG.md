@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- Releases no longer carry a `-beta` suffix: tags and versions are plain `vX.Y.Z` from 0.12.0 (the numbers stay 0.x). Bookx is no longer labelled beta: the README and wiki banners, the one-time "Thanks for trying the Bookx beta" notice in the library, the "Beta" tag and note in About, and the beta wording of Report a Problem and of the issue report header are gone. Old `-beta.N` tags stay valid for the release tooling.
+
 ## [0.11.0-beta.1] - 2026-12-03
 
 Three fixes from user reports: WebDAV address check, margins in scroll mode, and OPDS for books linked from a Calibre library.

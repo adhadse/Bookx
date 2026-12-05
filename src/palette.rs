@@ -676,7 +676,7 @@ pub const COMMANDS: &[Command] = &[
         "app.report-problem",
         N_("Report a Problem"),
         "",
-        "bug issue feedback crash log beta support",
+        "bug issue feedback crash log support",
         None
     ),
     cmd!("app.quit", N_("Quit"), "<Control>q", "exit close", None),
