@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
+The first release without the beta label. Books with their own style render much closer to other readers.
+
 ### Changed
 
 - Releases no longer carry a `-beta` suffix: tags and versions are plain `vX.Y.Z` from 0.12.0 (the numbers stay 0.x). Bookx is no longer labelled beta: the README and wiki banners, the one-time "Thanks for trying the Bookx beta" notice in the library, the "Beta" tag and note in About, and the beta wording of Report a Problem and of the issue report header are gone. Old `-beta.N` tags stay valid for the release tooling.
@@ -425,7 +429,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.11.0-beta.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/adhadse/Bookx/releases/tag/v0.12.0
 [0.11.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.11.0-beta.1
 [0.10.1-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.10.1-beta.1
 [0.10.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.10.0-beta.1

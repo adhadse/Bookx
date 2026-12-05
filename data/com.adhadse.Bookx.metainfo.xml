@@ -104,6 +104,16 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.12.0" date="2026-12-05" type="stable">
+      <description>
+        <p>The first release without the beta label, and a much closer match for books that bring their own style.</p>
+        <ul>
+          <li>Reader: self-closing tags in XHTML chapters are read correctly, book colours (including hsl, colour names and dark-mode rules) are applied, ::before and ::after text is drawn, short floated page numbers sit in the margin, and tables and boxes with margin: auto are centred</li>
+          <li>Releases no longer carry a beta suffix and Bookx is no longer labelled beta; version numbers stay 0.x</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.12.0</url>
+    </release>
     <release version="0.11.0-beta.1" date="2026-12-03" type="development">
       <description>
         <p>Three fixes from user reports.</p>
