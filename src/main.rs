@@ -38,6 +38,7 @@ mod audiobook_link;
 mod authors_view;
 mod backups;
 mod beta;
+mod block_box;
 mod book_colors;
 mod book_formats;
 mod bookmark_sync;

@@ -15,6 +15,7 @@ use bookx_text::highlight::HighlightStyle;
 
 use super::page_area::{Geometry, PageArea};
 use crate::a11y::{PageText, Step};
+use crate::block_box;
 use crate::book_colors::{ColorCtx, ColorSource};
 use crate::flow_window;
 use crate::gestures::{
@@ -994,6 +995,30 @@ impl BookCanvas {
             }
         }
         out
+    }
+
+    /// Test helper: where the first line of the paragraph that contains `needle` starts and how wide
+    /// it is, as `x,width/column left,column width` (widget pixels, rounded; the first column).
+    pub fn dev_block_box(&self, needle: &str) -> Option<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let (cx, cw) = column_geometry(&s)[0];
+        for it in &s.items {
+            let Kind::Text(t) = &it.kind else { continue };
+            if !canon_text(&t.text).collect::<String>().contains(needle) {
+                continue;
+            }
+            // the extents of the first line as laid out (a centred line starts away from the edge)
+            let (_, logical) = t.layout.iter().line_extents();
+            return Some(format!(
+                "{:.0},{:.0}/{:.0},{:.0}",
+                cx + t.x + px(logical.x()),
+                px(logical.width()),
+                cx,
+                cw
+            ));
+        }
+        None
     }
 
     /// Test helper: `(margin, line spacing, paragraph spacing)` of the style in use.
@@ -4545,8 +4570,18 @@ fn flow_slice(
                     if italic {
                         fd.set_style(pango::Style::Italic);
                     }
-                    let item_x = indent_px;
-                    let width = (col_w - item_x).max(60.0);
+                    let (item_x, width) = if vertical || block.marker.is_some() {
+                        (indent_px, (col_w - indent_px).max(60.0))
+                    } else {
+                        block_box::place(
+                            block.css.box_width,
+                            block.css.box_auto_left,
+                            block.css.box_auto_right,
+                            indent_px,
+                            col_w,
+                            em,
+                        )
+                    };
                     let wrappable = block.marker.is_none()
                         && block.align == Align::Start
                         && matches!(block.kind, BlockKind::Paragraph | BlockKind::Quote);

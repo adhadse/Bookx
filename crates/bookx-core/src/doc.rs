@@ -89,6 +89,16 @@ pub enum Align {
     End,
 }
 
+/// The width the book gives a block (`width`, `max-width`), for blocks that it also centres or pushes
+/// to the right with `margin: auto`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BoxWidth {
+    /// In em of the block's font.
+    Em(f32),
+    /// Percent of the column (under 100).
+    Percent(f32),
+}
+
 /// What the book's own CSS says about a block (only filled in when the styling is applied).
 /// All lengths are in `em` of the block's font; `None` means "the reader's default".
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -106,6 +116,13 @@ pub struct BlockCss {
     pub writing_mode: WritingMode,
     /// `text-orientation` of the block (inherited).
     pub orientation: TextOrientation,
+    /// The block is narrower than the column (`width: 12em`); nested blocks keep the box of the
+    /// block they stand in.
+    pub box_width: Option<BoxWidth>,
+    /// `margin-left: auto` / `margin-right: auto` of that box: both centre it, the left one alone
+    /// pushes it to the right edge.
+    pub box_auto_left: bool,
+    pub box_auto_right: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

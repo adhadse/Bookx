@@ -286,6 +286,45 @@ fn block_css(
         drop_cap: 0,
         writing_mode: author.writing_mode,
         orientation: author.text_orientation,
+        box_width: None,
+        box_auto_left: false,
+        box_auto_right: false,
+    }
+}
+
+/// The width a block asks for, when it is narrower than its column: `width` and `max-width` in
+/// em of its font or in percent (100% and over is the column itself).
+fn box_width(author: &ComputedStyle) -> Option<BoxWidth> {
+    use bookx_text::css::Size;
+    let one = |s: Size| match s {
+        Size::Px(px) if px.is_finite() && px > 0.0 && author.font_size > 0.0 => {
+            Some(BoxWidth::Em(em_of(px, author.font_size, 1.0, 200.0)))
+        }
+        Size::Percent(p) if p.is_finite() && p > 0.0 && p < 100.0 => {
+            Some(BoxWidth::Percent(p as f32))
+        }
+        _ => None,
+    };
+    match (author.width.and_then(one), author.max_width.and_then(one)) {
+        (Some(BoxWidth::Em(a)), Some(BoxWidth::Em(b))) => Some(BoxWidth::Em(a.min(b))),
+        (Some(BoxWidth::Percent(a)), Some(BoxWidth::Percent(b))) => {
+            Some(BoxWidth::Percent(a.min(b)))
+        }
+        (w, m) => w.or(m),
+    }
+}
+
+/// The box of a block: its own `width` with its `margin: auto`s, else the box of the block it
+/// stands in. A table with both margins auto and no width is centred line by line (its rows are
+/// text lines here), see the `Align` the caller sets.
+fn block_box(author: &ComputedStyle, parent: &BlockCss) -> (Option<BoxWidth>, bool, bool) {
+    match box_width(author) {
+        Some(w) => (Some(w), author.margin_left_auto, author.margin_right_auto),
+        None => (
+            parent.box_width,
+            parent.box_auto_left,
+            parent.box_auto_right,
+        ),
     }
 }
 
@@ -846,6 +885,7 @@ impl<'a> Builder<'a> {
         if block {
             self.flush(&ctx);
             if let Some((author, base)) = css_here {
+                let outer = ctx.css;
                 ctx.css = block_css(
                     author,
                     base,
@@ -853,6 +893,18 @@ impl<'a> Builder<'a> {
                     ctx.css.text_indent,
                     ctx.css.margin_left,
                 );
+                (
+                    ctx.css.box_width,
+                    ctx.css.box_auto_left,
+                    ctx.css.box_auto_right,
+                ) = block_box(author, &outer);
+                if name == "table"
+                    && author.margin_left_auto
+                    && author.margin_right_auto
+                    && box_width(author).is_none()
+                {
+                    ctx.align = Align::Center;
+                }
                 if let Some(st) = self.styling {
                     ctx.css.drop_cap = drop_cap_lines(st, el, author);
                 }
@@ -1466,6 +1518,69 @@ mod block_css_tests {
         assert!(runs(&t).iter().all(|(_, s)| s.float == FloatSide::None));
         let plain = parse_html("<p>x<span style=\"float:right\">3</span></p>", "a.xhtml");
         assert!(runs(&plain).iter().all(|(_, s)| s.float == FloatSide::None));
+    }
+
+    fn block_of<'a>(d: &'a Doc, needle: &str) -> &'a Block {
+        d.blocks
+            .iter()
+            .find(|b| b.plain_text().contains(needle))
+            .unwrap_or_else(|| panic!("no block with {needle:?}"))
+    }
+
+    #[test]
+    fn a_table_with_auto_margins_is_centred() {
+        let table = "<table><tr><td>Dolor</td><td>42</td></tr></table><p>after</p>";
+        let d = styled(table, "table { margin: 1em auto }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Center);
+        assert_eq!(block_of(&d, "after").align, Align::Start, "only the table");
+        // one auto margin, or margins in a length: not centred
+        let d = styled(table, "table { margin: 1em 0 1em auto }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Start);
+        let d = styled(table, "table { margin: 1em 2em }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Start);
+        // no styling, no centring
+        let plain = parse_html(&format!("<html><body>{table}</body></html>"), "a.xhtml");
+        assert_eq!(block_of(&plain, "Dolor").align, Align::Start);
+    }
+
+    #[test]
+    fn a_block_with_a_width_and_auto_margins_is_a_centred_box() {
+        let d = styled(
+            "<div class=\"box\"><p>inside</p></div><p>outside</p><div class=\"r\">right</div><div class=\"pc\">half</div><div class=\"full\">full</div><div class=\"mw\">max</div>",
+            ".box { width: 12em; margin: 0 auto } .r { width: 10em; margin-left: auto } \
+             .pc { width: 50%; margin: 0 auto } .full { width: 100%; margin: 0 auto } .mw { max-width: 20em; margin: 0 auto }",
+        );
+        let b = block_of(&d, "inside").css;
+        assert_eq!(
+            b.box_width,
+            Some(BoxWidth::Em(12.0)),
+            "a nested block keeps the box"
+        );
+        assert!(b.box_auto_left && b.box_auto_right);
+        assert_eq!(block_of(&d, "outside").css.box_width, None);
+        let r = block_of(&d, "right").css;
+        assert_eq!(r.box_width, Some(BoxWidth::Em(10.0)));
+        assert!(r.box_auto_left && !r.box_auto_right, "pushed to the right");
+        assert_eq!(
+            block_of(&d, "half").css.box_width,
+            Some(BoxWidth::Percent(50.0))
+        );
+        assert_eq!(
+            block_of(&d, "full").css.box_width,
+            None,
+            "100% is the column"
+        );
+        assert_eq!(block_of(&d, "max").css.box_width, Some(BoxWidth::Em(20.0)));
+    }
+
+    #[test]
+    fn the_narrower_of_width_and_max_width_wins_and_junk_is_ignored() {
+        let d = styled(
+            "<div class=\"a\">a</div><div class=\"b\">b</div>",
+            ".a { width: 30em; max-width: 20em; margin: 0 auto } .b { width: 0; margin: 0 auto }",
+        );
+        assert_eq!(block_of(&d, "a").css.box_width, Some(BoxWidth::Em(20.0)));
+        assert_eq!(block_of(&d, "b").css.box_width, None);
     }
 
     #[test]

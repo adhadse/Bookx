@@ -7127,6 +7127,17 @@ impl SimpleComponent for Reader {
                             "probe-margins: {}",
                             self.canvas.dev_margin_notes().join(" ")
                         );
+                        for key in [
+                            "Lorem │ Ipsum",
+                            "Dolor │ 42",
+                            "A narrow box",
+                            "Plain paragraph",
+                        ] {
+                            eprintln!(
+                                "probe-box: {key} = {}",
+                                self.canvas.dev_block_box(key).unwrap_or_default()
+                            );
+                        }
                         return;
                     }
                     "ui-bench" => {

@@ -156,6 +156,7 @@ h += f'<p>{lorem} Here the page changes mid-sentence:<span aria-hidden="true" cl
 h += f'<p>{lorem} {lorem} <span class="lbl" data-n="7">LABEL</span> tail text of the paragraph.</p>'
 h += '<table><tr><th>Lorem</th><th>Ipsum</th></tr><tr><td>Dolor</td><td>42</td></tr></table>'
 h += '<div class="box"><p>A narrow box of twelve em, centred by margin auto, with enough words in it to need several lines of text.</p></div>'
+h += '<p>Plain paragraph after the box, as wide as the column and with enough words to wrap onto a second line for sure.</p>'
 h += f'<p>{lorem} {lorem} {lorem}</p><aside id="n1"><p>Note.</p></aside></body></html>'
 open(sys.argv[1], "w").write(h)
 PY
@@ -2348,6 +2349,28 @@ scenario style_marginal_numbers "library:import=$ROOT/pagemark-epub/lib,wait:250
     [ "$(y_of "$N12")" -lt "$(y_of "$N13")" ]; check "the second number is lower: each stands beside its own line" $?
     sed -n 1p <<<"$L" | grep -q "mid-sentence:|12 and the sentence goes on"; check "the text of the paragraph flows on after the marker, the number does not break the sentence" $?
     [ -z "$(sed -n 3p <<<"$M" | sed "s/^probe-margins: *//")" ]; check "without the book styling the numbers stay inline and there is no margin note" $?'
+
+scenario style_auto_margins "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:single,wait:1500,reader:ui-probe,reader:ui-shot:${BOOKX_SHOT:-/dev/null},reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    B=$(grep "^probe-box:" <<<"$OUT")
+    # "probe-box: KEY = x,width/colLeft,colWidth"
+    get() { sed -n "$1p" <<<"$B" | sed "s/^probe-box: [^=]*= *//"; }
+    xs() { sed "s/^\([0-9-]*\),.*/\1/" <<<"$1"; }
+    ws() { sed "s/^[0-9-]*,\([0-9]*\)\/.*/\1/" <<<"$1"; }
+    cl() { sed "s/.*\/\([0-9-]*\),.*/\1/" <<<"$1"; }
+    cw() { sed "s/.*\/[0-9-]*,\([0-9]*\)$/\1/" <<<"$1"; }
+    T=$(get 1); T2=$(get 2); BOX=$(get 3); OUT1=$(get 4)
+    mid() { echo $(( $(xs "$1") * 2 + $(ws "$1") )); } # twice the middle of the line
+    ctr() { echo $(( $(cl "$1") * 2 + $(cw "$1") )); }  # twice the middle of the column
+    d() { local a=$1 b=$2; echo $(( a > b ? a - b : b - a )); }
+    [ "$(d "$(mid "$T")" "$(ctr "$T")")" -le 6 ]; check "table with margin auto: the header row is centred in the column" $?
+    [ "$(d "$(mid "$T2")" "$(ctr "$T2")")" -le 6 ]; check "table with margin auto: the data row is centred in the column" $?
+    [ "$(ws "$BOX")" -le $(( $(cw "$BOX") * 6 / 10 )) ]; check "a block of 12em in a wide column is narrower than the column" $?
+    [ "$(d "$(mid "$BOX")" "$(ctr "$BOX")")" -le 40 ]; check "the 12em box with margin auto is centred" $?
+    [ "$(xs "$BOX")" -gt "$(cl "$BOX")" ]; check "the box does not start at the left edge of the column" $?
+    [ "$(xs "$OUT1")" -le $(( $(cl "$OUT1") + 30 )) ]; check "a block without a width stays at the left of the column" $?
+    [ "$(ws "$OUT1")" -ge $(( $(cw "$OUT1") * 9 / 10 )) ]; check "and uses the whole column" $?
+    T3=$(sed -n 5p <<<"$B" | sed "s/^probe-box: [^=]*= *//")
+    [ "$(xs "$T3")" -le $(( $(cl "$T3") + 30 )) ]; check "without the styling of the book the table stays at the left" $?'
 
 scenario touch_gestures 'read:1,wait:3500,reader:dump,reader:ui-swipe:-120:5:200,wait:500,reader:dump,reader:ui-swipe:120:0:200,wait:500,reader:dump,reader:ui-swipe:-120:200:200,reader:ui-swipe:-20:0:100,reader:ui-swipe:-200:0:900,wait:400,reader:dump,quit' '
     page() { grep "^labels:" <<<"$OUT" | sed -n "$1p" | sed "s/^labels: \([0-9]*\) of.*/\1/"; }
