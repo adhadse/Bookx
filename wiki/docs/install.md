@@ -1,8 +1,8 @@
 # Install
 
-!!! warning "Beta"
+!!! note "Keep a backup"
 
-    Bookx 0.11.0-beta.1 is beta software. It can have bugs, so keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
+    Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
 
 **Download Bookx from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest).** That is the official and,
 for now, the only way to get Bookx: every release carries ready-made files for Linux that anybody can download, and each
@@ -90,10 +90,10 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
     `espeak-ng` (voices for [read aloud](read-aloud.md)) and the command-line tool:
     `flatpak run --command=bookx-cli com.adhadse.Bookx --help`.
 
-    **Updating:** a beta has no automatic updates. When a new beta is out, download its bundle and run the same
+    **Updating:** the bundle has no automatic updates. When a new version is out, download its bundle and run the same
     `flatpak install --user ./bookx-<new version>-x86_64.flatpak` again: it replaces the old one and keeps your
     settings. Watch the [releases page](https://github.com/adhadse/Bookx/releases) (or use "Watch → Custom → Releases"
-    on GitHub) to hear about new betas.
+    on GitHub) to hear about new versions.
 
     **If it does not work:** `flatpak install` says "runtime not found" when Flathub is not added (run the first
     command above). `error: Flatpak system operation ... not allowed` means you left out `--user`. Start from a

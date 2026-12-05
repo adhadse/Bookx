@@ -2,7 +2,7 @@
 # Checks that the tree is ready to be tagged. Publishes nothing, needs no network.
 #
 #   build-aux/release-check.sh            # or: make release-check
-#   build-aux/release-check.sh v0.3.0     # also: the tag matches the version (the release workflow does this)
+#   build-aux/release-check.sh v0.12.0    # also: the tag matches the version (the release workflow does this)
 #
 # Checks: every crate and the metainfo and the CHANGELOG agree on the version; the relative links of docs/ and the README; the Flatpak sources match
 # Cargo.lock; the plugin golden files are unchanged; desktop file, AppStream metainfo and MIME XML validate;
@@ -40,11 +40,9 @@ done
 log=$(sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' CHANGELOG.md | head -1)
 [ "$log" = "$version" ] && ok "CHANGELOG newest version: $log" || bad "CHANGELOG newest version is '$log'"
 if [ -n "$tag" ]; then
-    # v0.3.0 for 0.3.0, and v0.3.0-beta.1 / -rc.1 / -alpha.1 are pre-releases of 0.3.0
-    case "${tag#v}" in
-        "$version" | "$version"-alpha* | "$version"-beta* | "$version"-rc*) ok "tag $tag matches" ;;
-        *) bad "tag $tag does not match version $version" ;;
-    esac
+    # vX.Y.Z (no suffix since 0.12.0); tags of the past with -beta.N / -rc.N / -alpha.N stay valid (release-version.sh)
+    if build-aux/release-version.sh tag-matches "$tag" "$version"; then ok "tag $tag matches"
+    else bad "tag $tag does not match version $version (tags are v + the Cargo.toml version, e.g. v$version)"; fi
 fi
 
 echo "==> Flatpak sources and manifest"

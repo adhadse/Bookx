@@ -6,6 +6,9 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- Releases no longer carry a `-beta` suffix: tags and versions are plain `vX.Y.Z` from 0.12.0 (the numbers stay 0.x). Bookx is no longer labelled beta: the README and wiki banners, the one-time "Thanks for trying the Bookx beta" notice in the library, the "Beta" tag and note in About, and the beta wording of Report a Problem and of the issue report header are gone. Old `-beta.N` tags stay valid for the release tooling.
 ### Fixed
 
 - **The book's own style, issue #120.** Books that mark the pages of their print edition and colour their notes now look as their CSS says:

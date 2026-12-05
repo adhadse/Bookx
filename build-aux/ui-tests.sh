@@ -537,10 +537,10 @@ scenario() {
             printf 'Bookx 0.3.0 closed unexpectedly at 2026-11-22 10:00:00 UTC\nthread: main\nmessage: SENT-crash-message\n' >"$d/state/bookx/crash-20261122-100000.txt"
             chmod 600 "$d/state/bookx/crash-20261122-100000.txt"
             ;;
-        report_beta_seen)
-            # the beta notice of this version was dismissed in an earlier run
+        report_old_seen_setting)
+            # the settings file of 0.11.x: the beta notice of that version was dismissed (the key is ignored now)
             mkdir -p "$d/cfg/bookx"
-            printf '{"beta_notice_seen":"0.3.0-beta.1"}' >"$d/cfg/bookx/config.json"
+            printf '{"beta_notice_seen":"0.11.0-beta.1"}' >"$d/cfg/bookx/config.json"
             ;;
         library_switcher)
             # a second library with one other book
@@ -1038,8 +1038,8 @@ PY
             [[ "$name" == wiki_image_cached || "$name" == wiki_image_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == dict_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == *safe_mode* ]] && export BOOKX_SAFE_MODE=1
-            [[ "$name" == report_beta* ]] && export BOOKX_TEST_VERSION=0.3.0-beta.1
-            [[ "$name" == report_stable* ]] && export BOOKX_TEST_VERSION=0.3.0
+            [[ "$name" == report_old_beta* ]] && export BOOKX_TEST_VERSION=0.11.0-beta.1
+            [[ "$name" == report_stable* ]] && export BOOKX_TEST_VERSION=0.12.0
             [[ "$name" == device_scan_stall ]] && export BOOKX_DEVICE_SCAN_DELAY_MS=1500
             [[ "$name" == device_scan_stall || "$name" == grid_stalls_* || "$name" == big_book_* || "$name" == scale_library_* || "$name" == audio_mini_stall ]] && export BOOKX_STALL_WATCH=${STALL_WATCH_MS:-100}
             # automatic dictionary downloads are off in every scenario but the ones that test them

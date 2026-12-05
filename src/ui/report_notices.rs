@@ -1,6 +1,5 @@
-//! The two notices at the top of the library: the one-time beta notice (the first start of each beta
-//! version) and "Bookx closed unexpectedly last time". Both are dismissible, non-modal, offer
-//! Report a Problem, and never send anything.
+//! The notice at the top of the library: "Bookx closed unexpectedly last time". It is dismissible,
+//! non-modal, offers Report a Problem, and never sends anything.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -8,7 +7,6 @@ use std::rc::Rc;
 use relm4::adw::{self, prelude::*};
 use relm4::gtk;
 
-use super::SharedRef;
 use super::report_dialog::Prefill;
 use crate::i18n::tr;
 
@@ -55,8 +53,6 @@ impl Notice {
 }
 
 pub struct Notices {
-    shared: SharedRef,
-    beta: Rc<Notice>,
     crash: Rc<Notice>,
     nav: adw::NavigationView,
 }
@@ -72,44 +68,22 @@ impl Notices {
 
     fn apply(&self) {
         let root = self.at_root();
-        for (n, kind) in [(&self.beta, "beta"), (&self.crash, "crash")] {
-            if n.wanted.get() && root && !n.revealer.reveals_child() {
-                // the banner changes the page height (a relayout) and takes keyboard focus
-                crate::trace::event(crate::trace::Area::Ui, "notice_shown")
-                    .word("kind", kind)
-                    .ok();
-            }
+        if self.crash.wanted.get() && root && !self.crash.revealer.reveals_child() {
+            // the banner changes the page height (a relayout) and takes keyboard focus
+            crate::trace::event(crate::trace::Area::Ui, "notice_shown")
+                .word("kind", "crash")
+                .ok();
         }
-        self.beta
-            .revealer
-            .set_reveal_child(self.beta.wanted.get() && root);
         self.crash
             .revealer
             .set_reveal_child(self.crash.wanted.get() && root);
     }
 
-    /// Looks at the settings and the crash files again.
+    /// Looks at the crash files again.
     pub fn recheck(&self) {
-        let version = crate::beta::version();
-        let seen = self.shared.cfg.borrow().beta_notice_seen.clone();
-        let dev = std::env::var_os("BOOKX_DEV_SCRIPT").is_some();
-        let tv = std::env::var_os("BOOKX_TEST_VERSION").is_some();
-        self.beta
-            .wanted
-            .set(crate::beta::notice_allowed(dev, tv) && crate::beta::notice_due(&version, &seen));
         self.crash
             .wanted
             .set(crate::applog::file().is_some_and(|f| f.unseen_crash().is_some()));
-        self.apply();
-    }
-
-    fn dismiss_beta(&self) {
-        self.beta.wanted.set(false);
-        {
-            let mut c = self.shared.cfg.borrow_mut();
-            c.beta_notice_seen = crate::beta::version();
-            c.save();
-        }
         self.apply();
     }
 
@@ -124,35 +98,16 @@ impl Notices {
 
 /// The notices above `nav`: returns the box that holds them and the navigation view, to be put
 /// where the navigation view was. `open` shows the dialog.
-pub fn install(
-    shared: &SharedRef,
-    nav: &adw::NavigationView,
-    open: Rc<dyn Fn(Prefill)>,
-) -> gtk::Box {
-    let beta = Notice::new(
-        &tr(
-            "Thanks for trying the Bookx beta. It can have bugs, so keep a backup of anything you care about. Reporting problems helps a lot.",
-        ),
-        &tr("Beta notice"),
-    );
+pub fn install(nav: &adw::NavigationView, open: Rc<dyn Fn(Prefill)>) -> gtk::Box {
     let crash = Notice::new(
         &tr("Bookx closed unexpectedly last time. Report the problem?"),
         &tr("Crash notice"),
     );
     let n = Rc::new(Notices {
-        shared: shared.clone(),
-        beta,
         crash,
         nav: nav.clone(),
     });
     {
-        let (nn, open_beta) = (n.clone(), open.clone());
-        n.beta.report.connect_clicked(move |_| {
-            nn.dismiss_beta();
-            open_beta(Prefill::None);
-        });
-        let nn = n.clone();
-        n.beta.dismiss.connect_clicked(move |_| nn.dismiss_beta());
         let (nn, open) = (n.clone(), open);
         n.crash.report.connect_clicked(move |_| {
             // the dialog still finds the crash text: the file is only marked as seen
@@ -169,9 +124,7 @@ pub fn install(
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
     // the notices are outside the library page: its shortcuts must work with the focus on them
     super::library::share_actions(&n.crash.revealer);
-    super::library::share_actions(&n.beta.revealer);
     b.append(&n.crash.revealer);
-    b.append(&n.beta.revealer);
     nav.set_vexpand(true);
     b.append(nav);
     b
@@ -183,23 +136,12 @@ pub fn dev_command(arg: &str) -> bool {
         return false;
     };
     match arg {
-        "notices" => eprintln!(
-            "report_notices: beta={} crash={} seen={:?} due={}",
-            n.beta.revealer.reveals_child(),
-            n.crash.revealer.reveals_child(),
-            n.shared.cfg.borrow().beta_notice_seen,
-            crate::beta::notice_due(
-                &crate::beta::version(),
-                &n.shared.cfg.borrow().beta_notice_seen
-            )
-        ),
+        "notices" => eprintln!("report_notices: crash={}", n.crash.revealer.reveals_child()),
         "recheck" => {
             n.recheck();
             eprintln!("report_recheck: ok");
         }
-        "dismiss-beta" => n.beta.dismiss.emit_clicked(),
         "dismiss-crash" => n.crash.dismiss.emit_clicked(),
-        "report-from-beta" => n.beta.report.emit_clicked(),
         "report-from-crash" => n.crash.report.emit_clicked(),
         _ => return false,
     }

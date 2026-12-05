@@ -1,14 +1,14 @@
 name: Release
 
-# Push a tag like v0.3.0 (or v0.3.0-beta.1, -rc.1, -alpha.1; every release is a normal release marked Latest, never a GitHub pre-release,
-# so it shows in the repository's Releases section). The jobs:
+# Push a tag like v0.12.0 (no pre-release suffix since 0.12.0; older -beta.N, -rc.N and -alpha.N tags stay valid).
+# Every release is a normal release marked Latest, never a GitHub pre-release, so it shows in the repository's Releases section. The jobs:
 #   gates     the commit of the tag has to have passed CI already (build-aux/release-gate.py: its `required` check, a green
 #             Nightly, or the merged pull request with a green `required` check and an equal tree)
 #   tarball   release build (on Fedora 43: the glibc floor), tarball, .deb, .rpm
 #   distros   installs the .deb/.rpm/tarball in real distribution images and starts the app (build-aux/distro-matrix.sh)
 #   flatpak   the Flatpak bundle (the reusable _flatpak.yml, the same build CI does)
 #   publish   checksums, build provenance, cosign signatures, the GitHub release
-#   wiki      after publish: the public wiki is deployed from the tagged commit (wiki-deploy.yml), betas included
+#   wiki      after publish: the public wiki is deployed from the tagged commit (wiki-deploy.yml), all tags
 # Nothing here creates or pushes a tag.
 # Signing (docs/security.md, "Release signing"): there is no signing key to keep. The publish job signs every file with
 # Sigstore cosign "keyless" (the GitHub Actions OIDC identity of this workflow, recorded in the public Rekor log) and
@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # The oldest supported base, NOT fedora:latest: a binary needs the glibc of the machine it was built on (Fedora 45 has
-    # 2.44, so the first beta ran nowhere else). Fedora 43 has glibc 2.42, GTK 4.20 and libadwaita 1.8, the minimum Bookx
+    # 2.44, so the first release ran nowhere else). Fedora 43 has glibc 2.42, GTK 4.20 and libadwaita 1.8, the minimum Bookx
     # needs, so the packages run on Fedora 43+, Ubuntu 25.10+, Debian testing, Arch and openSUSE Tumbleweed.
     # build-aux/distro-matrix.sh proves it before every release (job `distros`).
     container: fedora:43
@@ -107,8 +107,9 @@ jobs:
         run: |
           cargo install --locked cargo-deb cargo-generate-rpm
           cargo deb --no-build -p bookx --output dist/
-          # RPM versions cannot contain '-': 0.3.0-beta.1 becomes 0.3.0~beta.1 (sorts before 0.3.0, like the .deb)
-          rpm_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1 | tr '-' '~')
+          # RPM versions cannot contain '-': a tag of the past, 0.11.0-beta.1, becomes 0.11.0~beta.1 (sorts before
+          # 0.11.0, like the .deb); a plain 0.12.0 is unchanged
+          rpm_version=$(build-aux/release-version.sh package-version "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)")
           cargo generate-rpm -p . -o dist/ -s "version = \"$rpm_version\""
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -141,9 +142,13 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: build-aux/release-version.sh
+          sparse-checkout-cone-mode: false
       - id: v
         run: |
-          case "$GITHUB_REF" in refs/tags/v*) v=${GITHUB_REF_NAME#v} ;; *) v="" ;; esac
+          v=$(build-aux/release-version.sh from-ref "$GITHUB_REF" "$GITHUB_REF_NAME")
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
   flatpak:

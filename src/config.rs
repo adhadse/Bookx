@@ -10,7 +10,7 @@ use crate::ui::canvas::{CanvasStyle, LayoutMode, Palette};
 pub const APP_ID: &str = "com.adhadse.Bookx";
 pub const APP_NAME: &str = "Bookx";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// `stable`, `alpha`, `beta`, `rc` or `prerelease`, from the version's pre-release part (build.rs).
+/// `stable` or `prerelease`, from the version's pre-release part (build.rs).
 pub const CHANNEL: &str = env!("BOOKX_CHANNEL");
 /// The short git commit of the build; empty when the build had no git (see build.rs).
 pub const COMMIT: &str = env!("BOOKX_GIT_COMMIT");
@@ -390,8 +390,6 @@ pub struct Config {
     pub dictionaries: crate::dict_auto::Prefs,
     /// Offline mode: nothing is downloaded or looked up online (`crate::privacy`).
     pub offline: bool,
-    /// The version whose beta notice the user has seen or dismissed (`crate::beta`); empty = none.
-    pub beta_notice_seen: String,
     /// The reading ruler of the reader (`crate::reading_ruler`).
     pub ruler: crate::reading_ruler::RulerPrefs,
     /// Which sidebar entries the library shows and in what order, per library folder
@@ -486,7 +484,6 @@ impl Default for Config {
             footer_pos_migrated: true,
             dictionaries: Default::default(),
             offline: false,
-            beta_notice_seen: String::new(),
             ruler: Default::default(),
             sidebar_layouts: Default::default(),
         }
@@ -1210,6 +1207,16 @@ mod clean_ui_tests {
         assert!(c.sidebar_view.is_empty() && c.favourites.is_empty());
         assert!(!c.device_sync.auto_sync && c.device_sync.include_notes);
         assert!(!c.device_list_view);
+    }
+
+    #[test]
+    fn a_settings_file_from_before_0_12_with_the_beta_notice_key_still_loads() {
+        let c: Config =
+            serde_json::from_str(r#"{"beta_notice_seen":"0.11.0-beta.1","cover_size":222}"#)
+                .unwrap();
+        assert_eq!(c.cover_size, 222);
+        let saved = serde_json::to_string(&c).unwrap();
+        assert!(!saved.contains("beta_notice_seen"));
     }
 
     #[test]

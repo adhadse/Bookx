@@ -379,7 +379,6 @@ impl SimpleComponent for App {
         let notices = {
             let tx = sender.input_sender().clone();
             crate::ui::report_notices::install(
-                &shared,
                 &nav,
                 Rc::new(move |p| tx.emit(Msg::ReportProblem(p))),
             )
@@ -2159,8 +2158,10 @@ impl SimpleComponent for App {
                     .application_name(APP_NAME)
                     .application_icon(APP_ID)
                     .developer_name("Anurag Dhadse")
-                    .version(about_version(&crate::beta::version()))
-                    .comments(about_comments(&crate::beta::version()))
+                    .version(crate::version::version())
+                    .comments(tr(
+                        "A modern library, reader and editor for e-books — written entirely in Rust.",
+                    ))
                     .website("https://github.com/adhadse/Bookx")
                     .issue_url("https://github.com/adhadse/Bookx/issues")
                     .license_type(gtk::License::Gpl30)
@@ -2195,29 +2196,6 @@ impl SimpleComponent for App {
 
 /// The About dialog's link that opens Report a Problem instead of a web page.
 const REPORT_LINK: &str = "bookx://report-problem";
-
-/// The version line of About: a pre-release carries its channel ("0.3.0-beta.1 · Beta").
-fn about_version(version: &str) -> String {
-    match crate::beta::channel_of(version) {
-        c if c.is_prerelease() => format!("{version} · {}", tr(c.tag())),
-        _ => version.to_string(),
-    }
-}
-
-/// The description in About; a pre-release says that it can have bugs.
-fn about_comments(version: &str) -> String {
-    let base = tr("A modern library, reader and editor for e-books — written entirely in Rust.");
-    if crate::beta::channel_of(version).is_prerelease() {
-        format!(
-            "{base}\n\n{}",
-            tr(
-                "Beta software: it can have bugs. Please report problems (Main Menu → Report a Problem)."
-            )
-        )
-    } else {
-        base
-    }
-}
 
 /// The AppStream file that ships with the app; the About dialog shows its notes of this version.
 const APPDATA: &str = include_str!("../data/com.adhadse.Bookx.metainfo.xml");
@@ -2646,26 +2624,5 @@ mod about_tests {
             translator_credits("Ana <ana@example.org>"),
             "Ana <ana@example.org>"
         );
-    }
-}
-
-#[cfg(test)]
-mod about_beta_tests {
-    use super::{about_comments, about_version};
-
-    #[test]
-    fn a_beta_says_so_in_the_version_and_the_description() {
-        assert_eq!(about_version("0.3.0-beta.1"), "0.3.0-beta.1 · Beta");
-        assert_eq!(
-            about_version("0.3.0-rc.1"),
-            "0.3.0-rc.1 · Release Candidate"
-        );
-        assert!(about_comments("0.3.0-beta.1").contains("Beta software: it can have bugs."));
-    }
-
-    #[test]
-    fn a_stable_version_is_shown_plainly() {
-        assert_eq!(about_version("0.3.0"), "0.3.0");
-        assert!(!about_comments("0.3.0").contains("Beta"));
     }
 }

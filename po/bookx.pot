@@ -709,9 +709,6 @@ msgstr ""
 msgid "Allowed host names"
 msgstr ""
 
-msgid "Alpha"
-msgstr ""
-
 msgid "Already EPUB 3"
 msgstr ""
 
@@ -1147,15 +1144,6 @@ msgstr ""
 msgid "Best day"
 msgstr ""
 
-msgid "Beta"
-msgstr ""
-
-msgid "Beta notice"
-msgstr ""
-
-msgid "Beta software: it can have bugs. Please report problems (Main Menu → Report a Problem)."
-msgstr ""
-
 msgid "Bibliography"
 msgstr ""
 
@@ -1367,12 +1355,6 @@ msgid "Bookx closed unexpectedly.\n\n"
 msgstr ""
 
 msgid "Bookx has no telemetry, no account and no update check. It only connects when you use a feature that needs it."
-msgstr ""
-
-msgid "Bookx is in beta and can have bugs. Reports help us fix them."
-msgstr ""
-
-msgid "Bookx is in beta. Reports help us fix bugs. This report contains no book titles, passwords or personal paths."
 msgstr ""
 
 msgid "Bookx makes one when you switch the server on."
@@ -7138,9 +7120,6 @@ msgstr ""
 msgid "Position in the reading order"
 msgstr ""
 
-msgid "Pre-release"
-msgstr ""
-
 msgid "Preface"
 msgstr ""
 
@@ -7657,9 +7636,6 @@ msgstr ""
 msgid "Related Books"
 msgstr ""
 
-msgid "Release Candidate"
-msgstr ""
-
 msgid "Reload"
 msgstr ""
 
@@ -8065,6 +8041,9 @@ msgid "Report preview"
 msgstr ""
 
 msgid "Reports"
+msgstr ""
+
+msgid "Reports help us fix bugs. Keep a backup of anything you care about."
 msgstr ""
 
 msgid "Reports help us fix bugs. This report contains no book titles, passwords or personal paths."
@@ -9776,9 +9755,6 @@ msgid "Text: literal · Regex: regular expression · Function: a script decides 
 msgstr ""
 
 msgid "Textual"
-msgstr ""
-
-msgid "Thanks for trying the Bookx beta. It can have bugs, so keep a backup of anything you care about. Reporting problems helps a lot."
 msgstr ""
 
 msgid "That entry cannot go there"

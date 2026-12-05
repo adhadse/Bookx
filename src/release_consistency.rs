@@ -155,6 +155,51 @@ mod tests {
         );
     }
 
+    /// Releases are plain `X.Y.Z` since 0.12.0: the workflow takes version rules from `release-version.sh`
+    /// (tested in `build-aux/tests/test_release_version.py` for both plain and `-beta.N` tags), and a plain
+    /// version's newest metainfo entry is not marked `development`.
+    #[test]
+    fn plain_release_versions_and_the_version_rules_script() {
+        let wf = read(".github/workflows/release.yml");
+        assert!(wf.contains("release-version.sh from-ref"), "tag to version");
+        assert!(
+            wf.contains("release-version.sh package-version"),
+            "rpm version"
+        );
+        assert!(
+            !wf.contains("tr '-' '~'"),
+            "the rpm version rule lives in release-version.sh"
+        );
+        assert!(
+            read("build-aux/release-check.sh").contains("release-version.sh tag-matches"),
+            "the tag check uses the same rule"
+        );
+        let version = version_of(&read("Cargo.toml")).unwrap();
+        if !version.contains('-') {
+            let meta = read("data/com.adhadse.Bookx.metainfo.xml");
+            let at = meta.find("<release version=\"").unwrap();
+            let tag_end = at + meta[at..].find('>').unwrap();
+            assert!(
+                !meta[at..tag_end].contains("type=\"development\""),
+                "the release entry of a plain version is stable: {}",
+                &meta[at..tag_end]
+            );
+        }
+    }
+
+    #[test]
+    fn the_public_pages_do_not_call_bookx_beta_software() {
+        for page in [
+            "README.md",
+            "wiki/docs/install.md",
+            "wiki/docs/troubleshooting.md",
+        ] {
+            let t = read(page).to_lowercase();
+            assert!(!t.contains("beta software"), "{page}");
+            assert!(!t.contains("warning \"beta\""), "{page}");
+        }
+    }
+
     #[test]
     fn the_flatpak_manifest_stays_minimal() {
         let m = read("build-aux/com.adhadse.Bookx.json");
