@@ -28,6 +28,10 @@ pub struct Style {
     /// the colour of the page text that every element inherits: a note reference, a page number,
     /// a coloured word. Only those are kept in the reader's theme colours.
     pub accent: bool,
+    /// Text the book's CSS generates (`::before` / `::after` with `content`): it is drawn and
+    /// takes part in the positions of the reader, but it is not the book's text and stays out
+    /// of exports and word counts.
+    pub generated: bool,
     /// Ruby (furigana): the annotation that is set beside this text (`<ruby>` base and `<rt>`).
     pub ruby: Option<String>,
     /// `text-combine-upright`: characters of this text are set side by side in one em of a
@@ -145,6 +149,7 @@ impl Block {
         let mut s = String::new();
         for sp in &self.spans {
             match sp {
+                Span::Text { style, .. } if style.generated => {}
                 Span::Text { text, .. } => s.push_str(text),
                 Span::Break => s.push('\n'),
                 Span::Image { alt, .. } => {
@@ -294,6 +299,7 @@ impl Doc {
                     let mut line = String::new();
                     for sp in &b.spans {
                         match sp {
+                            Span::Text { style, .. } if style.generated => {}
                             Span::Text { text, style, link } => {
                                 let mut t = text.clone();
                                 if t.trim().is_empty() {

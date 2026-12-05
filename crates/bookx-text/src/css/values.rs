@@ -227,6 +227,56 @@ pub enum Decl {
     WritingMode(Val<WritingMode>),
     TextOrientation(Val<TextOrientation>),
     TextCombine(Val<TextCombine>),
+    /// Only read for `::before` and `::after`.
+    Content(Val<ContentValue>),
+}
+
+/// One piece of `content`: a string, `attr(name)`, or a quotation mark.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContentPart {
+    Str(String),
+    Attr(String),
+    OpenQuote,
+    CloseQuote,
+}
+
+/// The `content` property (`counter()`, `url()` and the like are not supported: such a value is
+/// invalid and the declaration is dropped, as with any other value this engine does not know).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContentValue {
+    Normal,
+    None,
+    Parts(Vec<ContentPart>),
+}
+
+fn parse_content(toks: &[Tok]) -> Option<ContentValue> {
+    if let Some(k) = kw(toks) {
+        match k.as_str() {
+            "normal" => return Some(ContentValue::Normal),
+            "none" => return Some(ContentValue::None),
+            _ => {}
+        }
+    }
+    let mut parts = Vec::new();
+    for t in toks {
+        match t {
+            Tok::Str(s) => parts.push(ContentPart::Str(s.clone())),
+            Tok::Func(name, args) if name == "attr" => match args.as_slice() {
+                [Tok::Ident(a)] => parts.push(ContentPart::Attr(a.clone())),
+                _ => return None,
+            },
+            Tok::Ident(k) => match k.to_ascii_lowercase().as_str() {
+                "open-quote" => parts.push(ContentPart::OpenQuote),
+                "close-quote" => parts.push(ContentPart::CloseQuote),
+                "no-open-quote" | "no-close-quote" => {}
+                _ => return None,
+            },
+            // `content: "x" / "alt text"`: the alternative text is for screen readers
+            Tok::Slash => break,
+            _ => return None,
+        }
+    }
+    (!parts.is_empty()).then_some(ContentValue::Parts(parts))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1050,6 +1100,7 @@ pub(crate) fn parse_declaration(name: &str, toks: &[Tok]) -> Vec<Decl> {
         "text-combine-upright" | "-epub-text-combine" | "-webkit-text-combine" => {
             one(val(toks, parse_text_combine).map(Decl::TextCombine))
         }
+        "content" => one(val(toks, parse_content).map(Decl::Content)),
         "float" => one(val(toks, |t| {
             Some(match kw(t)?.as_str() {
                 "left" => Float::Left,

@@ -3760,7 +3760,7 @@ fn markup_part(
             attrs.push_str(&format!(" size=\"{}%\"", p.clamp(50, 300)));
         }
     }
-    let book_color = colors.text_color(style, link.is_some());
+    let book_color = colors.text_color(style, &text, link.is_some());
     if let (Some((r, g, b)), None) = (book_color, link) {
         attrs.push_str(&format!(" foreground=\"#{r:02x}{g:02x}{b:02x}\""));
     }

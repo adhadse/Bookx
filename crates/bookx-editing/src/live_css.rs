@@ -476,7 +476,7 @@ fn matching(
             };
             let best = sels
                 .iter()
-                .filter(|s| !s.first_letter && s.matches(el))
+                .filter(|s| s.pseudo_el == bookx_text::css::PseudoEl::None && s.matches(el))
                 .map(|s| s.specificity())
                 .max();
             if let Some(spec) = best {

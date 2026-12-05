@@ -2324,6 +2324,16 @@ scenario style_accent_colors "library:import=$ROOT/pagemark-epub/lib,wait:2500,r
     sed -n 5p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "original colours: the book colours" $?
     sed -n 6p <<<"$P" | grep -qv "=#1f3263"; check "with the book styling switched off there are no colours" $?'
 
+scenario style_generated_content "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    L=$(grep "^probe-lines:" <<<"$OUT"); C=$(grep "^probe-colors:" <<<"$OUT")
+    sed -n 1p <<<"$L" | grep -q "mid-sentence:|12"; check "::before content: the | is drawn at the page break, before the page number" $?
+    sed -n 1p <<<"$L" | grep -q "Word|"; check "the | is also drawn inside a word" $?
+    sed -n 1p <<<"$L" | grep -q "LABEL (7)"; check "::after with attr() gives the label its number" $?
+    sed -n 1p <<<"$C" | grep -q "|=#c9a44a"; check "the generated | has the colour of its pseudo-element" $?
+    sed -n 1p <<<"$L" | grep -q "after the marker"; check "the text after a self-closing span is kept (XHTML empty element)" $?
+    sed -n 2p <<<"$L" | grep -q "mid-sentence:12 and"; check "without the book styling there is no generated content" $?
+    sed -n 2p <<<"$L" | grep -qv "|"; check "no | at all without the book styling" $?'
+
 scenario touch_gestures 'read:1,wait:3500,reader:dump,reader:ui-swipe:-120:5:200,wait:500,reader:dump,reader:ui-swipe:120:0:200,wait:500,reader:dump,reader:ui-swipe:-120:200:200,reader:ui-swipe:-20:0:100,reader:ui-swipe:-200:0:900,wait:400,reader:dump,quit' '
     page() { grep "^labels:" <<<"$OUT" | sed -n "$1p" | sed "s/^labels: \([0-9]*\) of.*/\1/"; }
     [ "$(page 1)" = "1" ]; check "the book opens on page 1" $?

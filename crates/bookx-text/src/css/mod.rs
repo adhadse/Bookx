@@ -14,11 +14,11 @@ mod selector;
 mod sheet;
 mod values;
 
-pub use cascade::{ComputedStyle, StyleSheetSet, UA_CSS};
-pub use selector::{Selector, parse_selector_list};
+pub use cascade::{ComputedStyle, Generated, StyleSheetSet, UA_CSS};
+pub use selector::{PseudoEl, Selector, parse_selector_list};
 pub use sheet::{MediaEnv, Rule, media_applies, parse_declaration_text, parse_stylesheet};
 pub use values::{
-    Color, Decl, Display, Edges, Float, FontStyle, Hyphens, Len, LineHeight, LineHeightSpec,
-    PageBreak, Side, Size, TextAlign, TextCombine, TextDecoration, TextOrientation, Val,
-    WeightSpec, WritingMode,
+    Color, ContentPart, ContentValue, Decl, Display, Edges, Float, FontStyle, Hyphens, Len,
+    LineHeight, LineHeightSpec, PageBreak, Side, Size, TextAlign, TextCombine, TextDecoration,
+    TextOrientation, Val, WeightSpec, WritingMode,
 };

@@ -8,8 +8,9 @@
 //! * **Theme colours** (the default): the page and the body text keep the theme's colours; the book's
 //!   *accent* colours (a coloured note reference, page number, word or heading: a colour an element
 //!   sets itself, see `Style::accent`) are used when they stay readable on the page, that is
-//!   with a contrast of at least 4.5:1 (WCAG AA for small text). A colour that fails the test is dropped
-//!   and the theme's text colour is used.
+//!   with a contrast of at least 4.5:1 (WCAG AA for small text); a run without a letter or digit (a bar,
+//!   a bullet, a dagger: decoration) needs 2:1. A colour that fails the test is dropped and the
+//!   theme's text colour is used.
 //! * **Custom colours**: the user picked the colours, the book's are ignored.
 //!
 //! `@media (prefers-color-scheme: dark)` follows the page that is shown: a page darker than the
@@ -38,8 +39,10 @@ pub struct ColorCtx {
     pub page: (f64, f64, f64),
 }
 
-/// Least contrast ratio of an accent colour against the page.
+/// Least contrast ratio of an accent colour of text against the page.
 pub const MIN_CONTRAST: f64 = 4.5;
+/// The same for a run that has no letter or digit: decoration, not something to read.
+pub const MIN_CONTRAST_MARK: f64 = 2.0;
 
 impl ColorCtx {
     /// The reader's colours only, on a light page.
@@ -63,7 +66,7 @@ impl ColorCtx {
 
     /// The colour of a run of text, or `None` for the reader's own colour (the theme's text colour,
     /// or the link colour for a link).
-    pub fn text_color(&self, style: &Style, is_link: bool) -> Option<Rgb8> {
+    pub fn text_color(&self, style: &Style, text: &str, is_link: bool) -> Option<Rgb8> {
         if self.source == ColorSource::Reader {
             return None;
         }
@@ -77,8 +80,13 @@ impl ColorCtx {
             // a link is the link colour unless the book colours it itself
             ColorSource::Book => (!is_link || style.accent).then_some(book),
             ColorSource::Accents => {
-                let readable = crate::cover_color::contrast([book.0, book.1, book.2], self.page8())
-                    >= MIN_CONTRAST;
+                let least = if text.chars().any(char::is_alphanumeric) {
+                    MIN_CONTRAST
+                } else {
+                    MIN_CONTRAST_MARK
+                };
+                let readable =
+                    crate::cover_color::contrast([book.0, book.1, book.2], self.page8()) >= least;
                 (style.accent && readable).then_some(book)
             }
         }
@@ -120,9 +128,9 @@ mod tests {
     #[test]
     fn custom_colours_ignore_the_book() {
         let c = ctx(ColorSource::Reader, WHITE);
-        assert_eq!(c.text_color(&st(Some(NAVY), None, true), false), None);
+        assert_eq!(c.text_color(&st(Some(NAVY), None, true), "x", false), None);
         assert_eq!(
-            ColorCtx::reader().text_color(&st(Some(NAVY), None, true), true),
+            ColorCtx::reader().text_color(&st(Some(NAVY), None, true), "x", true),
             None
         );
     }
@@ -131,21 +139,21 @@ mod tests {
     fn original_colours_use_every_colour_and_the_dark_value_on_a_dark_page() {
         let s = st(Some(NAVY), Some(LIGHT_BLUE), false);
         assert_eq!(
-            ctx(ColorSource::Book, WHITE).text_color(&s, false),
+            ctx(ColorSource::Book, WHITE).text_color(&s, "x", false),
             Some(NAVY)
         );
         assert_eq!(
-            ctx(ColorSource::Book, BLACK).text_color(&s, false),
+            ctx(ColorSource::Book, BLACK).text_color(&s, "x", false),
             Some(LIGHT_BLUE)
         );
         // no dark value: the plain one
         let s = st(Some(NAVY), None, false);
         assert_eq!(
-            ctx(ColorSource::Book, BLACK).text_color(&s, false),
+            ctx(ColorSource::Book, BLACK).text_color(&s, "x", false),
             Some(NAVY)
         );
         assert_eq!(
-            ctx(ColorSource::Book, WHITE).text_color(&st(None, None, false), false),
+            ctx(ColorSource::Book, WHITE).text_color(&st(None, None, false), "x", false),
             None
         );
     }
@@ -154,10 +162,13 @@ mod tests {
     fn a_link_keeps_its_colour_unless_the_book_colours_it() {
         let c = ctx(ColorSource::Book, WHITE);
         assert_eq!(
-            c.text_color(&st(Some((0x33, 0x33, 0x33)), None, false), true),
+            c.text_color(&st(Some((0x33, 0x33, 0x33)), None, false), "x", true),
             None
         );
-        assert_eq!(c.text_color(&st(Some(NAVY), None, true), true), Some(NAVY));
+        assert_eq!(
+            c.text_color(&st(Some(NAVY), None, true), "x", true),
+            Some(NAVY)
+        );
     }
 
     #[test]
@@ -165,32 +176,62 @@ mod tests {
         let c = ctx(ColorSource::Accents, WHITE);
         // the page text colour of the book (no accent) never replaces the theme's
         assert_eq!(
-            c.text_color(&st(Some((0x33, 0x33, 0x33)), None, false), false),
+            c.text_color(&st(Some((0x33, 0x33, 0x33)), None, false), "x", false),
             None
         );
-        assert_eq!(c.text_color(&st(Some(NAVY), None, true), false), Some(NAVY));
-        assert_eq!(c.text_color(&st(Some(NAVY), None, true), true), Some(NAVY));
+        assert_eq!(
+            c.text_color(&st(Some(NAVY), None, true), "x", false),
+            Some(NAVY)
+        );
+        assert_eq!(
+            c.text_color(&st(Some(NAVY), None, true), "x", true),
+            Some(NAVY)
+        );
         // light yellow on white: dropped
         assert_eq!(
-            c.text_color(&st(Some((0xff, 0xee, 0x88)), None, true), false),
+            c.text_color(&st(Some((0xff, 0xee, 0x88)), None, true), "x", false),
             None
         );
         // navy on a dark page: dropped, its dark value kept
         let d = ctx(ColorSource::Accents, BLACK);
-        assert_eq!(d.text_color(&st(Some(NAVY), None, true), false), None);
+        assert_eq!(d.text_color(&st(Some(NAVY), None, true), "x", false), None);
         assert_eq!(
-            d.text_color(&st(Some(NAVY), Some(LIGHT_BLUE), true), false),
+            d.text_color(&st(Some(NAVY), Some(LIGHT_BLUE), true), "x", false),
             Some(LIGHT_BLUE)
         );
         // the borderline: exactly 4.5 passes, a bit less does not
         let grey = |v: u8| st(Some((v, v, v)), None, true);
         assert!(
-            c.text_color(&grey(0x76), false).is_some(),
+            c.text_color(&grey(0x76), "x", false).is_some(),
             "#767676 is 4.54:1"
         );
         assert!(
-            c.text_color(&grey(0x7a), false).is_none(),
+            c.text_color(&grey(0x7a), "x", false).is_none(),
             "#7a7a7a is 4.3:1"
         );
+    }
+
+    #[test]
+    fn a_bar_or_bullet_needs_less_contrast_than_text() {
+        let gold = st(Some((0xc9, 0xa4, 0x4a)), None, true);
+        let c = ctx(ColorSource::Accents, WHITE);
+        assert_eq!(c.text_color(&gold, "|", false), Some((0xc9, 0xa4, 0x4a)));
+        assert_eq!(
+            c.text_color(&gold, " \u{2020} ", false),
+            Some((0xc9, 0xa4, 0x4a))
+        );
+        assert_eq!(
+            c.text_color(&gold, "12", false),
+            None,
+            "a number is text: 2.4:1 is too little"
+        );
+        let pale = st(Some((0xee, 0xee, 0xee)), None, true);
+        assert_eq!(
+            c.text_color(&pale, "|", false),
+            None,
+            "invisible is invisible"
+        );
+        let sepia = ctx(ColorSource::Accents, SEPIA);
+        assert!(sepia.text_color(&gold, "|", false).is_some());
     }
 }

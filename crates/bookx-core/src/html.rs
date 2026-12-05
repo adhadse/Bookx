@@ -1,6 +1,8 @@
 //! XHTML / HTML chapter -> [`Doc`].
 
-use bookx_text::css::{ComputedStyle, Display, Float, FontStyle, StyleSheetSet, TextAlign};
+use bookx_text::css::{
+    ComputedStyle, Display, Float, FontStyle, PseudoEl, StyleSheetSet, TextAlign,
+};
 use scraper::{ElementRef, Node};
 
 use super::doc::*;
@@ -430,6 +432,57 @@ impl<'a> Builder<'a> {
         if author.display == Display::None && base.display != Display::None {
             return None;
         }
+        self.apply_diff(
+            &author,
+            &base,
+            matches!(el.value().name(), "html" | "body"),
+            parent.and_then(|p| p.0.color),
+            style,
+            ctx,
+        );
+        Some(Some((author, base)))
+    }
+
+    /// The `::before` or `::after` text of `el` (`content: "|"`, `attr(data-n)`), as an inline run
+    /// in the pseudo-element's own style (colour, size, weight ...). Boxes (a block, a border, a
+    /// background) are not drawn: only the text.
+    fn push_generated(
+        &mut self,
+        el: ElementRef,
+        css_here: Option<&CssPair>,
+        pe: PseudoEl,
+        style: &Style,
+        link: &Option<String>,
+        ctx: &Ctx,
+    ) {
+        let (Some(st), Some((author, base))) = (self.styling, css_here) else {
+            return;
+        };
+        let Some(g) = st.sheet(self.dark).generated(el, author, pe) else {
+            return;
+        };
+        if g.style.display == Display::None {
+            return;
+        }
+        let mut s = style.clone();
+        let mut scratch = ctx.clone();
+        self.apply_diff(&g.style, base, false, author.color, &mut s, &mut scratch);
+        s.generated = true;
+        self.push_text(&g.text, &s, link, ctx.pre);
+    }
+
+    /// What the computed style `author` changes against the defaults `base`, put on `style` and
+    /// `ctx`. `parent_color` is the colour of the parent element (an accent is a colour that differs
+    /// from it); `page_text`: the element is `html` or `body`, whose colour is the page text's.
+    fn apply_diff(
+        &self,
+        author: &ComputedStyle,
+        base: &ComputedStyle,
+        page_text: bool,
+        parent_color: Option<bookx_text::css::Color>,
+        style: &mut Style,
+        ctx: &mut Ctx,
+    ) {
         if author.font_weight >= 600 && base.font_weight < 600 {
             style.bold = true;
         }
@@ -476,8 +529,7 @@ impl<'a> Builder<'a> {
                 style.color = Some((c.r, c.g, c.b));
                 // the colour the page text has (set on html or body, inherited by everything)
                 // is not an accent; one an element sets differently from its parent is
-                let page_text = matches!(el.value().name(), "html" | "body");
-                if !page_text && Some(c) != parent.and_then(|p| p.0.color) {
+                if !page_text && Some(c) != parent_color {
                     style.accent = true;
                 }
             }
@@ -492,7 +544,6 @@ impl<'a> Builder<'a> {
         ctx.css.writing_mode = author.writing_mode;
         ctx.css.orientation = author.text_orientation;
         style.combine = author.text_combine;
-        Some(Some((author, base)))
     }
 
     /// `<ruby>`: every base gets the annotation of its `<rt>` (a base is text up to the next
@@ -807,6 +858,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        self.push_generated(el, css_here, PseudoEl::Before, &style, &link, &ctx);
         for c in el.children() {
             match c.value() {
                 Node::Element(_) => {
@@ -821,6 +873,7 @@ impl<'a> Builder<'a> {
                 _ => {}
             }
         }
+        self.push_generated(el, css_here, PseudoEl::After, &style, &link, &ctx);
         if block {
             self.flush(&ctx);
             if name == "li" {
@@ -1278,6 +1331,103 @@ mod block_css_tests {
         assert_eq!(style_of(&d, "link").color, green, "inherit");
         assert_eq!(style_of(&d, "cur").color, green, "currentColor");
         assert_eq!(style_of(&d, "imp").color, Some((255, 0, 0)), "!important");
+    }
+
+    fn runs(d: &Doc) -> Vec<(String, Style)> {
+        d.blocks
+            .iter()
+            .flat_map(|b| b.spans.iter())
+            .filter_map(|s| match s {
+                Span::Text { text, style, .. } => Some((text.clone(), style.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn before_content_becomes_a_run_with_the_pseudo_elements_own_colour() {
+        // the page break marker of issue 120
+        let d = styled(
+            r#"<p>one<span class="pbm"/><span class="pnum">12</span> two</p>"#,
+            r#"span.pbm::before { content: "|"; color: #C9A44A; font-size: .9em } .pnum { color: #86681F }"#,
+        );
+        let r = runs(&d);
+        let texts: Vec<&str> = r.iter().map(|(t, _)| t.as_str()).collect();
+        assert_eq!(texts, ["one", "|", "12", " two"], "{r:?}");
+        let bar = &r[1].1;
+        assert!(bar.generated && bar.accent);
+        assert_eq!(bar.color, Some((0xc9, 0xa4, 0x4a)));
+        assert_eq!(bar.size_pct, Some(90));
+        assert!(!r[0].1.generated && !r[2].1.generated);
+        assert_eq!(r[2].1.color, Some((0x86, 0x68, 0x1f)));
+        assert_eq!(
+            r[0].1.color, None,
+            "the colour does not leak out of the pseudo-element"
+        );
+        // generated text is not the book's text
+        assert_eq!(d.blocks[0].plain_text(), "one12 two");
+        assert_eq!(d.word_count(), 2);
+        assert!(!d.to_markdown().contains('|'), "{}", d.to_markdown());
+        assert!(d.reader_text().contains("one|12"), "{}", d.reader_text());
+    }
+
+    #[test]
+    fn after_content_attr_quotes_and_strings() {
+        let d = styled(
+            r#"<p><span class="l" data-n="7">LABEL</span> <q class="x">quoted</q> <b class="e">e</b></p>"#,
+            r#".l::after { content: " (" attr(data-n) ")" } .x::before { content: open-quote } .x::after { content: close-quote }
+               .e::after { content: "\2020" } .l::before { content: none } .e::before { content: "" }"#,
+        );
+        let t: Vec<String> = runs(&d).into_iter().map(|(t, _)| t).collect();
+        assert_eq!(
+            t.join("|"),
+            "LABEL| (7)| |\u{201c}|quoted|\u{201d}| |e|\u{2020}"
+        );
+    }
+
+    fn generated_runs(d: &Doc) -> usize {
+        runs(d).iter().filter(|(_, s)| s.generated).count()
+    }
+
+    #[test]
+    fn generated_content_obeys_the_publisher_switch_and_unknown_content_is_ignored() {
+        let html = r#"<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><p>a<span class="m"/>b</p></body></html>"#;
+        let off = Styling::layered(
+            &["span.m::before { content: \"|\" }".to_string()],
+            "",
+            false,
+        );
+        let d = parse_html_styled(html, "a.xhtml", Some(&off));
+        assert_eq!(d.blocks[0].plain_text(), "ab");
+        assert_eq!(generated_runs(&d), 0);
+        // counter() and url() are not supported: no content (not a half-rendered one)
+        let on = Styling::new(&[
+            "span.m::before { content: counter(c) \". \" } span.m::after { content: url(x.png) }"
+                .to_string(),
+        ]);
+        let d = parse_html_styled(html, "a.xhtml", Some(&on));
+        assert_eq!(generated_runs(&d), 0);
+        // a hidden element has no generated content either
+        let hid = Styling::new(&[
+            "span.m { display: none } span.m::before { content: \"|\" }".to_string()
+        ]);
+        assert_eq!(
+            generated_runs(&parse_html_styled(html, "a.xhtml", Some(&hid))),
+            0
+        );
+    }
+
+    #[test]
+    fn generated_content_has_a_dark_value_too() {
+        let d = styled(
+            r#"<p>a<span class="m"/>b</p>"#,
+            r#"span.m::before { content: "|"; color: #C9A44A } @media (prefers-color-scheme: dark) { span.m::before { color: #ffffff } }"#,
+        );
+        let bar = runs(&d).into_iter().find(|(t, _)| t == "|").unwrap().1;
+        assert_eq!(
+            (bar.color, bar.color_dark),
+            (Some((0xc9, 0xa4, 0x4a)), Some((255, 255, 255)))
+        );
     }
 
     #[test]

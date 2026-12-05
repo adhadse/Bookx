@@ -57,6 +57,17 @@ pub(crate) enum Comb {
     Sibling,
 }
 
+/// The pseudo-element a selector ends in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PseudoEl {
+    /// The element itself.
+    #[default]
+    None,
+    FirstLetter,
+    Before,
+    After,
+}
+
 /// A complex selector, e.g. `div > p.note:first-child`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Selector {
@@ -65,6 +76,8 @@ pub struct Selector {
     combs: Vec<Comb>,
     /// Targets the `::first-letter` pseudo-element of the matched element.
     pub first_letter: bool,
+    /// The pseudo-element the selector targets (`::first-letter`, `::before`, `::after`).
+    pub pseudo_el: PseudoEl,
     specificity: u32,
 }
 
@@ -376,7 +389,7 @@ fn parse_nth(arg: &str) -> Option<(i32, i32)> {
     }
 }
 
-fn parse_compound(p: &mut P, spec: &mut [u32; 3], first_letter: &mut bool) -> Option<Compound> {
+fn parse_compound(p: &mut P, spec: &mut [u32; 3], pe: &mut PseudoEl) -> Option<Compound> {
     let mut c = Compound::default();
     let mut any = false;
     if p.eat('*') {
@@ -507,11 +520,18 @@ fn parse_compound(p: &mut P, spec: &mut [u32; 3], first_letter: &mut bool) -> Op
                     // pseudo-element (the legacy single-colon forms are accepted)
                     match name.as_str() {
                         "first-letter" => {
-                            *first_letter = true;
+                            *pe = PseudoEl::FirstLetter;
                             spec[2] += 1;
                         }
-                        "before" | "after" | "first-line" | "marker" | "selection"
-                        | "placeholder" | "backdrop" => {
+                        "before" => {
+                            *pe = PseudoEl::Before;
+                            spec[2] += 1;
+                        }
+                        "after" => {
+                            *pe = PseudoEl::After;
+                            spec[2] += 1;
+                        }
+                        "first-line" | "marker" | "selection" | "placeholder" | "backdrop" => {
                             c.pseudos.push(Pseudo::Never);
                             spec[2] += 1;
                         }
@@ -557,9 +577,9 @@ fn parse_compound(p: &mut P, spec: &mut [u32; 3], first_letter: &mut bool) -> Op
                             depth: p.depth + 1,
                         };
                         let mut ispec = [0u32; 3];
-                        let mut fl = false;
+                        let mut fl = PseudoEl::None;
                         let comp = parse_compound(&mut inner, &mut ispec, &mut fl)?;
-                        if inner.i != inner.s.len() || fl {
+                        if inner.i != inner.s.len() || fl != PseudoEl::None {
                             return None;
                         }
                         for k in 0..3 {
@@ -588,12 +608,12 @@ fn parse_one(text: &str) -> Option<Selector> {
         depth: 0,
     };
     let mut spec = [0u32; 3];
-    let mut first_letter = false;
+    let mut pe = PseudoEl::None;
     let mut compounds = Vec::new();
     let mut combs = Vec::new();
     loop {
-        compounds.push(parse_compound(&mut p, &mut spec, &mut first_letter)?);
-        if first_letter && p.peek().is_some() {
+        compounds.push(parse_compound(&mut p, &mut spec, &mut pe)?);
+        if pe != PseudoEl::None && p.peek().is_some() {
             return None;
         }
         let had_ws = p.skip_ws();
@@ -616,7 +636,8 @@ fn parse_one(text: &str) -> Option<Selector> {
     Some(Selector {
         compounds,
         combs,
-        first_letter,
+        first_letter: pe == PseudoEl::FirstLetter,
+        pseudo_el: pe,
         specificity,
     })
 }
@@ -685,7 +706,10 @@ mod tests {
         let sels = parse_selector_list(css).unwrap_or_else(|| panic!("{css} did not parse"));
         let all = ScraperSel::parse("*").unwrap();
         html.select(&all)
-            .filter(|el| sels.iter().any(|s| !s.first_letter && s.matches(*el)))
+            .filter(|el| {
+                sels.iter()
+                    .any(|s| s.pseudo_el == PseudoEl::None && s.matches(*el))
+            })
             .map(|el| {
                 let v = el.value();
                 match v.id() {
@@ -809,8 +833,6 @@ mod tests {
             "a:hover",
             "p:active",
             "a:visited",
-            "p::before",
-            "p:after",
             "p::selection",
             "p::marker",
             "a:focus",
@@ -820,6 +842,25 @@ mod tests {
         }
         // inside a list the other selectors still work
         assert_eq!(matched("a:hover, #last", &d), vec!["p#last"]);
+    }
+
+    #[test]
+    fn before_and_after_are_pseudo_elements_not_the_element() {
+        let d = doc();
+        for (css, pe) in [
+            ("p::before", PseudoEl::Before),
+            ("p:after", PseudoEl::After),
+            ("span.pbm::before", PseudoEl::Before),
+            ("p::first-letter", PseudoEl::FirstLetter),
+            ("p", PseudoEl::None),
+        ] {
+            let s = parse_selector_list(css).unwrap();
+            assert_eq!(s[0].pseudo_el, pe, "{css}");
+        }
+        assert!(matched("p::before, p:after", &d).is_empty());
+        assert!(parse_selector_list("p::before span").is_none());
+        let sp = |s: &str| parse_selector_list(s).unwrap()[0].specificity();
+        assert_eq!(sp("p::before"), 2, "a pseudo-element counts as a type");
     }
 
     #[test]
