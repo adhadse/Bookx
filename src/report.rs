@@ -188,7 +188,7 @@ impl Environment {
             }
         };
         Environment {
-            version: crate::beta::version(),
+            version: crate::version::version(),
             channel: crate::config::CHANNEL.to_string(),
             commit: crate::config::COMMIT.to_string(),
             profile: crate::config::PROFILE.to_string(),
@@ -540,12 +540,12 @@ fn facts(i: &Input, jobs: &[JobLine], opts: Options) -> String {
     let mut t = String::new();
     t.push_str("### Bookx\n\n");
     t.push_str(&format!(
-        "- Version: {} ({})\n",
+        "- Version: {}{}\n",
         e.version,
         if e.channel == "stable" {
-            "stable".to_string()
+            ""
         } else {
-            format!("{} release", e.channel)
+            " (pre-release)"
         }
     ));
     if !e.commit.is_empty() {
@@ -826,8 +826,8 @@ mod tests {
 
     fn env() -> Environment {
         Environment {
-            version: "0.3.0-beta.1".into(),
-            channel: "beta".into(),
+            version: "0.3.0-dev.1".into(),
+            channel: "prerelease".into(),
             commit: "abc123def".into(),
             profile: "release".into(),
             packaging: "Flatpak".into(),
@@ -878,7 +878,7 @@ mod tests {
                 },
             ],
             log: vec![
-                "2026-11-22T10:00:00Z  INFO bookx_crumb: start Bookx 0.3.0-beta.1".into(),
+                "2026-11-22T10:00:00Z  INFO bookx_crumb: start Bookx 0.3.0-dev.1".into(),
                 "2026-11-22T10:00:05Z  WARN bookx: plugin acme.trim could not be loaded".into(),
             ],
             crash: None,
@@ -920,7 +920,7 @@ mod tests {
 
 ### Bookx
 
-- Version: 0.3.0-beta.1 (beta release)
+- Version: 0.3.0-dev.1 (pre-release)
 - Commit: abc123def
 - Installed as: Flatpak
 - Build: release
@@ -962,7 +962,7 @@ mod tests {
 ### Recent log
 
 ```text
-2026-11-22T10:00:00Z  INFO bookx_crumb: start Bookx 0.3.0-beta.1
+2026-11-22T10:00:00Z  INFO bookx_crumb: start Bookx 0.3.0-dev.1
 2026-11-22T10:00:05Z  WARN bookx: plugin acme.trim could not be loaded
 ```
 
@@ -976,6 +976,30 @@ mod tests {
         assert_eq!(r, GOLDEN);
         // deterministic
         assert_eq!(r, build(&input(), Options::default(), "", &scrub()));
+    }
+
+    #[test]
+    fn a_plain_release_version_is_shown_without_a_channel_or_beta_wording() {
+        let mut i = input();
+        i.env.version = "0.12.0".into();
+        i.env.channel = "stable".into();
+        let r = build(&i, Options::default(), "", &scrub());
+        assert!(r.contains("- Version: 0.12.0\n"), "{r}");
+        assert!(!r.to_lowercase().contains("beta"), "{r}");
+        assert!(!r.contains("(stable)") && !r.contains("release)"), "{r}");
+    }
+
+    #[test]
+    fn an_old_beta_version_is_shown_as_a_pre_release_not_as_a_beta_channel() {
+        let mut i = input();
+        i.env.version = "0.11.0-beta.1".into();
+        i.env.channel = "prerelease".into();
+        let r = build(&i, Options::default(), "", &scrub());
+        assert!(
+            r.contains("- Version: 0.11.0-beta.1 (pre-release)\n"),
+            "{r}"
+        );
+        assert!(!r.contains("beta release"), "{r}");
     }
 
     #[test]

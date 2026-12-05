@@ -14,21 +14,11 @@ const ALL: [(&str, &str); 4] = [
     ("hi", "हिन्दी"),
 ];
 
-/// The release channel from the pre-release part of the version (`0.3.0-beta.1` is `beta`): the same
-/// rule as `src/beta.rs`, which a test checks against this constant.
+/// The release channel from the pre-release part of the version (`0.12.0` is `stable`, `0.12.1-dev` is
+/// `prerelease`): the same rule as `src/version.rs`, which a test checks against this constant.
 fn channel_of(pre: &str) -> &'static str {
     let p = pre.to_ascii_lowercase();
-    if p.is_empty() {
-        "stable"
-    } else if p.starts_with("alpha") {
-        "alpha"
-    } else if p.starts_with("beta") {
-        "beta"
-    } else if p.starts_with("rc") {
-        "rc"
-    } else {
-        "prerelease"
-    }
+    if p.is_empty() { "stable" } else { "prerelease" }
 }
 
 /// The short git commit of the build, from `BOOKX_GIT_COMMIT` (packagers without a `.git` set it) or git.

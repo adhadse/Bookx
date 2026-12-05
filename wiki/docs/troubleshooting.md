@@ -1,8 +1,8 @@
 # Troubleshooting and FAQ
 
-!!! warning "Beta"
+!!! note "Keep a backup"
 
-    Bookx 0.11.0-beta.1 is beta software. It can have bugs, so keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
+    Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
 
 ## How to report a problem
 

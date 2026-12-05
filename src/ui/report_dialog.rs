@@ -5,7 +5,7 @@
 //! `titles=on|off`, `host=on|off`, `type=TEXT`, `log=on|off`, `library=on|off`,
 //! `preview` (prints the preview on one line), `dump`, `copy`, `save=PATH`, `github`, `folder`, `log-line=TEXT`
 //! (writes a warning to the log), `crash-sim` (runs the panic hook's writer on a made-up crash), `notices`,
-//! `dismiss-beta`, `dismiss-crash`, `report-from-beta`, `report-from-crash`, `recheck`.
+//! `dismiss-crash`, `report-from-crash`, `recheck`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -344,15 +344,9 @@ fn shown_path(p: &std::path::Path) -> String {
 }
 
 fn intro_text() -> String {
-    if crate::beta::channel().is_prerelease() {
-        tr(
-            "Bookx is in beta. Reports help us fix bugs. This report contains no book titles, passwords or personal paths.",
-        )
-    } else {
-        tr(
-            "Reports help us fix bugs. This report contains no book titles, passwords or personal paths.",
-        )
-    }
+    tr(
+        "Reports help us fix bugs. This report contains no book titles, passwords or personal paths.",
+    )
 }
 
 fn text_card(view: &gtk::TextView, min_height: i32) -> gtk::ScrolledWindow {
@@ -673,7 +667,7 @@ pub fn preferences_group(
     let g = adw::PreferencesGroup::new();
     g.set_title(&tr("Troubleshooting"));
     g.set_description(Some(&tr(
-        "Bookx is in beta and can have bugs. Reports help us fix them.",
+        "Reports help us fix bugs. Keep a backup of anything you care about.",
     )));
     let row = adw::ActionRow::new();
     row.set_title(&tr("Report a Problem"));

@@ -9,7 +9,6 @@ src/audiobook.rs
 src/audiobook_link.rs
 src/authors_view.rs
 src/backups.rs
-src/beta.rs
 src/bulk_fetch.rs
 src/config.rs
 src/crate_labels.rs
