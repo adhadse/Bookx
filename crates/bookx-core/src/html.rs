@@ -553,7 +553,7 @@ impl<'a> Builder<'a> {
                 .iter()
                 .any(|f| f.eq_ignore_ascii_case("monospace") || f.eq_ignore_ascii_case("courier"))
         };
-        if mono(&author) && !mono(&base) {
+        if mono(author) && !mono(base) {
             style.code = true;
         }
         if author.text_align != base.text_align {

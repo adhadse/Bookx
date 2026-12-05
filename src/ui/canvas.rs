@@ -6114,8 +6114,10 @@ mod colour_tests {
 
     #[test]
     fn the_dark_page_is_told_from_the_light_one() {
-        let mut light = CanvasStyle::default();
-        light.book_accents = true;
+        let light = CanvasStyle {
+            book_accents: true,
+            ..CanvasStyle::default()
+        };
         let mut dark = light.clone();
         dark.palette.bg = (0.05, 0.05, 0.05);
         assert!(!light.page_is_dark() && dark.page_is_dark());
