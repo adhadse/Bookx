@@ -221,9 +221,11 @@ to edit or delete them; the editor also **exports** and **imports** themes as JS
 Whichever theme you pick, **More Text Options** (a button in the Text Appearance popover) has a
 **Colours** section with three modes:
 
-- **Theme**: the colours of the chosen theme.
+- **Theme**: the colours of the chosen theme. A colour the book gives to something on purpose (a note reference, a
+  page number, a coloured word) is kept when it stays readable on your page; the page and the body text keep the
+  theme's colours. See [The book's own style](#the-books-own-style).
 - **Original**: the text and page colours the book itself asks for.
-- **Custom**: pick your own text and page colours.
+- **Custom**: pick your own text and page colours; the book's colours are ignored.
 
 The editor's live preview has the same control (the palette button above the preview), see [Editing](editing.md).
 
@@ -270,12 +272,42 @@ from your defaults:
 (Older named *reading profiles* were replaced by this: a profile pinned to a book became that book's own look; the
 others were saved to `reading-profiles-backup.json` next to the settings.)
 
-*Preferences → Reading → Use the book's own styling* applies the book's CSS classes (italic, bold, underline, small caps,
-monospace, alignment, hidden text, first-line indents, paragraph spacing and the fonts and relative sizes the book asks
-for) on top of the plain structure. Small capitals are drawn as real small capitals. The **Book's own styling** row in
-More Text Options overrides the preference for one book (on or off), and **Book's fonts and sizes** keeps your font
-while the rest of the styling stays. Tables are still shown as rows of cells separated by bars, and positioned text is
-not reproduced.
+### The book's own style
+
+*Preferences → Reading → Use the book's own styling* applies the book's CSS on top of the plain structure. The **Book's
+own styling** row in More Text Options overrides the preference for one book (on or off), and **Book's fonts and sizes**
+keeps your font while the rest of the styling stays. Bookx draws the text itself, so it understands a part of CSS, not
+all of it. What it does with a book's style sheet:
+
+<figure markdown="1">
+![A page with print page numbers in the margin, a bar at the page break, a coloured note reference and a centred table](assets/reader-book-style-light.png#only-light)
+![A page with print page numbers in the margin, a bar at the page break, a coloured note reference and a centred table](assets/reader-book-style-dark.png#only-dark)
+<figcaption markdown="1">A book that marks the pages of its print edition: the number sits in the margin beside its line, the bar marks the exact place, the note reference keeps its colour (a lighter one on the dark page) and the table is centred.</figcaption>
+</figure>
+
+- **Text**: italic, bold, underline, small capitals, monospace, hidden text, alignment, first-line indents, paragraph
+  spacing, and the fonts and relative sizes the book asks for.
+- **Colours**: every way to write one (`#rgb`, `#rrggbb` with or without transparency, `rgb()`, `hsl()`, the named
+  colours, `currentColor`, `inherit`, `!important`). On the page of the **Original** colours all of the book's colours
+  are used. With the **Theme** colours the book's accent colours are kept (a note reference, a page number, a coloured
+  word or heading) when their contrast with your page is at least 4.5 : 1 (2 : 1 for a bar or a bullet that has no
+  letter); a colour that is hard to read on your page is replaced by the theme's text colour. The page background and
+  the body text of the book are never used in the Theme colours.
+- **Light and dark**: a book that has `@media (prefers-color-scheme: dark)` rules gets its dark colours on a dark page
+  (the Dark and Black themes, a dark custom page) and its normal ones on every other page, Sepia included.
+- **Generated text**: `::before` and `::after` with `content` (a string, `attr(...)`, quotation marks). The text takes
+  the colour, size and weight of its rule. It is drawn but it is not part of the book's text: it stays out of exports and
+  word counts. A box (border, background, block) around it is not drawn, and `counter()` is not supported.
+- **Page numbers in the margin**: a short inline element with `float: right` (or `left`) is drawn in the margin beside
+  the line it stands in; the text of the paragraph does not move for it. A long floated text, a floated block, and a
+  paragraph that wraps around a drop cap or a picture keep the text where it is. `clear` and the border of the number
+  are not drawn.
+- **Centring**: a table with `margin: auto` is centred, row by row (tables are still shown as rows of cells separated by
+  bars); a block with a `width` (or `max-width`) and `margin: auto` is a centred box, and `margin-left: auto` alone puts
+  it at the right edge.
+- **Drop caps and floats**: see [Typography](#typography); positioned text is not reproduced.
+
+An EPUB's pages are read as XHTML: an empty element such as `<span class="pbm"/>` is empty, as in every other reader.
 
 ### Reading aids
 
@@ -831,7 +863,8 @@ combining.
 
 ??? question "How do I use the colours the book itself asks for?"
     Open **Text Appearance**, then **More Text Options**. Under **Colours** choose *Original* (the book's own colours) or
-    *Custom* (your own text and page colours). *Theme* goes back to the theme you picked.
+    *Custom* (your own text and page colours). *Theme* goes back to the theme you picked; it still keeps the readable
+    accent colours of the book (note references, page numbers). See [The book's own style](#the-books-own-style).
 
 ??? question "How do I turn on hyphenation?"
     Open **Text Appearance**, then **More Text Options**, and switch on **Hyphenate words** in the *Text* group; the same

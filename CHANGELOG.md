@@ -6,6 +6,17 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The book's own style, issue #120.** Books that mark the pages of their print edition and colour their notes now look as their CSS says:
+  - An EPUB's pages are read as XHTML: `<span class="pbm"/>` is an empty element. Before, it stayed open and everything after it up to the end of the paragraph became its content.
+  - **Colours**: `hsl()`, `hsla()` and all CSS colour names, `currentColor`, `!important`, and `@media (prefers-color-scheme: dark)` (a dark page gets the book's dark colours, light and sepia pages its normal ones). With the **Theme** colours the book's accent colours (note references, page numbers, coloured words) are kept when they have a contrast of at least 4.5 : 1 with your page; the page and the body text keep the theme. **Original** uses all the book's colours, **Custom** none.
+  - `::before` and `::after` with `content` (a string, `attr()`, quotation marks), for example the bar at a page break.
+  - A short element with `float: right` or `left` (a print page number) is drawn in the margin beside its line instead of inside the sentence.
+  - `margin: auto` centres a table (row by row) and a block with a `width`.
+
+  See *Reading → The book's own style* in the wiki for what is and is not drawn.
+
 ## [0.11.0-beta.1] - 2026-12-03
 
 Three fixes from user reports: WebDAV address check, margins in scroll mode, and OPDS for books linked from a Calibre library.

@@ -18,7 +18,7 @@ preferences.md: preferences preferences-search preferences-general preferences-l
 privacy.md: preferences-privacy privacy-offline
 progress-sync.md: preferences-sync
 read-aloud.md: read-aloud-reading read-aloud-popover read-aloud-settings read-aloud-menu read-aloud-card preferences-tts editor-narration
-reading.md: reader reader-contents reader-sidebar-contents reader-sidebar-notes book-map reader-footer-settings reader-handles reader-wikipedia reader-eink reader-vertical reader-text-settings reader-menu reader-theme-light reader-theme-sepia reader-theme-dark reader-search reader-ruler reader-goto reader-selection-popover reader-dictionary library-vocabulary-words library-statistics reader-speed-card book-map-detail reader-pdf reader-comic-page reader-vertical-detail reader-note-popover reader-vocab-add reader-comic-spread
+reading.md: reader reader-contents reader-sidebar-contents reader-sidebar-notes book-map reader-footer-settings reader-handles reader-wikipedia reader-eink reader-vertical reader-text-settings reader-menu reader-theme-light reader-theme-sepia reader-theme-dark reader-book-style reader-search reader-ruler reader-goto reader-selection-popover reader-dictionary library-vocabulary-words library-statistics reader-speed-card book-map-detail reader-pdf reader-comic-page reader-vertical-detail reader-note-popover reader-vocab-add reader-comic-spread
 shortcuts.md: shortcuts-window shortcut-rebind
 audiobooks.md: audiobook-player library-add-menu abs-overview cli-library-add-audio audiobook-library audiobook-mini-bar audiobook-mini-bar-detail audiobook-mini-narrow audiobook-mini-editor audiobook-resume audiobook-stats
 command-line.md: cli-audiobooks-list cli-abs-tokens cli-serve-abs

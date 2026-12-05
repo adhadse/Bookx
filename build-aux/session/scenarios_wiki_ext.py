@@ -600,6 +600,17 @@ for _key in ("light", "sepia", "dark"):
 
 
 @scenario
+def _wiki_reader_bookstyle(c):
+    """The book's own style: print page numbers in the margin, the bar of a page break, accent colours that follow the
+    light or dark page, a centred table (a generated book, build-aux/make-pagemarks-epub.py)."""
+    if not c.books.get("pagemarks"):
+        raise Skip("no pagemarks book")
+    reader_start(c, script="wait:2500,read:1,wait:3500", books=("pagemarks",), settle=4)
+    wshot(c, "reader-book-style", crop=(30, 80, 1250, 720), pad=0)
+    c.check("book style shot", True)
+
+
+@scenario
 def _wiki_reader_notes(c):
     """The highlight popover with a note (colours, styles) and the notes list in the sidebar."""
     reader_start(c, extra=",reader:demo-highlights,wait:1500,reader:ui-note-popover", settle=6)

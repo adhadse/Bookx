@@ -127,40 +127,8 @@ PY
 # an EPUB with print page markers, coloured note references and a centred table (issue 120): XHTML with
 # self-closing <span class="pbm"/>, `float: right` page numbers, `::before` content, `@media (prefers-color-scheme: dark)`
 PM="$ROOT/pagemark-epub"
-mkdir -p "$PM/src/META-INF" "$PM/src/OEBPS" "$PM/lib"
-printf 'application/epub+zip' >"$PM/src/mimetype"
-cp "$EP/src/META-INF/container.xml" "$PM/src/META-INF/"
-sed 's/css-test/pagemark-test/; s/Styled Book/Page Marks/; s/Css Author/Mark Author/' "$EP/src/OEBPS/content.opf" >"$PM/src/OEBPS/content.opf"
-cat >"$PM/src/OEBPS/s.css" <<'CSS'
-p { margin: 0; text-indent: 1.2em; text-align: justify }
-span.pnum { float: right; clear: right; font-size: 0.7em; color: #86681F; border-left: 1px solid #C9A44A; padding-left: 0.35em }
-span.pbm::before { content: "|"; color: #C9A44A }
-a.nref { color: #1F3263; font-weight: bold }
-span.wide { color: #cc0000 }
-span.pale { color: #ffee88 }
-.lbl::after { content: " (" attr(data-n) ")" }
-table { border-collapse: collapse; margin: 1em auto }
-div.box { width: 12em; margin: 0 auto }
-@media (prefers-color-scheme: dark) {
-  a.nref { color: #9DB2E6 }
-  span.pnum { color: #E0C060 }
-  span.wide { color: #ff8080 }
-}
-CSS
-python3 - "$PM/src/OEBPS/c1.xhtml" <<'PY'
-import sys
-lorem = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."
-h = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>c</title><link rel="stylesheet" type="text/css" href="s.css"/></head><body>'
-h += '<h1>Page Marks</h1>'
-h += f'<p>{lorem} Here the page changes mid-sentence:<span aria-hidden="true" class="pbm"/><span class="pnum" epub:type="pagebreak" id="p12" role="doc-pagebreak">12</span> and the sentence goes on after the marker. {lorem}<a class="nref" epub:type="noteref" href="#n1">NOTEREF</a> A <span class="wide">RED</span> word and a <span class="pale">PALE</span> word. Word<span aria-hidden="true" class="pbm"/><span class="pnum" id="p13">13</span>break inside. {lorem}</p>'
-h += f'<p>{lorem} {lorem} <span class="lbl" data-n="7">LABEL</span> tail text of the paragraph.</p>'
-h += '<table><tr><th>Lorem</th><th>Ipsum</th></tr><tr><td>Dolor</td><td>42</td></tr></table>'
-h += '<div class="box"><p>A narrow box of twelve em, centred by margin auto, with enough words in it to need several lines of text.</p></div>'
-h += '<p>Plain paragraph after the box, as wide as the column and with enough words to wrap onto a second line for sure.</p>'
-h += f'<p>{lorem} {lorem} {lorem}</p><aside id="n1"><p>Note.</p></aside></body></html>'
-open(sys.argv[1], "w").write(h)
-PY
-(cd "$PM/src" && zip -q -X -0 "$PM/lib/pagemarks.epub" mimetype && zip -q -X -r "$PM/lib/pagemarks.epub" META-INF OEBPS)
+mkdir -p "$PM/lib"
+python3 "$HERE/make-pagemarks-epub.py" "$PM/lib/pagemarks.epub"
 
 # a right-to-left EPUB (Arabic and Hebrew, page-progression-direction="rtl")
 RT="$ROOT/rtl-epub"

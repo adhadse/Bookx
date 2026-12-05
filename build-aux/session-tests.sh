@@ -60,6 +60,9 @@ if [ -s "$BOOKS/aozora-neko-789_14547.html" ]; then
     "$PY" "$ROOT/build-aux/make-vertical-epubs.py" aozora "$BOOKS/aozora-neko-789_14547.html" "$BOOKS/vertical-neko.epub" && export BOOK_VNEKO=$BOOKS/vertical-neko.epub
 fi
 
+# a generated EPUB with print page markers, coloured note references, a table and a centred box (issue 120); nothing is downloaded
+"$PY" "$ROOT/build-aux/make-pagemarks-epub.py" "$BOOKS/pagemarks.epub" && export BOOK_PAGEMARKS=$BOOKS/pagemarks.epub
+
 # a generated PDF (8 pages: outline, page labels, links, a rare word on page 5); nothing is downloaded
 if BIG=0 cargo run --quiet -p bookx-pdf --example make_test_pdfs "$BOOKS/pdf" >/dev/null 2>&1 && [ -s "$BOOKS/pdf/story.pdf" ]; then
     export BOOK_PDF=$BOOKS/pdf/story.pdf
