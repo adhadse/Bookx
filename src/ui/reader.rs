@@ -7123,6 +7123,10 @@ impl SimpleComponent for Reader {
                     "ui-probe" => {
                         eprintln!("probe-colors: {}", self.canvas.dev_colored_runs().join(" "));
                         eprintln!("probe-lines: {}", self.canvas.dev_page_lines().join(""));
+                        eprintln!(
+                            "probe-margins: {}",
+                            self.canvas.dev_margin_notes().join(" ")
+                        );
                         return;
                     }
                     "ui-bench" => {

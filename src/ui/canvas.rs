@@ -20,6 +20,7 @@ use crate::flow_window;
 use crate::gestures::{
     Swipe, TapAction, TapZones, classify_swipe, drag_selects, mirror_tap, right_is_forward,
 };
+use crate::marginals;
 use bookx_text::hyphenate::Hyphenator;
 use bookx_text::paragraph;
 use bookx_text::vertical::{self, FlowLine, Frame};
@@ -206,7 +207,21 @@ struct TextItem {
     /// Vertical text whose glyphs all lie on their side (`text-orientation: sideways`): the
     /// baseline is the usual one, not the middle of the character cell.
     sideways: bool,
+    /// Floated text (print page numbers) drawn in the margin beside the line it stands in.
+    margins: Vec<MarginNote>,
 }
+
+/// Short floated text drawn in the margin; its place in the paragraph holds an invisible dot.
+struct MarginNote {
+    layout: pango::Layout,
+    side: FloatSide,
+    /// Where the line it belongs to has its baseline, from the top of the paragraph.
+    base: f64,
+}
+
+/// Prefix of the link target that marks the range of a margin note in a paragraph's links (the
+/// links are carried through the line breaking, which moves the ranges).
+const MARGIN_MARK: &str = "\u{1}margin:";
 
 /// The big initial of a drop cap, drawn next to the first lines of the paragraph.
 struct DropCap {
@@ -944,6 +959,38 @@ impl BookCanvas {
                     c.green() >> 8,
                     c.blue() >> 8
                 ));
+            }
+        }
+        out
+    }
+
+    /// Test helper: the floated page numbers on show, as `text@x,y/column left,column right` (widget
+    /// coordinates, rounded), in reading order.
+    pub fn dev_margin_notes(&self) -> Vec<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let view_w = s.width as f64;
+        let mut out = Vec::new();
+        for col in visible_columns(&s) {
+            let fr = col.frame;
+            let first_item = s.items.partition_point(|i| i.y + i.h <= col.y0);
+            for item in &s.items[first_item..] {
+                if item.y >= col.y1 {
+                    break;
+                }
+                let Kind::Text(t) = &item.kind else { continue };
+                let iy = fr.y + (item.y - col.y0);
+                for n in &t.margins {
+                    let (x, y) = margin_note_pos(fr.x, fr.w, view_w, iy, n, s.style.font_size);
+                    out.push(format!(
+                        "{}@{:.0},{:.0}/{:.0},{:.0}",
+                        n.layout.text().trim(),
+                        x,
+                        y,
+                        fr.x,
+                        fr.x + fr.w
+                    ));
+                }
             }
         }
         out
@@ -3666,6 +3713,7 @@ fn visible_columns(s: &State) -> Vec<Col> {
 // ===========================================================================
 
 /// A run of text with the Pango markup tags around it.
+#[derive(Clone)]
 struct Part {
     open: String,
     text: String,
@@ -3869,6 +3917,8 @@ struct Pending {
     links: Vec<(usize, usize, String)>,
     ruby: Vec<(usize, usize, String)>,
     combine: Vec<(usize, usize)>,
+    /// Floated short text: the index of its part, the part as it is drawn in the margin, the side.
+    margins: Vec<(usize, Part, FloatSide)>,
 }
 
 impl Pending {
@@ -3879,7 +3929,25 @@ impl Pending {
             links: Vec::new(),
             ruby: Vec::new(),
             combine: Vec::new(),
+            margins: Vec::new(),
         }
+    }
+
+    /// Takes the margin notes out of the flow: their text stays in the paragraph (positions of
+    /// highlights do not move) but shrinks to an invisible dot. Without this the marks stay
+    /// ranges of nothing and the text stays where it is.
+    fn hide_margin_notes(&mut self) {
+        for (i, _, _) in &self.margins {
+            let q = &mut self.parts[*i];
+            q.open = format!("{}<span size=\"1024\" fgalpha=\"1\">", q.open);
+            q.close = format!("</span>{}", q.close);
+        }
+    }
+
+    /// The paragraph keeps the floated text inline (it wraps around something): forget the marks.
+    fn keep_margin_notes_inline(&mut self) {
+        self.margins.clear();
+        self.links.retain(|(_, _, h)| !h.starts_with(MARGIN_MARK));
     }
 }
 
@@ -4228,6 +4296,18 @@ fn flow_slice(
                             for (a, b) in vertical::combine_ranges(&part.text, sty.combine) {
                                 cur.combine.push((start + a, start + b));
                             }
+                        }
+                        let marginal = !is_link
+                            && sty.ruby.is_none()
+                            && block.marker.is_none()
+                            && marginals::is_marginal(sty.float, &part.text, vertical);
+                        if marginal {
+                            cur.links.push((
+                                start,
+                                cur.text.len(),
+                                format!("{MARGIN_MARK}{}", cur.margins.len()),
+                            ));
+                            cur.margins.push((cur.parts.len(), part.clone(), sty.float));
                         }
                         cur.parts.push(part);
                         if is_link {
@@ -4585,6 +4665,13 @@ fn flow_slice(
                             }
                         }
                     }
+                    // floated page numbers go to the margin, unless the paragraph is laid out in
+                    // two pieces around a drop cap or a float
+                    if wrap.is_none() && !p.margins.is_empty() {
+                        p.hide_margin_notes();
+                    } else {
+                        p.keep_margin_notes_inline();
+                    }
                     let rtl = !vertical && pango::find_base_dir(&p.text) == pango::Direction::Rtl;
                     let kp = style.optimal_breaks
                         && justify
@@ -4673,11 +4760,17 @@ fn flow_slice(
                         } else {
                             None
                         };
+                        let (links, margins) = if n_segs == 1 {
+                            margin_notes(seg.links, &p.margins, &layout, ctx, &fd)
+                        } else {
+                            (seg.links, Vec::new())
+                        };
                         s.items.push(Item {
                             kind: Kind::Text(TextItem {
                                 layout,
                                 text,
-                                links: seg.links,
+                                links,
+                                margins,
                                 char_base,
                                 char_len,
                                 x: seg_x,
@@ -4755,6 +4848,68 @@ fn flow_slice(
     cur.y = y;
     // Zero-height anchor-only items need a y that exists; fine.
     true
+}
+
+/// Where a margin note is drawn (widget coordinates): in the margin of the column at `col_x`,
+/// `col_w` wide, on a page `view_w` wide, with its baseline on the baseline of its line, `iy` being
+/// the top of the paragraph.
+fn margin_note_pos(
+    col_x: f64,
+    col_w: f64,
+    view_w: f64,
+    iy: f64,
+    n: &MarginNote,
+    font_pt: f64,
+) -> (f64, f64) {
+    let w = px(n.layout.size().0);
+    let x = marginals::margin_x(n.side, col_x, col_w, view_w, w, 0.4 * font_pt * 96.0 / 72.0);
+    (x, iy + n.base - px(n.layout.baseline()))
+}
+
+/// Splits the margin marks off the links of a laid out paragraph and builds what is drawn in
+/// the margin for each: the text in its own markup, and the baseline of the line it stands in.
+fn margin_notes(
+    links: Links,
+    notes: &[(usize, Part, FloatSide)],
+    layout: &pango::Layout,
+    ctx: &pango::Context,
+    fd: &pango::FontDescription,
+) -> (Links, Vec<MarginNote>) {
+    let (mut real, mut out) = (Vec::new(), Vec::new());
+    let text = layout.text();
+    for (a, b, h) in links {
+        let Some(idx) = h.strip_prefix(MARGIN_MARK) else {
+            real.push((a, b, h));
+            continue;
+        };
+        let Some((_, part, side)) = idx.parse::<usize>().ok().and_then(|i| notes.get(i)) else {
+            continue;
+        };
+        if a >= text.len() || !text.is_char_boundary(a) {
+            continue;
+        }
+        let (line, _) = layout.index_to_line_x(a as i32, false);
+        let mut it = layout.iter();
+        for _ in 0..line.max(0) {
+            if !it.next_line() {
+                break;
+            }
+        }
+        let note = pango::Layout::new(ctx);
+        note.set_font_description(Some(fd));
+        note.set_markup(&format!(
+            "{}{}{}",
+            part.open,
+            glib::markup_escape_text(&part.text),
+            part.close
+        ));
+        out.push(MarginNote {
+            layout: note,
+            side: *side,
+            base: px(it.baseline()),
+        });
+    }
+    (real, out)
 }
 
 /// One laid out piece of a paragraph. A paragraph that wraps around a drop cap or a float is laid
@@ -5443,6 +5598,12 @@ fn draw(s: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
                         cr.move_to(fr.x + t.x + c.x, iy + c.y);
                         pangocairo::functions::show_layout(cr, &c.layout);
                     }
+                    for n in &t.margins {
+                        let (nx, ny) = margin_note_pos(fr.x, fr.w, w, iy, n, s.style.font_size);
+                        cr.move_to(nx, ny);
+                        set_rgb(cr, p.fg, 1.0);
+                        pangocairo::functions::show_layout(cr, &n.layout);
+                    }
                 }
                 Kind::Image { pix, .. } => {
                     // a picture stays upright on a vertical page: it is as wide across the flow
@@ -5893,6 +6054,27 @@ mod colour_tests {
             page: (1.0, 1.0, 1.0),
         };
         assert!(!m(&acc(navy, None, false), &custom).contains("foreground"));
+    }
+
+    #[test]
+    fn margin_notes_leave_an_invisible_dot_or_stay_inline() {
+        let mut p = Pending::new();
+        p.text = "ab12cd".into();
+        p.parts = vec![Part::plain("ab"), Part::plain("12"), Part::plain("cd")];
+        p.links = vec![(2, 4, format!("{MARGIN_MARK}0")), (0, 2, "x.xhtml".into())];
+        p.margins = vec![(1, Part::plain("12"), FloatSide::Right)];
+        p.hide_margin_notes();
+        assert!(p.parts[1].open.contains("fgalpha") && p.parts[1].close.starts_with("</span>"));
+        assert!(p.parts[0].open.is_empty() && p.parts[2].open.is_empty());
+        assert_eq!(
+            markup_of(&p.parts).matches("12").count(),
+            1,
+            "the text stays"
+        );
+        // wrapped around a float: the numbers stay in the text, nothing is left of the marks
+        p.keep_margin_notes_inline();
+        assert!(p.margins.is_empty());
+        assert_eq!(p.links, vec![(0, 2, "x.xhtml".to_string())]);
     }
 
     #[test]

@@ -126,6 +126,7 @@ mod links;
 mod look_sync;
 mod lookup_prefs;
 mod map_thumb_disk;
+mod marginals;
 mod mcp_host;
 mod metadata_fetch;
 mod mini_player;

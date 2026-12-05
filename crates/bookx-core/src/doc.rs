@@ -28,6 +28,9 @@ pub struct Style {
     /// the colour of the page text that every element inherits: a note reference, a page number,
     /// a coloured word. Only those are kept in the reader's theme colours.
     pub accent: bool,
+    /// The book floats this (inline) text to a side (`float: right`): a print page number
+    /// in the margin. The reader draws short ones beside the line they stand in.
+    pub float: FloatSide,
     /// Text the book's CSS generates (`::before` / `::after` with `content`): it is drawn and
     /// takes part in the positions of the reader, but it is not the book's text and stays out
     /// of exports and word counts.

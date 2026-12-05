@@ -858,6 +858,17 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+        if !block {
+            // an inline element that floats: its text goes to the margin (the reader decides
+            // whether it is short enough); a block that floats is only a block here
+            if let Some((author, _)) = css_here {
+                match author.float {
+                    Float::Left => style.float = FloatSide::Left,
+                    Float::Right => style.float = FloatSide::Right,
+                    Float::None => {}
+                }
+            }
+        }
         self.push_generated(el, css_here, PseudoEl::Before, &style, &link, &ctx);
         for c in el.children() {
             match c.value() {
@@ -1428,6 +1439,33 @@ mod block_css_tests {
             (bar.color, bar.color_dark),
             (Some((0xc9, 0xa4, 0x4a)), Some((255, 255, 255)))
         );
+    }
+
+    #[test]
+    fn a_floated_inline_element_marks_its_text_as_marginal() {
+        let d = styled(
+            r#"<p>one<span class="pbm"/><span class="pnum">12</span> two <b>bold</b></p><div class="pnum"><p>block</p></div>"#,
+            ".pnum { float: right; clear: right; font-size: .7em; color: #86681F }",
+        );
+        let r = runs(&d);
+        let f = |t: &str| r.iter().find(|(x, _)| x == t).unwrap().1.float;
+        assert_eq!(f("12"), FloatSide::Right);
+        assert_eq!(f("one"), FloatSide::None);
+        assert_eq!(f(" two "), FloatSide::None, "what follows is not floated");
+        assert_eq!(f("bold"), FloatSide::None);
+        assert_eq!(
+            f("block"),
+            FloatSide::None,
+            "a floated block is not marginal text"
+        );
+        // `float: none` (a number inside a table) and no styling: nothing floats
+        let t = styled(
+            "<p>x<span class=\"pnum\">3</span></p>",
+            ".pnum { float: right } p .pnum { float: none }",
+        );
+        assert!(runs(&t).iter().all(|(_, s)| s.float == FloatSide::None));
+        let plain = parse_html("<p>x<span style=\"float:right\">3</span></p>", "a.xhtml");
+        assert!(runs(&plain).iter().all(|(_, s)| s.float == FloatSide::None));
     }
 
     #[test]
