@@ -15,10 +15,13 @@ use bookx_text::highlight::HighlightStyle;
 
 use super::page_area::{Geometry, PageArea};
 use crate::a11y::{PageText, Step};
+use crate::block_box;
+use crate::book_colors::{ColorCtx, ColorSource};
 use crate::flow_window;
 use crate::gestures::{
     Swipe, TapAction, TapZones, classify_swipe, drag_selects, mirror_tap, right_is_forward,
 };
+use crate::marginals;
 use bookx_text::hyphenate::Hyphenator;
 use bookx_text::paragraph;
 use bookx_text::vertical::{self, FlowLine, Frame};
@@ -65,6 +68,9 @@ pub struct CanvasStyle {
     pub layout: LayoutMode,
     /// Show the colours of the book (text and page) instead of the theme's.
     pub original_colors: bool,
+    /// Keep the book's readable accent colours (note references, page numbers ...) in the theme's
+    /// colours, see `crate::book_colors`.
+    pub book_accents: bool,
     /// Base weight of the text (100 to 900) when the reader asks for another than the font's own.
     pub weight: Option<i32>,
     /// Extra space between words in em (negative = tighter).
@@ -75,6 +81,27 @@ pub struct CanvasStyle {
     pub widows_orphans: usize,
     /// Fonts and sizes the book's CSS asks for are used (off: the reader's font everywhere).
     pub book_fonts: bool,
+}
+
+impl CanvasStyle {
+    /// Where the text colours come from, for a page of colour `page`.
+    fn color_ctx(&self, page: Rgb) -> ColorCtx {
+        ColorCtx {
+            source: if self.original_colors {
+                ColorSource::Book
+            } else if self.book_accents {
+                ColorSource::Accents
+            } else {
+                ColorSource::Reader
+            },
+            page,
+        }
+    }
+
+    /// The theme's page is dark (the book's `prefers-color-scheme: dark` rules apply).
+    fn page_is_dark(&self) -> bool {
+        self.color_ctx(self.palette.bg).dark()
+    }
 }
 
 impl Default for CanvasStyle {
@@ -98,6 +125,7 @@ impl Default for CanvasStyle {
             fixed: false,
             layout: LayoutMode::TwoColumns,
             original_colors: false,
+            book_accents: false,
             weight: None,
             word_spacing: 0.0,
             kerning: true,
@@ -180,7 +208,21 @@ struct TextItem {
     /// Vertical text whose glyphs all lie on their side (`text-orientation: sideways`): the
     /// baseline is the usual one, not the middle of the character cell.
     sideways: bool,
+    /// Floated text (print page numbers) drawn in the margin beside the line it stands in.
+    margins: Vec<MarginNote>,
 }
+
+/// Short floated text drawn in the margin; its place in the paragraph holds an invisible dot.
+struct MarginNote {
+    layout: pango::Layout,
+    side: FloatSide,
+    /// Where the line it belongs to has its baseline, from the top of the paragraph.
+    base: f64,
+}
+
+/// Prefix of the link target that marks the range of a margin note in a paragraph's links (the
+/// links are carried through the line breaking, which moves the ranges).
+const MARGIN_MARK: &str = "\u{1}margin:";
 
 /// The big initial of a drop cap, drawn next to the first lines of the paragraph.
 struct DropCap {
@@ -767,6 +809,8 @@ impl BookCanvas {
                 || s.style.fixed != style.fixed
                 || s.style.layout != style.layout
                 || s.style.original_colors != style.original_colors
+                || s.style.book_accents != style.book_accents
+                || (style.book_accents && s.style.page_is_dark() != style.page_is_dark())
                 || s.style.weight != style.weight
                 || s.style.word_spacing != style.word_spacing
                 || s.style.kerning != style.kerning
@@ -878,6 +922,103 @@ impl BookCanvas {
                 _ => false,
             })
             .count()
+    }
+
+    /// Test helper: every run of text with its own foreground colour, as `text=#rrggbb` (the text
+    /// trimmed to 14 characters), in reading order.
+    pub fn dev_colored_runs(&self) -> Vec<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let mut out = Vec::new();
+        for it in &s.items {
+            let Kind::Text(t) = &it.kind else { continue };
+            let Some(list) = t.layout.attributes() else {
+                continue;
+            };
+            let text = t.layout.text();
+            for a in list.attributes() {
+                if a.type_() != pango::AttrType::Foreground {
+                    continue;
+                }
+                let Some(c) = a.downcast_ref::<pango::AttrColor>() else {
+                    continue;
+                };
+                let c = c.color();
+                let (a0, b0) = (a.start_index() as usize, a.end_index() as usize);
+                let b0 = b0.min(text.len());
+                if a0 >= b0 || !text.is_char_boundary(a0) || !text.is_char_boundary(b0) {
+                    continue;
+                }
+                let run: String = text[a0..b0]
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .take(14)
+                    .collect();
+                out.push(format!(
+                    "{run}=#{:02x}{:02x}{:02x}",
+                    c.red() >> 8,
+                    c.green() >> 8,
+                    c.blue() >> 8
+                ));
+            }
+        }
+        out
+    }
+
+    /// Test helper: the floated page numbers on show, as `text@x,y/column left,column right` (widget
+    /// coordinates, rounded), in reading order.
+    pub fn dev_margin_notes(&self) -> Vec<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let view_w = s.width as f64;
+        let mut out = Vec::new();
+        for col in visible_columns(&s) {
+            let fr = col.frame;
+            let first_item = s.items.partition_point(|i| i.y + i.h <= col.y0);
+            for item in &s.items[first_item..] {
+                if item.y >= col.y1 {
+                    break;
+                }
+                let Kind::Text(t) = &item.kind else { continue };
+                let iy = fr.y + (item.y - col.y0);
+                for n in &t.margins {
+                    let (x, y) = margin_note_pos(fr.x, fr.w, view_w, iy, n, s.style.font_size);
+                    out.push(format!(
+                        "{}@{:.0},{:.0}/{:.0},{:.0}",
+                        n.layout.text().trim(),
+                        x,
+                        y,
+                        fr.x,
+                        fr.x + fr.w
+                    ));
+                }
+            }
+        }
+        out
+    }
+
+    /// Test helper: where the first line of the paragraph that contains `needle` starts and how wide
+    /// it is, as `x,width/column left,column width` (widget pixels, rounded; the first column).
+    pub fn dev_block_box(&self, needle: &str) -> Option<String> {
+        self.finish_layout();
+        let s = self.st.borrow();
+        let (cx, cw) = column_geometry(&s)[0];
+        for it in &s.items {
+            let Kind::Text(t) = &it.kind else { continue };
+            if !canon_text(&t.text).collect::<String>().contains(needle) {
+                continue;
+            }
+            // the extents of the first line as laid out (a centred line starts away from the edge)
+            let (_, logical) = t.layout.iter().line_extents();
+            return Some(format!(
+                "{:.0},{:.0}/{:.0},{:.0}",
+                cx + t.x + px(logical.x()),
+                px(logical.width()),
+                cx,
+                cw
+            ));
+        }
+        None
     }
 
     /// Test helper: `(margin, line spacing, paragraph spacing)` of the style in use.
@@ -3597,6 +3738,7 @@ fn visible_columns(s: &State) -> Vec<Col> {
 // ===========================================================================
 
 /// A run of text with the Pango markup tags around it.
+#[derive(Clone)]
 struct Part {
     open: String,
     text: String,
@@ -3630,14 +3772,23 @@ fn markup_for(
     original_colors: bool,
     hy: Option<&Hyphenator>,
 ) -> Option<(String, String, bool)> {
-    let (part, is_link) = markup_part(span, palette, original_colors, hy, true)?;
+    let source = if original_colors {
+        ColorSource::Book
+    } else {
+        ColorSource::Reader
+    };
+    let colors = ColorCtx {
+        source,
+        page: palette.bg,
+    };
+    let (part, is_link) = markup_part(span, palette, &colors, hy, true)?;
     Some((markup_of(std::slice::from_ref(&part)), part.text, is_link))
 }
 
 fn markup_part(
     span: &Span,
     palette: &Palette,
-    original_colors: bool,
+    colors: &ColorCtx,
     hy: Option<&Hyphenator>,
     book_fonts: bool,
 ) -> Option<(Part, bool)> {
@@ -3682,10 +3833,13 @@ fn markup_part(
             attrs.push_str(&format!(" size=\"{}%\"", p.clamp(50, 300)));
         }
     }
-    if let (true, Some((r, g, b)), None) = (original_colors, style.color, link) {
+    let book_color = colors.text_color(style, &text, link.is_some());
+    if let (Some((r, g, b)), None) = (book_color, link) {
         attrs.push_str(&format!(" foreground=\"#{r:02x}{g:02x}{b:02x}\""));
     }
-    if link.is_some() {
+    if let (Some((r, g, b)), Some(_)) = (book_color, link) {
+        attrs.push_str(&format!(" foreground=\"#{r:02x}{g:02x}{b:02x}\""));
+    } else if link.is_some() {
         let (r, g, b) = palette.link;
         attrs.push_str(&format!(
             " foreground=\"#{:02x}{:02x}{:02x}\"",
@@ -3788,6 +3942,8 @@ struct Pending {
     links: Vec<(usize, usize, String)>,
     ruby: Vec<(usize, usize, String)>,
     combine: Vec<(usize, usize)>,
+    /// Floated short text: the index of its part, the part as it is drawn in the margin, the side.
+    margins: Vec<(usize, Part, FloatSide)>,
 }
 
 impl Pending {
@@ -3798,7 +3954,25 @@ impl Pending {
             links: Vec::new(),
             ruby: Vec::new(),
             combine: Vec::new(),
+            margins: Vec::new(),
         }
+    }
+
+    /// Takes the margin notes out of the flow: their text stays in the paragraph (positions of
+    /// highlights do not move) but shrinks to an invisible dot. Without this the marks stay
+    /// ranges of nothing and the text stays where it is.
+    fn hide_margin_notes(&mut self) {
+        for (i, _, _) in &self.margins {
+            let q = &mut self.parts[*i];
+            q.open = format!("{}<span size=\"1024\" fgalpha=\"1\">", q.open);
+            q.close = format!("</span>{}", q.close);
+        }
+    }
+
+    /// The paragraph keeps the floated text inline (it wraps around something): forget the marks.
+    fn keep_margin_notes_inline(&mut self) {
+        self.margins.clear();
+        self.links.retain(|(_, _, h)| !h.starts_with(MARGIN_MARK));
     }
 }
 
@@ -4081,6 +4255,7 @@ fn flow_slice(
     let ctx: &pango::Context = ctxs.pick(vertical, doc.orientation);
     let col_w = line_extent(s);
     let style = s.style.clone();
+    let colors = style.color_ctx(page_color(&style, Some(&doc)));
     let em = style.font_size * 96.0 / 72.0;
     let max_img_h = block_extent(s) * if s.style.fixed { 1.0 } else { 0.92 };
     let hy = style
@@ -4124,13 +4299,9 @@ fn flow_slice(
                     let decorated =
                         sty.ruby.is_some() || (vertical && sty.combine != TextCombine::None);
                     let hy_here = if decorated { None } else { hy.as_ref() };
-                    if let Some((mut part, is_link)) = markup_part(
-                        sp,
-                        &style.palette,
-                        style.original_colors,
-                        hy_here,
-                        style.book_fonts,
-                    ) {
+                    if let Some((mut part, is_link)) =
+                        markup_part(sp, &style.palette, &colors, hy_here, style.book_fonts)
+                    {
                         let start = cur.text.len();
                         if let Some(rt) = &sty.ruby {
                             // an annotation wider than its base spreads the base
@@ -4150,6 +4321,18 @@ fn flow_slice(
                             for (a, b) in vertical::combine_ranges(&part.text, sty.combine) {
                                 cur.combine.push((start + a, start + b));
                             }
+                        }
+                        let marginal = !is_link
+                            && sty.ruby.is_none()
+                            && block.marker.is_none()
+                            && marginals::is_marginal(sty.float, &part.text, vertical);
+                        if marginal {
+                            cur.links.push((
+                                start,
+                                cur.text.len(),
+                                format!("{MARGIN_MARK}{}", cur.margins.len()),
+                            ));
+                            cur.margins.push((cur.parts.len(), part.clone(), sty.float));
                         }
                         cur.parts.push(part);
                         if is_link {
@@ -4387,8 +4570,18 @@ fn flow_slice(
                     if italic {
                         fd.set_style(pango::Style::Italic);
                     }
-                    let item_x = indent_px;
-                    let width = (col_w - item_x).max(60.0);
+                    let (item_x, width) = if vertical || block.marker.is_some() {
+                        (indent_px, (col_w - indent_px).max(60.0))
+                    } else {
+                        block_box::place(
+                            block.css.box_width,
+                            block.css.box_auto_left,
+                            block.css.box_auto_right,
+                            indent_px,
+                            col_w,
+                            em,
+                        )
+                    };
                     let wrappable = block.marker.is_none()
                         && block.align == Align::Start
                         && matches!(block.kind, BlockKind::Paragraph | BlockKind::Quote);
@@ -4507,6 +4700,13 @@ fn flow_slice(
                             }
                         }
                     }
+                    // floated page numbers go to the margin, unless the paragraph is laid out in
+                    // two pieces around a drop cap or a float
+                    if wrap.is_none() && !p.margins.is_empty() {
+                        p.hide_margin_notes();
+                    } else {
+                        p.keep_margin_notes_inline();
+                    }
                     let rtl = !vertical && pango::find_base_dir(&p.text) == pango::Direction::Rtl;
                     let kp = style.optimal_breaks
                         && justify
@@ -4595,11 +4795,17 @@ fn flow_slice(
                         } else {
                             None
                         };
+                        let (links, margins) = if n_segs == 1 {
+                            margin_notes(seg.links, &p.margins, &layout, ctx, &fd)
+                        } else {
+                            (seg.links, Vec::new())
+                        };
                         s.items.push(Item {
                             kind: Kind::Text(TextItem {
                                 layout,
                                 text,
-                                links: seg.links,
+                                links,
+                                margins,
                                 char_base,
                                 char_len,
                                 x: seg_x,
@@ -4677,6 +4883,68 @@ fn flow_slice(
     cur.y = y;
     // Zero-height anchor-only items need a y that exists; fine.
     true
+}
+
+/// Where a margin note is drawn (widget coordinates): in the margin of the column at `col_x`,
+/// `col_w` wide, on a page `view_w` wide, with its baseline on the baseline of its line, `iy` being
+/// the top of the paragraph.
+fn margin_note_pos(
+    col_x: f64,
+    col_w: f64,
+    view_w: f64,
+    iy: f64,
+    n: &MarginNote,
+    font_pt: f64,
+) -> (f64, f64) {
+    let w = px(n.layout.size().0);
+    let x = marginals::margin_x(n.side, col_x, col_w, view_w, w, 0.4 * font_pt * 96.0 / 72.0);
+    (x, iy + n.base - px(n.layout.baseline()))
+}
+
+/// Splits the margin marks off the links of a laid out paragraph and builds what is drawn in
+/// the margin for each: the text in its own markup, and the baseline of the line it stands in.
+fn margin_notes(
+    links: Links,
+    notes: &[(usize, Part, FloatSide)],
+    layout: &pango::Layout,
+    ctx: &pango::Context,
+    fd: &pango::FontDescription,
+) -> (Links, Vec<MarginNote>) {
+    let (mut real, mut out) = (Vec::new(), Vec::new());
+    let text = layout.text();
+    for (a, b, h) in links {
+        let Some(idx) = h.strip_prefix(MARGIN_MARK) else {
+            real.push((a, b, h));
+            continue;
+        };
+        let Some((_, part, side)) = idx.parse::<usize>().ok().and_then(|i| notes.get(i)) else {
+            continue;
+        };
+        if a >= text.len() || !text.is_char_boundary(a) {
+            continue;
+        }
+        let (line, _) = layout.index_to_line_x(a as i32, false);
+        let mut it = layout.iter();
+        for _ in 0..line.max(0) {
+            if !it.next_line() {
+                break;
+            }
+        }
+        let note = pango::Layout::new(ctx);
+        note.set_font_description(Some(fd));
+        note.set_markup(&format!(
+            "{}{}{}",
+            part.open,
+            glib::markup_escape_text(&part.text),
+            part.close
+        ));
+        out.push(MarginNote {
+            layout: note,
+            side: *side,
+            base: px(it.baseline()),
+        });
+    }
+    (real, out)
 }
 
 /// One laid out piece of a paragraph. A paragraph that wraps around a drop cap or a float is laid
@@ -5365,6 +5633,12 @@ fn draw(s: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
                         cr.move_to(fr.x + t.x + c.x, iy + c.y);
                         pangocairo::functions::show_layout(cr, &c.layout);
                     }
+                    for n in &t.margins {
+                        let (nx, ny) = margin_note_pos(fr.x, fr.w, w, iy, n, s.style.font_size);
+                        cr.move_to(nx, ny);
+                        set_rgb(cr, p.fg, 1.0);
+                        pangocairo::functions::show_layout(cr, &n.layout);
+                    }
                 }
                 Kind::Image { pix, .. } => {
                     // a picture stays upright on a vertical page: it is as wide across the flow
@@ -5688,13 +5962,13 @@ mod colour_tests {
             },
             link: None,
         };
-        let (on, _, _) = markup_part(&span, &pal, false, None, true)
+        let (on, _, _) = markup_part(&span, &pal, &ColorCtx::reader(), None, true)
             .map(|(p, l)| (markup_of(std::slice::from_ref(&p)), 0, l))
             .unwrap();
         assert!(on.contains("font_scale=\"small-caps\""), "{on}");
         assert!(on.contains("font_family=\"EB Garamond\""), "{on}");
         assert!(on.contains("size=\"150%\""), "{on}");
-        let (off, _, _) = markup_part(&span, &pal, false, None, false)
+        let (off, _, _) = markup_part(&span, &pal, &ColorCtx::reader(), None, false)
             .map(|(p, l)| (markup_of(std::slice::from_ref(&p)), 0, l))
             .unwrap();
         assert!(
@@ -5711,7 +5985,7 @@ mod colour_tests {
             },
             link: None,
         };
-        let (m, _) = markup_part(&bad, &pal, false, None, true).unwrap();
+        let (m, _) = markup_part(&bad, &pal, &ColorCtx::reader(), None, true).unwrap();
         assert!(!m.open.contains("onload"), "{}", m.open);
     }
 
@@ -5769,6 +6043,87 @@ mod colour_tests {
         };
         let (m, _, is_link) = markup_for(&link, &pal, true, None).unwrap();
         assert!(is_link && !m.contains("#010203"), "{m}");
+    }
+
+    #[test]
+    fn accent_colours_of_the_book_show_in_the_theme_colours_when_readable() {
+        let pal = CanvasStyle::default().palette;
+        let acc = |color, dark, link: bool| Span::Text {
+            text: "1".into(),
+            style: Style {
+                color: Some(color),
+                color_dark: dark,
+                accent: true,
+                ..Default::default()
+            },
+            link: link.then(|| "n.xhtml#a".to_string()),
+        };
+        let theme = |page| ColorCtx {
+            source: ColorSource::Accents,
+            page,
+        };
+        let m = |span: &Span, c: &ColorCtx| markup_part(span, &pal, c, None, true).unwrap().0.open;
+        let navy = (0x1f, 0x32, 0x63);
+        let light_blue = (0x9d, 0xb2, 0xe6);
+        // a note reference (a link) in the book's colour on a light page
+        let on_light = m(&acc(navy, Some(light_blue), true), &theme((1.0, 1.0, 1.0)));
+        assert!(
+            on_light.contains("#1f3263") && !on_light.contains("#9db2e6"),
+            "{on_light}"
+        );
+        // the dark value on a dark page
+        let on_dark = m(
+            &acc(navy, Some(light_blue), true),
+            &theme((0.07, 0.07, 0.07)),
+        );
+        assert!(on_dark.contains("#9db2e6"), "{on_dark}");
+        // a colour that is not readable on a dark page is not used: the link colour stays
+        let hidden = m(&acc(navy, None, true), &theme((0.07, 0.07, 0.07)));
+        assert!(!hidden.contains("#1f3263"), "{hidden}");
+        // plain text with an accent colour (a page number)
+        let plain = m(&acc(navy, None, false), &theme((1.0, 1.0, 1.0)));
+        assert!(plain.contains("foreground=\"#1f3263\""), "{plain}");
+        // custom colours: the book has no say
+        let custom = ColorCtx {
+            source: ColorSource::Reader,
+            page: (1.0, 1.0, 1.0),
+        };
+        assert!(!m(&acc(navy, None, false), &custom).contains("foreground"));
+    }
+
+    #[test]
+    fn margin_notes_leave_an_invisible_dot_or_stay_inline() {
+        let mut p = Pending::new();
+        p.text = "ab12cd".into();
+        p.parts = vec![Part::plain("ab"), Part::plain("12"), Part::plain("cd")];
+        p.links = vec![(2, 4, format!("{MARGIN_MARK}0")), (0, 2, "x.xhtml".into())];
+        p.margins = vec![(1, Part::plain("12"), FloatSide::Right)];
+        p.hide_margin_notes();
+        assert!(p.parts[1].open.contains("fgalpha") && p.parts[1].close.starts_with("</span>"));
+        assert!(p.parts[0].open.is_empty() && p.parts[2].open.is_empty());
+        assert_eq!(
+            markup_of(&p.parts).matches("12").count(),
+            1,
+            "the text stays"
+        );
+        // wrapped around a float: the numbers stay in the text, nothing is left of the marks
+        p.keep_margin_notes_inline();
+        assert!(p.margins.is_empty());
+        assert_eq!(p.links, vec![(0, 2, "x.xhtml".to_string())]);
+    }
+
+    #[test]
+    fn the_dark_page_is_told_from_the_light_one() {
+        let light = CanvasStyle {
+            book_accents: true,
+            ..CanvasStyle::default()
+        };
+        let mut dark = light.clone();
+        dark.palette.bg = (0.05, 0.05, 0.05);
+        assert!(!light.page_is_dark() && dark.page_is_dark());
+        let mut sepia = light.clone();
+        sepia.palette.bg = (0.96, 0.93, 0.85);
+        assert!(!sepia.page_is_dark());
     }
 }
 

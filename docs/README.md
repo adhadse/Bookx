@@ -99,6 +99,7 @@ Inside `docs/`:
 | [networking-notes.md](networking-notes.md) | listeners and reverse proxy |
 | [audiobook-notes.md](audiobook-notes.md) | audiobooks: design, tests, caveats |
 | [audiobookshelf-research.md](audiobookshelf-research.md) | research and design for an Audiobookshelf-compatible server (issue #64): protocol, clients, phases, security checklist, test strategy |
+| [book-css-notes.md](book-css-notes.md) | the book's own CSS: what the reader draws, colour rule, margin notes |
 | [comic-notes.md](comic-notes.md) | comic reader: design, caveats |
 | [metadata-notes.md](metadata-notes.md) | metadata review, series, works, preflight |
 | [a11y-notes.md](a11y-notes.md) | accessibility, command palette, Preferences search, RTL |

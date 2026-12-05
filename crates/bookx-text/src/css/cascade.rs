@@ -1,5 +1,6 @@
 //! Cascade, inheritance and computed values.
 
+use super::selector::PseudoEl;
 use super::sheet::{MediaEnv, Rule, parse_declaration_text, parse_stylesheet};
 use super::values::*;
 use scraper::ElementRef;
@@ -31,6 +32,13 @@ ul, ol, menu, dir { margin-top: 1em; margin-bottom: 1em; padding-left: 40px }
 dd { margin-left: 40px }
 center { text-align: center }
 "#;
+
+/// The text of a `::before` or `::after` and its style.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Generated {
+    pub style: ComputedStyle,
+    pub text: String,
+}
 
 /// Fully resolved style of an element (lengths in px).
 #[derive(Debug, Clone, PartialEq)]
@@ -138,6 +146,7 @@ struct Specified {
     text_combine: Option<Val<TextCombine>>,
     width: Option<Val<Option<Len>>>,
     max_width: Option<Val<Option<Len>>>,
+    content: Option<Val<ContentValue>>,
 }
 
 fn side_idx(s: Side) -> usize {
@@ -175,6 +184,7 @@ impl Specified {
             Decl::TextCombine(v) => self.text_combine = Some(v),
             Decl::Width(v) => self.width = Some(v),
             Decl::MaxWidth(v) => self.max_width = Some(v),
+            Decl::Content(v) => self.content = Some(v),
         }
     }
 }
@@ -229,6 +239,7 @@ pub struct StyleSheetSet {
     ignore_publisher_fonts: bool,
     base_font_size: f64,
     container_width: f64,
+    dark: bool,
 }
 
 impl Default for StyleSheetSet {
@@ -249,6 +260,7 @@ impl StyleSheetSet {
             ignore_publisher_fonts: false,
             base_font_size: 16.0,
             container_width: 600.0,
+            dark: false,
         };
         let (rules, next) = parse_stylesheet(UA_CSS, s.env(), 0);
         s.ua = rules;
@@ -259,6 +271,7 @@ impl StyleSheetSet {
     fn env(&self) -> MediaEnv {
         MediaEnv {
             viewport_width: self.container_width,
+            dark: self.dark,
         }
     }
 
@@ -308,6 +321,13 @@ impl StyleSheetSet {
         self
     }
 
+    /// The page is dark: `@media (prefers-color-scheme: dark)` applies, `light` does not. Set it
+    /// before adding stylesheets for `@media` to see it.
+    pub fn prefers_dark(mut self, on: bool) -> Self {
+        self.dark = on;
+        self
+    }
+
     pub fn author_rule_count(&self) -> usize {
         self.author.len()
     }
@@ -319,7 +339,7 @@ impl StyleSheetSet {
     fn matching_decls<'a>(
         &'a self,
         el: ElementRef<'_>,
-        first_letter: bool,
+        pe: PseudoEl,
         inline: &'a [(Decl, bool)],
     ) -> Vec<(u8, u32, usize, &'a Decl)> {
         let mut out: Vec<(u8, u32, usize, &Decl)> = Vec::new();
@@ -333,7 +353,7 @@ impl StyleSheetSet {
                 continue;
             }
             for r in rules.iter() {
-                if r.selector.first_letter != first_letter || !r.selector.matches(el) {
+                if r.selector.pseudo_el != pe || !r.selector.matches(el) {
                     continue;
                 }
                 for (d, important) in r.decls.iter() {
@@ -352,7 +372,7 @@ impl StyleSheetSet {
                 }
             }
         }
-        if !first_letter && !self.ignore_publisher_styles {
+        if pe == PseudoEl::None && !self.ignore_publisher_styles {
             for (i, (d, important)) in inline.iter().enumerate() {
                 if self.ignore_publisher_fonts && matches!(d, Decl::FontFamily(_)) {
                     continue;
@@ -404,7 +424,7 @@ impl StyleSheetSet {
             .attr("style")
             .map(parse_inline)
             .unwrap_or_default();
-        let decls = self.matching_decls(el, false, &inline);
+        let decls = self.matching_decls(el, PseudoEl::None, &inline);
         let spec = self.compute_specified(&decls);
         match parent {
             Some(p) => self.resolve(&spec, p, false),
@@ -424,12 +444,55 @@ impl StyleSheetSet {
         el: ElementRef<'_>,
         el_style: &ComputedStyle,
     ) -> Option<ComputedStyle> {
-        let decls = self.matching_decls(el, true, &[]);
+        let decls = self.matching_decls(el, PseudoEl::FirstLetter, &[]);
         if decls.is_empty() {
             return None;
         }
         let spec = self.compute_specified(&decls);
         Some(self.resolve(&spec, el_style, false))
+    }
+
+    /// The generated content of `::before` or `::after` of `el` (`pe` is one of those), with its style
+    /// computed on top of `el_style`. `None` when no rule gives the element such content (no
+    /// `content`, `none`, `normal`, or an empty string: an empty box is not drawn here).
+    pub fn generated(
+        &self,
+        el: ElementRef<'_>,
+        el_style: &ComputedStyle,
+        pe: PseudoEl,
+    ) -> Option<Generated> {
+        if !matches!(pe, PseudoEl::Before | PseudoEl::After) {
+            return None;
+        }
+        let decls = self.matching_decls(el, pe, &[]);
+        if decls.is_empty() {
+            return None;
+        }
+        let spec = self.compute_specified(&decls);
+        let Some(Val::Set(ContentValue::Parts(parts))) = &spec.content else {
+            return None;
+        };
+        let mut text = String::new();
+        for p in parts {
+            match p {
+                ContentPart::Str(s) => text.push_str(s),
+                ContentPart::Attr(a) => {
+                    if let Some(v) = el.value().attr(a) {
+                        text.push_str(v);
+                    }
+                }
+                ContentPart::OpenQuote => text.push('\u{201c}'),
+                ContentPart::CloseQuote => text.push('\u{201d}'),
+            }
+        }
+        // generated text is a small label, not a way to put a chapter in a style sheet
+        if text.is_empty() || text.chars().count() > 200 {
+            return None;
+        }
+        Some(Generated {
+            style: self.resolve(&spec, el_style, false),
+            text,
+        })
     }
 
     #[allow(clippy::needless_range_loop)]
@@ -1126,6 +1189,124 @@ mod tests {
             .add_author("p { font-weight: bold; font-style: italic } p { font: 12px serif }");
         let x = st(&s, &h, "#x");
         assert_eq!((x.font_weight, x.font_style), (400, FontStyle::Normal));
+    }
+
+    #[test]
+    fn dark_scheme_rules_change_the_colour_only_on_a_dark_page() {
+        let h = page("<p id=x class=n>t</p>");
+        let css =
+            ".n { color: #1F3263 } @media (prefers-color-scheme: dark) { .n { color: #9DB2E6 } }";
+        let light = StyleSheetSet::new().add_author(css);
+        let dark = StyleSheetSet::new().prefers_dark(true).add_author(css);
+        assert_eq!(
+            st(&light, &h, "#x").color,
+            Some(Color::rgb(0x1f, 0x32, 0x63))
+        );
+        assert_eq!(
+            st(&dark, &h, "#x").color,
+            Some(Color::rgb(0x9d, 0xb2, 0xe6))
+        );
+        // !important and inheritance work the same way
+        let css = "p { color: red !important } .n { color: blue } span { color: currentColor }";
+        let s = StyleSheetSet::new().add_author(css);
+        assert_eq!(st(&s, &h, "#x").color, Some(Color::rgb(255, 0, 0)));
+        let h = page("<p style=\"color: #00f\"><span id=s>t</span></p>");
+        let s = StyleSheetSet::new().add_author("span { color: currentColor }");
+        assert_eq!(st(&s, &h, "#s").color, Some(Color::rgb(0, 0, 255)));
+    }
+
+    #[test]
+    fn generated_content_of_before_and_after() {
+        let h = page("<p id=x data-n=3 class=a>text</p><p id=y>plain</p>");
+        let s = StyleSheetSet::new().add_author(
+            "p { color: blue; font-size: 10px } p.a::before { content: \"|\"; color: red; font-size: 2em } \
+             p::after { content: \"[\" attr(data-n) \"]\" }",
+        );
+        let x = el(&h, "#x");
+        let xs = s.compute(x);
+        // the element itself is untouched
+        approx(xs.font_size, 10.0);
+        assert_eq!(xs.color, Some(Color::rgb(0, 0, 255)));
+        let b = s.generated(x, &xs, PseudoEl::Before).unwrap();
+        assert_eq!(b.text, "|");
+        assert_eq!(b.style.color, Some(Color::rgb(255, 0, 0)));
+        approx(b.style.font_size, 20.0);
+        let a = s.generated(x, &xs, PseudoEl::After).unwrap();
+        assert_eq!(a.text, "[3]");
+        assert_eq!(
+            a.style.color,
+            Some(Color::rgb(0, 0, 255)),
+            "inherited from the element"
+        );
+        // another element: no ::before, and an attribute that is not there gives nothing
+        let y = el(&h, "#y");
+        let ys = s.compute(y);
+        assert!(s.generated(y, &ys, PseudoEl::Before).is_none());
+        assert_eq!(s.generated(y, &ys, PseudoEl::After).unwrap().text, "[]");
+        assert!(s.generated(x, &xs, PseudoEl::None).is_none());
+        assert!(s.generated(x, &xs, PseudoEl::FirstLetter).is_none());
+    }
+
+    #[test]
+    fn content_none_normal_empty_and_the_cascade_of_generated_content() {
+        let h = page("<p id=x>t</p>");
+        let x = el(&h, "#x");
+        let gen_ = |css: &str| {
+            let s = StyleSheetSet::new().add_author(css);
+            s.generated(x, &s.compute(x), PseudoEl::Before)
+        };
+        assert!(
+            gen_("p::before { color: red }").is_none(),
+            "no content property"
+        );
+        assert!(gen_("p::before { content: none }").is_none());
+        assert!(gen_("p::before { content: normal }").is_none());
+        assert!(
+            gen_("p::before { content: \"\" }").is_none(),
+            "an empty box is not drawn"
+        );
+        assert!(gen_("p::before { content: counter(c) }").is_none());
+        assert!(gen_("p::before { content: inherit }").is_none());
+        assert_eq!(
+            gen_("p::before { content: \"a\" } p::before { content: \"b\" }")
+                .unwrap()
+                .text,
+            "b"
+        );
+        assert_eq!(
+            gen_("p::before { content: \"a\" !important } p::before { content: \"b\" }")
+                .unwrap()
+                .text,
+            "a"
+        );
+        assert_eq!(
+            gen_("p::before { content: \"\\201C\" }").unwrap().text,
+            "\u{201c}"
+        );
+        assert_eq!(
+            gen_("p::before { content: \"x\" / \"alt\" }").unwrap().text,
+            "x"
+        );
+        // the user's sheet wins, publisher styles off removes the book's
+        let s = StyleSheetSet::new()
+            .add_author("p::before { content: \"a\" }")
+            .add_user("p::before { content: \"u\" }");
+        assert_eq!(
+            s.generated(x, &s.compute(x), PseudoEl::Before)
+                .unwrap()
+                .text,
+            "u"
+        );
+        let s = StyleSheetSet::new()
+            .add_author("p::before { content: \"a\" }")
+            .ignore_publisher_styles(true);
+        assert!(s.generated(x, &s.compute(x), PseudoEl::Before).is_none());
+        // a very long string is refused
+        let long = "y".repeat(300);
+        assert!(gen_(&format!("p::before {{ content: \"{long}\" }}")).is_none());
+        // generated rules do not style the element
+        let s = StyleSheetSet::new().add_author("p::before { color: red; content: \"|\" }");
+        assert_eq!(s.compute(x).color, None);
     }
 
     #[test]

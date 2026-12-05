@@ -1,6 +1,8 @@
 //! XHTML / HTML chapter -> [`Doc`].
 
-use bookx_text::css::{ComputedStyle, Display, Float, FontStyle, StyleSheetSet, TextAlign};
+use bookx_text::css::{
+    ComputedStyle, Display, Float, FontStyle, PseudoEl, StyleSheetSet, TextAlign,
+};
 use scraper::{ElementRef, Node};
 
 use super::doc::*;
@@ -25,6 +27,9 @@ struct Ctx {
 pub struct Styling {
     base: StyleSheetSet,
     author: StyleSheetSet,
+    /// The same sheets read for a dark page; only when some of them ask for
+    /// `prefers-color-scheme`.
+    author_dark: Option<StyleSheetSet>,
 }
 
 impl Styling {
@@ -35,16 +40,37 @@ impl Styling {
     /// The book's style sheets (`publisher`: obeyed or not) with the reader's own style sheet on
     /// top. The user's rules win over the book's, as in a browser.
     pub fn layered(sheets: &[String], user_css: &str, publisher: bool) -> Styling {
-        let mut author = StyleSheetSet::new().ignore_publisher_styles(!publisher);
-        for s in sheets {
-            author = author.add_author(s);
-        }
-        if !user_css.trim().is_empty() {
-            author = author.add_user(user_css);
-        }
+        let build = |dark: bool| {
+            let mut author = StyleSheetSet::new()
+                .ignore_publisher_styles(!publisher)
+                .prefers_dark(dark);
+            for s in sheets {
+                author = author.add_author(s);
+            }
+            if !user_css.trim().is_empty() {
+                author = author.add_user(user_css);
+            }
+            author
+        };
+        let scheme_aware = publisher
+            && sheets
+                .iter()
+                .chain(std::iter::once(&user_css.to_string()))
+                .any(|s| s.to_ascii_lowercase().contains("prefers-color-scheme"));
         Styling {
             base: StyleSheetSet::new(),
-            author,
+            author: build(false),
+            author_dark: scheme_aware.then(|| build(true)),
+        }
+    }
+}
+
+impl Styling {
+    /// The book's sheets as read for a light or a dark page.
+    fn sheet(&self, dark: bool) -> &StyleSheetSet {
+        match (&self.author_dark, dark) {
+            (Some(d), true) => d,
+            _ => &self.author,
         }
     }
 }
@@ -53,6 +79,8 @@ type CssPair = (ComputedStyle, ComputedStyle);
 
 struct Builder<'a> {
     styling: Option<&'a Styling>,
+    /// Read the book's sheets for a dark page.
+    dark: bool,
     base_dir: &'a str,
     this_path: &'a str,
     doc: Doc,
@@ -69,8 +97,50 @@ pub fn parse_html(source: &str, chapter_path: &str) -> Doc {
 /// Like [`parse_html`], applying the author's CSS when `styling` is given.
 pub fn parse_html_styled(source: &str, chapter_path: &str, styling: Option<&Styling>) -> Doc {
     let html = crate::util::parse_html_document(source);
+    let mut doc = build_doc(&html, chapter_path, styling, false);
+    if let Some(dark) = styling.filter(|s| s.author_dark.is_some()) {
+        merge_dark(&mut doc, &build_doc(&html, chapter_path, Some(dark), true));
+    }
+    doc
+}
+
+/// Puts the colours the book wants on a dark page (`dark`, the same chapter read for a dark
+/// page) next to those of `doc`. The two read the same markup, so they only differ in colours;
+/// if the shapes differ after all (a book that hides things per scheme) the dark colours are not used.
+fn merge_dark(doc: &mut Doc, dark: &Doc) {
+    let same_shape = doc.blocks.len() == dark.blocks.len()
+        && doc.blocks.iter().zip(&dark.blocks).all(|(a, b)| {
+            a.spans.len() == b.spans.len()
+                && a.spans.iter().zip(&b.spans).all(|(x, y)| match (x, y) {
+                    (Span::Text { text: t1, .. }, Span::Text { text: t2, .. }) => t1 == t2,
+                    (Span::Text { .. }, _) | (_, Span::Text { .. }) => false,
+                    _ => true,
+                })
+        });
+    if !same_shape {
+        return;
+    }
+    for (a, b) in doc.blocks.iter_mut().zip(&dark.blocks) {
+        for (x, y) in a.spans.iter_mut().zip(&b.spans) {
+            if let (Span::Text { style: sx, .. }, Span::Text { style: sy, .. }) = (x, y) {
+                if sy.color != sx.color {
+                    sx.color_dark = sy.color;
+                }
+                sx.accent |= sy.accent;
+            }
+        }
+    }
+}
+
+fn build_doc(
+    html: &scraper::Html,
+    chapter_path: &str,
+    styling: Option<&Styling>,
+    dark: bool,
+) -> Doc {
     let mut b = Builder {
         styling,
+        dark,
         base_dir: parent_dir(chapter_path),
         this_path: chapter_path,
         doc: Doc::default(),
@@ -216,6 +286,45 @@ fn block_css(
         drop_cap: 0,
         writing_mode: author.writing_mode,
         orientation: author.text_orientation,
+        box_width: None,
+        box_auto_left: false,
+        box_auto_right: false,
+    }
+}
+
+/// The width a block asks for, when it is narrower than its column: `width` and `max-width` in
+/// em of its font or in percent (100% and over is the column itself).
+fn box_width(author: &ComputedStyle) -> Option<BoxWidth> {
+    use bookx_text::css::Size;
+    let one = |s: Size| match s {
+        Size::Px(px) if px.is_finite() && px > 0.0 && author.font_size > 0.0 => {
+            Some(BoxWidth::Em(em_of(px, author.font_size, 1.0, 200.0)))
+        }
+        Size::Percent(p) if p.is_finite() && p > 0.0 && p < 100.0 => {
+            Some(BoxWidth::Percent(p as f32))
+        }
+        _ => None,
+    };
+    match (author.width.and_then(one), author.max_width.and_then(one)) {
+        (Some(BoxWidth::Em(a)), Some(BoxWidth::Em(b))) => Some(BoxWidth::Em(a.min(b))),
+        (Some(BoxWidth::Percent(a)), Some(BoxWidth::Percent(b))) => {
+            Some(BoxWidth::Percent(a.min(b)))
+        }
+        (w, m) => w.or(m),
+    }
+}
+
+/// The box of a block: its own `width` with its `margin: auto`s, else the box of the block it
+/// stands in. A table with both margins auto and no width is centred line by line (its rows are
+/// text lines here), see the `Align` the caller sets.
+fn block_box(author: &ComputedStyle, parent: &BlockCss) -> (Option<BoxWidth>, bool, bool) {
+    match box_width(author) {
+        Some(w) => (Some(w), author.margin_left_auto, author.margin_right_auto),
+        None => (
+            parent.box_width,
+            parent.box_auto_left,
+            parent.box_auto_right,
+        ),
     }
 }
 
@@ -355,11 +464,64 @@ impl<'a> Builder<'a> {
         let Some(st) = self.styling else {
             return Some(None);
         };
-        let author = st.author.compute_with_parent(el, parent.map(|p| &p.0));
+        let author = st
+            .sheet(self.dark)
+            .compute_with_parent(el, parent.map(|p| &p.0));
         let base = st.base.compute_with_parent(el, parent.map(|p| &p.1));
         if author.display == Display::None && base.display != Display::None {
             return None;
         }
+        self.apply_diff(
+            &author,
+            &base,
+            matches!(el.value().name(), "html" | "body"),
+            parent.and_then(|p| p.0.color),
+            style,
+            ctx,
+        );
+        Some(Some((author, base)))
+    }
+
+    /// The `::before` or `::after` text of `el` (`content: "|"`, `attr(data-n)`), as an inline run
+    /// in the pseudo-element's own style (colour, size, weight ...). Boxes (a block, a border, a
+    /// background) are not drawn: only the text.
+    fn push_generated(
+        &mut self,
+        el: ElementRef,
+        css_here: Option<&CssPair>,
+        pe: PseudoEl,
+        style: &Style,
+        link: &Option<String>,
+        ctx: &Ctx,
+    ) {
+        let (Some(st), Some((author, base))) = (self.styling, css_here) else {
+            return;
+        };
+        let Some(g) = st.sheet(self.dark).generated(el, author, pe) else {
+            return;
+        };
+        if g.style.display == Display::None {
+            return;
+        }
+        let mut s = style.clone();
+        let mut scratch = ctx.clone();
+        self.apply_diff(&g.style, base, false, author.color, &mut s, &mut scratch);
+        s.generated = true;
+        self.push_text(&g.text, &s, link, ctx.pre);
+    }
+
+    /// What the computed style `author` changes against the defaults `base`, put on `style` and
+    /// `ctx`. `parent_color` is the colour of the parent element (an accent is a colour that differs
+    /// from it); `page_text`: the element is `html` or `body`, whose colour is the page text's.
+    fn apply_diff(
+        &self,
+        author: &ComputedStyle,
+        base: &ComputedStyle,
+        page_text: bool,
+        parent_color: Option<bookx_text::css::Color>,
+        style: &mut Style,
+        ctx: &mut Ctx,
+    ) {
         if author.font_weight >= 600 && base.font_weight < 600 {
             style.bold = true;
         }
@@ -391,7 +553,7 @@ impl<'a> Builder<'a> {
                 .iter()
                 .any(|f| f.eq_ignore_ascii_case("monospace") || f.eq_ignore_ascii_case("courier"))
         };
-        if mono(&author) && !mono(&base) {
+        if mono(author) && !mono(base) {
             style.code = true;
         }
         if author.text_align != base.text_align {
@@ -404,6 +566,11 @@ impl<'a> Builder<'a> {
         if author.color != base.color {
             if let Some(c) = author.color.filter(|c| c.a > 0) {
                 style.color = Some((c.r, c.g, c.b));
+                // the colour the page text has (set on html or body, inherited by everything)
+                // is not an accent; one an element sets differently from its parent is
+                if !page_text && Some(c) != parent_color {
+                    style.accent = true;
+                }
             }
         }
         match author.float {
@@ -416,7 +583,6 @@ impl<'a> Builder<'a> {
         ctx.css.writing_mode = author.writing_mode;
         ctx.css.orientation = author.text_orientation;
         style.combine = author.text_combine;
-        Some(Some((author, base)))
     }
 
     /// `<ruby>`: every base gets the annotation of its `<rt>` (a base is text up to the next
@@ -450,7 +616,7 @@ impl<'a> Builder<'a> {
                         // `rt { display: none }` (the book's or the user's sheet) hides the furigana
                         let hidden = match (self.styling, ElementRef::wrap(c)) {
                             (Some(st), Some(r)) => {
-                                st.author
+                                st.sheet(self.dark)
                                     .compute_with_parent(r, css_here.map(|p| &p.0))
                                     .display
                                     == Display::None
@@ -719,6 +885,7 @@ impl<'a> Builder<'a> {
         if block {
             self.flush(&ctx);
             if let Some((author, base)) = css_here {
+                let outer = ctx.css;
                 ctx.css = block_css(
                     author,
                     base,
@@ -726,11 +893,35 @@ impl<'a> Builder<'a> {
                     ctx.css.text_indent,
                     ctx.css.margin_left,
                 );
+                (
+                    ctx.css.box_width,
+                    ctx.css.box_auto_left,
+                    ctx.css.box_auto_right,
+                ) = block_box(author, &outer);
+                if name == "table"
+                    && author.margin_left_auto
+                    && author.margin_right_auto
+                    && box_width(author).is_none()
+                {
+                    ctx.align = Align::Center;
+                }
                 if let Some(st) = self.styling {
                     ctx.css.drop_cap = drop_cap_lines(st, el, author);
                 }
             }
         }
+        if !block {
+            // an inline element that floats: its text goes to the margin (the reader decides
+            // whether it is short enough); a block that floats is only a block here
+            if let Some((author, _)) = css_here {
+                match author.float {
+                    Float::Left => style.float = FloatSide::Left,
+                    Float::Right => style.float = FloatSide::Right,
+                    Float::None => {}
+                }
+            }
+        }
+        self.push_generated(el, css_here, PseudoEl::Before, &style, &link, &ctx);
         for c in el.children() {
             match c.value() {
                 Node::Element(_) => {
@@ -745,6 +936,7 @@ impl<'a> Builder<'a> {
                 _ => {}
             }
         }
+        self.push_generated(el, css_here, PseudoEl::After, &style, &link, &ctx);
         if block {
             self.flush(&ctx);
             if name == "li" {
@@ -826,6 +1018,23 @@ mod css_tests {
         assert!(get("slanted").italic && !get("slanted").bold);
         assert!(get("heavy").bold && !get("heavy").italic);
         assert!(!get("plain").bold && !get("plain").italic);
+    }
+
+    #[test]
+    fn a_self_closed_span_does_not_swallow_what_follows_it() {
+        // issue 120: `<span class="pbm"/>` is an empty element in XHTML. Read as HTML it stayed
+        // open and the rest of the paragraph (the page number, the text after it) became its
+        // content, so the style of `.pbm` leaked over all of it.
+        let html = r#"<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><p>one<span class="pbm"/> two <span class="pn">12</span> three</p></body></html>"#;
+        let st =
+            Styling::new(&[".pbm { font-style: italic } .pn { font-weight: bold }".to_string()]);
+        let d = parse_html_styled(html, "a.xhtml", Some(&st));
+        let s = styles(&d);
+        let get = |t: &str| s.iter().find(|(x, _)| x.contains(t)).unwrap().1.clone();
+        assert!(!get("two").italic, "{s:?}");
+        assert!(!get("three").italic && !get("three").bold, "{s:?}");
+        assert!(get("12").bold && !get("12").italic, "{s:?}");
+        assert_eq!(d.blocks[0].plain_text(), "one two 12 three");
     }
 
     #[test]
@@ -1127,6 +1336,251 @@ mod block_css_tests {
         assert_eq!(color_of(0, 0), None);
         assert_eq!(color_of(1, 0), Some((255, 0, 0)));
         assert_eq!(color_of(1, 1), Some((0, 128, 0)));
+    }
+
+    fn style_of(d: &Doc, needle: &str) -> Style {
+        d.blocks
+            .iter()
+            .flat_map(|b| b.spans.iter())
+            .find_map(|s| match s {
+                Span::Text { text, style, .. } if text.contains(needle) => Some(style.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no span with {needle:?}"))
+    }
+
+    #[test]
+    fn the_colours_for_a_dark_page_come_from_the_dark_media_rules() {
+        let css = "body { color: #222; background: #fff } .n { color: #1F3263 } \
+                   @media (prefers-color-scheme: dark) { body { color: #ddd; background: #111 } .n { color: #9DB2E6 } }";
+        let d = styled(
+            "<p>text <a class=\"n\" href=\"#x\">1</a> <span class=\"n2\">z</span></p>",
+            css,
+        );
+        let n = style_of(&d, "1");
+        assert_eq!(n.color, Some((0x1f, 0x32, 0x63)));
+        assert_eq!(n.color_dark, Some((0x9d, 0xb2, 0xe6)));
+        assert!(n.accent);
+        assert_eq!(d.background, Some((255, 255, 255)));
+        // the page text colour is not an accent, but it has a dark value
+        let t = style_of(&d, "text");
+        assert_eq!(
+            (t.color, t.color_dark),
+            (Some((0x22, 0x22, 0x22)), Some((0xdd, 0xdd, 0xdd)))
+        );
+        assert!(!t.accent);
+    }
+
+    #[test]
+    fn books_without_scheme_rules_have_no_dark_colours() {
+        let d = styled("<p class=\"n\">x</p>", ".n { color: #1F3263 }");
+        let n = style_of(&d, "x");
+        assert_eq!(
+            (n.color, n.color_dark, n.accent),
+            (Some((0x1f, 0x32, 0x63)), None, true)
+        );
+    }
+
+    #[test]
+    fn colour_inheritance_important_and_current_color() {
+        let d = styled(
+            "<p class=\"a\">one <a class=\"l\" href=\"#q\">link</a> <span class=\"c\">cur</span> <span class=\"i\">imp</span></p>",
+            ".a { color: hsl(120, 100%, 25%) } a.l { color: inherit } .c { color: currentColor } \
+             .i { color: red !important } p .i { color: blue }",
+        );
+        let green = Some((0, 128, 0));
+        assert_eq!(style_of(&d, "one").color, green);
+        assert!(style_of(&d, "one").accent);
+        assert_eq!(style_of(&d, "link").color, green, "inherit");
+        assert_eq!(style_of(&d, "cur").color, green, "currentColor");
+        assert_eq!(style_of(&d, "imp").color, Some((255, 0, 0)), "!important");
+    }
+
+    fn runs(d: &Doc) -> Vec<(String, Style)> {
+        d.blocks
+            .iter()
+            .flat_map(|b| b.spans.iter())
+            .filter_map(|s| match s {
+                Span::Text { text, style, .. } => Some((text.clone(), style.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn before_content_becomes_a_run_with_the_pseudo_elements_own_colour() {
+        // the page break marker of issue 120
+        let d = styled(
+            r#"<p>one<span class="pbm"/><span class="pnum">12</span> two</p>"#,
+            r#"span.pbm::before { content: "|"; color: #C9A44A; font-size: .9em } .pnum { color: #86681F }"#,
+        );
+        let r = runs(&d);
+        let texts: Vec<&str> = r.iter().map(|(t, _)| t.as_str()).collect();
+        assert_eq!(texts, ["one", "|", "12", " two"], "{r:?}");
+        let bar = &r[1].1;
+        assert!(bar.generated && bar.accent);
+        assert_eq!(bar.color, Some((0xc9, 0xa4, 0x4a)));
+        assert_eq!(bar.size_pct, Some(90));
+        assert!(!r[0].1.generated && !r[2].1.generated);
+        assert_eq!(r[2].1.color, Some((0x86, 0x68, 0x1f)));
+        assert_eq!(
+            r[0].1.color, None,
+            "the colour does not leak out of the pseudo-element"
+        );
+        // generated text is not the book's text
+        assert_eq!(d.blocks[0].plain_text(), "one12 two");
+        assert_eq!(d.word_count(), 2);
+        assert!(!d.to_markdown().contains('|'), "{}", d.to_markdown());
+        assert!(d.reader_text().contains("one|12"), "{}", d.reader_text());
+    }
+
+    #[test]
+    fn after_content_attr_quotes_and_strings() {
+        let d = styled(
+            r#"<p><span class="l" data-n="7">LABEL</span> <q class="x">quoted</q> <b class="e">e</b></p>"#,
+            r#".l::after { content: " (" attr(data-n) ")" } .x::before { content: open-quote } .x::after { content: close-quote }
+               .e::after { content: "\2020" } .l::before { content: none } .e::before { content: "" }"#,
+        );
+        let t: Vec<String> = runs(&d).into_iter().map(|(t, _)| t).collect();
+        assert_eq!(
+            t.join("|"),
+            "LABEL| (7)| |\u{201c}|quoted|\u{201d}| |e|\u{2020}"
+        );
+    }
+
+    fn generated_runs(d: &Doc) -> usize {
+        runs(d).iter().filter(|(_, s)| s.generated).count()
+    }
+
+    #[test]
+    fn generated_content_obeys_the_publisher_switch_and_unknown_content_is_ignored() {
+        let html = r#"<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body><p>a<span class="m"/>b</p></body></html>"#;
+        let off = Styling::layered(
+            &["span.m::before { content: \"|\" }".to_string()],
+            "",
+            false,
+        );
+        let d = parse_html_styled(html, "a.xhtml", Some(&off));
+        assert_eq!(d.blocks[0].plain_text(), "ab");
+        assert_eq!(generated_runs(&d), 0);
+        // counter() and url() are not supported: no content (not a half-rendered one)
+        let on = Styling::new(&[
+            "span.m::before { content: counter(c) \". \" } span.m::after { content: url(x.png) }"
+                .to_string(),
+        ]);
+        let d = parse_html_styled(html, "a.xhtml", Some(&on));
+        assert_eq!(generated_runs(&d), 0);
+        // a hidden element has no generated content either
+        let hid = Styling::new(&[
+            "span.m { display: none } span.m::before { content: \"|\" }".to_string()
+        ]);
+        assert_eq!(
+            generated_runs(&parse_html_styled(html, "a.xhtml", Some(&hid))),
+            0
+        );
+    }
+
+    #[test]
+    fn generated_content_has_a_dark_value_too() {
+        let d = styled(
+            r#"<p>a<span class="m"/>b</p>"#,
+            r#"span.m::before { content: "|"; color: #C9A44A } @media (prefers-color-scheme: dark) { span.m::before { color: #ffffff } }"#,
+        );
+        let bar = runs(&d).into_iter().find(|(t, _)| t == "|").unwrap().1;
+        assert_eq!(
+            (bar.color, bar.color_dark),
+            (Some((0xc9, 0xa4, 0x4a)), Some((255, 255, 255)))
+        );
+    }
+
+    #[test]
+    fn a_floated_inline_element_marks_its_text_as_marginal() {
+        let d = styled(
+            r#"<p>one<span class="pbm"/><span class="pnum">12</span> two <b>bold</b></p><div class="pnum"><p>block</p></div>"#,
+            ".pnum { float: right; clear: right; font-size: .7em; color: #86681F }",
+        );
+        let r = runs(&d);
+        let f = |t: &str| r.iter().find(|(x, _)| x == t).unwrap().1.float;
+        assert_eq!(f("12"), FloatSide::Right);
+        assert_eq!(f("one"), FloatSide::None);
+        assert_eq!(f(" two "), FloatSide::None, "what follows is not floated");
+        assert_eq!(f("bold"), FloatSide::None);
+        assert_eq!(
+            f("block"),
+            FloatSide::None,
+            "a floated block is not marginal text"
+        );
+        // `float: none` (a number inside a table) and no styling: nothing floats
+        let t = styled(
+            "<p>x<span class=\"pnum\">3</span></p>",
+            ".pnum { float: right } p .pnum { float: none }",
+        );
+        assert!(runs(&t).iter().all(|(_, s)| s.float == FloatSide::None));
+        let plain = parse_html("<p>x<span style=\"float:right\">3</span></p>", "a.xhtml");
+        assert!(runs(&plain).iter().all(|(_, s)| s.float == FloatSide::None));
+    }
+
+    fn block_of<'a>(d: &'a Doc, needle: &str) -> &'a Block {
+        d.blocks
+            .iter()
+            .find(|b| b.plain_text().contains(needle))
+            .unwrap_or_else(|| panic!("no block with {needle:?}"))
+    }
+
+    #[test]
+    fn a_table_with_auto_margins_is_centred() {
+        let table = "<table><tr><td>Dolor</td><td>42</td></tr></table><p>after</p>";
+        let d = styled(table, "table { margin: 1em auto }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Center);
+        assert_eq!(block_of(&d, "after").align, Align::Start, "only the table");
+        // one auto margin, or margins in a length: not centred
+        let d = styled(table, "table { margin: 1em 0 1em auto }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Start);
+        let d = styled(table, "table { margin: 1em 2em }");
+        assert_eq!(block_of(&d, "Dolor").align, Align::Start);
+        // no styling, no centring
+        let plain = parse_html(&format!("<html><body>{table}</body></html>"), "a.xhtml");
+        assert_eq!(block_of(&plain, "Dolor").align, Align::Start);
+    }
+
+    #[test]
+    fn a_block_with_a_width_and_auto_margins_is_a_centred_box() {
+        let d = styled(
+            "<div class=\"box\"><p>inside</p></div><p>outside</p><div class=\"r\">right</div><div class=\"pc\">half</div><div class=\"full\">full</div><div class=\"mw\">max</div>",
+            ".box { width: 12em; margin: 0 auto } .r { width: 10em; margin-left: auto } \
+             .pc { width: 50%; margin: 0 auto } .full { width: 100%; margin: 0 auto } .mw { max-width: 20em; margin: 0 auto }",
+        );
+        let b = block_of(&d, "inside").css;
+        assert_eq!(
+            b.box_width,
+            Some(BoxWidth::Em(12.0)),
+            "a nested block keeps the box"
+        );
+        assert!(b.box_auto_left && b.box_auto_right);
+        assert_eq!(block_of(&d, "outside").css.box_width, None);
+        let r = block_of(&d, "right").css;
+        assert_eq!(r.box_width, Some(BoxWidth::Em(10.0)));
+        assert!(r.box_auto_left && !r.box_auto_right, "pushed to the right");
+        assert_eq!(
+            block_of(&d, "half").css.box_width,
+            Some(BoxWidth::Percent(50.0))
+        );
+        assert_eq!(
+            block_of(&d, "full").css.box_width,
+            None,
+            "100% is the column"
+        );
+        assert_eq!(block_of(&d, "max").css.box_width, Some(BoxWidth::Em(20.0)));
+    }
+
+    #[test]
+    fn the_narrower_of_width_and_max_width_wins_and_junk_is_ignored() {
+        let d = styled(
+            "<div class=\"a\">a</div><div class=\"b\">b</div>",
+            ".a { width: 30em; max-width: 20em; margin: 0 auto } .b { width: 0; margin: 0 auto }",
+        );
+        assert_eq!(block_of(&d, "a").css.box_width, Some(BoxWidth::Em(20.0)));
+        assert_eq!(block_of(&d, "b").css.box_width, None);
     }
 
     #[test]

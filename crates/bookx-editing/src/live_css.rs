@@ -257,6 +257,7 @@ fn collect_rules(s: &str, mut i: usize, end: usize, out: &mut Vec<RawRule>, dept
                     prelude[name.len()..].trim(),
                     MediaEnv {
                         viewport_width: 800.0,
+                        dark: false,
                     },
                 )
             {
@@ -475,7 +476,7 @@ fn matching(
             };
             let best = sels
                 .iter()
-                .filter(|s| !s.first_letter && s.matches(el))
+                .filter(|s| s.pseudo_el == bookx_text::css::PseudoEl::None && s.matches(el))
                 .map(|s| s.specificity())
                 .max();
             if let Some(spec) = best {

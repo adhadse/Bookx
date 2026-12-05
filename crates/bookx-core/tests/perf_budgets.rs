@@ -437,3 +437,40 @@ fn custom_column_search_sort_and_regex_over_100k_books_are_fast() {
     );
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// A long XHTML chapter with print page markers (`<span class="pbm"/>` and a floated number) and
+/// the book's own style sheet: the self-closing tags, the cascade, the generated "|" and the
+/// marginal numbers must not make opening a chapter slow.
+fn marker_chapter(paragraphs: usize) -> String {
+    let mut s = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>"#,
+    );
+    for i in 0..paragraphs {
+        s.push_str(&format!(
+            r##"<p>Lorem ipsum dolor sit amet, <i>consectetur</i> adipiscing elit, sed do eiusmod tempor<span aria-hidden="true" class="pbm"/><span class="pnum" epub:type="pagebreak" id="p{i}">{i}</span> incididunt ut labore<a class="nref" href="#n{i}">{i}</a> et dolore.</p>"##
+        ));
+    }
+    s.push_str("</body></html>");
+    s
+}
+
+const MARKER_CSS: &str = "p { margin: 0; text-indent: 1.2em } \
+    span.pnum { float: right; clear: right; font-size: .7em; color: #86681F; border-left: 1px solid #C9A44A } \
+    span.pbm::before { content: \"|\"; color: #C9A44A } \
+    .nref { color: #1F3263; font-size: .68em; vertical-align: super } \
+    @media (prefers-color-scheme: dark) { .nref { color: #9DB2E6 } span.pbm::before { color: #E0C060 } } \
+    table { margin: 1em auto }";
+
+#[test]
+fn a_chapter_with_page_markers_and_the_books_style_parses_fast() {
+    use bookx_core::html::{Styling, parse_html_styled};
+    let src = marker_chapter(1500);
+    let styling = Styling::new(&[MARKER_CSS.to_string()]);
+    let (doc, took) = timed(|| parse_html_styled(&src, "OEBPS/c.xhtml", Some(&styling)));
+    assert!(doc.blocks.len() >= 1500);
+    check(
+        "parsing 1500 styled paragraphs with markers",
+        took,
+        budget(900),
+    );
+}

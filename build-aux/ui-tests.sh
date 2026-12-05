@@ -124,6 +124,12 @@ PY
 } >"$FL/src/OEBPS/c1.xhtml"
 (cd "$FL/src" && zip -q -X -0 "$FL/lib/floats.epub" mimetype && zip -q -X -r "$FL/lib/floats.epub" META-INF OEBPS)
 
+# an EPUB with print page markers, coloured note references and a centred table (issue 120): XHTML with
+# self-closing <span class="pbm"/>, `float: right` page numbers, `::before` content, `@media (prefers-color-scheme: dark)`
+PM="$ROOT/pagemark-epub"
+mkdir -p "$PM/lib"
+python3 "$HERE/make-pagemarks-epub.py" "$PM/lib/pagemarks.epub"
+
 # a right-to-left EPUB (Arabic and Hebrew, page-progression-direction="rtl")
 RT="$ROOT/rtl-epub"
 mkdir -p "$RT/src/META-INF" "$RT/src/OEBPS" "$RT/lib"
@@ -2264,13 +2270,75 @@ scenario book_styles "library:import=$ROOT/css-epub/lib,wait:2500,read:3,wait:35
 
 scenario book_colors "library:import=$ROOT/css-epub/lib,wait:2500,read:3,wait:3500,reader:dump,reader:ui-colors-original,wait:1200,reader:dump,reader:ui-colors-custom,wait:1200,reader:dump,reader:ui-colors-theme,wait:1200,reader:dump,quit" '
     P=$(grep "^palette:" <<<"$OUT"); C=$(grep "^colored:" <<<"$OUT")
-    sed -n 1p <<<"$C" | grep -q "colored: 0"; check "with the theme colours the text colours of the book are not used" $?
+    sed -n 1p <<<"$C" | grep -Eq "colored: [1-9]"; check "with the theme colours the readable accent colours of the book are kept (the red words)" $?
     sed -n 2p <<<"$P" | grep -q "palette: fdf6e3/"; check "Original shows the page colour of the book" $?
     sed -n 2p <<<"$C" | grep -Eq "colored: [1-9]"; check "Original shows the text colours of the book" $?
     sed -n 3p <<<"$P" | grep -q "palette: 101010/ffcc00"; check "Custom uses the colours picked by the user" $?
     sed -n 3p <<<"$C" | grep -q "colored: 0"; check "Custom ignores the text colours of the book" $?
     sed -n 4p <<<"$P" | grep -qv "fdf6e3"; check "going back to the theme drops the book page colour" $?
-    sed -n 4p <<<"$C" | grep -q "colored: 0"; check "going back to the theme drops the book text colours" $?'
+    sed -n 4p <<<"$C" | grep -Eq "colored: [1-9]"; check "going back to the theme keeps only the accent colours (the page text stays the theme colour)" $?'
+
+scenario style_accent_colors "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:ui-probe,reader:dark,wait:1200,reader:ui-probe,reader:sepia,wait:1200,reader:ui-probe,reader:ui-colors-custom,wait:1200,reader:ui-probe,reader:ui-colors-original,wait:1200,reader:ui-probe,reader:ui-colors-theme,wait:1200,reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    P=$(grep "^probe-colors:" <<<"$OUT")
+    sed -n 1p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "light theme: a note reference has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -q "RED=#cc0000"; check "light theme: a coloured word has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -q "12=#86681f"; check "light theme: the page number has the colour of the book" $?
+    sed -n 1p <<<"$P" | grep -qv "PALE"; check "light theme: an unreadable pale yellow is dropped" $?
+    sed -n 2p <<<"$P" | grep -q "NOTEREF=#9db2e6"; check "dark theme: the note reference has the dark value of the book" $?
+    sed -n 2p <<<"$P" | grep -q "RED=#ff8080"; check "dark theme: a coloured word has its dark value" $?
+    sed -n 2p <<<"$P" | grep -q "12=#e0c060"; check "dark theme: the page number has its dark value" $?
+    sed -n 3p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "sepia counts as a light page" $?
+    sed -n 3p <<<"$P" | grep -qv "12="; check "on sepia the page number (#86681f, contrast under 4.5) is dropped" $?
+    sed -n 4p <<<"$P" | grep -qv "NOTEREF=#1f3263"; check "custom colours: the book has no say" $?
+    sed -n 5p <<<"$P" | grep -q "NOTEREF=#1f3263"; check "original colours: the book colours" $?
+    sed -n 6p <<<"$P" | grep -qv "=#1f3263"; check "with the book styling switched off there are no colours" $?'
+
+scenario style_generated_content "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    L=$(grep "^probe-lines:" <<<"$OUT"); C=$(grep "^probe-colors:" <<<"$OUT")
+    sed -n 1p <<<"$L" | grep -q "mid-sentence:|12"; check "::before content: the | is drawn at the page break, before the page number" $?
+    sed -n 1p <<<"$L" | grep -q "Word|"; check "the | is also drawn inside a word" $?
+    sed -n 1p <<<"$L" | grep -q "LABEL (7)"; check "::after with attr() gives the label its number" $?
+    sed -n 1p <<<"$C" | grep -q "|=#c9a44a"; check "the generated | has the colour of its pseudo-element" $?
+    sed -n 1p <<<"$L" | grep -q "after the marker"; check "the text after a self-closing span is kept (XHTML empty element)" $?
+    sed -n 2p <<<"$L" | grep -q "mid-sentence:12 and"; check "without the book styling there is no generated content" $?
+    sed -n 2p <<<"$L" | grep -qv "|"; check "no | at all without the book styling" $?'
+
+scenario style_marginal_numbers "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:ui-probe,reader:ui-shot:${BOOKX_SHOT:-/dev/null},reader:single,wait:1500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    M=$(grep "^probe-margins:" <<<"$OUT"); L=$(grep "^probe-lines:" <<<"$OUT")
+    # a note is "TEXT@x,y/colLeft,colRight" in widget pixels
+    note() { sed -n "$1p" <<<"$M" | tr " " "\n" | grep "^$2@" | head -1; }
+    x_of() { sed "s/^[^@]*@\([0-9-]*\),.*/\1/" <<<"$1"; }
+    y_of() { sed "s/^[^@]*@[0-9-]*,\([0-9-]*\)\/.*/\1/" <<<"$1"; }
+    right_of() { sed "s/.*\/[0-9-]*,\([0-9-]*\)$/\1/" <<<"$1"; }
+    N12=$(note 1 12); N13=$(note 1 13); S12=$(note 2 12)
+    [ -n "$N12" ] && [ -n "$N13" ]; check "both page numbers are drawn as margin notes (two columns)" $?
+    [ "$(x_of "$N12")" -gt "$(right_of "$N12")" ]; check "the page number sits in the right margin, beyond the text column" $?
+    [ -n "$S12" ] && [ "$(x_of "$S12")" -gt "$(right_of "$S12")" ]; check "in a single column the page number is in the right margin too" $?
+    [ "$(y_of "$N12")" -lt "$(y_of "$N13")" ]; check "the second number is lower: each stands beside its own line" $?
+    sed -n 1p <<<"$L" | grep -q "mid-sentence:|12 and the sentence goes on"; check "the text of the paragraph flows on after the marker, the number does not break the sentence" $?
+    [ -z "$(sed -n 3p <<<"$M" | sed "s/^probe-margins: *//")" ]; check "without the book styling the numbers stay inline and there is no margin note" $?'
+
+scenario style_auto_margins "library:import=$ROOT/pagemark-epub/lib,wait:2500,read:3,wait:3500,reader:single,wait:1500,reader:ui-probe,reader:ui-shot:${BOOKX_SHOT:-/dev/null},reader:ui-styles-off,wait:1200,reader:ui-probe,quit" '
+    B=$(grep "^probe-box:" <<<"$OUT")
+    # "probe-box: KEY = x,width/colLeft,colWidth"
+    get() { sed -n "$1p" <<<"$B" | sed "s/^probe-box: [^=]*= *//"; }
+    xs() { sed "s/^\([0-9-]*\),.*/\1/" <<<"$1"; }
+    ws() { sed "s/^[0-9-]*,\([0-9]*\)\/.*/\1/" <<<"$1"; }
+    cl() { sed "s/.*\/\([0-9-]*\),.*/\1/" <<<"$1"; }
+    cw() { sed "s/.*\/[0-9-]*,\([0-9]*\)$/\1/" <<<"$1"; }
+    T=$(get 1); T2=$(get 2); BOX=$(get 3); OUT1=$(get 4)
+    mid() { echo $(( $(xs "$1") * 2 + $(ws "$1") )); } # twice the middle of the line
+    ctr() { echo $(( $(cl "$1") * 2 + $(cw "$1") )); }  # twice the middle of the column
+    d() { local a=$1 b=$2; echo $(( a > b ? a - b : b - a )); }
+    [ "$(d "$(mid "$T")" "$(ctr "$T")")" -le 6 ]; check "table with margin auto: the header row is centred in the column" $?
+    [ "$(d "$(mid "$T2")" "$(ctr "$T2")")" -le 6 ]; check "table with margin auto: the data row is centred in the column" $?
+    [ "$(ws "$BOX")" -le $(( $(cw "$BOX") * 6 / 10 )) ]; check "a block of 12em in a wide column is narrower than the column" $?
+    [ "$(d "$(mid "$BOX")" "$(ctr "$BOX")")" -le 40 ]; check "the 12em box with margin auto is centred" $?
+    [ "$(xs "$BOX")" -gt "$(cl "$BOX")" ]; check "the box does not start at the left edge of the column" $?
+    [ "$(xs "$OUT1")" -le $(( $(cl "$OUT1") + 30 )) ]; check "a block without a width stays at the left of the column" $?
+    [ "$(ws "$OUT1")" -ge $(( $(cw "$OUT1") * 9 / 10 )) ]; check "and uses the whole column" $?
+    T3=$(sed -n 5p <<<"$B" | sed "s/^probe-box: [^=]*= *//")
+    [ "$(xs "$T3")" -le $(( $(cl "$T3") + 30 )) ]; check "without the styling of the book the table stays at the left" $?'
 
 scenario touch_gestures 'read:1,wait:3500,reader:dump,reader:ui-swipe:-120:5:200,wait:500,reader:dump,reader:ui-swipe:120:0:200,wait:500,reader:dump,reader:ui-swipe:-120:200:200,reader:ui-swipe:-20:0:100,reader:ui-swipe:-200:0:900,wait:400,reader:dump,quit' '
     page() { grep "^labels:" <<<"$OUT" | sed -n "$1p" | sed "s/^labels: \([0-9]*\) of.*/\1/"; }

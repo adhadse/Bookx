@@ -21,6 +21,20 @@ pub struct Style {
     pub size_pct: Option<u16>,
     /// Text colour the book's CSS asks for (`None` = the reader's colour).
     pub color: Option<Rgb8>,
+    /// The colour the book asks for on a dark page (`@media (prefers-color-scheme: dark)`), when
+    /// it differs from [`Style::color`].
+    pub color_dark: Option<Rgb8>,
+    /// The colour is one the book put on this element (or on an ancestor below `body`), not just
+    /// the colour of the page text that every element inherits: a note reference, a page number,
+    /// a coloured word. Only those are kept in the reader's theme colours.
+    pub accent: bool,
+    /// The book floats this (inline) text to a side (`float: right`): a print page number
+    /// in the margin. The reader draws short ones beside the line they stand in.
+    pub float: FloatSide,
+    /// Text the book's CSS generates (`::before` / `::after` with `content`): it is drawn and
+    /// takes part in the positions of the reader, but it is not the book's text and stays out
+    /// of exports and word counts.
+    pub generated: bool,
     /// Ruby (furigana): the annotation that is set beside this text (`<ruby>` base and `<rt>`).
     pub ruby: Option<String>,
     /// `text-combine-upright`: characters of this text are set side by side in one em of a
@@ -75,6 +89,16 @@ pub enum Align {
     End,
 }
 
+/// The width the book gives a block (`width`, `max-width`), for blocks that it also centres or pushes
+/// to the right with `margin: auto`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BoxWidth {
+    /// In em of the block's font.
+    Em(f32),
+    /// Percent of the column (under 100).
+    Percent(f32),
+}
+
 /// What the book's own CSS says about a block (only filled in when the styling is applied).
 /// All lengths are in `em` of the block's font; `None` means "the reader's default".
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -92,6 +116,13 @@ pub struct BlockCss {
     pub writing_mode: WritingMode,
     /// `text-orientation` of the block (inherited).
     pub orientation: TextOrientation,
+    /// The block is narrower than the column (`width: 12em`); nested blocks keep the box of the
+    /// block they stand in.
+    pub box_width: Option<BoxWidth>,
+    /// `margin-left: auto` / `margin-right: auto` of that box: both centre it, the left one alone
+    /// pushes it to the right edge.
+    pub box_auto_left: bool,
+    pub box_auto_right: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -138,6 +169,7 @@ impl Block {
         let mut s = String::new();
         for sp in &self.spans {
             match sp {
+                Span::Text { style, .. } if style.generated => {}
                 Span::Text { text, .. } => s.push_str(text),
                 Span::Break => s.push('\n'),
                 Span::Image { alt, .. } => {
@@ -287,6 +319,7 @@ impl Doc {
                     let mut line = String::new();
                     for sp in &b.spans {
                         match sp {
+                            Span::Text { style, .. } if style.generated => {}
                             Span::Text { text, style, link } => {
                                 let mut t = text.clone();
                                 if t.trim().is_empty() {

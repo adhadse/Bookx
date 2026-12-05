@@ -104,6 +104,7 @@ fn stylesheets_selectors_and_declarations_survive_hostile_text() {
                 &css,
                 MediaEnv {
                     viewport_width: 600.0,
+                    dark: false,
                 },
                 0,
             )

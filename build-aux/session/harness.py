@@ -338,7 +338,8 @@ def run(name):
     c = Ctx(name, root, os.environ["BOOKX_BIN"], os.environ["BOOKX_CLI"],
             {"alice": os.environ["BOOK_ALICE"], "tiny": os.environ["BOOK_TINY"],
              "vsynth": os.environ.get("BOOK_VSYNTH", ""), "vneko": os.environ.get("BOOK_VNEKO", ""), "pdf": os.environ.get("BOOK_PDF", ""),
-             "comic": os.environ.get("BOOK_COMIC", ""), "manga": os.environ.get("BOOK_MANGA", "")},
+             "comic": os.environ.get("BOOK_COMIC", ""), "manga": os.environ.get("BOOK_MANGA", ""),
+             "pagemarks": os.environ.get("BOOK_PAGEMARKS", "")},
             os.environ["SESSION_RESULTS"])
     code = 0
     killed = False

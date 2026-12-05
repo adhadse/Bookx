@@ -133,6 +133,7 @@ fn thousand_mutated_stylesheets_never_panic() {
     let all = Selector::parse("*").unwrap();
     let env = MediaEnv {
         viewport_width: 600.0,
+        dark: false,
     };
     for i in 0..1500 {
         let src = CORPUS[i % CORPUS.len()];
@@ -157,6 +158,7 @@ fn random_byte_soup_never_panics() {
     let mut rng = Rng(42);
     let env = MediaEnv {
         viewport_width: 320.0,
+        dark: false,
     };
     for _ in 0..1000 {
         let len = rng.below(300);
@@ -173,6 +175,7 @@ fn token_soup_from_css_alphabet_never_panics() {
     let mut rng = Rng(7);
     let env = MediaEnv {
         viewport_width: 800.0,
+        dark: false,
     };
     let html = doc();
     let p = html.select(&Selector::parse("p").unwrap()).next().unwrap();
@@ -192,6 +195,7 @@ fn token_soup_from_css_alphabet_never_panics() {
 fn pathological_inputs() {
     let env = MediaEnv {
         viewport_width: 600.0,
+        dark: false,
     };
     let deep = format!(
         "{}p{{color:red}}{}",
