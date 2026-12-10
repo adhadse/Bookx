@@ -32,7 +32,8 @@ cp "$MINGW_PREFIX/bin/espeak-ng.exe" "$DIR/bin/"
 
 echo "==> DLLs (everything the programs need from $MINGW_PREFIX)"
 copy_dlls() {
-    ldd "$1" | awk '/=>/ { print $3 }' | grep -i "^$MINGW_PREFIX" | while read -r dll; do
+    # a file with no dependency under $MINGW_PREFIX makes grep exit 1: that is not an error here
+    ldd "$1" | awk '/=>/ { print $3 }' | { grep -i "^$MINGW_PREFIX" || true; } | while read -r dll; do
         [ -e "$DIR/bin/$(basename "$dll")" ] || cp "$dll" "$DIR/bin/"
     done
 }

@@ -35,7 +35,8 @@ mkdir -p "$W/src" "$W/lib" "$W/cfg" "$W/cache" "$W/state"
 } >"$W/src/book.md"
 
 "$CLI" --version >"$OUT/cli-version.txt" 2>&1
-check "bookx-cli --version prints a version ($(head -1 "$OUT/cli-version.txt"))" $?
+rc=$?
+check "bookx-cli --version prints a version ($(head -1 "$OUT/cli-version.txt"))" $rc
 "$CLI" --library "$W/lib" library add "$W/src/book.md" >"$OUT/cli-add.txt" 2>&1
 check "bookx-cli adds a Markdown file to a library (SQLite catalogue)" $?
 "$CLI" --library "$W/lib" library dump >"$OUT/cli-list.txt" 2>&1
@@ -74,7 +75,9 @@ check "the reader opened the book and laid out a page (columns line)" $?
 grep -q "Paragraph 1 of chapter 1" "$OUT/gui.err" "$OUT/gui.out" 2>/dev/null
 check "the page text of the book is on screen" $?
 [ -s "$OUT/reader.png" ]
-check "a screenshot of the reader was written ($(wc -c <"$OUT/reader.png" 2>/dev/null || echo 0) bytes)" $?
+rc=$?
+SHOT_BYTES=$(wc -c <"$OUT/reader.png" 2>/dev/null || echo 0)
+check "a screenshot of the reader was written (${SHOT_BYTES} bytes)" $rc
 echo "--- last lines of the GUI log"
 tail -n 25 "$OUT/gui.err"
 exit "$FAILS"
