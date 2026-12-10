@@ -130,9 +130,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Homebrew dependencies
+        # the Intel image has been slow here (bottles missing, so formulae build from source): fail with a log, not at 150 min
+        timeout-minutes: 45
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew update
-          brew install pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
+          brew install --verbose pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
           pkg-config --modversion gtk4 libadwaita-1 gtksourceview-5
       - name: Rust
         run: |
