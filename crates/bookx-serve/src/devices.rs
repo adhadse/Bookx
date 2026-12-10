@@ -2026,6 +2026,7 @@ garbage
         assert!(d.scan().others.is_empty() || d.scan().others[0].why == NotIdentified::Unreadable);
     }
 
+    #[cfg(unix)]
     #[test]
     fn real_mode_only_lists_removable_mounts_and_never_reads_inside_them() {
         let t = Tmp::new();

@@ -199,7 +199,7 @@ impl Drop for CommandSink {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

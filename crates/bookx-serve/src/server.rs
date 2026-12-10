@@ -890,6 +890,7 @@ mod tests {
         std::fs::remove_dir_all(outside).ok();
     }
 
+    #[cfg(unix)]
     #[test]
     fn linked_calibre_files_outside_the_library_are_served() {
         let root = tmp();

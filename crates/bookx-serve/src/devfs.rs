@@ -555,6 +555,7 @@ mod tests {
         assert_eq!(l[2].format(), "azw3");
     }
 
+    #[cfg(unix)]
     #[test]
     fn listing_does_not_follow_symlinks_out_of_the_device() {
         let t = Tmp::new();
@@ -576,6 +577,7 @@ mod tests {
         assert!(other.exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn removing_refuses_files_outside_or_not_books() {
         let t = Tmp::new();

@@ -519,7 +519,7 @@ pub fn stable_key(id: &Identity) -> Option<String> {
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))] // the fixtures are a fake /sys with symlinks
 mod tests {
     use super::*;
 
