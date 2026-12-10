@@ -15,6 +15,47 @@ use sha2::{Digest, Sha256};
 use crate::models::{ArchiveKind, Extract, FileSpec, Origin, Pack, Store};
 use crate::synth::Cancel;
 
+#[cfg(unix)]
+use std::os::unix::fs::FileExt;
+
+/// The two positional calls the downloader needs, on Windows (`seek_read`/`seek_write` take an offset too).
+#[cfg(windows)]
+trait FileExt {
+    fn read_exact_at(&self, buf: &mut [u8], pos: u64) -> std::io::Result<()>;
+    fn write_all_at(&self, buf: &[u8], pos: u64) -> std::io::Result<()>;
+}
+
+#[cfg(windows)]
+impl FileExt for File {
+    fn read_exact_at(&self, mut buf: &mut [u8], mut pos: u64) -> std::io::Result<()> {
+        use std::os::windows::fs::FileExt as _;
+        while !buf.is_empty() {
+            match self.seek_read(buf, pos)? {
+                0 => return Err(std::io::ErrorKind::UnexpectedEof.into()),
+                n => {
+                    buf = &mut buf[n..];
+                    pos += n as u64;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn write_all_at(&self, mut buf: &[u8], mut pos: u64) -> std::io::Result<()> {
+        use std::os::windows::fs::FileExt as _;
+        while !buf.is_empty() {
+            match self.seek_write(buf, pos)? {
+                0 => return Err(std::io::ErrorKind::WriteZero.into()),
+                n => {
+                    buf = &buf[n..];
+                    pos += n as u64;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Progress {
     pub pack: String,
@@ -528,7 +569,6 @@ fn segmented(
     cancel: &Cancel,
     on_bytes: &mut dyn FnMut(u64),
 ) -> Result<bool> {
-    use std::os::unix::fs::FileExt;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
@@ -722,7 +762,6 @@ fn run_segment(
     cancel: &Cancel,
     abort: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
-    use std::os::unix::fs::FileExt;
     use std::sync::atomic::Ordering;
     let stop = || cancel.is_cancelled() || abort.load(Ordering::SeqCst);
     let mut failures = 0u32;

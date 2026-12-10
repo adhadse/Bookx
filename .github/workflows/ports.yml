@@ -1,0 +1,188 @@
+name: ports
+
+# Windows and macOS port spike (docs/port-windows-macos.md). NON-BLOCKING: this workflow is not part of the `required`
+# gate in ci.yml and not part of release.yml; nothing is published, only workflow artifacts (7 days). It answers
+# "does Bookx still build and start with GTK 4 on Windows and macOS" and keeps the answer honest as the code moves.
+#
+# Per platform: (1) audit: `cargo check` of every GTK-free crate, all errors at once, (2) the unit tests of those
+# crates one by one with a pass/fail table, (3) release build of `bookx` + `bookx-cli`, (4) a portable bundle (a zip
+# with the GTK DLLs on Windows, Bookx.app on macOS), (5) a smoke test of the bundle (build-aux/ports-smoke.sh: CLI,
+# then the GUI opens a generated book and renders a page, with a screenshot).
+#
+# Windows builds with MSYS2 UCRT64 and the GNU Rust target: its packages (gtk4, libadwaita, gtksourceview5) are
+# current and install in a minute, while gvsbuild compiles GTK from source (about an hour) for an MSVC build.
+# macOS uses Homebrew's gtk4 and libadwaita. Actions are pinned by commit SHA like the other workflows.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ports.yml
+      - build-aux/windows-bundle.sh
+      - build-aux/macos-bundle.sh
+      - build-aux/ports-smoke.sh
+      - build-aux/ports-steps.sh
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "5"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+concurrency:
+  group: ports-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (MSYS2 UCRT64)
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            zip
+            unzip
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-espeak-ng
+      - name: Versions
+        run: |
+          rustc -vV; cargo -V
+          pkg-config --modversion gtk4 libadwaita-1 gtksourceview-5
+      - name: Audit (cargo check of every GTK-free crate, all errors)
+        id: audit
+        continue-on-error: true
+        run: build-aux/ports-steps.sh audit "windows-x64"
+      - name: Unit tests of the GTK-free crates (one by one)
+        continue-on-error: true
+        run: build-aux/ports-steps.sh test "windows-x64"
+      - name: Build bookx and bookx-cli (release)
+        run: cargo build --release --locked -p bookx -p bookx-cli
+      - name: Bundle
+        run: build-aux/windows-bundle.sh
+      - name: Smoke test of the bundle
+        id: smoke
+        continue-on-error: true
+        env:
+          GSK_RENDERER: cairo
+        run: build-aux/ports-smoke.sh dist/Bookx/bin/bookx.exe dist/Bookx/bin/bookx-cli.exe smoke-out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-windows-x64-smoke
+          path: |
+            smoke-out
+            !smoke-out/work/lib/**
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-windows-x64-logs
+          path: ports-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-14 is refused by GitHub for this repository (docs/macos-port.md); macos-15 is Apple silicon
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Homebrew dependencies
+        run: |
+          brew update
+          brew install pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
+          pkg-config --modversion gtk4 libadwaita-1 gtksourceview-5
+      - name: Rust
+        run: |
+          rustup toolchain install 1.93.1 --profile minimal
+          rustup default 1.93.1
+          rustc -vV
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ports-macos-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ports-macos-${{ matrix.arch }}-
+      - name: Audit (cargo check of every GTK-free crate, all errors)
+        continue-on-error: true
+        run: build-aux/ports-steps.sh audit "macos-${{ matrix.arch }}"
+      - name: Unit tests of the GTK-free crates (one by one)
+        continue-on-error: true
+        run: build-aux/ports-steps.sh test "macos-${{ matrix.arch }}"
+      - name: Build bookx and bookx-cli (release)
+        run: cargo build --release --locked -p bookx -p bookx-cli
+      - name: Bundle (.app, ad-hoc signature, no dmg)
+        env:
+          SKIP_DMG: "1"
+        run: build-aux/macos-bundle.sh
+      - name: Smoke test of the bundle
+        continue-on-error: true
+        env:
+          GSK_RENDERER: cairo
+        run: build-aux/ports-smoke.sh dist/Bookx.app/Contents/MacOS/bookx dist/Bookx.app/Contents/MacOS/bookx-cli smoke-out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Zip the app
+        if: always()
+        run: |
+          [ -d dist/Bookx.app ] && (cd dist && ditto -c -k --keepParent Bookx.app "Bookx-macos-${{ matrix.arch }}.app.zip") || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-macos-${{ matrix.arch }}
+          path: dist/*.app.zip
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-macos-${{ matrix.arch }}-smoke
+          path: |
+            smoke-out
+            !smoke-out/work/lib/**
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bookx-macos-${{ matrix.arch }}-logs
+          path: ports-logs
+          retention-days: 7
+          if-no-files-found: ignore

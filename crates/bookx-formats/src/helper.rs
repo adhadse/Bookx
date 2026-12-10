@@ -45,7 +45,6 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 impl TempFile {
     pub(crate) fn create(bytes: &[u8], ext: &str) -> Result<TempFile> {
         use std::io::Write;
-        use std::os::unix::fs::OpenOptionsExt;
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.subsec_nanos())
@@ -55,12 +54,11 @@ impl TempFile {
             std::process::id(),
             COUNTER.fetch_add(1, Ordering::Relaxed)
         ));
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
-            .context("cannot write a temporary file")?;
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        let mut f = opts.open(&path).context("cannot write a temporary file")?;
         f.write_all(bytes)?;
         Ok(TempFile(path))
     }

@@ -284,9 +284,16 @@ pub fn free_class(avail: u64, total: u64) -> (&'static str, bool) {
 }
 
 /// Available and total bytes of the file system that holds `path`.
+#[cfg(unix)]
 pub fn free_space(path: &Path) -> Option<(u64, u64)> {
     let s = rustix::fs::statvfs(path).ok()?;
     Some((s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize))
+}
+
+/// Windows has no `statvfs` without `unsafe`: the free-space line is left out there.
+#[cfg(not(unix))]
+pub fn free_space(_path: &Path) -> Option<(u64, u64)> {
+    None
 }
 
 // ---- file systems ----
