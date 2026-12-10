@@ -1542,15 +1542,15 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/email-encoding/email-encoding-0.4.3.crate",
-    "sha256": "9f690ae2169f2ceb3f45b28b6fcd8fa16839f2f5c8818546774b9425f5f71004",
+    "url": "https://static.crates.io/crates/email-encoding/email-encoding-0.4.4.crate",
+    "sha256": "3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b",
     "strip-components": 1,
-    "dest": "cargo/vendor/email-encoding-0.4.3"
+    "dest": "cargo/vendor/email-encoding-0.4.4"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"9f690ae2169f2ceb3f45b28b6fcd8fa16839f2f5c8818546774b9425f5f71004\", \"files\": {}}",
-    "dest": "cargo/vendor/email-encoding-0.4.3",
+    "contents": "{\"package\": \"3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b\", \"files\": {}}",
+    "dest": "cargo/vendor/email-encoding-0.4.4",
     "dest-filename": ".cargo-checksum.json"
   },
   {
@@ -3208,15 +3208,15 @@
   {
     "type": "archive",
     "archive-type": "tar-gzip",
-    "url": "https://static.crates.io/crates/lettre/lettre-0.11.24.crate",
-    "sha256": "f294f3d7cdb313e578acef7d7727d4e8d897e0fcd0d6d58c19959cec95073f19",
+    "url": "https://static.crates.io/crates/lettre/lettre-0.11.26.crate",
+    "sha256": "35263186e88019728d6587ceb8f70b0ce8fd1b9eb53de5b0707fbf9aecff237e",
     "strip-components": 1,
-    "dest": "cargo/vendor/lettre-0.11.24"
+    "dest": "cargo/vendor/lettre-0.11.26"
   },
   {
     "type": "inline",
-    "contents": "{\"package\": \"f294f3d7cdb313e578acef7d7727d4e8d897e0fcd0d6d58c19959cec95073f19\", \"files\": {}}",
-    "dest": "cargo/vendor/lettre-0.11.24",
+    "contents": "{\"package\": \"35263186e88019728d6587ceb8f70b0ce8fd1b9eb53de5b0707fbf9aecff237e\", \"files\": {}}",
+    "dest": "cargo/vendor/lettre-0.11.26",
     "dest-filename": ".cargo-checksum.json"
   },
   {
