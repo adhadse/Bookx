@@ -174,6 +174,15 @@ Do the steps in this order. Everything before step 7 is reversible; the tag is n
   content is right and only the deploy was missed), or type a tag. A docs hotfix needs a new tag; publishing `main` by hand
   (`ref` = `main`) puts unreleased features on the public site, so do it only knowingly.
 
+- **If the `wiki` job of the release run fails, do not re-run it.** Start a fresh deploy instead:
+  `gh workflow run 'Wiki deploy' --ref main -f ref=<the tag>` (Actions, Wiki deploy, Run workflow, `ref` = the tag, for
+  example `v0.12.0`; the default `main` would publish unreleased docs). v0.12.0: the first attempt built fine and GitHub
+  Pages answered "Deployment failed, try again later" (a GitHub-side failure, not a permission problem; both
+  `release.yml` and `wiki-deploy.yml` grant `pages: write` and `id-token: write`). Re-running the job then failed twice
+  more: once with "Multiple artifacts named github-pages" (the re-run uploaded a second artifact into the same run; the
+  artifact is now named per attempt) and once with "Ensure GITHUB_TOKEN has permission id-token: write", which is the
+  generic text printed when the OIDC token request times out. A fresh manual run is a new run with a clean artifact list
+  and a new token, and it is what finally deployed v0.12.0.
 - Open a new `[Unreleased]` section in `CHANGELOG.md`; bump `main` to the next version when the next work
   starts, not before.
 - Triage reports (GitHub issue forms; the in-app Report a Problem button fills them).
