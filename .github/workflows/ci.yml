@@ -203,7 +203,7 @@ jobs:
           cache-on-failure: true
           # only main saves: pull requests (also Dependabot's) restore main's cache and stay out of the 10 GB quota
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -324,7 +324,7 @@ jobs:
           cache-on-failure: true
           # a push to main saves; a warm_only run on a branch only tries it
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - name: clippy build (what the lint step of a pull request reuses)
