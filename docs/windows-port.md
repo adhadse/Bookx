@@ -5,6 +5,8 @@ Owner decision (2026-11): Windows comes **later**, through a package manager (**
 
 Status: living, platform not supported yet | Last reviewed: 2026-11-23 | Owner: area agent, reviewed by @adhadse
 
+> **Update 2026-12-10: the app now builds and starts in CI, see [port-windows-macos.md](port-windows-macos.md); the notes below are older.**
+>
 > **Nothing here has been built or run on Windows.** No Windows machine was available and the workspace has never
 > been compiled for a Windows target. The Rust changes compile and pass on Linux only. Treat every Windows file as
 > scaffolding until someone has run it.

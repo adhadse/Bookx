@@ -5,6 +5,8 @@ a cask with a `.dmg`. This page is the honest state of that work.
 
 Status: living, platform not supported yet | Last reviewed: 2026-11-23 | Owner: area agent, reviewed by @adhadse
 
+> **Update 2026-12-10: the app now builds and starts in CI, see [port-windows-macos.md](port-windows-macos.md); the notes below are older.**
+>
 > **Nothing in this port has been run on macOS.** No Mac was available. The Rust changes compile and pass on Linux only
 > (`cargo test --workspace`); the macOS-only code paths (`cfg(target_os = "macos")`), the Homebrew files, the bundle
 > script and the workflow are **untested**. Do not announce macOS support before someone has built and used it on a Mac.

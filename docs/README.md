@@ -71,6 +71,7 @@ Inside `docs/`:
 | [packaging-notes.md](packaging-notes.md) | Flatpak, deb/rpm, translations and diagnostics caveats |
 | [macos-port.md](macos-port.md) | honest state of the Homebrew work |
 | [windows-port.md](windows-port.md) | honest state of the winget and Scoop work |
+| [port-windows-macos.md](port-windows-macos.md) | the GTK 4 port spike: what builds and runs in CI on Windows and macOS, Linux-isms, blockers, effort |
 
 ### Wiki, tests and performance
 
