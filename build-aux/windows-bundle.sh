@@ -9,8 +9,7 @@
 #   Bookx/share/{glib-2.0/schemas,icons,gtksourceview-5,espeak-ng-data,...}
 #   Bookx/lib/gdk-pixbuf-2.0/...
 #
-# STATUS: UNTESTED. It was written without a Windows machine; expect to fix DLL lists on the first run
-# (docs/windows-port.md). No code signing: SmartScreen will warn on first start of an unsigned exe.
+# STATUS: built and smoke-tested in CI only (ports workflow, docs/port-windows-macos.md), never on a real PC. No code signing: SmartScreen will warn on first start of an unsigned exe.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,12 +37,18 @@ copy_dlls() {
     done
 }
 # loop until no new DLL appears (dependencies of dependencies)
-for _ in 1 2 3 4 5 6; do
-    for f in "$DIR"/bin/*.exe "$DIR"/bin/*.dll; do copy_dlls "$f"; done
-done
+settle() {
+    for _ in 1 2 3 4 5 6; do
+        for f in "$DIR"/bin/*.exe "$DIR"/bin/*.dll "$DIR"/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.dll; do
+            if [ -e "$f" ]; then copy_dlls "$f"; fi
+        done
+    done
+}
+settle
 
 echo "==> gdk-pixbuf loaders, schemas, icons, GtkSourceView and espeak-ng data"
 cp -R "$MINGW_PREFIX/lib/gdk-pixbuf-2.0" "$DIR/lib/"
+settle # the loaders have DLL dependencies of their own (librsvg, ...)
 # the loader cache must name the loaders relative to the install
 GDK_PIXBUF_MODULEDIR="$DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders" gdk-pixbuf-query-loaders \
     | sed "s#$(cygpath -m "$DIR")/#@@#g;s#@@#../#g" > "$DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" || true

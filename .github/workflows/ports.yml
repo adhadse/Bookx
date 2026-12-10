@@ -62,6 +62,11 @@ jobs:
             mingw-w64-ucrt-x86_64-gtksourceview5
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
             mingw-w64-ucrt-x86_64-espeak-ng
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target
+          key: ports-windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ports-windows-
       - name: Versions
         run: |
           rustc -vV; cargo -V
