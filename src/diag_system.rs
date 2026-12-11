@@ -6,7 +6,7 @@
 //! redaction rules of [`crate::diag_facts`] apply without this module having to remember them.
 //!
 //! Numbers that could identify a person or a machine (RAM, free space, the size of a database) are
-//! told as classes. No GTK, no unsafe (free space comes from `rustix::fs::statvfs`).
+//! told as classes. No GTK, no unsafe (free space comes from `rustix::fs::statvfs`, or `fs4` on Windows).
 
 use std::path::Path;
 
@@ -284,9 +284,17 @@ pub fn free_class(avail: u64, total: u64) -> (&'static str, bool) {
 }
 
 /// Available and total bytes of the file system that holds `path`.
+#[cfg(unix)]
 pub fn free_space(path: &Path) -> Option<(u64, u64)> {
     let s = rustix::fs::statvfs(path).ok()?;
     Some((s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize))
+}
+
+/// Windows: the same numbers from `bookx_serve::devfs` (`GetDiskFreeSpaceEx` behind a safe crate).
+#[cfg(not(unix))]
+pub fn free_space(path: &Path) -> Option<(u64, u64)> {
+    let s = bookx_serve::devfs::free_space(path)?;
+    Some((s.free, s.total))
 }
 
 // ---- file systems ----

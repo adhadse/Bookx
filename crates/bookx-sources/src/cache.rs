@@ -312,12 +312,11 @@ mod tests {
     }
 
     fn tmp() -> PathBuf {
+        // a counter, not a timestamp: `Instant` ticks are coarse on Windows and two parallel tests shared a folder
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let d = std::env::temp_dir()
             .join(format!("bookx-cache-{}", std::process::id()))
-            .join(format!(
-                "{:x}",
-                fnv(&format!("{:?}", std::time::Instant::now()))
-            ));
+            .join(format!("{:x}", NEXT.fetch_add(1, Ordering::SeqCst)));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

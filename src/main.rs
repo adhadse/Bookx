@@ -138,6 +138,7 @@ mod news_recipe_form;
 mod news_sites;
 mod notes_view;
 mod opds_browse;
+mod os_paths;
 mod overlay_play;
 mod page_list;
 mod palette;
@@ -210,10 +211,49 @@ fn main() {
     // File arguments are handled by the app itself, not by GApplication.
     let app = RelmApp::new(config::APP_ID).with_args(vec![]);
     forward_links_to_running_instance();
+    #[cfg(target_os = "macos")]
+    handle_open_document();
     icons::install();
     relm4::set_global_css(include_str!("style.css"));
     relm4::gtk::Window::set_default_icon_name(config::APP_ID);
     app.run::<app::App>(());
+}
+
+/// macOS: Finder (double click, "Open With", a file dropped on the Dock icon) does not pass paths on the command
+/// line; it tells the running app to open them, which GTK turns into the GApplication `open` signal only when the
+/// application has `HANDLES_OPEN` (gtkapplication-quartz.c). The paths then go the same way as "Open With" on
+/// Linux: the `app.open-files` action, retried until the window has registered it (a cold start opens the file
+/// before the window exists).
+#[cfg(target_os = "macos")]
+fn handle_open_document() {
+    use relm4::gtk::prelude::*;
+    use relm4::gtk::{gio, glib};
+    let app = relm4::main_adw_application();
+    app.set_flags(app.flags() | gio::ApplicationFlags::HANDLES_OPEN);
+    app.connect_open(|app, files, _| {
+        let uris: Vec<String> = files.iter().map(|f| f.uri().to_string()).collect();
+        let cwd = std::env::current_dir().unwrap_or_default();
+        let paths: Vec<String> = launch::paths_of_uris(&uris, &cwd)
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        if paths.is_empty() {
+            return;
+        }
+        let app = app.clone();
+        let mut tries = 0;
+        glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+            tries += 1;
+            if app.has_action("open-files") {
+                app.activate_action("open-files", Some(&paths.to_variant()));
+                return glib::ControlFlow::Break;
+            }
+            if tries > 100 {
+                return glib::ControlFlow::Break;
+            }
+            glib::ControlFlow::Continue
+        });
+    });
 }
 
 /// A second `bookx` while Bookx runs (`bookx bookx://open?id=3`, Open With, `bookx --doc book.epub`): hands what

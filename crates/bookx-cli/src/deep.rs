@@ -360,6 +360,24 @@ mod tests {
         }
     }
 
+    #[cfg(not(unix))]
+    #[test]
+    fn deep_check_says_it_is_unavailable_without_unix() {
+        let d = tmp("unavailable");
+        let mut err = Vec::new();
+        let off = CannedFetcher {
+            offline: true,
+            ..Default::default()
+        };
+        let m = make_engine(&args("koreader", false), &off, &d, &mut err)
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(m.contains("not available on this system"), "{m}");
+    }
+
+    // Deep Check needs KOReader's Linux build and Unix process groups: on Windows it says it is unavailable
+    #[cfg(unix)]
     #[test]
     fn engines_and_their_failures() {
         let d = tmp("engines");
@@ -497,6 +515,18 @@ pub fn engine_cmd(
     engine_cmd_with(cmd, stop, out, err, &HttpFetcher::default())
 }
 
+/// Whether bubblewrap and prlimit are available (the engine runs only on Unix; elsewhere neither is).
+#[cfg(unix)]
+fn engine_isolation() -> (bool, bool) {
+    let tools = bookx_probe::runner::Tools::detect();
+    (tools.bwrap.is_some(), tools.prlimit.is_some())
+}
+
+#[cfg(not(unix))]
+fn engine_isolation() -> (bool, bool) {
+    (false, false)
+}
+
 pub fn engine_cmd_with(
     cmd: EngineCmd,
     stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -508,7 +538,7 @@ pub fn engine_cmd_with(
     match cmd {
         EngineCmd::Status { json } => {
             let found = find_installed(&root);
-            let tools = bookx_probe::runner::Tools::detect();
+            let (has_bwrap, has_prlimit) = engine_isolation();
             let release: Option<Release> = pinned_release();
             if json {
                 writeln!(
@@ -521,8 +551,8 @@ pub fn engine_cmd_with(
                         "bytes": installed_size(&root),
                         "pinned_version": release.as_ref().map(|r| r.version.clone()),
                         "download_bytes": release.as_ref().map(|r| r.size),
-                        "namespace_isolation": tools.bwrap.is_some(),
-                        "resource_limits": tools.prlimit.is_some(),
+                        "namespace_isolation": has_bwrap,
+                        "resource_limits": has_prlimit,
                         "cache_folder": root.display().to_string(),
                     }))?
                 )?;
@@ -547,12 +577,12 @@ pub fn engine_cmd_with(
                 writeln!(
                     out,
                     "Isolation: {}; limits: {}.",
-                    if tools.bwrap.is_some() {
+                    if has_bwrap {
                         "own namespaces (bubblewrap)"
                     } else {
                         "process group only (bubblewrap not available)"
                     },
-                    if tools.prlimit.is_some() {
+                    if has_prlimit {
                         "memory, time, files (prlimit)"
                     } else {
                         "time only"

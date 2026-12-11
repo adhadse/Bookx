@@ -204,9 +204,33 @@ fn open_plain(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-#[cfg(not(unix))]
+/// Windows: open the final component itself (`FILE_FLAG_OPEN_REPARSE_POINT`) and refuse a reparse point
+/// (symlink or junction); the path was canonicalised just before, so a link only appears here when it was
+/// swapped in after the check, which is the case `O_NOFOLLOW` covers on Unix. No FIFOs exist on Windows.
+#[cfg(windows)]
 fn open_plain(path: &Path) -> io::Result<File> {
-    File::open(path)
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    if file.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "a link is not served",
+        ));
+    }
+    Ok(file)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_plain(_path: &Path) -> io::Result<File> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "linked files are not served on this platform",
+    ))
 }
 
 /// Opens `rel` below `root` as a regular file, or `None` when it is missing, outside the root (by

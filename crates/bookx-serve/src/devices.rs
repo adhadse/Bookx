@@ -1015,6 +1015,12 @@ pub(crate) fn write_new_file(
     if !real_dir.starts_with(&real_mount) {
         bail!("target folder escapes the device");
     }
+    // the path handed back is spelled like the mount the caller gave (not the canonical `/private/var/...`
+    // or `\\?\C:\...` form), so it compares with what `list` and the user's own paths say
+    let shown_dir = real_dir
+        .strip_prefix(&real_mount)
+        .map(|rel| mount.join(rel))
+        .unwrap_or_else(|_| real_dir.clone());
     let name = sanitize_file_name(file_name);
     let mut candidate = unique_name(&real_dir, &name);
     let mut tries = 0;
@@ -1027,7 +1033,7 @@ pub(crate) fn write_new_file(
                     let _ = std::fs::remove_file(&path);
                     return Err(e).with_context(|| format!("writing {}", path.display()));
                 }
-                return Ok(path);
+                return Ok(shown_dir.join(&candidate));
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 100 => {
                 tries += 1;
@@ -1199,10 +1205,14 @@ mod tests {
             PathBuf::from("Books")
         );
         std::fs::create_dir_all(m.join("books")).unwrap();
-        assert_eq!(
-            DeviceKind::Generic.target_subdir(&m),
-            PathBuf::from("books")
-        );
+        let sub = DeviceKind::Generic.target_subdir(&m);
+        // a case-insensitive volume (macOS, Windows) cannot tell the two spellings apart: `Books` is
+        // then the existing folder, so either name has to resolve to it
+        assert!(sub.to_string_lossy().eq_ignore_ascii_case("books"));
+        assert!(m.join(&sub).is_dir());
+        if !m.join("BOOKS").is_dir() {
+            assert_eq!(sub, PathBuf::from("books"));
+        }
     }
 
     #[test]
@@ -1323,7 +1333,10 @@ garbage
         // a hostile user name cannot add path segments
         assert_eq!(default_roots_for(Some("../x")), default_roots_for(None));
         assert_eq!(default_roots_for(Some("")), default_roots_for(None));
-        assert!(!MassStorageDriver::new().roots().is_empty());
+        // only Linux has the media directories; other systems scan volumes or drive letters at runtime
+        if cfg!(target_os = "linux") {
+            assert!(!MassStorageDriver::new().roots().is_empty());
+        }
     }
 
     #[test]
@@ -1464,21 +1477,12 @@ garbage
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "Dune.kepub.epub", b"DATA").unwrap();
         // directly in the drive, so it is in My Books and in KOReader's home folder without a folder between
-        assert_eq!(
-            p.parent().unwrap(),
-            std::fs::canonicalize(&m).unwrap(),
-            "{}",
-            p.display()
-        );
+        assert_eq!(p.parent().unwrap(), m, "{}", p.display());
         assert!(!m.join("Bookx").exists(), "no Bookx folder is made");
         assert_eq!(std::fs::read(&p).unwrap(), b"DATA");
         assert_eq!(d.formats_for(&dev), &["kepub.epub", "epub"]);
         // the Kobo's shelf entry is built from the real path below the drive
-        let rel = p
-            .strip_prefix(std::fs::canonicalize(&m).unwrap())
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
+        let rel = p.strip_prefix(&m).unwrap().to_string_lossy().into_owned();
         assert_eq!(
             crate::kobo::content_id(&rel),
             "file:///mnt/onboard/Dune.kepub.epub"
@@ -1509,7 +1513,7 @@ garbage
             .with_send_folders(folders(&[("kindle", "/")]))
             .send(&dev, "a.azw3", b"x")
             .unwrap();
-        assert_eq!(p.parent().unwrap(), std::fs::canonicalize(&k).unwrap());
+        assert_eq!(p.parent().unwrap(), k);
         assert!(is_top_level("/") && is_top_level(" . ") && is_top_level("//"));
         assert!(
             !is_top_level("") && !is_top_level("a") && !is_top_level("/a") && !is_top_level("..")
@@ -1517,6 +1521,21 @@ garbage
         assert_eq!(normalize_folder(" /a/b/ "), "a/b");
         assert_eq!(normalize_folder("."), "/");
         assert_eq!(normalize_folder(""), "");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_path_a_send_returns_is_spelled_like_the_mount_even_when_that_is_a_symlink() {
+        let t = Tmp::new();
+        let k = t.dir("media/Kindle");
+        std::fs::create_dir_all(k.join("documents")).unwrap();
+        std::fs::create_dir_all(k.join("system")).unwrap();
+        id_file(&k, KINDLE_ID);
+        let link = t.0.join("via-link");
+        std::os::unix::fs::symlink(&k, &link).unwrap();
+        let p = write_new_file(&link, &link.join("documents"), "b.azw3", b"x").unwrap();
+        assert_eq!(p, link.join("documents").join("b.azw3"));
+        assert!(k.join("documents").join("b.azw3").is_file());
     }
 
     #[test]
@@ -1529,7 +1548,7 @@ garbage
         let d = driver(&t);
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "b.azw3", b"x").unwrap();
-        assert!(p.to_string_lossy().ends_with("/documents/b.azw3"));
+        assert!(p.ends_with(Path::new("documents").join("b.azw3")));
         assert_eq!(d.formats_for(&dev), &["azw3", "mobi", "epub"]);
     }
 
@@ -1542,7 +1561,12 @@ garbage
         let d = driver(&t);
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "x.epub", b"1").unwrap();
-        assert!(p.to_string_lossy().ends_with("/books/x.epub"));
+        assert!(
+            p.ends_with(Path::new("books").join("x.epub"))
+                || p.ends_with(Path::new("Books").join("x.epub")),
+            "{}",
+            p.display()
+        );
         assert_eq!(d.formats_for(&dev), &["epub"]);
         assert_eq!(d.preferred_formats(), &["epub"]);
     }
@@ -1979,7 +2003,12 @@ garbage
             .list(&dev)
             .unwrap()
             .iter()
-            .map(|p| p.strip_prefix(&m).unwrap().to_string_lossy().into_owned())
+            .map(|p| {
+                p.strip_prefix(&m)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
             .collect();
         assert_eq!(
             names,
@@ -2026,6 +2055,7 @@ garbage
         assert!(d.scan().others.is_empty() || d.scan().others[0].why == NotIdentified::Unreadable);
     }
 
+    #[cfg(unix)]
     #[test]
     fn real_mode_only_lists_removable_mounts_and_never_reads_inside_them() {
         let t = Tmp::new();

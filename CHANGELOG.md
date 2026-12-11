@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- `bookx-cli audio-check` plays a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for your speakers) and says what reached the output, or that there is no sound device.
+
 ## [0.12.0] - 2026-12-05
 
 The first release without the beta label. Books with their own style render much closer to other readers.

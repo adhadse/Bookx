@@ -385,7 +385,7 @@ pub fn open_engine(book: &OpenBook) -> Option<bookx_tts::factory::Opened> {
     let sink: Box<dyn bookx_tts::sink::AudioSink> = if std::env::var("BOOKX_TTS_MOCK").is_ok() {
         Box::new(SilentSink::new(1))
     } else {
-        Box::new(bookx_tts::sink::CommandSink::new())
+        bookx_tts::sink::default_sink()
     };
     let engine = bookx_tts::pipeline::PipelineEngine::new(
         "Narration",

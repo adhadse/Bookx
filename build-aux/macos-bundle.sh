@@ -11,7 +11,7 @@
 #   TARGET_DIR          where cargo put the binaries (default target/release)
 #   SKIP_DMG=1          only build the .app
 #
-# STATUS: UNTESTED. It was written without a Mac; expect to fix paths on the first run (docs/macos-port.md).
+# STATUS: builds in CI (ports workflow, docs/port-windows-macos.md); the app has not been run on real hardware.
 # Needs: brew install gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -60,7 +60,7 @@ LOADERS="$(find "$BREW/lib/gdk-pixbuf-2.0" -name loaders -type d | head -1)"
 mkdir -p "$C/Resources/lib/gdk-pixbuf-2.0/loaders"
 cp "$LOADERS"/*.so "$C/Resources/lib/gdk-pixbuf-2.0/loaders/" 2>/dev/null || true
 for so in "$C"/Resources/lib/gdk-pixbuf-2.0/loaders/*.so; do
-    dylibbundler -od -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$so" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null || true
+    dylibbundler -of -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$so" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null || true
 done
 GDK_PIXBUF_MODULEDIR="$C/Resources/lib/gdk-pixbuf-2.0/loaders" \
     gdk-pixbuf-query-loaders "$C"/Resources/lib/gdk-pixbuf-2.0/loaders/*.so \
@@ -78,7 +78,16 @@ gtk4-update-icon-cache -f -t "$C/Resources/share/icons/Adwaita" 2>/dev/null || t
 cp -R "$BREW/share/gtksourceview-5" "$C/Resources/share/"
 cp -R "$BREW/share/espeak-ng-data" "$C/Resources/share/"
 cp "$BREW/bin/espeak-ng" "$C/MacOS/espeak-ng"
-dylibbundler -od -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$C/MacOS/espeak-ng" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null
+dylibbundler -of -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$C/MacOS/espeak-ng" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null
+
+echo "==> check that every bundled reference resolves (a missing library would only show when the app starts)"
+missing=0
+while IFS= read -r f; do
+    while IFS= read -r dep; do
+        [ -e "$C/MacOS/${dep#@executable_path/}" ] || { echo "MISSING: $f needs $dep" >&2; missing=1; }
+    done < <(otool -L "$f" 2>/dev/null | awk 'NR > 1 && /@executable_path\// { print $1 }')
+done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
+[ "$missing" = 0 ] || { echo "the bundle has unresolved libraries (see above)" >&2; exit 1; }
 
 echo "==> icon"
 ICONSET="$(mktemp -d)/Bookx.iconset"
@@ -90,6 +99,9 @@ done
 iconutil -c icns "$ICONSET" -o "$C/Resources/Bookx.icns"
 
 echo "==> Info.plist"
+# document types and imported type declarations come from `bookx-cli integrate macos-plist` (one table, unit-tested,
+# docs/port-os-integration.md); the app handles Finder's "open document" as the GApplication `open` signal
+DOCTYPES="$("$TARGET_DIR/bookx-cli" integrate macos-plist)"
 cat > "$C/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -110,15 +122,7 @@ cat > "$C/Info.plist" <<PLIST
     <key>CFBundleURLName</key><string>Bookx link</string>
     <key>CFBundleURLSchemes</key><array><string>bookx</string></array>
   </dict></array>
-  <key>CFBundleDocumentTypes</key><array><dict>
-    <key>CFBundleTypeName</key><string>E-book</string>
-    <key>CFBundleTypeRole</key><string>Viewer</string>
-    <key>LSHandlerRank</key><string>Alternate</string>
-    <key>LSItemContentTypes</key><array>
-      <string>org.idpf.epub-container</string><string>com.amazon.mobi</string>
-      <string>com.adobe.pdf</string><string>public.rtf</string>
-    </array>
-  </dict></array>
+$DOCTYPES
 </dict></plist>
 PLIST
 

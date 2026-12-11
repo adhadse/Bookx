@@ -318,7 +318,7 @@ pub fn init() {
     }
     set_scrub(Scrub {
         home: home_dir_text(),
-        user: std::env::var("USER").unwrap_or_default(),
+        user: crate::diagnostics::current_user(),
         ..Scrub::default()
     });
     install_panic_hook();
@@ -357,7 +357,7 @@ pub fn scrubber() -> Arc<Scrubber> {
     g.unwrap_or_else(|| {
         Arc::new(Scrubber::new(Scrub {
             home: home_dir_text(),
-            user: std::env::var("USER").unwrap_or_default(),
+            user: crate::diagnostics::current_user(),
             ..Scrub::default()
         }))
     })
