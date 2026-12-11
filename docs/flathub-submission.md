@@ -70,7 +70,7 @@ settings paths, D-Bus names and the `bookx://` handler: not recommended).
 |---|---|---|
 | `--share=network` | metadata sources, OPDS, WebDAV backups, KOReader/Bookx sync, library share server, model downloads | none (core) |
 | `--socket=wayland`, `fallback-x11`, `--device=dri`, `--share=ipc` | window, GPU | none |
-| `--socket=pulseaudio` | read aloud and audiobook playback: Bookx pipes PCM to `pacat`/`pw-cat` (`crates/bookx-tts/src/sink.rs`, `bookx-audio/src/player.rs`) | none today (no portal for streaming audio) |
+| `--socket=pulseaudio` | read aloud and audiobook playback: Bookx pipes PCM to `pacat`/`pw-cat` (`crates/bookx-audio/src/sink.rs`, `bookx-audio/src/player.rs`) | none today (no portal for streaming audio) |
 | `--filesystem=xdg-documents` | default library `~/Documents/Bookx Library`, plain files that the user also uses from other programs and backs up | choose the library with the file chooser portal on first start (not built: the library path must then be persisted through a portal document, or documented as `flatpak override`) |
 | `--filesystem=/run/media` | e-readers mounted as USB disks: Bookx lists, writes and reads back books and the Kobo database on them (`crates/bookx-serve/src/devices.rs`). There is no portal for "any removable drive". | the user picks the mounted reader once in the file chooser (works, but no hot-plug detection); or `flatpak override` |
 | `--filesystem=xdg-run/gvfs`, `xdg-run/gvfsd`, `--talk-name=org.gtk.vfs.*` | MTP phones and e-readers, network shares and cloud drives mounted by GNOME Files (`crates/bookx-serve/src/mtp.rs`, backup places) | drop; those devices are then not reachable |

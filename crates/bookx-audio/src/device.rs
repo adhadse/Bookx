@@ -1,29 +1,9 @@
-#![forbid(unsafe_code)]
-//! Native audio output for read aloud and audiobooks, GTK-free.
-//!
-//! [`Output`] takes interleaved 16-bit samples of any rate and channel count, converts them to what the
-//! device wants ([`convert`]), and hands them to the device's callback through a bounded buffer
-//! ([`ring`]): a write blocks while the buffer is full (so the caller is paced at the speed of playback),
-//! the device never blocks (silence on underrun), `flush` empties the buffer at once.
-//!
-//! The device is behind the [`Opener`] trait:
-//!
-//! * [`native`] (cpal: WASAPI on Windows, CoreAudio on macOS, ALSA with the `native` feature on Linux),
-//! * [`VirtualOpener`]: a thread that drains the buffer in real time (or faster) and plays nothing, for
-//!   tests and for machines without sound (`bookx-cli audio-check`),
-//! * [`NoDevice`]: always the error a machine without an output device gives.
-//!
-//! The two sink traits of `bookx-tts` and `bookx-audio` are implemented over [`Output`] in those crates.
-//! See docs/port-audio.md.
+//! Output devices that are not the system's: [`NoDevice`] (always the error a machine without sound gives) and
+//! [`VirtualOpener`] (a thread that drains the buffer in real time, or faster, and plays nothing), for tests,
+//! the UI scenarios and `bookx-cli audio-check`.
 
-pub mod convert;
-pub mod native;
-pub mod output;
-pub mod ring;
-
-pub use output::{Opened, Opener, Output};
-pub use ring::Ring;
-
+use crate::buffer::Ring;
+use crate::output::{Opened, Opener};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
@@ -158,7 +138,7 @@ mod tests {
     fn the_virtual_device_drains_the_buffer_and_counts_frames() {
         let dev = VirtualOpener::new(8000, 1, 0.0);
         let frames = dev.stats.frames.clone();
-        let mut o = Output::new(Box::new(dev));
+        let mut o = crate::output::Output::new(Box::new(dev));
         // 1 s of audio written; the device takes it as fast as it is queued
         o.write(8000, 1, &vec![1000; 8000]).unwrap();
         for _ in 0..200 {

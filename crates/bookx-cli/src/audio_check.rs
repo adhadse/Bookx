@@ -11,9 +11,11 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
-use bookx_audio::player::{AudioSink as BookSink, NativeSink as BookNative, Player, State};
-use bookx_sound::{NoDevice, Opener, VirtualOpener, VirtualStats};
-use bookx_tts::sink::{AudioSink as TtsSink, NativeSink as TtsNative};
+use bookx_audio::device::{NoDevice, VirtualOpener, VirtualStats};
+use bookx_audio::output::Opener;
+use bookx_audio::player::{Player, State};
+use bookx_audio::sink::{AudioSink as BookSink, NativeSink as BookNative};
+use bookx_tts::sink::{AudioSink as TtsSink, Mono};
 
 pub struct Options {
     /// Play through the system's audio output instead of the virtual device.
@@ -30,7 +32,7 @@ fn opener(o: &Options) -> (Box<dyn Opener>, Option<VirtualStats>) {
     if o.no_device {
         (Box::new(NoDevice), None)
     } else if o.device {
-        (Box::new(bookx_sound::native::NativeOpener), None)
+        (Box::new(bookx_audio::native::NativeOpener), None)
     } else {
         // 48 kHz stereo, 50 times real time: the sources are converted like for a real device
         let v = VirtualOpener::new(48_000, 2, 50.0);
@@ -74,7 +76,7 @@ pub fn run(o: &Options, out: &mut dyn Write) -> Result<i32> {
 
     // read aloud: mono 24 kHz in pieces, like sentences
     let (op, stats) = opener(o);
-    let mut sink = TtsNative::with_opener(op);
+    let mut sink = Mono(Box::new(BookNative::with_opener(op)));
     let samples = tone(24_000, secs);
     let mut wrote = Ok(());
     for piece in samples.chunks(24_000 / 2) {

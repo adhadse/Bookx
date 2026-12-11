@@ -9,29 +9,52 @@ of sink, built on `cpal`, and the speech runtime (ONNX Runtime) can be downloade
 
 ## 1. Architecture
 
+**`bookx-audio` is the single owner of audio output for the whole workspace.** `bookx-tts` has no sink code of its
+own: it keeps the mono `AudioSink` trait its engines use, a `MemorySink` for tests, and `bookx_tts::sink::Mono`, a
+ten-line adapter that writes a `bookx_audio::sink::AudioSink` as one channel. (bookx-audio never depends on
+bookx-tts, so there is no cycle.)
+
 ```
- bookx-tts  PipelineEngine ──► tts::sink::AudioSink ─┐                    ┌─ cpal (WASAPI / CoreAudio / ALSA*)
- bookx-audio  Player worker ─► audio::player::AudioSink ┤                  ├─ VirtualOpener (thread, plays nothing)
-                              │  (NativeSink: thin)     │                  └─ NoDevice (always the "no device" error)
-                              └────────► bookx_sound::Output ──► Ring ──► device callback (Opener)
-                                          Converter (i16, any rate/channels → f32, device rate/channels)
+ bookx-tts  PipelineEngine ──► tts::sink::AudioSink ──Mono──┐
+ bookx-audio  Player worker ───────────────────────────────┴─► audio::sink::AudioSink
+                                                                 ├─ CommandSink   (pacat / pw-cat / aplay / user player)
+                                                                 ├─ NativeSink ──► output::Output ──► buffer::Ring ──► device callback
+                                                                 │        resample::Converter (i16, any rate/channels → f32)   │
+                                                                 │                                          native (cpal*) / device::VirtualOpener / device::NoDevice
+                                                                 ├─ NullSink      (plays nothing, takes the time)
+                                                                 └─ MemorySink    (tests)
 ```
 
-New crate **`crates/bookx-sound`** (GTK-free, `#![forbid(unsafe_code)]`), shared by both crates so the device code exists
-once:
+Modules of `crates/bookx-audio` that make up the output side (the reading side is described in its crate docs):
 
 | Module | What it does |
 |---|---|
-| `convert.rs` | `Converter`: interleaved `i16` of any rate and channel count to `f32` at the device's. Channels first (mono is copied to all, many to mono are averaged, stereo to more channels fills L/R and pads with zeros, more to fewer drops the extra), then linear-interpolation resampling whose position and last frame are carried across calls (writing in pieces equals writing whole; tested). Equal rates are copied bit-exactly. |
-| `ring.rs` | `Ring`: the bounded buffer between the producer thread and the device callback. `push` **blocks** while full (the writer is paced at the speed of playback, like the old pipe), with a 5 s stall limit that turns a dead device into an error instead of a hang. `fill` (the callback) **never blocks**: `try_lock`, copies what is there, writes silence for the rest, counts an underrun once per gap. Volume is applied here. `clear` is the flush. |
+| `sink.rs` | `AudioSink` (interleaved `i16`, any rate and channels), `MemorySink`, `NullSink`, `CommandSink`, `NativeSink`, `SinkKind`, **`choose_kind`** (the one platform/environment decision), `Profile` (audiobook or speech: environment variables, mixer stream name, reported latency, messages), `sink_for_profile`, `sink_from_env`, `available`. |
+| `command.rs` | runs the user's own player without a shell (`parse_player`, `split_words`) and finds the built-in ones only in fixed system directories (the one copy; `bookx-tts` had its own, now deleted). |
+| `resample.rs` | `Converter`: interleaved `i16` of any rate and channel count to `f32` at the device's. Channels first (mono is copied to all, many to mono are averaged, stereo to more channels fills L/R and pads with zeros, more to fewer drops the extra), then linear-interpolation resampling whose position and last frame are carried across calls (writing in pieces equals writing whole; tested). Equal rates are copied bit-exactly. |
+| `buffer.rs` | `Ring`: the bounded buffer between the producer thread and the device callback. `push` **blocks** while full (the writer is paced at the speed of playback, like the old pipe), with a 5 s stall limit that turns a dead device into an error instead of a hang. `fill` (the callback) **never blocks**: `try_lock`, copies what is there, writes silence for the rest, counts an underrun once per gap. Volume is applied here. `clear` is the flush. |
 | `output.rs` | `Output`: opens the device on the **first write** (so constructing a sink never fails and never touches hardware), makes the converter for the source format (a format change mid-stream just builds a new one), pushes in chunks of 8192 source frames. A device that reported an error (unplugged) is dropped and a new one opened by the next write. `latency()` = frames waiting in the ring + the device's own buffer estimate (40 ms for cpal, a guess), which `Player` subtracts from the position and sleeps for before the end-of-book flush. |
 | `native.rs` | `NativeOpener`: cpal default host, **default output device and its default config**; `f32`, `i16`, `u16` and `i32` device formats. A cpal `Stream` is not `Send` everywhere (CoreAudio), so it is built and kept in its own thread, ended by dropping a guard. Opening has a 10 s timeout. Errors from the stream callback mark the ring failed. |
-| `lib.rs` | `VirtualOpener` (a thread draining the ring at 1x, Nx or instantly), `NoDevice`, `virtual_from_spec("virtual[:N]")`. |
+| `device.rs` | `VirtualOpener` (a thread draining the ring at 1x, Nx or instantly), `NoDevice`, `virtual_from_spec("virtual[:N]")`. |
+| `player.rs` | the playback engine; re-exports the sink types (`bookx_audio::player::AudioSink`, `MemorySink`, ... still work). |
 
-The sink traits did not change; each crate has a small `NativeSink` that calls `Output::write(rate, channels, samples)`
-(TTS always passes 1 channel). `flush` = `Output::flush` = ring cleared + converter reset, so **pause and seek are
-instant** (the audiobook player already flushes on both; read aloud flushes on stop). Volume stays where it was (the pipeline
-and the player scale the samples); `Output::set_volume` exists for a future system-volume control.
+The sink trait did not change. `NativeSink::write(rate, channels, samples)` calls `Output::write`. `flush` =
+`Output::flush` = ring cleared + converter reset, so **pause and seek are instant** (the audiobook player already
+flushes on both; read aloud flushes on stop). Volume stays where it was (the pipeline and the player scale the
+samples); `Output::set_volume` exists for a future system-volume control.
+
+### Environment
+
+One function (`choose_kind`, fed by `default_kind(&Profile)`) for both users. A profile only names the variables:
+
+| | audiobook player | read aloud |
+|---|---|---|
+| sink override | `BOOKX_AUDIO_SINK` | `BOOKX_TTS_SINK` |
+| own player | `BOOKX_AUDIO_PLAYER` | `BOOKX_TTS_PLAYER` |
+
+Values for the sink: `command`, `native`, `virtual[:N]`, `null[:N]` (both profiles accept all of them). The names are
+kept because the UI scenarios and users already use them; a new override goes into `Profile`, not into a second
+selection function.
 
 ### Threads and the UI
 
@@ -42,7 +65,7 @@ stall of the audio thread. No allocation in the callback except the first time a
 
 ### Builds
 
-* cpal is a dependency of `bookx-sound` **on Windows and macOS only** (`[target.'cfg(any(windows, target_os = "macos"))']`),
+* cpal is a dependency of `bookx-audio` **on Windows and macOS only** (`[target.'cfg(any(windows, target_os = "macos"))']`),
   plus the optional feature `native` for Linux (ALSA, needs `libasound2-dev`; not enabled by anything, CI Linux has no
   ALSA headers). So the Linux build and the Flatpak do not compile cpal (Cargo.lock lists it, as it lists every target's crates).
 * Licences: cpal Apache-2.0; its Windows (`windows`) and macOS (`coreaudio-rs`, `objc2-*`) chains are MIT/Apache/Zlib.
@@ -53,19 +76,18 @@ stall of the audio thread. No allocation in the callback except the first time a
 
 ## 2. How the sink is picked
 
-Pure function `choose_kind(setting, custom_player, command_available, native_compiled, native_first)` in
-`bookx_tts::sink` and `bookx_audio::player` (same rules, own env variables):
+Pure function `bookx_audio::sink::choose_kind(setting, custom_player, command_available, native_compiled, native_first)`:
 
 1. `BOOKX_TTS_SINK` / `BOOKX_AUDIO_SINK`: `command` | `native` | `virtual[:N]` (`N`x real time, `0` = instant) | audio
    only `null[:N]` (existing: plays nothing and takes the time).
 2. a custom player (`BOOKX_TTS_PLAYER` / `BOOKX_AUDIO_PLAYER`) → command sink.
 3. **Windows and macOS** (and the native backend is compiled in) → native sink.
 4. a command line player is installed (`pacat`, `pw-cat`, `aplay`) → command sink. **This is Linux today, unchanged.**
-5. else the native sink if compiled in (Linux built with `--features bookx-sound/native`), else the command sink, whose
+5. else the native sink if compiled in (Linux built with `--features bookx-audio/native`), else the command sink, whose
    error tells what to install.
 
 There is no Preferences setting for the sink and none was added. The read-aloud diagnostics line "audio player"
-now reports `sink::available()` (true on Windows/macOS).
+now reports `bookx_tts::sink::available()` (true on Windows/macOS).
 
 ### Errors
 
@@ -79,15 +101,15 @@ opens the new default device.
 
 Automated (all headless, all in parallel, no shared state):
 
-* `cargo test -p bookx-sound`: converter (exact copy, channel maps, ratio for common rates, pieces == whole, sine keeps
+* `cargo test -p bookx-audio` (the `buffer`, `resample`, `output`, `device`, `native` and `sink` modules): converter (exact copy, channel maps, ratio for common rates, pieces == whole, sine keeps
   frequency and level), ring (order, underrun counting, flush, volume clamp, blocking producer, stall error, failed
   device), `Output` with a hand-driven device (lazy open, 24 kHz mono → 48 kHz stereo, latency, flush, format change,
   pacing, dead device then reopen, no-device error), the virtual device.
-* `bookx-tts` `sink::tests` and `bookx-audio` `player::tests`: the choice table, a whole book played to the end through
+* `bookx-audio` `sink::command_tests` (the custom-player security tests, rate/format arguments, latency per profile) and `player::tests`: the choice table, a whole book played to the end through
   the native sink into the virtual device with the right frame count, a seek drops what was queued, no device pauses with
   an error.
 * `bookx-cli audio-check` (`crates/bookx-cli/tests/audio_check.rs`): both paths, and `--no-device`.
-* `crates/bookx-sound/tests/perf_budgets.rs`: an hour of 44.1 kHz stereo resampled in under 4 s (about 1 s release).
+* `crates/bookx-audio/tests/perf_budgets.rs`: an hour of 44.1 kHz stereo resampled in under 4 s (about 1 s release).
 * `build-aux/ports-smoke.sh` (ports workflow, all three OSes): `audio-check` into the virtual device and with no device
   (both are checks), `audio-check --device` on the runner's real output (**informational**, a runner usually has no
   sound device: the log shows the clean error or, if there is a device, the result), and `audio-check --runtime DIR`
@@ -172,7 +194,7 @@ Not done: an install hint for espeak-ng on Windows/macOS in the setup text (`set
   downloaded after the app is signed, so a hardened-runtime build with library validation enabled would refuse it
   (`com.apple.security.cs.disable-library-validation`, or ship the library inside the app). The current ad-hoc build has
   neither; see the signing section of [port-windows-macos.md](port-windows-macos.md).
-* Linux is unchanged by default; building with `--features bookx-sound/native` needs `libasound2-dev` and the choice rule
+* Linux is unchanged by default; building with `--features bookx-audio/native` needs `libasound2-dev` and the choice rule
   above prefers a command line player when one exists.
 
 ## 6. Checklist for a person on a real machine

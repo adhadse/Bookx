@@ -580,7 +580,7 @@ name = "bookx-audio"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "bookx-sound",
+ "cpal",
  "serde",
  "serde_json",
  "symphonia",
@@ -644,7 +644,6 @@ dependencies = [
  "bookx-plugin",
  "bookx-probe",
  "bookx-serve",
- "bookx-sound",
  "bookx-sources",
  "bookx-store",
  "bookx-tts",
@@ -894,14 +893,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bookx-sound"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "cpal",
-]
-
-[[package]]
 name = "bookx-sources"
 version = "0.12.0"
 dependencies = [
@@ -953,7 +944,6 @@ version = "0.12.0"
 dependencies = [
  "anyhow",
  "bookx-audio",
- "bookx-sound",
  "flate2",
  "ort",
  "serde",

@@ -29,7 +29,6 @@ bookx-formats = { path = "../bookx-formats" }
 bookx-mcp = { path = "../bookx-mcp" }
 bookx-convert = { path = "../bookx-convert" }
 bookx-serve = { path = "../bookx-serve" }
-bookx-sound = { path = "../bookx-sound" }
 bookx-sources = { path = "../bookx-sources" }
 bookx-store = { path = "../bookx-store" }
 bookx-tts = { path = "../bookx-tts" }

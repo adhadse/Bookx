@@ -61,7 +61,7 @@ and quits cleanly, so nothing hangs), device roots (`/Volumes`, drive letters), 
 Not touched, still Linux-only at run time (the code compiles and degrades, nothing was exercised):
 
 * **Audio output and the speech runtime**: done in code, **not heard on hardware**; see [port-audio.md](port-audio.md). A
-  `cpal` sink (WASAPI, CoreAudio; new crate `bookx-sound`) now backs read aloud and audiobooks on Windows and macOS, with
+  `cpal` sink (WASAPI, CoreAudio; in `bookx-audio`, which now owns all audio output) now backs read aloud and audiobooks on Windows and macOS, with
   format conversion, a bounded buffer, instant flush on pause/seek and a clean "no audio output device" error; Linux keeps
   `pacat`/`pw-cat`/`aplay` as the default. ONNX Runtime has catalogue entries for Windows x64 (NuGet), macOS arm64 (NuGet,
   the signed dylib) and macOS Intel (GitHub, 1.23.0: Microsoft publishes nothing newer for Intel Macs); other platforms say

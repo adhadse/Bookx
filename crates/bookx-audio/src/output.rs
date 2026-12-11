@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-use crate::convert::Converter;
-use crate::ring::{Ring, STALL};
+use crate::buffer::{Ring, STALL};
+use crate::resample::Converter;
 
 /// An open device. Dropping it stops the stream.
 pub struct Opened {
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn no_device_is_an_error_from_write_with_context() {
-        let mut o = Output::new(Box::new(crate::NoDevice));
+        let mut o = Output::new(Box::new(crate::device::NoDevice));
         let e = o.write(24_000, 1, &[0; 10]).unwrap_err();
         let text = format!("{e:#}");
         assert!(text.contains("opening the audio output"), "{text}");

@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
 
+use crate::buffer::Ring;
 use crate::output::{Opened, Opener};
-use crate::ring::Ring;
 
 /// Is a native backend compiled into this build?
 pub const COMPILED: bool = cfg!(any(windows, target_os = "macos", feature = "native"));
