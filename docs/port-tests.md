@@ -51,11 +51,19 @@ The first run of the new `extra` step (integration tests, doctests, app unit tes
 | `bookx-cli` `deep_check::missing_engine...`, `device_check::file_names_fat_cannot_store_fail`, `bookx-serve` zoo MTP tests, app `a_link_in_the_way_is_refused` | Windows | Deep Check is Linux only; fixture names with `?` or `mtp:`; symlinks need a privilege | **Test**: `#[cfg(unix)]` |
 | `bookx-serve` `hardening::shutdown_with_open_connections_is_prompt_and_closes_them` | Windows | **Behaviour**: `shutdown(Read)` on a duplicate handle does not wake a read that is half way through a request, so the two half-sent requests are closed by the forced stage after the 3 s grace instead of at once. Idle and answered connections are closed at once | **Test**: limit 3.5 s on Windows. If a prompt stop on Windows matters, the connection task needs its own cancel (select on the stop channel while reading), not a socket shutdown |
 
+| `diag_pii::*` x5, `diagnostics::redact`, `debug_log` (app) | Windows | **Code, a privacy bug**: the report scrubbers only knew `/` paths and the `USER` variable. On Windows the library folder (`D:\\Books\\Alice's Ebooks`), the home folder (`C:\\Users\\Anna`) and the account name (`USERNAME`) stayed in a "Debug information" report that users paste into issues | `redact` and `Scrubber` match a path written with either separator, hide `X:\\Users\\name` and `/Users/name`, and `diagnostics::current_user()` reads `USER`, then `USERNAME`, then `LOGNAME`; tests `windows_home_folders_are_hidden_with_either_separator`, `a_windows_library_folder_is_hidden_whatever_separator_the_text_uses` (fail before the fix on Linux) and the existing sentinel tests. Security checklist: this hardens an existing redaction, nothing is weakened |
+| device `send_to_kobo_goes_to_the_top_level` and two more | Windows, macOS | followed from the `write_new_file` change: they compared with the canonical mount | **Test**: compare with the mount |
+| `bookx-serve` `hardening` `Client::is_closed` | macOS | `set_read_timeout` on a connection the server already reset fails with EINVAL | **Test helper**: that counts as closed |
+| app `devices::tests::mtp_storages_are_devices...` | Windows | `mtp:host=` folder | **Test**: `#[cfg(unix)]` |
+
 Not touched, belongs to the OS-integration track (they are the failures that remain until that lands):
 
 * `guard::a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid`, `guard::the_lock_file_names_the_holder_for_the_message`
   (`bookx-store`, Windows): the library lock.
-* `devfs::free_space_of_a_real_directory` (`bookx-serve`, Windows): `free_space` returns `None` on Windows.
+* `devfs::free_space_of_a_real_directory` (`bookx-serve`) and `diag_system::free_space_has_classes_and_a_nearly_full_flag` (app),
+  Windows: `free_space` returns `None` on Windows.
+* `dict_install::*` x3 (app, Windows): "moving it to ...\\de-t-de" fails twice and the "next origin" test fails; not
+  investigated here, dictionary paths belong to the OS-integration track.
 
 ## Portability rules for tests
 

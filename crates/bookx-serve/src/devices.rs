@@ -1477,12 +1477,7 @@ garbage
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "Dune.kepub.epub", b"DATA").unwrap();
         // directly in the drive, so it is in My Books and in KOReader's home folder without a folder between
-        assert_eq!(
-            p.parent().unwrap(),
-            std::fs::canonicalize(&m).unwrap(),
-            "{}",
-            p.display()
-        );
+        assert_eq!(p.parent().unwrap(), m, "{}", p.display());
         assert!(!m.join("Bookx").exists(), "no Bookx folder is made");
         assert_eq!(std::fs::read(&p).unwrap(), b"DATA");
         assert_eq!(d.formats_for(&dev), &["kepub.epub", "epub"]);
@@ -1522,7 +1517,7 @@ garbage
             .with_send_folders(folders(&[("kindle", "/")]))
             .send(&dev, "a.azw3", b"x")
             .unwrap();
-        assert_eq!(p.parent().unwrap(), std::fs::canonicalize(&k).unwrap());
+        assert_eq!(p.parent().unwrap(), k);
         assert!(is_top_level("/") && is_top_level(" . ") && is_top_level("//"));
         assert!(
             !is_top_level("") && !is_top_level("a") && !is_top_level("/a") && !is_top_level("..")
