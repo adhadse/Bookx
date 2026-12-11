@@ -8,6 +8,7 @@
 
 mod abs_cmd;
 mod add;
+mod audio_check;
 mod audiobooks;
 mod backup;
 mod catalogue;
@@ -166,6 +167,21 @@ enum Cmd {
     /// The engine Deep Check needs (KOReader, about 28 MB, never part of Bookx): download it ahead of time, see where it is, remove it
     #[command(subcommand, name = "deep-check")]
     DeepCheck(deep::EngineCmd),
+    /// Play a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for a real one)
+    AudioCheck {
+        /// Play through the system's audio output (you should hear two tones)
+        #[arg(long)]
+        device: bool,
+        /// Pretend there is no audio device: checks that the failure is reported, not a crash
+        #[arg(long, hide = true)]
+        no_device: bool,
+        /// Seconds of tone per path (1 to 30)
+        #[arg(long, default_value_t = 2)]
+        seconds: u32,
+        /// Also download the ONNX Runtime of this platform into this folder (network), verify it and load it
+        #[arg(long, value_name = "DIR")]
+        runtime: Option<PathBuf>,
+    },
     /// Validate the folder layout of a mounted e-reader and the books on it
     DeviceCheck {
         /// Mount point of the device
@@ -604,6 +620,20 @@ fn dispatch(
             });
             check(&file, json, args, out, err)
         }
+        Cmd::AudioCheck {
+            device,
+            no_device,
+            seconds,
+            runtime,
+        } => audio_check::run(
+            &audio_check::Options {
+                device,
+                no_device,
+                seconds,
+                runtime,
+            },
+            out,
+        ),
         Cmd::DeviceCheck {
             mount,
             kind,

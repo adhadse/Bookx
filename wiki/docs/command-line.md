@@ -29,6 +29,7 @@ Bookx has it open.
 | `check FILE` | check a book for structural problems (`--json`); exit code 1 when errors are found. `--deep` also opens the book in KOReader's reader engine under a time limit and finds what makes it hang or crash (`--fix OUT.epub`, `--timeout`, `--no-download`; see [Deep Check](deep-check.md)) |
 | `deep-check install-engine` / `status` / `uninstall` | download KOReader for [Deep Check](deep-check.md#engine) ahead of time (about 30 MB), see where it is and how big, or delete it again |
 | `device-check MOUNT` | show how a mounted drive was identified (USB ids, device strings, additional storage; never a serial number, UUID or label), validate the folder layout of an e-reader and its books (`--kind`, `--book`, `--all`, `--json`); a drive that is not an identified e-reader needs `--kind`; read-only, for a Kobo it also shows model, firmware and database facts |
+| `audio-check` | play a generated tone through read aloud and the audiobook player into a virtual output and report what arrived (no sound, no hardware needed); `--device` plays through your real speakers (you should hear two tones), `--seconds N`; a computer without a sound device gets a message, not a crash |
 | `library …` | manage the library, see below |
 | `search QUERY` | search the library with the [query language](library.md#search) (`--sort`, `--desc`, `--json`) |
 | `audiobooks list` / `audiobooks progress [ID]` | the audiobooks of the library and where the listener stopped (`--json`, `--user`), read only |

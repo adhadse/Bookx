@@ -5878,6 +5878,9 @@ msgstr "ठीक है"
 msgid "OK — last copy {}"
 msgstr "ठीक — अंतिम प्रति {}"
 
+msgid "ONNX Runtime, which runs the Kokoro and Piper voices, has no build for this system. A voice server still works."
+msgstr "Kokoro और Piper आवाज़ें चलाने वाला ONNX Runtime इस सिस्टम के लिए उपलब्ध नहीं है। वॉइस सर्वर अब भी काम करता है।"
+
 msgid "OPDS"
 msgstr "OPDS"
 
@@ -10109,6 +10112,9 @@ msgstr "आवाज़ और मॉडल डाउनलोड"
 
 msgid "Voice download progress"
 msgstr "आवाज़ डाउनलोड की प्रगति"
+
+msgid "Voice downloads are not available"
+msgstr "आवाज़ों के डाउनलोड उपलब्ध नहीं हैं"
 
 msgid "Voice engine"
 msgstr "वॉइस इंजन"
