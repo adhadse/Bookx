@@ -158,3 +158,7 @@ Accessibility parity is the one item that may not be solvable on GTK 4 alone.
 
 Nothing in this spike ran on a real Windows PC or Mac. Everything above rests on GitHub-hosted runners (Windows Server
 image with a desktop session, macOS 15 images). The Intel macOS bundle was smoke-tested on `macos-15-intel`. Behaviour on older macOS (the plist sets 14.0 as the minimum, not verified) and on Windows 10 is unknown.
+
+## macOS Intel: deferred
+
+The Intel job (`macos-15-intel`) is not part of the default `ports.yml` run any more: Homebrew compiles several formulae from source on that image and the step often exceeds its 45-minute limit (it failed in most runs, passed in some). It still builds and passes the tests when it gets through, so nothing is known to be broken. Run it by hand with `gh workflow run ports.yml --ref BRANCH -f intel=true`. Revisit it when someone needs an Intel build (options: a cached Homebrew prefix, a prebuilt GTK bundle, or cross-building from arm64).
