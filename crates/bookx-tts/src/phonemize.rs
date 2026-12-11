@@ -8,23 +8,80 @@
 //! espeak-ng drops punctuation, but the models use it for pauses and intonation, so the text
 //! is cut at punctuation, the pieces are phonemized and the punctuation put back.
 
+use std::ffi::OsStr;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, anyhow, bail};
 
-/// The espeak-ng program, if the system has one.
+/// Where espeak-ng is looked for, in order: next to the running program (the Windows zip and the macOS
+/// app carry their own), then `PATH`, then the places a Windows or macOS install puts it that a program
+/// started from the desktop (without a shell's `PATH`) would not find: Homebrew, the official Windows
+/// installer, MSYS2.
+pub fn espeak_search_dirs(
+    exe_dir: Option<&Path>,
+    path_var: Option<&OsStr>,
+    os: &str,
+) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    dirs.extend(exe_dir.map(Path::to_path_buf));
+    if let Some(p) = path_var {
+        dirs.extend(std::env::split_paths(p));
+    }
+    let fixed: &[&str] = match os {
+        "macos" => &["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"],
+        "windows" => &[
+            "C:\\Program Files\\eSpeak NG",
+            "C:\\Program Files (x86)\\eSpeak NG",
+            "C:\\msys64\\ucrt64\\bin",
+        ],
+        _ => &[],
+    };
+    dirs.extend(fixed.iter().map(PathBuf::from));
+    dirs
+}
+
+/// The espeak-ng program, if the system has one (`$BOOKX_ESPEAK` names it explicitly).
 pub fn espeak_program() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("BOOKX_ESPEAK") {
         return Some(PathBuf::from(p));
     }
-    let path = std::env::var_os("PATH")?;
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf));
+    let path = std::env::var_os("PATH");
+    let dirs = espeak_search_dirs(exe_dir.as_deref(), path.as_deref(), std::env::consts::OS);
     ["espeak-ng", "espeak"].iter().find_map(|n| {
-        std::env::split_paths(&path)
-            .map(|d| d.join(n))
-            .find(|p| p.is_file())
+        let file = format!("{n}{}", std::env::consts::EXE_SUFFIX);
+        dirs.iter().map(|d| d.join(&file)).find(|p| p.is_file())
     })
+}
+
+/// Folders that may hold `espeak-ng-data` for this program: beside it (the Windows official install),
+/// `../share` (Homebrew, MSYS2 and the Windows zip: `bin/espeak-ng.exe`, `share/espeak-ng-data`),
+/// `../Resources/share` (inside `Bookx.app`, where the program is in `Contents/MacOS`).
+pub fn espeak_data_candidates(program: &Path) -> Vec<PathBuf> {
+    let Some(dir) = program.parent() else {
+        return vec![];
+    };
+    vec![
+        dir.join("espeak-ng-data"),
+        dir.join("../share/espeak-ng-data"),
+        dir.join("../Resources/share/espeak-ng-data"),
+    ]
+}
+
+/// The data folder to give a bundled or relocated espeak-ng, `None` to let it use what it was built with.
+/// espeak-ng built by MSYS2 or Homebrew remembers an absolute prefix of the build machine, which does not
+/// exist in our zip or app; `ESPEAK_DATA_PATH` overrides it. A value the user already set wins.
+pub fn espeak_data_dir(program: &Path) -> Option<PathBuf> {
+    if std::env::var_os("ESPEAK_DATA_PATH").is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    espeak_data_candidates(program)
+        .into_iter()
+        .find(|d| d.join("phontab").is_file())
 }
 
 /// The espeak-ng voice for a two-letter language (or a tag like `en-GB`).
@@ -122,8 +179,12 @@ pub fn pieces(text: &str) -> Vec<Piece> {
 
 /// IPA of one piece of words.
 fn ipa(program: &PathBuf, voice: &str, words: &str) -> Result<String> {
-    let mut child = Command::new(program)
-        .args(["-q", "--ipa", "-v", voice, "--stdin"])
+    let mut cmd = Command::new(program);
+    cmd.args(["-q", "--ipa", "-v", voice, "--stdin"]);
+    if let Some(data) = espeak_data_dir(program) {
+        cmd.env("ESPEAK_DATA_PATH", data);
+    }
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -203,6 +264,61 @@ pub fn phonemize(text: &str, language: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+
+    #[test]
+    fn espeak_is_looked_for_beside_the_program_then_path_then_the_platform_places() {
+        let exe = Path::new("/app/bin");
+        let path = OsString::from("/usr/bin:/bin");
+        let d = espeak_search_dirs(Some(exe), Some(&path), "linux");
+        assert_eq!(d, [exe, Path::new("/usr/bin"), Path::new("/bin")]);
+        let d = espeak_search_dirs(Some(exe), Some(&path), "macos");
+        assert_eq!(d[0], exe);
+        assert!(d.contains(&PathBuf::from("/opt/homebrew/bin")), "{d:?}");
+        let d = espeak_search_dirs(None, None, "windows");
+        let text: Vec<String> = d.iter().map(|p| p.display().to_string()).collect();
+        assert!(text.iter().any(|p| p.ends_with("eSpeak NG")), "{text:?}");
+        assert!(text.iter().any(|p| p.contains("msys64")), "{text:?}");
+        assert!(espeak_search_dirs(None, None, "linux").is_empty());
+    }
+
+    #[test]
+    fn the_data_folder_is_found_for_the_zip_the_app_and_homebrew_layouts() {
+        let root = std::env::temp_dir().join(format!("bookx-espeak-{}", uuid::Uuid::new_v4()));
+        let layouts = [
+            ("zip/bin/espeak-ng.exe", "zip/share/espeak-ng-data"),
+            (
+                "app/Contents/MacOS/espeak-ng",
+                "app/Contents/Resources/share/espeak-ng-data",
+            ),
+            ("brew/bin/espeak-ng", "brew/share/espeak-ng-data"),
+            ("inst/espeak-ng.exe", "inst/espeak-ng-data"),
+        ];
+        for (prog, data) in layouts {
+            std::fs::create_dir_all(root.join(data)).unwrap();
+            std::fs::write(root.join(data).join("phontab"), b"x").unwrap();
+            std::fs::create_dir_all(root.join(prog).parent().unwrap()).unwrap();
+            let found = espeak_data_candidates(&root.join(prog))
+                .into_iter()
+                .find(|d| d.join("phontab").is_file())
+                .unwrap_or_else(|| panic!("{prog}"));
+            assert_eq!(
+                found.canonicalize().unwrap(),
+                root.join(data).canonicalize().unwrap(),
+                "{prog}"
+            );
+        }
+        // no data folder: nothing is forced
+        assert!(
+            espeak_data_candidates(Path::new("/nonexistent/bin/espeak-ng"))
+                .iter()
+                .all(|d| !d.join("phontab").is_file())
+        );
+        assert!(espeak_data_candidates(Path::new("espeak-ng")).len() == 3);
+        assert!(espeak_data_candidates(Path::new("/")).is_empty());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     use super::*;
 
     #[test]

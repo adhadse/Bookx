@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+bookx-audio = { path = "../bookx-audio" }
 bookx-audiobooks = { path = "../bookx-audiobooks" }
 bookx-backup = { path = "../bookx-backup" }
 bookx-core = { path = "../bookx-core" }
@@ -30,6 +31,7 @@ bookx-convert = { path = "../bookx-convert" }
 bookx-serve = { path = "../bookx-serve" }
 bookx-sources = { path = "../bookx-sources" }
 bookx-store = { path = "../bookx-store" }
+bookx-tts = { path = "../bookx-tts" }
 clap = { version = "4", features = ["derive"] }
 directories = "6"
 chrono = "0.4"
@@ -40,7 +42,6 @@ url = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-bookx-audio = { path = "../bookx-audio" }
 percent-encoding = "2"
 bookx-pdf = { path = "../bookx-pdf" }
 rusqlite = { version = "0.42", features = ["bundled"] }

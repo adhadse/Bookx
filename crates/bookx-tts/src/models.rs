@@ -246,6 +246,11 @@ fn partial_in(dir: &Path, depth: u32) -> bool {
     })
 }
 
+#[cfg(windows)]
+pub const RUNTIME_LIB: &str = "onnxruntime.dll";
+#[cfg(target_os = "macos")]
+pub const RUNTIME_LIB: &str = "libonnxruntime.dylib";
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const RUNTIME_LIB: &str = "libonnxruntime.so";
 
 fn spec(rel: &str, url: String, sha: &str, size: u64) -> FileSpec {
@@ -286,55 +291,133 @@ pub fn kokoro_voice_language(name: &str) -> &'static str {
 /// than espeak-ng and are left out.
 pub const KOKORO_LANGUAGES: [&str; 6] = ["en", "es", "fr", "hi", "it", "pt"];
 
+/// Where the ONNX Runtime library of one platform comes from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RuntimeBuild {
+    /// `linux-x64`, `windows-x64`, `macos-arm64`, ... (docs/port-audio.md).
+    pub platform: &'static str,
+    /// File name of the installed library.
+    pub lib: &'static str,
+    pub version: &'static str,
+    /// GitHub release archive `(url, sha256, size)` (a `.tgz`), when it is an origin.
+    pub github: Option<(&'static str, &'static str, u64)>,
+    /// `(sha256, size)` of the extracted library.
+    pub lib_pin: (&'static str, u64),
+    /// `(member, compressed size)` inside the NuGet package, when it is an origin.
+    pub nuget: Option<(&'static str, u64)>,
+}
+
+/// The library for an operating system and CPU (`std::env::consts` names), `None` where Microsoft ships
+/// none (the settings page then says so instead of offering a download that cannot work).
+pub fn runtime_build_for(os: &str, arch: &str) -> Option<RuntimeBuild> {
+    Some(match (os, arch) {
+        ("linux", "x86_64") => RuntimeBuild {
+            platform: "linux-x64",
+            lib: "libonnxruntime.so",
+            version: data::ORT_VERSION,
+            github: Some(data::ORT_X64),
+            lib_pin: data::ORT_LIB_X64,
+            nuget: Some(data::ORT_NUGET_X64),
+        },
+        ("linux", "aarch64") => RuntimeBuild {
+            platform: "linux-arm64",
+            lib: "libonnxruntime.so",
+            version: data::ORT_VERSION,
+            github: Some(data::ORT_AARCH64),
+            lib_pin: data::ORT_LIB_AARCH64,
+            nuget: Some(data::ORT_NUGET_AARCH64),
+        },
+        ("windows", "x86_64") => RuntimeBuild {
+            platform: "windows-x64",
+            lib: "onnxruntime.dll",
+            version: data::ORT_VERSION,
+            github: None,
+            lib_pin: data::ORT_LIB_WIN_X64,
+            nuget: Some(data::ORT_NUGET_WIN_X64),
+        },
+        ("macos", "aarch64") => RuntimeBuild {
+            platform: "macos-arm64",
+            lib: "libonnxruntime.dylib",
+            version: data::ORT_VERSION,
+            github: None,
+            lib_pin: data::ORT_LIB_MACOS_ARM64,
+            nuget: Some(data::ORT_NUGET_MACOS_ARM64),
+        },
+        ("macos", "x86_64") => RuntimeBuild {
+            platform: "macos-x86_64",
+            lib: "libonnxruntime.dylib",
+            version: data::ORT_VERSION_MACOS_X64,
+            github: Some(data::ORT_MACOS_X64),
+            lib_pin: data::ORT_LIB_MACOS_X64,
+            nuget: None,
+        },
+        _ => return None,
+    })
+}
+
+impl RuntimeBuild {
+    /// Path suffix of the library inside the GitHub archive (the versioned file name).
+    pub fn github_member(&self) -> String {
+        if self.lib.ends_with(".dylib") {
+            format!("/lib/libonnxruntime.{}.dylib", self.version)
+        } else {
+            format!("/lib/{}.{}", self.lib, self.version)
+        }
+    }
+}
+
+/// The library of this machine.
+pub fn runtime_build() -> Option<RuntimeBuild> {
+    runtime_build_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+/// Why the speech runtime cannot be downloaded here (`None`: it can).
+pub fn runtime_unavailable() -> Option<String> {
+    runtime_unavailable_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+pub fn runtime_unavailable_for(os: &str, arch: &str) -> Option<String> {
+    runtime_build_for(os, arch).is_none().then(|| {
+        format!(
+            "ONNX Runtime has no build for {os} on {arch}, so Kokoro and Piper voices are not available here. A voice server still works."
+        )
+    })
+}
+
 /// The ONNX Runtime library. Origins, in the order they are tried:
 ///
 /// 1. **NuGet** (`Microsoft.ML.OnnxRuntime`, a fast CDN): the official library is one member of a
 ///    160 MB zip of all platforms; only that member (about 10 MB) is read with Range requests.
 /// 2. **GitHub release** archive (about 11 MB), the original place, slow on some networks.
 ///
-/// Both give the same `libonnxruntime.so` (same build, same SHA-256), which is what is pinned.
+/// On Linux both give the same library (same build, same SHA-256), which is what is pinned.
+/// Windows and macOS arm64 have only NuGet (the GitHub archives are huge, or the file differs by its
+/// code signature); macOS x86_64 has only GitHub, version 1.23.0, the last Intel macOS build
+/// Microsoft published. See docs/port-audio.md.
 /// (The conda-forge packages were looked at and left out: their library is linked against conda's
 /// own protobuf and abseil and does not load outside a conda environment.)
-fn runtime_pack() -> Pack {
-    let (gh_url, gh_sha, gh_size, (lib_sha, lib_size), (member, nuget_size)) =
-        if cfg!(target_arch = "aarch64") {
-            let g = data::ORT_AARCH64;
-            (
-                g.0,
-                g.1,
-                g.2,
-                data::ORT_LIB_AARCH64,
-                data::ORT_NUGET_AARCH64,
-            )
-        } else {
-            let g = data::ORT_X64;
-            (g.0, g.1, g.2, data::ORT_LIB_X64, data::ORT_NUGET_X64)
-        };
-    let github = Origin {
-        url: gh_url.into(),
-        sha256: gh_sha.into(),
-        size: gh_size,
+fn runtime_pack() -> Option<Pack> {
+    runtime_pack_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+/// The runtime pack of any platform (`std::env::consts` names), `None` where there is none.
+pub fn runtime_pack_for(os: &str, arch: &str) -> Option<Pack> {
+    let b = runtime_build_for(os, arch)?;
+    let (lib_sha, lib_size) = b.lib_pin;
+    let github = b.github.map(|(url, sha, size)| Origin {
+        url: url.into(),
+        sha256: sha.into(),
+        size,
         extract: Some(Extract {
             kind: ArchiveKind::Tgz,
-            member_suffix: format!("/lib/libonnxruntime.so.{}", data::ORT_VERSION),
+            member_suffix: b.github_member(),
             sha256: lib_sha.into(),
             size: lib_size,
         }),
-    };
-    Pack {
-        id: "onnxruntime".into(),
-        kind: PackKind::Runtime,
-        title: format!("ONNX Runtime {}", data::ORT_VERSION),
-        summary: "Microsoft's inference library that runs the voice models on the CPU.".into(),
-        languages: vec![],
-        license_name: "MIT".into(),
-        license_url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE".into(),
-        license_note: "Free to use and redistribute. Downloaded from Microsoft's NuGet package, or from the GitHub release when that is slow."
-            .into(),
-        requires: vec![],
-        dir: "onnxruntime".into(),
-        files: vec![FileSpec {
-            rel: RUNTIME_LIB.into(),
+    });
+    let file = match (b.nuget, github) {
+        (Some((member, nuget_size)), github) => FileSpec {
+            rel: b.lib.into(),
             url: data::ORT_NUGET_URL.into(),
             sha256: String::new(),
             size: nuget_size,
@@ -346,9 +429,32 @@ fn runtime_pack() -> Pack {
                 sha256: lib_sha.into(),
                 size: lib_size,
             }),
-            fallbacks: vec![github],
-        }],
-    }
+            fallbacks: github.into_iter().collect(),
+        },
+        (None, Some(g)) => FileSpec {
+            rel: b.lib.into(),
+            url: g.url,
+            sha256: g.sha256,
+            size: g.size,
+            extract: g.extract,
+            fallbacks: vec![],
+        },
+        (None, None) => return None,
+    };
+    Some(Pack {
+        id: "onnxruntime".into(),
+        kind: PackKind::Runtime,
+        title: format!("ONNX Runtime {}", b.version),
+        summary: "Microsoft's inference library that runs the voice models on the CPU.".into(),
+        languages: vec![],
+        license_name: "MIT".into(),
+        license_url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE".into(),
+        license_note: "Free to use and redistribute. Downloaded from Microsoft's NuGet package or GitHub release."
+            .into(),
+        requires: vec![],
+        dir: "onnxruntime".into(),
+        files: vec![file],
+    })
 }
 
 const KOKORO_LICENSE_NOTE: &str = "Apache License 2.0: free to use, also for the audio it makes. \
@@ -485,7 +591,7 @@ fn capitalize(s: &str) -> String {
 
 /// Every pack Bookx knows.
 pub fn catalog() -> Vec<Pack> {
-    let mut v = vec![runtime_pack()];
+    let mut v: Vec<Pack> = runtime_pack().into_iter().collect();
     v.extend(kokoro_packs());
     for (path, osha, osize, jsha, jsize, lic) in data::PIPER_VOICES {
         v.push(piper_pack(path, osha, *osize, jsha, *jsize, lic));

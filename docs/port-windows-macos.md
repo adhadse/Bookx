@@ -60,12 +60,15 @@ and quits cleanly, so nothing hangs), device roots (`/Volumes`, drive letters), 
 
 Not touched, still Linux-only at run time (the code compiles and degrades, nothing was exercised):
 
-* **Audio output**: read aloud and audiobooks pipe PCM to `pacat`, `pw-cat` or `aplay` (`bookx-tts/src/sink.rs`,
-  `bookx-audio/src/player.rs`). None exist on Windows or macOS: both features are **unusable** until a `cpal` sink is
-  added (M, shared by both crates). This is the biggest functional gap.
-* **ONNX Runtime download catalogue** (`bookx-tts`): only `linux-x64`/`linux-arm64` entries; Kokoro/Piper cannot be set up.
-  Needs `win-x64`, `osx-arm64`, `osx-x86_64` entries with pinned SHA-256 (M).
-* espeak-ng is bundled by both bundle scripts but its data path and the `ESPEAK_DATA_PATH` wiring were not tested.
+* **Audio output and the speech runtime**: done in code, **not heard on hardware**; see [port-audio.md](port-audio.md). A
+  `cpal` sink (WASAPI, CoreAudio; in `bookx-audio`, which now owns all audio output) now backs read aloud and audiobooks on Windows and macOS, with
+  format conversion, a bounded buffer, instant flush on pause/seek and a clean "no audio output device" error; Linux keeps
+  `pacat`/`pw-cat`/`aplay` as the default. ONNX Runtime has catalogue entries for Windows x64 (NuGet), macOS arm64 (NuGet,
+  the signed dylib) and macOS Intel (GitHub, 1.23.0: Microsoft publishes nothing newer for Intel Macs); other platforms say
+  "not available". espeak-ng is found beside the program and gets `ESPEAK_DATA_PATH` for the bundled data. The smoke test
+  runs `bookx-cli audio-check` (virtual device, no device, informational real device) and the ONNX Runtime
+  download-and-load on every OS. **Remains**: listening tests on a real PC and Mac (port-audio.md section 6), whether
+  ONNX Runtime 1.23.0 runs the models on Intel Macs, library validation for a hardened/notarized app, no device picker.
 * Spell checking: Hunspell folders per OS (Homebrew, `/Library/Spelling`, `~/Library/Spelling`, the bundle's `share/hunspell` on both) are
   searched since `port-os` ([port-os-integration.md](port-os-integration.md) §2). The bundles ship **no** dictionaries yet.
 * Calibre: library detection follows Calibre's own `global.py.json` per OS and the default folders. There is no run-time `ebook-convert` lookup in the code (only tests use it).
@@ -140,7 +143,7 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 
 | Work | Size |
 |---|---|
-| `cpal` audio sink (WASAPI/CoreAudio) for read aloud and audiobooks, ONNX Runtime catalogue entries | M (3-5 days) |
+| `cpal` audio sink and ONNX Runtime catalogue entries: written and tested headless ([port-audio.md](port-audio.md)); what remains is listening on real hardware | S (1 day on a PC and a Mac) |
 | Triage the failing tests (decide fix test vs. code); stale-lock takeover, free space, Hunspell and Calibre paths, XDG audit, file associations are done on `port-os` | S-M |
 | Hands-on testing on a real PC and a real Mac: fonts, HiDPI, IME, Cmd shortcuts, dark mode, file dialogs, accessibility triage | M-L (1 week, and findings feed more work) |
 | Windows installer path (zip + winget/Scoop is S; MSIX + signing M), icons, file association | S-M |

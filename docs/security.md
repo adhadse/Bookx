@@ -509,7 +509,7 @@ Checklist (§8). Each fix has a test that fails on the old code; new user string
   `mailto:?attach=` in plain and percent-encoded form) and `is_external_stays_a_classification_not_permission`. Wired into
   `Input::FollowLink` (reader), `reader_pdf::activate_link`, `format_actions::open_url`, and `ui::open_uri` (which now accepts
   only `file:///` addresses built by the app, plus what the function accepts).
-* **G7 command execution.** `bookx-tts/src/command.rs` and the copy in `bookx-audio`; tests `words_split_with_quotes_and_no_expansion`,
+* **G7 command execution.** `bookx-audio/src/command.rs` (the one copy; read aloud runs its player through `bookx-audio` too); tests `words_split_with_quotes_and_no_expansion`,
   `the_program_must_be_an_absolute_path`, `substitution_cannot_add_words`, `system_players_are_not_looked_up_through_path`,
   `a_custom_player_is_never_run_through_a_shell` (a `; touch` / `$(touch)` / `sh -c` value creates no file). UI tests now set
   `BOOKX_TTS_PLAYER=/bin/cat`.

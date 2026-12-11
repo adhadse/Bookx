@@ -6439,6 +6439,9 @@ msgstr ""
 msgid "OK — last copy {}"
 msgstr ""
 
+msgid "ONNX Runtime, which runs the Kokoro and Piper voices, has no build for this system. A voice server still works."
+msgstr ""
+
 msgid "OPDS"
 msgstr ""
 
@@ -11171,6 +11174,9 @@ msgid "Voice and model downloads"
 msgstr ""
 
 msgid "Voice download progress"
+msgstr ""
+
+msgid "Voice downloads are not available"
 msgstr ""
 
 msgid "Voice engine"
