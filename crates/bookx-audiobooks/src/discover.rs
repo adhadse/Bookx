@@ -151,14 +151,22 @@ mod tests {
         p.extension().is_some_and(|e| e == "epub")
     }
 
+    /// The path below `d` with `/` on every OS, so expectations do not depend on the separator.
+    fn below(d: &Path, p: &Path) -> String {
+        p.strip_prefix(d)
+            .unwrap()
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/")
+    }
+
     fn rel(d: &Path, r: &Discovery) -> Vec<String> {
         r.items
             .iter()
             .map(|i| match i {
-                Item::Book(p) => format!("book {}", p.strip_prefix(d).unwrap().display()),
-                Item::Audiobook(p) => {
-                    format!("audio {}", p.strip_prefix(d).unwrap().display())
-                }
+                Item::Book(p) => format!("book {}", below(d, p)),
+                Item::Audiobook(p) => format!("audio {}", below(d, p)),
             })
             .collect()
     }

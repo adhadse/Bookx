@@ -5,7 +5,8 @@ name: ports
 # "does Bookx still build and start with GTK 4 on Windows and macOS" and keeps the answer honest as the code moves.
 #
 # Per platform: (1) audit: `cargo check` of every GTK-free crate, all errors at once, (2) the unit tests of those
-# crates one by one with a pass/fail table, (3) release build of `bookx` + `bookx-cli`, (4) a portable bundle (a zip
+# crates one by one (every crate runs even when one fails) with a pass/fail table and the list of failing tests,
+# (2b) their integration tests and doctests and the unit tests of the app (docs/port-tests.md), (3) release build of `bookx` + `bookx-cli`, (4) a portable bundle (a zip
 # with the GTK DLLs on Windows, Bookx.app on macOS), (5) a smoke test of the bundle (build-aux/ports-smoke.sh: CLI,
 # then the GUI opens a generated book and renders a page, with a screenshot).
 #
@@ -78,6 +79,10 @@ jobs:
       - name: Unit tests of the GTK-free crates (one by one)
         continue-on-error: true
         run: build-aux/ports-steps.sh test "windows-x64"
+      - name: Integration tests, doctests and app unit tests
+        continue-on-error: true
+        timeout-minutes: 60
+        run: build-aux/ports-steps.sh extra "windows-x64"
       - name: Build bookx and bookx-cli (release)
         run: cargo build --release --locked -p bookx -p bookx-cli
       - name: Bundle
@@ -157,6 +162,10 @@ jobs:
       - name: Unit tests of the GTK-free crates (one by one)
         continue-on-error: true
         run: build-aux/ports-steps.sh test "macos-${{ matrix.arch }}"
+      - name: Integration tests, doctests and app unit tests
+        continue-on-error: true
+        timeout-minutes: 60
+        run: build-aux/ports-steps.sh extra "macos-${{ matrix.arch }}"
       - name: Build bookx and bookx-cli (release)
         run: cargo build --release --locked -p bookx -p bookx-cli
       - name: Bundle (.app, ad-hoc signature, no dmg)

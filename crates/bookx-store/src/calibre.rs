@@ -99,6 +99,19 @@ pub enum Stage {
     Copying,
 }
 
+/// A file of a Calibre book as stored in the catalogue: `rel/leaf` with `/` (what `metadata.db` uses), or
+/// below `library_dir` with the platform's separators. The components are pushed one by one: a Windows
+/// `\\?\` path (what `canonicalize` returns) does not understand a `/` inside it.
+fn calibre_file(library_dir: &Path, rel: &str, leaf: &str, absolute: bool) -> String {
+    if !absolute {
+        return format!("{rel}/{leaf}");
+    }
+    let mut p = library_dir.to_path_buf();
+    p.extend(rel.split('/').filter(|c| !c.is_empty()));
+    p.push(leaf);
+    p.to_string_lossy().to_string()
+}
+
 impl CalibreImport {
     /// A few lines for the user (and the command line).
     pub fn summary(&self) -> String {
@@ -439,15 +452,12 @@ impl SqliteStore {
                 rights: String::new(),
                 rating: rating.clamp(0, 10) as u8,
             };
-            let prefix = if absolute {
-                library_dir.join(&row.path).to_string_lossy().to_string()
-            } else {
-                row.path.clone()
-            };
             let book = Book {
                 id: alloc_id(&tx)?,
-                file: format!("{prefix}/{name}.epub"),
-                cover: row.has_cover.then(|| format!("{prefix}/cover.jpg")),
+                file: calibre_file(library_dir, &row.path, &format!("{name}.epub"), absolute),
+                cover: row
+                    .has_cover
+                    .then(|| calibre_file(library_dir, &row.path, "cover.jpg", absolute)),
                 meta,
                 added,
                 modified,
@@ -482,6 +492,22 @@ impl SqliteStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn calibre_files_are_joined_by_component_so_verbatim_windows_paths_work() {
+        let root = std::path::PathBuf::from(if cfg!(windows) { r"\\?\C:\cal" } else { "/cal" });
+        let f = super::calibre_file(&root, "Frank Herbert/Dune (1)", "Dune.epub", true);
+        let want = root
+            .join("Frank Herbert")
+            .join("Dune (1)")
+            .join("Dune.epub");
+        assert_eq!(f, want.to_string_lossy());
+        assert!(!f.contains('/') || !cfg!(windows), "{f}");
+        assert_eq!(
+            super::calibre_file(&root, "A/B", "c.epub", false),
+            "A/B/c.epub"
+        );
+    }
+
     use super::*;
 
     #[test]

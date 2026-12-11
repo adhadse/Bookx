@@ -88,14 +88,13 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 
 `cargo test --lib` per crate, debug profile; table written to the job summary of each run by `ports-steps.sh test`.
 
-* **macOS arm64** (16 of 19 pass). `bookx-serve` 4 failures: tests of device default roots and the Linux sysfs identity
-  fixture; `bookx-sources` 4: tests bind `127.0.0.2`, which macOS does not have as a loopback alias (test assumption, not
-  a product bug); `bookx-tts` 1: a download speed-limit test that is timing-sensitive on a shared runner.
-* **Windows** (12 of 19 pass). Failing tests are Unix assumptions in the tests: absolute-path rule for custom players
-  (`/usr/bin/paplay`), `/mnt/usb` style fixtures, POSIX device-folder fixtures in `bookx-serve` (18), GVfs listing, the
-  stale-lock test (see above), `free_space` of a directory, one `httpc` test, one CLI test. None was investigated one by
-  one; each needs a decision between "fix the test" and "fix the code". `bookx-probe` is skipped (Unix process groups).
-* The Rust unit tests of the app crate (`bookx`) are not run in this workflow, and **none of `build-aux/ui-tests*.sh`
+* Run 48536618388, before the fixes: **macOS arm64** 16 of 19 crates passed and **macOS x86_64** failed the same 9 tests
+  (serve 4, sources 4, tts 1); **Windows** 12 of 19 (27 tests, mostly Unix assumptions in the tests, one real
+  Windows bug in the player command parser, one in the sysfs identity root (macOS), CRLF checkouts of docs the tests read).
+  Every failing test, its cause and fix, the rules for portable tests and what is gated are in [port-tests.md](port-tests.md).
+  The workflow now runs every crate even after a failure, lists each failing test in the job summary, and also runs the
+  integration tests, doctests and the app's unit tests (`ports-steps.sh extra`). `bookx-probe` is skipped (Unix process groups).
+* **None of `build-aux/ui-tests*.sh`
   (Broadway) or the GNOME Shell session tests can run** off Linux. Coverage, clippy and the `required` gate stay Linux only.
   A regression on Windows or macOS is only caught by this workflow, which does not run on ordinary Rust pull requests
   (only on its own files and by hand). Decide whether to add a weekly schedule or run it on release branches.

@@ -248,6 +248,8 @@ mod tests {
         assert!(gvfs_mount("nonsense").is_none());
     }
 
+    // GVfs is a Linux desktop service and its mount names contain `:`, which Windows cannot create
+    #[cfg(unix)]
     #[test]
     fn a_gvfs_folder_lists_only_the_mounts_that_hold_files() {
         let d = std::env::temp_dir().join(format!("bookx-gvfs-{}", uuid::Uuid::new_v4()));
