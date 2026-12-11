@@ -549,7 +549,8 @@ mod tests {
         let loaded = crate::dictionaries::load(&root);
         assert_eq!(loaded.set.names().len(), 1);
         assert!(!loaded.set.lookup_all("hello").results.is_empty());
-        // installing again replaces it
+        // installing again replaces it (Windows cannot move a folder whose files the reader still holds open)
+        drop(loaded);
         let again = install_archive(&dict(), "de", &root, &a, Format::TarGz, "x").unwrap();
         assert_eq!(again.dir, i.dir);
         assert_eq!(managed(&root).len(), 1);
