@@ -72,12 +72,16 @@ the server finishes writing 48 MB into large macOS socket buffers long before th
 idle timer ran out before the follow-up request. **Test**: the follow-up request is now pipelined with the first and its answer
 read after the drain (the drain no longer reads into it).
 
+`bookx-sources` `cache::tests::entries_expire_by_source...` (Windows, intermittent): the test folder was named from `Instant::now()`,
+whose ticks are coarse on Windows, so two parallel tests shared a folder. **Test**: a counter. (Rule 1 below.)
+
 Known infrastructure problem: the macOS x86_64 job's *Homebrew dependencies* step can time out (45 min, bottles missing so
 formulae compile from source, run 48751332613); its tests then do not run. Re-run the job.
 
 ## Portability rules for tests
 
-1. Temporary files: `std::env::temp_dir()` with a unique name, or `tempfile`; never `/tmp`. Do not compare against paths
+1. Temporary files: `std::env::temp_dir()` with a unique name (a UUID or a counter, never a timestamp: clocks are coarse on
+   Windows), or `tempfile`; never `/tmp`. Do not compare against paths
    you did not build with the same API: macOS temp dirs are symlinks (`/var` -> `/private/var`) and `canonicalize` changes
    them; on Windows it adds `\\?\`.
 2. Build paths with `Path::join`; assert with `Path::ends_with` / `strip_prefix`, not `to_string_lossy().ends_with("/x")`.
