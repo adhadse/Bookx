@@ -2,8 +2,10 @@
 //! other, changes the speed without changing the pitch and writes 16-bit samples to an
 //! [`AudioSink`].
 //!
-//! The default sink pipes the samples into `pacat` / `pw-cat` / `aplay`, like the read-aloud
-//! feature does (no native sound library, a Flatpak needs only the PulseAudio socket). Because
+//! On Linux the default sink pipes the samples into `pacat` / `pw-cat` / `aplay`, like the read-aloud
+//! feature does (no native sound library, a Flatpak needs only the PulseAudio socket); on Windows and
+//! macOS (and on Linux without such a player, when built with the `native` feature of `bookx-sound`) it plays
+//! through the system audio API ([`NativeSink`], docs/port-audio.md). Because
 //! the pipe buffers a fraction of a second, a pause flushes it and the position reported is what
 //! was written minus the output latency.
 
@@ -248,15 +250,119 @@ impl AudioSink for CommandSink {
     }
 }
 
-/// The sink for this process: `BOOKX_AUDIO_SINK=null` plays nothing but takes the time,
-/// `null:20` takes a twentieth of it, `null:0` is instant; otherwise the system's sound server.
+/// Plays through the system audio API (`bookx-sound`): the device opens with the first write and the
+/// samples are converted to its rate and channel count.
+pub struct NativeSink {
+    out: bookx_sound::Output,
+}
+
+impl NativeSink {
+    pub fn new() -> NativeSink {
+        NativeSink::with_opener(Box::new(bookx_sound::native::NativeOpener))
+    }
+
+    pub fn with_opener(opener: Box<dyn bookx_sound::Opener>) -> NativeSink {
+        NativeSink {
+            out: bookx_sound::Output::new(opener),
+        }
+    }
+}
+
+impl Default for NativeSink {
+    fn default() -> Self {
+        NativeSink::new()
+    }
+}
+
+impl AudioSink for NativeSink {
+    fn write(&mut self, rate: u32, channels: u8, samples: &[i16]) -> Result<()> {
+        self.out.write(rate, channels, samples)
+    }
+
+    fn flush(&mut self) {
+        self.out.flush();
+    }
+
+    fn latency(&self) -> Duration {
+        self.out.latency()
+    }
+}
+
+/// Which sink plays.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SinkKind {
+    /// `pacat`, `pw-cat`, `aplay` or `$BOOKX_AUDIO_PLAYER`.
+    Command,
+    /// The system audio API.
+    Native,
+    /// Plays nothing but takes the time (`speedup` times faster, `0` = instantly).
+    Null(f64),
+    /// The native path (conversion, buffering) with a device that plays nothing.
+    Virtual,
+}
+
+/// The pure part of the choice. `setting` is `$BOOKX_AUDIO_SINK`: `null`, `null:20`, `command`, `native`,
+/// `virtual[:speed]`. By default a custom player wins, then the native sink where there are no command line
+/// players by nature (Windows, macOS), then a command line player, then the native sink if one is compiled in,
+/// at last the command sink, whose error says what to install.
+pub fn choose_kind(
+    setting: Option<&str>,
+    custom_player: bool,
+    command_available: bool,
+    native_compiled: bool,
+    native_first: bool,
+) -> SinkKind {
+    match setting.map(str::trim) {
+        Some("null") => return SinkKind::Null(1.0),
+        Some(s) if s.starts_with("null:") => {
+            return SinkKind::Null(s[5..].parse().unwrap_or(1.0));
+        }
+        Some("command") => return SinkKind::Command,
+        Some("native") => return SinkKind::Native,
+        Some(s) if bookx_sound::virtual_from_spec(s).is_some() => return SinkKind::Virtual,
+        _ => {}
+    }
+    if custom_player {
+        SinkKind::Command
+    } else if native_first && native_compiled {
+        SinkKind::Native
+    } else if command_available {
+        SinkKind::Command
+    } else if native_compiled {
+        SinkKind::Native
+    } else {
+        SinkKind::Command
+    }
+}
+
+pub fn default_kind() -> SinkKind {
+    choose_kind(
+        std::env::var("BOOKX_AUDIO_SINK").ok().as_deref(),
+        std::env::var_os("BOOKX_AUDIO_PLAYER").is_some_and(|v| !v.is_empty()),
+        CommandSink::available(),
+        bookx_sound::native::COMPILED,
+        cfg!(any(windows, target_os = "macos")),
+    )
+}
+
+/// The sink for this process, see [`choose_kind`].
 pub fn sink_from_env() -> Box<dyn AudioSink> {
-    match std::env::var("BOOKX_AUDIO_SINK").ok().as_deref() {
-        Some("null") => Box::new(NullSink { speedup: 1.0 }),
-        Some(s) if s.starts_with("null:") => Box::new(NullSink {
-            speedup: s[5..].parse().unwrap_or(1.0),
-        }),
-        _ => Box::new(CommandSink::new()),
+    sink_for(
+        default_kind(),
+        &std::env::var("BOOKX_AUDIO_SINK").unwrap_or_default(),
+    )
+}
+
+/// The sink of a kind; `spec` is the `virtual[:N]` setting for [`SinkKind::Virtual`].
+pub fn sink_for(kind: SinkKind, spec: &str) -> Box<dyn AudioSink> {
+    match kind {
+        SinkKind::Null(speedup) => Box::new(NullSink { speedup }),
+        SinkKind::Command => Box::new(CommandSink::new()),
+        SinkKind::Native => Box::new(NativeSink::new()),
+        SinkKind::Virtual => match bookx_sound::virtual_from_spec(spec) {
+            Some(v) => Box::new(NativeSink::with_opener(Box::new(v))),
+            None => Box::new(NativeSink::new()),
+        },
     }
 }
 
@@ -969,5 +1075,110 @@ mod tests {
             ms.abs_diff(total) < 300,
             "{ms} ms written for a {total} ms book"
         );
+    }
+
+    #[test]
+    fn the_sink_choice_follows_the_setting_then_the_platform() {
+        use SinkKind::*;
+        let cases = [
+            (None, false, true, true, false, Command),
+            (None, false, false, true, false, Native),
+            (None, false, false, false, false, Command),
+            (None, false, true, true, true, Native),
+            (None, true, true, true, true, Command),
+            (Some("null"), false, true, true, true, Null(1.0)),
+            (Some("null:20"), false, true, true, true, Null(20.0)),
+            (Some("null:x"), false, true, true, true, Null(1.0)),
+            (Some("native"), true, true, false, false, Native),
+            (Some("command"), false, false, true, true, Command),
+            (Some("virtual:0"), false, true, true, true, Virtual),
+            (Some("other"), false, false, false, false, Command),
+        ];
+        for (setting, custom, cmd, native, first, want) in cases {
+            assert_eq!(
+                choose_kind(setting, custom, cmd, native, first),
+                want,
+                "{setting:?} custom={custom} cmd={cmd} native={native} first={first}"
+            );
+        }
+    }
+
+    fn virtual_sink(speedup: f64) -> (NativeSink, bookx_sound::VirtualStats) {
+        let dev = bookx_sound::VirtualOpener::new(48_000, 2, speedup);
+        let stats = dev.stats.clone();
+        (NativeSink::with_opener(Box::new(dev)), stats)
+    }
+
+    #[test]
+    fn a_book_plays_to_the_end_through_the_native_sink_with_the_right_amount_of_audio() {
+        let (book, root) = dc_book();
+        let total = book.total_ms;
+        let (sink, stats) = virtual_sink(20.0);
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("the end", || p.status().state == State::Ended);
+        // 4 s of 8 kHz mono became 48 kHz frames
+        let frames = stats.frames.load(Ordering::SeqCst);
+        let want = total * 48;
+        assert!(frames.abs_diff(want) < 2400, "{frames} frames for {want}");
+    }
+
+    #[test]
+    fn a_seek_through_the_native_sink_drops_the_audio_that_was_queued() {
+        let (book, root) = dc_book();
+        let (sink, stats) = virtual_sink(1.0);
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("some audio", || p.status().position_ms > 100);
+        p.seek(3500);
+        wait("the new position", || p.status().position_ms >= 3500);
+        let st = p.status();
+        // 3.5 s at real time did not play in the fraction of a second the test took
+        assert!(stats.frames.load(Ordering::SeqCst) < 48_000 * 2, "{:?}", st);
+        p.pause();
+        wait("paused", || p.status().state == State::Paused);
+    }
+
+    #[test]
+    fn no_sound_device_pauses_with_an_error_not_a_panic() {
+        let (book, root) = dc_book();
+        let sink = NativeSink::with_opener(Box::new(bookx_sound::NoDevice));
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("the error", || p.status().error.is_some());
+        let e = p.status().error.unwrap();
+        assert!(e.contains("no audio output device"), "{e}");
+        assert_eq!(p.status().state, State::Paused);
+        assert!(p.poll_events().iter().any(|e| matches!(e, Event::Error(_))));
+    }
+
+    #[test]
+    fn every_kind_makes_a_sink() {
+        let mut v = sink_for(SinkKind::Virtual, "virtual:0");
+        v.write(8000, 1, &[100; 80]).unwrap();
+        v.flush();
+        let mut n = sink_for(SinkKind::Null(0.0), "");
+        n.write(8000, 1, &[1; 8]).unwrap();
+        let _ = sink_for(SinkKind::Command, "");
+        let mut native = sink_for(SinkKind::Native, "");
+        if !bookx_sound::native::COMPILED {
+            let e = format!("{:#}", native.write(8000, 1, &[1]).unwrap_err());
+            assert!(e.contains("no native audio output"), "{e}");
+        }
+        let _ = sink_for(SinkKind::Virtual, "virtual:bad");
+        let _ = sink_from_env();
+        let _ = default_kind();
+        let _ = NativeSink::default();
+    }
+
+    #[test]
+    fn the_native_sink_converts_stereo_44k_to_the_device() {
+        let (mut sink, stats) = virtual_sink(0.0);
+        sink.write(44_100, 2, &vec![1000; 2 * 4410]).unwrap(); // 100 ms
+        wait("the device took it", || {
+            stats.frames.load(Ordering::SeqCst) >= 4790
+        });
+        assert!(sink.latency() < Duration::from_millis(100));
+        sink.flush();
     }
 }

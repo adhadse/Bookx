@@ -43,6 +43,27 @@ check "bookx-cli adds a Markdown file to a library (SQLite catalogue)" $?
 grep -q "Port Smoke Book" "$OUT/cli-list.txt"
 check "the book is in the catalogue" $?
 
+# the audio path (docs/port-audio.md): read aloud (mono 24 kHz) and the audiobook player into a virtual output, the
+# conversion, buffering and sink code of the platform included; then a machine without a sound device must say so
+"$CLI" audio-check --seconds 2 >"$OUT/audio-virtual.txt" 2>&1
+rc=$?
+AUDIO_OK=$(grep -c '^ok' "$OUT/audio-virtual.txt")
+check "audio: read aloud and audiobook play into the virtual device ($AUDIO_OK checks ok)" $rc
+"$CLI" audio-check --no-device --seconds 1 >"$OUT/audio-nodevice.txt" 2>&1
+check "audio: a missing output device is a clear message, not a crash" $?
+# the real system output: informational (a runner usually has no sound device, a person's machine plays two tones)
+if command -v timeout >/dev/null; then T="timeout 60"; else T=""; fi
+$T "$CLI" audio-check --device --seconds 1 >"$OUT/audio-device.txt" 2>&1
+DEV_RC=$?
+echo "     system audio output (informational, exit $DEV_RC): $(tr '\n' ' ' <"$OUT/audio-device.txt" | cut -c1-300)"
+# the speech runtime of this platform: download from NuGet/GitHub, hash check, load with ort (needs the network)
+if [ "${NET:-1}" != 0 ]; then
+    "$CLI" audio-check --seconds 1 --runtime "$W/ort" >"$OUT/audio-runtime.txt" 2>&1
+    rc=$?
+    ORT_LINE=$(grep 'onnxruntime:' "$OUT/audio-runtime.txt" | head -1 | sed 's/^ *//')
+    check "ONNX Runtime of this platform downloads, matches its pinned hash and loads ($ORT_LINE)" $rc
+fi
+
 # the GUI. Own config, cache and library so nothing of the runner's profile matters; passwords never leave memory
 export BOOKX_SECRETS=memory
 export BOOKX_LIBRARY=$W/lib

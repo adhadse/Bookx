@@ -1,0 +1,21 @@
+[package]
+name = "bookx-sound"
+version = "0.12.0"
+authors = ["Anurag Dhadse <hello@adhadse.com>"]
+edition = "2024"
+rust-version = "1.85"
+description = "Native audio output for Bookx (read aloud, audiobooks): ring buffer, format conversion and a cpal device. GTK-free"
+publish = false
+license = "GPL-3.0-or-later"
+
+[features]
+# cpal is always used on Windows (WASAPI) and macOS (CoreAudio); on Linux the command line players stay the default and
+# this feature adds ALSA (needs libasound2-dev) as a fallback when none is installed.
+native = ["dep:cpal"]
+
+[dependencies]
+anyhow = "1"
+cpal = { version = "0.18", optional = true }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.18"
