@@ -1482,11 +1482,7 @@ garbage
         assert_eq!(std::fs::read(&p).unwrap(), b"DATA");
         assert_eq!(d.formats_for(&dev), &["kepub.epub", "epub"]);
         // the Kobo's shelf entry is built from the real path below the drive
-        let rel = p
-            .strip_prefix(std::fs::canonicalize(&m).unwrap())
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
+        let rel = p.strip_prefix(&m).unwrap().to_string_lossy().into_owned();
         assert_eq!(
             crate::kobo::content_id(&rel),
             "file:///mnt/onboard/Dune.kepub.epub"
