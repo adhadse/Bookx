@@ -58,14 +58,17 @@ The first run of the new `extra` step (integration tests, doctests, app unit tes
 
 | `bookx-serve` `httpc::tests::*` (one-shot test servers) | Windows | flaky: the server closed the socket with part of the request unread, and Windows then resets the connection and can drop the reply the client has not read | **Test**: the server half-closes and drains the request before closing |
 
-Not touched, belongs to the OS-integration track (they are the failures that remain until that lands):
+Fixed in the Windows follow-up (PR "Ports: remaining Windows test failures"); after #129 the lock, `free_space` and Deep Check
+tests pass on Windows, and the one failure left was in the app:
 
-* `guard::a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid`, `guard::the_lock_file_names_the_holder_for_the_message`
-  (`bookx-store`, Windows): the library lock.
-* `devfs::free_space_of_a_real_directory` (`bookx-serve`) and `diag_system::free_space_has_classes_and_a_nearly_full_flag` (app),
-  Windows: `free_space` returns `None` on Windows.
-* `dict_install::*` x3 (app, Windows): "moving it to ...\\de-t-de" fails twice and the "next origin" test fails; not
-  investigated here, dictionary paths belong to the OS-integration track.
+| Test | OS | Cause | Fix |
+|---|---|---|---|
+| `dict_install::*` x3 (app) | Windows | **Code**: `install_archive` kept the opened `StarDict` (its `.dict` file handle) alive while it renamed the folder, and Windows cannot move a folder with an open file in it ("Access denied"). It also removed an existing dictionary before the move, so a failed move lost the old one, and a rename onto an existing folder fails on Windows | the reader is dropped before the move; `replace_dir` moves an existing folder aside, moves the new one in and puts the old one back if that fails; regression test `replace_dir_swaps_an_existing_directory_and_keeps_the_old_one_on_failure` (runs on Linux) |
+| `dict_install::a_tar_gz_is_unpacked_...` (reinstall step) | Windows | **Test**: the test still held the loaded dictionaries (open files) while reinstalling over them | the test drops `loaded` first |
+
+Caveat (not fixed): on Windows, installing over or removing a dictionary that the running app has loaded fails with "Access
+denied" (the old one is kept). The UI offers Install only for dictionaries that are not installed, so it does not occur today;
+a future "update dictionary" must unload it first.
 
 `bookx-serve` `streaming::a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable` failed on both macOS jobs:
 the server finishes writing 48 MB into large macOS socket buffers long before the slow test client has read them, so its 300 ms

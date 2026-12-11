@@ -219,6 +219,30 @@ pub fn install(
     bail!("{}", errors.join("\n"))
 }
 
+/// Moves the directory `from` to `to`, replacing an existing `to`. Windows cannot rename a directory onto an
+/// existing one, so the old one is first moved aside and put back if the move fails: the old dictionary is
+/// never lost on failure.
+fn replace_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !to.exists() {
+        return fs::rename(from, to);
+    }
+    let mut aside = to.as_os_str().to_owned();
+    aside.push(format!(".old-{}", std::process::id()));
+    let aside = PathBuf::from(aside);
+    let _ = fs::remove_dir_all(&aside);
+    fs::rename(to, &aside)?;
+    match fs::rename(from, to) {
+        Ok(()) => {
+            let _ = fs::remove_dir_all(&aside);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = fs::rename(&aside, to);
+            Err(e)
+        }
+    }
+}
+
 /// The second half of [`install`], for an archive that is already here (and checked).
 pub fn install_archive(
     dict: &Dict,
@@ -237,7 +261,10 @@ pub fn install_archive(
         // the reader must be able to use it
         let d = bookx_lookup::stardict::StarDict::open(&tmp)
             .map_err(|e| anyhow!("the dictionary cannot be read: {e:#}"))?;
-        if d.is_empty() {
+        let empty = d.is_empty();
+        // Windows cannot move a directory while a file in it is open (the reader may map them).
+        drop(d);
+        if empty {
             bail!("the dictionary is empty");
         }
         let marker = Marker {
@@ -250,8 +277,7 @@ pub fn install_archive(
         };
         fs::write(tmp.join(MARKER), serde_json::to_string_pretty(&marker)?)?;
         let dest = root.join(folder_name(lang, &dict.id));
-        let _ = fs::remove_dir_all(&dest);
-        fs::rename(&tmp, &dest).with_context(|| format!("moving it to {}", dest.display()))?;
+        replace_dir(&tmp, &dest).with_context(|| format!("moving it to {}", dest.display()))?;
         Ok(Installed { marker, dir: dest })
     })();
     if result.is_err() {
@@ -480,6 +506,24 @@ mod tests {
     }
 
     #[test]
+    fn replace_dir_swaps_an_existing_directory_and_keeps_the_old_one_on_failure() {
+        let root = tmp("replace");
+        let (old, new) = (root.join("old"), root.join("new"));
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("a"), "old").unwrap();
+        fs::create_dir_all(&new).unwrap();
+        fs::write(new.join("a"), "new").unwrap();
+        replace_dir(&new, &old).unwrap();
+        assert_eq!(fs::read_to_string(old.join("a")).unwrap(), "new");
+        assert!(!new.exists());
+        let leftovers: Vec<_> = fs::read_dir(&root).unwrap().flatten().collect();
+        assert_eq!(leftovers.len(), 1, "no .old directory is left behind");
+        // a missing source fails and the old directory is still there
+        assert!(replace_dir(&root.join("missing"), &old).is_err());
+        assert_eq!(fs::read_to_string(old.join("a")).unwrap(), "new");
+    }
+
+    #[test]
     fn a_tar_gz_is_unpacked_flat_and_installed_with_its_marker() {
         let root = tmp("tgz");
         let a = root.join("a.tgz");
@@ -505,7 +549,8 @@ mod tests {
         let loaded = crate::dictionaries::load(&root);
         assert_eq!(loaded.set.names().len(), 1);
         assert!(!loaded.set.lookup_all("hello").results.is_empty());
-        // installing again replaces it
+        // installing again replaces it (Windows cannot move a folder whose files the reader still holds open)
+        drop(loaded);
         let again = install_archive(&dict(), "de", &root, &a, Format::TarGz, "x").unwrap();
         assert_eq!(again.dir, i.dir);
         assert_eq!(managed(&root).len(), 1);
