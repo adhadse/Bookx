@@ -199,6 +199,8 @@ fn broken_epub_containers_are_reported() {
     assert!(out.contains("4 book(s) checked, 3 failure(s)"), "{out}");
 }
 
+// the fixture file has a `?` in its name, which Windows cannot create (the check itself reads names, not files)
+#[cfg(unix)]
 #[test]
 fn file_names_fat_cannot_store_fail() {
     let m = mount("names");

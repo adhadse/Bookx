@@ -1023,6 +1023,8 @@ mod tests {
         assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
     }
 
+    // creating a symlink needs a privilege on Windows
+    #[cfg(unix)]
     #[test]
     fn a_link_in_the_way_is_refused() {
         let d = tmp();

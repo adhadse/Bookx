@@ -169,6 +169,13 @@ real books and runs the checker on them.
 * Scripts must end with `wait:…,quit`-style spacing: `quit` exits immediately, so a command sent right before it may never run
   (the harness adds the wait for you).
 * Project rules (tests with every change, no shared state) are in `AGENTS.md`.
+* **Tests must also pass on Windows and macOS** (the `ports` workflow runs every crate's lib tests there; run it by hand with
+  `build-aux/ports-steps.sh test LABEL`). Rules: use `std::env::temp_dir()`/`tempfile`, never `/tmp`; build paths with
+  `Path::join` and assert with `Path::ends_with`/`strip_prefix`, not `"/"` strings; `/x` is not absolute on Windows; no
+  `:` in fixture names Windows must create; mode bits, `/proc`, `/sys`, `statvfs`, symlinks are `#[cfg(unix)]` (add the
+  counterpart test for the other OS); never create two files differing only by case; bind `127.0.0.1` (macOS has no
+  `127.0.0.2` unless `ports-steps.sh loopback` ran); files are LF (`.gitattributes`); no speed assertions outside
+  `perf_budgets.rs`. Full list and the gated tests: `docs/port-tests.md`.
 
 ## The public wiki
 

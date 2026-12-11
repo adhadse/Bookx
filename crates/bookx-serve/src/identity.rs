@@ -204,6 +204,9 @@ impl IdentitySource for SysfsIdentity {
             return id;
         };
         id.readable = true;
+        // the block directory is canonical, so the root it is made relative to has to be too (macOS temp
+        // directories and bind-mounted sysfs roots are symlinks)
+        let sys = std::fs::canonicalize(&self.sys).unwrap_or_else(|_| self.sys.clone());
         id.partition = read_attr(&block.join("partition"))
             .and_then(|p| p.parse().ok())
             .unwrap_or(0);
@@ -232,7 +235,7 @@ impl IdentitySource for SysfsIdentity {
                 }
             }
             if let Some(vendor_id) = read_hex16(&dir.join("idVendor")) {
-                let rel = dir.strip_prefix(&self.sys).unwrap_or(dir);
+                let rel = dir.strip_prefix(&sys).unwrap_or(dir);
                 usb = Some(UsbFacts {
                     vendor_id,
                     product_id: read_hex16(&dir.join("idProduct")).unwrap_or(0),
@@ -775,6 +778,24 @@ mod tests {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).ok();
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_sysfs_root_that_is_a_symlink_still_gives_a_relative_usb_path() {
+        let f = Fake::new();
+        f.volume(
+            "usb1/1-4",
+            "2080\n",
+            "0003\n",
+            ("Barnes & Noble", "NOOK"),
+            (1, "sdf", "sdf1"),
+        );
+        let link = f.0.join("sys-link");
+        std::os::unix::fs::symlink(f.0.join("sys"), &link).unwrap();
+        let i = SysfsIdentity::with_roots(link, f.0.join("dev"))
+            .identify(Path::new("/run/media/u/SDCARD"), "/dev/sdf1");
+        assert_eq!(i.usb.unwrap().path, "devices/pci0/usb1/1-4");
     }
 
     #[test]

@@ -361,14 +361,13 @@ pub fn provenance_summary(p: &[bookx_store::provenance::FieldSource]) -> String 
         .join(" · ")
 }
 
-/// The folder the Calibre chooser starts in: an existing Calibre library next to the documents.
+/// The folder the Calibre chooser starts in: the library Calibre itself last used, else an existing Calibre
+/// library in the usual places of this system ([`crate::os_paths::calibre_library`]).
 pub fn calibre_hint() -> Option<PathBuf> {
-    let home = directories::UserDirs::new()?;
-    let docs = home.document_dir()?.to_path_buf();
-    ["Calibre Library", "Calibre-Bibliothek", "calibre"]
-        .iter()
-        .map(|n| docs.join(n))
-        .find(|p| p.join("metadata.db").is_file())
+    crate::os_paths::calibre_library(
+        crate::os_paths::Os::current(),
+        &crate::os_paths::Env::from_system(),
+    )
 }
 
 pub fn when(t: DateTime<Utc>) -> String {
@@ -449,6 +448,7 @@ mod tests {
             since: 0,
             app: "Bookx".into(),
             flock: true,
+            start: 0,
         });
         let t = read_only_banner_text(&third, true).unwrap();
         assert!(t.contains("because another Bookx has it open"), "{t}");

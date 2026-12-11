@@ -43,3 +43,6 @@ roxmltree = "0.21"
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.31", default-features = false, features = ["fs", "user"] }
+
+[target.'cfg(windows)'.dependencies]
+fs4 = { version = "1", default-features = false, features = ["sync"] }

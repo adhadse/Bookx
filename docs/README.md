@@ -72,6 +72,7 @@ Inside `docs/`:
 | [macos-port.md](macos-port.md) | honest state of the Homebrew work |
 | [windows-port.md](windows-port.md) | honest state of the winget and Scoop work |
 | [port-windows-macos.md](port-windows-macos.md) | the GTK 4 port spike: what builds and runs in CI on Windows and macOS, Linux-isms, blockers, effort |
+| [port-tests.md](port-tests.md) | unit tests on Windows and macOS: what failed and why, how to run them, rules for portable tests, what is gated |
 
 ### Wiki, tests and performance
 
