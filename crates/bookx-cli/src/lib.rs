@@ -16,6 +16,7 @@ mod deep;
 mod device_check;
 mod extras;
 mod highlights;
+mod integrate;
 mod libtools;
 mod mcp;
 mod more;
@@ -213,6 +214,10 @@ enum Cmd {
     /// Fix highlights: `highlights repair` corrects colours and styles from what the e-readers say
     #[command(subcommand)]
     Highlights(highlights::HighlightsCmd),
+    /// What the portable Windows and macOS builds cannot register themselves: file types ("Open with") for the
+    /// current user, and the Info.plist document types
+    #[command(subcommand)]
+    Integrate(integrate::IntegrateCmd),
     /// Run the Model Context Protocol server so AI assistants can use the library (stdio, or --http)
     Mcp(mcp::McpArgs),
     /// Print the library (or the books a search finds) as CSV or JSON with the columns you choose
@@ -652,6 +657,7 @@ fn dispatch(
             highlights::run(c, root, out)
         }
         Cmd::Backup(c) => backup::run(c, root, out, err),
+        Cmd::Integrate(c) => integrate::run(c, out),
         Cmd::Mcp(a) => mcp::run(a, root, env, out, err),
         Cmd::Catalog {
             format,

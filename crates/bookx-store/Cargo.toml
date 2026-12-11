@@ -20,5 +20,8 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
 [dev-dependencies]
 uuid = { version = "1", features = ["v4"] }

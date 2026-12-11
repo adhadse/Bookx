@@ -34,6 +34,10 @@ pub struct LockHolder {
     /// alive is then decided by that lock, not by `pid`. Absent in files of older versions.
     #[serde(default)]
     pub flock: bool,
+    /// Start time of the holder process (Unix seconds), `0` when unknown (Linux, older files). With the
+    /// pid it tells a live holder from an unrelated process that was given the same pid later.
+    #[serde(default)]
+    pub start: u64,
 }
 
 impl LockHolder {
@@ -148,13 +152,77 @@ pub fn in_sandbox() -> bool {
     Path::new("/.flatpak-info").exists() || std::env::var_os("FLATPAK_ID").is_some()
 }
 
-/// Whether a process with this id exists on this machine (Linux; elsewhere assumed alive). Not
-/// meaningful for an id read from a file written by another sandbox: see [`in_sandbox`].
+/// What can be learned about a process id on this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcessProbe {
+    /// No such process.
+    Missing,
+    /// There is one; `started` is its start time in Unix seconds when the system tells.
+    Running { started: Option<u64> },
+    /// The system cannot be asked.
+    Unknown,
+}
+
+/// Asks the system about a process id: `/proc` on Linux, `sysinfo` (process table APIs of Windows and macOS)
+/// elsewhere. No `unsafe` here: `sysinfo` wraps the system calls.
+pub fn probe_process(pid: u32) -> ProcessProbe {
+    #[cfg(target_os = "linux")]
+    {
+        if Path::new(&format!("/proc/{pid}")).exists() {
+            ProcessProbe::Running { started: None }
+        } else {
+            ProcessProbe::Missing
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+        if !sysinfo::IS_SUPPORTED_SYSTEM {
+            return ProcessProbe::Unknown;
+        }
+        let mut sys = System::new();
+        let p = Pid::from_u32(pid);
+        sys.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[p]),
+            true,
+            ProcessRefreshKind::nothing(),
+        );
+        match sys.process(p) {
+            None => ProcessProbe::Missing,
+            Some(proc_) => ProcessProbe::Running {
+                started: Some(proc_.start_time()).filter(|t| *t > 0),
+            },
+        }
+    }
+}
+
+/// Whether the process the lock file names (`recorded` start time, `0` = unknown) is still that process.
+/// Fail safe: when it cannot be decided the holder counts as alive, so a live holder is never robbed.
+pub fn same_process_alive(probe: ProcessProbe, recorded: u64) -> bool {
+    match probe {
+        ProcessProbe::Missing => false,
+        ProcessProbe::Unknown => true,
+        ProcessProbe::Running { started: None } => true,
+        // clocks of the process table have one second of granularity, allow a little slack
+        ProcessProbe::Running { started: Some(t) } => recorded == 0 || t.abs_diff(recorded) <= 2,
+    }
+}
+
+/// Whether the process that wrote this lock is still running (see [`same_process_alive`]).
+pub fn holder_alive(h: &LockHolder) -> bool {
+    same_process_alive(probe_process(h.pid), h.start)
+}
+
+/// Whether a process with this id exists on this machine; undecidable counts as alive. Not meaningful for an
+/// id read from a file written by another sandbox: see [`in_sandbox`].
 pub fn pid_alive(pid: u32) -> bool {
-    if cfg!(target_os = "linux") {
-        Path::new(&format!("/proc/{pid}")).exists()
-    } else {
-        true
+    same_process_alive(probe_process(pid), 0)
+}
+
+fn own_start(pid: u32) -> u64 {
+    match probe_process(pid) {
+        ProcessProbe::Running { started: Some(t) } => t,
+        _ => 0,
     }
 }
 
@@ -166,7 +234,7 @@ pub fn acquire(root: &Path, app: &str) -> Result<Lock> {
         std::process::id(),
         &host_name(),
         // a process id read from a file means nothing across sandboxes
-        &|pid| !in_sandbox() && pid_alive(pid),
+        &|h| !in_sandbox() && holder_alive(h),
     )
 }
 
@@ -177,7 +245,7 @@ pub fn acquire_with(
     app: &str,
     pid: u32,
     host: &str,
-    alive: &dyn Fn(u32) -> bool,
+    alive: &dyn Fn(&LockHolder) -> bool,
 ) -> Result<Lock> {
     std::fs::create_dir_all(root)
         .with_context(|| format!("cannot create the library folder {}", root.display()))?;
@@ -188,6 +256,7 @@ pub fn acquire_with(
         since: chrono::Utc::now().timestamp(),
         app: app.to_string(),
         flock: true,
+        start: own_start(pid),
     };
     for _ in 0..5 {
         let mut file = std::fs::OpenOptions::new()
@@ -212,6 +281,7 @@ pub fn acquire_with(
                     since: 0,
                     app: "Bookx".into(),
                     flock: true,
+                    start: 0,
                 })));
             }
             TryLock::Unsupported => {
@@ -224,7 +294,7 @@ pub fn acquire_with(
         }
         match read_holder(&path) {
             // an older Bookx on this machine that is really running (it holds no kernel lock)
-            Some(h) if !h.flock && h.host == host && h.pid != pid && alive(h.pid) => {
+            Some(h) if !h.flock && h.host == host && h.pid != pid && alive(&h) => {
                 return Ok(Lock::Busy(h));
             }
             // a lock another computer wrote: it cannot be checked from here
@@ -248,7 +318,11 @@ pub fn acquire_with(
 }
 
 /// The lock by process id, for a file system that cannot lock files.
-fn acquire_by_pid(path: &Path, mine: &LockHolder, alive: &dyn Fn(u32) -> bool) -> Result<Lock> {
+fn acquire_by_pid(
+    path: &Path,
+    mine: &LockHolder,
+    alive: &dyn Fn(&LockHolder) -> bool,
+) -> Result<Lock> {
     for _ in 0..3 {
         match std::fs::OpenOptions::new()
             .write(true)
@@ -267,7 +341,7 @@ fn acquire_by_pid(path: &Path, mine: &LockHolder, alive: &dyn Fn(u32) -> bool) -
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 match read_holder(path) {
                     // a lock of a dead process on this machine, or an unreadable one, is stale
-                    Some(h) if h.host == mine.host && h.pid != mine.pid && !alive(h.pid) => {
+                    Some(h) if h.host == mine.host && h.pid != mine.pid && !alive(&h) => {
                         let _ = std::fs::remove_file(path);
                     }
                     None => {
@@ -546,6 +620,7 @@ mod tests {
             since: 1_795_851_701,
             app: "Bookx".into(),
             flock,
+            start: 0,
         };
         std::fs::write(d.join(LOCK_FILE), serde_json::to_vec(&h).unwrap()).unwrap();
     }
@@ -586,7 +661,7 @@ mod tests {
         let d = tmp();
         leftover(&d, 100, "box", false);
         assert!(matches!(
-            acquire_with(&d, "Bookx", 200, "box", &|pid| pid == 100).unwrap(),
+            acquire_with(&d, "Bookx", 200, "box", &|h| h.pid == 100).unwrap(),
             Lock::Busy(h) if h.pid == 100
         ));
         assert!(matches!(
@@ -628,6 +703,7 @@ mod tests {
             since: 1_795_851_701,
             app: "Bookx".into(),
             flock: false,
+            start: 0,
         }
     }
 
@@ -653,7 +729,7 @@ mod tests {
             Lock::Busy(_)
         ));
         // a dead holder's file is replaced
-        let b = acquire_by_pid(&path, &other, &|pid| pid != 200).unwrap();
+        let b = acquire_by_pid(&path, &other, &|h| h.pid != 200).unwrap();
         assert!(matches!(b, Lock::Acquired(_)));
         // dropping removes the file only while it still names this process
         drop(a);
@@ -666,6 +742,128 @@ mod tests {
             Lock::Acquired(l) if l.pid == 200
         ));
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    // -- liveness of the holder (the pid fallback, used where there is no kernel lock: Windows, some mounts)
+
+    #[test]
+    fn a_holder_is_judged_by_pid_and_start_time_and_fails_safe() {
+        use ProcessProbe::*;
+        assert!(!same_process_alive(Missing, 0));
+        assert!(!same_process_alive(Missing, 100));
+        // cannot ask the system: treated as held, never robbed
+        assert!(same_process_alive(Unknown, 100));
+        assert!(same_process_alive(Running { started: None }, 100));
+        // the pid is running but the start time is not the recorded one: pid reuse, the holder is gone
+        assert!(!same_process_alive(
+            Running {
+                started: Some(5000)
+            },
+            100
+        ));
+        assert!(same_process_alive(Running { started: Some(100) }, 100));
+        assert!(same_process_alive(Running { started: Some(102) }, 100));
+        assert!(!same_process_alive(Running { started: Some(103) }, 100));
+        // an older file without a start time: the pid alone decides
+        assert!(same_process_alive(
+            Running {
+                started: Some(5000)
+            },
+            0
+        ));
+    }
+
+    fn long_lived_child() -> std::process::Child {
+        #[cfg(windows)]
+        let mut c = std::process::Command::new("ping");
+        #[cfg(windows)]
+        c.args(["-n", "60", "127.0.0.1"]);
+        #[cfg(not(windows))]
+        let mut c = std::process::Command::new("sleep");
+        #[cfg(not(windows))]
+        c.arg("60");
+        c.stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn a child")
+    }
+
+    fn wait_gone(pid: u32) {
+        for _ in 0..100 {
+            if probe_process(pid) == ProcessProbe::Missing {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("process {pid} still listed");
+    }
+
+    #[test]
+    fn a_pid_lock_of_a_real_process_is_kept_while_it_lives_and_taken_over_after_it_is_killed() {
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let mut child = long_lived_child();
+        let started = own_start(child.id());
+        let theirs = LockHolder {
+            pid: child.id(),
+            host: "box".into(),
+            since: 1_795_851_701,
+            app: "Bookx".into(),
+            flock: false,
+            start: started,
+        };
+        std::fs::write(&path, serde_json::to_vec(&theirs).unwrap()).unwrap();
+        let mine = holder(std::process::id(), "box");
+        assert!(holder_alive(&theirs));
+        assert!(matches!(
+            acquire_by_pid(&path, &mine, &holder_alive).unwrap(),
+            Lock::Busy(h) if h.pid == child.id()
+        ));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        wait_gone(theirs.pid);
+        assert!(!holder_alive(&theirs));
+        assert!(matches!(
+            acquire_by_pid(&path, &mine, &holder_alive).unwrap(),
+            Lock::Acquired(_)
+        ));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn a_reused_pid_with_another_start_time_is_not_the_holder() {
+        let d = tmp();
+        let path = d.join(LOCK_FILE);
+        let mut child = long_lived_child();
+        let started = own_start(child.id());
+        assert!(started > 0, "the system tells the start time here");
+        let reused = LockHolder {
+            start: started - 10_000,
+            ..holder(child.id(), "box")
+        };
+        std::fs::write(&path, serde_json::to_vec(&reused).unwrap()).unwrap();
+        assert!(!holder_alive(&reused), "alive pid, other start: reused");
+        assert!(matches!(
+            acquire_by_pid(&path, &holder(std::process::id(), "box"), &holder_alive).unwrap(),
+            Lock::Acquired(_)
+        ));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn this_process_is_alive_and_records_a_start_time_where_the_system_tells() {
+        assert!(pid_alive(std::process::id()));
+        let me = holder(std::process::id(), "box");
+        let me = LockHolder {
+            start: own_start(me.pid),
+            ..me
+        };
+        assert!(holder_alive(&me));
+        #[cfg(not(target_os = "linux"))]
+        assert!(me.start > 0);
     }
 
     #[test]
