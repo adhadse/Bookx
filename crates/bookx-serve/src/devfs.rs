@@ -48,6 +48,8 @@ pub fn free_space(path: &Path) -> Option<Space> {
 /// current user may use (quota aware), like `f_bavail` on Unix.
 #[cfg(windows)]
 pub fn free_space(path: &Path) -> Option<Space> {
+    // the Windows call answers for a folder that does not exist as long as its drive does: ask only about real paths
+    path.metadata().ok()?;
     let st = fs4::statvfs(path).ok()?;
     space_from(st.total_space(), st.available_space())
 }

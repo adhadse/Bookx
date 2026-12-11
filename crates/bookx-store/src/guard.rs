@@ -625,6 +625,9 @@ mod tests {
         std::fs::write(d.join(LOCK_FILE), serde_json::to_vec(&h).unwrap()).unwrap();
     }
 
+    // The two tests below describe the kernel lock (`flock`): a leftover file is taken over whatever it says, and
+    // a garbled file under a held lock is still busy. Windows decides by pid and start time instead (tests above).
+    #[cfg(unix)]
     #[test]
     fn a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid() {
         // issue found with a Flatpak: every Bookx is process 2 of its own sandbox, so a file left
@@ -680,6 +683,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_lock_file_names_the_holder_for_the_message() {
         let d = tmp();
@@ -827,6 +831,17 @@ mod tests {
             acquire_by_pid(&path, &mine, &holder_alive).unwrap(),
             Lock::Acquired(_)
         ));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_lock_of_a_dead_process_is_taken_over_through_acquire_on_every_system() {
+        // the whole path (kernel lock where there is one, pid and start time where not): whatever the file says,
+        // when its writer is gone the library is ours; a live writer on this machine is kept where only the pid decides
+        let d = tmp();
+        leftover(&d, u32::MAX - 1, "box", false);
+        let r = acquire_with(&d, "Bookx", std::process::id(), "box", &holder_alive).unwrap();
+        assert!(matches!(r, Lock::Acquired(_)));
         let _ = std::fs::remove_dir_all(d);
     }
 
