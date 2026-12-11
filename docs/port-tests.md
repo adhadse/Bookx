@@ -56,6 +56,8 @@ The first run of the new `extra` step (integration tests, doctests, app unit tes
 | `bookx-serve` `hardening` `Client::is_closed` | macOS | `set_read_timeout` on a connection the server already reset fails with EINVAL | **Test helper**: that counts as closed |
 | app `devices::tests::mtp_storages_are_devices...` | Windows | `mtp:host=` folder | **Test**: `#[cfg(unix)]` |
 
+| `bookx-serve` `httpc::tests::*` (one-shot test servers) | Windows | flaky: the server closed the socket with part of the request unread, and Windows then resets the connection and can drop the reply the client has not read | **Test**: the server half-closes and drains the request before closing |
+
 Not touched, belongs to the OS-integration track (they are the failures that remain until that lands):
 
 * `guard::a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid`, `guard::the_lock_file_names_the_holder_for_the_message`
@@ -64,6 +66,12 @@ Not touched, belongs to the OS-integration track (they are the failures that rem
   Windows: `free_space` returns `None` on Windows.
 * `dict_install::*` x3 (app, Windows): "moving it to ...\\de-t-de" fails twice and the "next origin" test fails; not
   investigated here, dictionary paths belong to the OS-integration track.
+
+Seen once and not fixed (integration tests, not part of the lib goal): `bookx-serve` `streaming::a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable`
+on macOS x86_64 (arm64 and Windows pass). The server finishes writing 48 MB into large macOS socket buffers long before the
+slow test client has read them, so its 300 ms idle timer runs out and the follow-up request on the same connection gets no
+answer. A fix is to pipeline the second request before draining, or to shrink the buffers; not done, because it would change
+what the test says on Linux.
 
 ## Portability rules for tests
 
