@@ -36,13 +36,36 @@ pub fn path_of(arg: &str, cwd: &Path) -> Option<PathBuf> {
         if !rest.starts_with('/') {
             return None;
         }
-        PathBuf::from(percent_decode(rest)?)
+        PathBuf::from(file_uri_path(&percent_decode(rest)?, cfg!(windows)))
     } else if arg.contains("://") {
         return None;
     } else {
         PathBuf::from(arg)
     };
     Some(if p.is_absolute() { p } else { cwd.join(p) })
+}
+
+/// The path part of a `file://` URI as a path of this platform: `/C:/Users/me/a.epub` is `C:/Users/me/a.epub` on
+/// Windows (the slash before a drive letter is part of the URI syntax, not of the path).
+pub fn file_uri_path(decoded: &str, windows: bool) -> String {
+    let b = decoded.as_bytes();
+    if windows
+        && b.len() >= 3
+        && b[0] == b'/'
+        && b[1].is_ascii_alphabetic()
+        && b[2] == b':'
+        && b.get(3).is_none_or(|c| *c == b'/')
+    {
+        return decoded[1..].to_string();
+    }
+    decoded.to_string()
+}
+
+/// Absolute paths for the `file://` URIs (and plain paths) the system hands to a running Bookx ("open document"
+/// on macOS, Open With); anything that is not a local file is dropped.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn paths_of_uris(uris: &[String], cwd: &Path) -> Vec<PathBuf> {
+    uris.iter().filter_map(|u| path_of(u, cwd)).collect()
 }
 
 fn percent_decode(s: &str) -> Option<String> {
@@ -162,6 +185,62 @@ mod tests {
             .files
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_windows_drive_letter_in_a_file_uri_loses_the_uri_slash() {
+        assert_eq!(
+            file_uri_path("/C:/Users/Me/My Books/a.epub", true),
+            "C:/Users/Me/My Books/a.epub"
+        );
+        assert_eq!(file_uri_path("/home/me/a.epub", true), "/home/me/a.epub");
+        assert_eq!(file_uri_path("/c:x/y", true), "/c:x/y");
+        assert_eq!(file_uri_path("/C:/a.epub", false), "/C:/a.epub");
+        assert_eq!(file_uri_path("/", true), "/");
+    }
+
+    #[test]
+    fn open_document_uris_become_absolute_paths() {
+        let uris = a(&[
+            "file:///Users/me/Books/My%20Book.epub",
+            "https://x/y.epub",
+            "file://otherhost/x.epub",
+        ]);
+        assert_eq!(
+            paths_of_uris(&uris, Path::new(CWD)),
+            vec![PathBuf::from("/Users/me/Books/My Book.epub")]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_with_spaces_stay_one_argument() {
+        let r = p(&["/Users/me/My Books/a book.epub"]);
+        assert_eq!(
+            r.files,
+            vec![PathBuf::from("/Users/me/My Books/a book.epub")]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_paths_with_drive_letters_spaces_and_uris_work() {
+        let r = parse_with(
+            &a(&[
+                r"C:\Users\Me Too\My Books\a book.epub",
+                "file:///D:/Books/b%20book.epub",
+            ]),
+            Path::new(r"C:\work"),
+            &all,
+        );
+        assert_eq!(
+            r.files,
+            vec![
+                PathBuf::from(r"C:\Users\Me Too\My Books\a book.epub"),
+                PathBuf::from("D:/Books/b book.epub")
+            ]
+        );
+        assert!(r.files.iter().all(|f| f.is_absolute()));
     }
 
     #[test]

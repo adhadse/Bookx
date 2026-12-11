@@ -61,6 +61,30 @@ cp -R "$MINGW_PREFIX/share/gtksourceview-5" "$DIR/share/"
 cp -R "$MINGW_PREFIX/share/espeak-ng-data" "$DIR/share/"
 cp LICENSE NOTICE.md README.md "$DIR/"
 
+echo "==> file type registration scripts (per user, no administrator; docs/port-os-integration.md)"
+# the registry text is made by `bookx-cli integrate windows-reg` (one table, unit-tested); `reg import` applies it
+say() { printf '%s\n' "$1"; }
+for mode in Register Unregister; do
+    flag=""; [ "$mode" = Unregister ] && flag=" --unregister"
+    {
+        say '@echo off'
+        say 'setlocal'
+        say 'set "REGFILE=%TEMP%\bookx-filetypes.reg"'
+        say "\"%~dp0bin\\bookx-cli.exe\" integrate windows-reg --exe \"%~dp0bin\\bookx.exe\"$flag --out \"%REGFILE%\" || goto :fail"
+        say 'reg import "%REGFILE%" || goto :fail'
+        say 'del "%REGFILE%" >nul 2>&1'
+        if [ "$mode" = Register ]; then
+            say 'echo Bookx is now offered under "Open with" for e-book files (current user only). Run Unregister-FileTypes.cmd to undo.'
+        else
+            say 'echo The Bookx file type entries of the current user were removed.'
+        fi
+        say 'goto :eof'
+        say ':fail'
+        say 'echo Failed: nothing was changed or the registry refused it.'
+        say 'exit /b 1'
+    } | sed 's/$/\r/' >"$DIR/$mode-FileTypes.cmd"
+done
+
 echo "==> zip"
 ZIP="$OUT/Bookx-$VERSION-windows-x64.zip"
 rm -f "$ZIP"

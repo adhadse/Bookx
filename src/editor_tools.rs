@@ -633,20 +633,16 @@ pub fn sort_by_reading_order(book: &OpenBook, paths: &mut [String]) {
     });
 }
 
-/// Folders searched for Hunspell dictionaries: `$BOOKX_HUNSPELL`, else the usual system ones.
+/// Folders searched for Hunspell dictionaries: `$BOOKX_HUNSPELL`, else the usual ones of this system
+/// ([`crate::os_paths::hunspell_dirs`]).
 pub fn dictionary_dirs() -> Vec<std::path::PathBuf> {
     if let Some(d) = std::env::var_os("BOOKX_HUNSPELL") {
         return vec![d.into()];
     }
-    let mut v = vec![
-        "/usr/share/hunspell".into(),
-        "/usr/share/myspell".into(),
-        "/usr/share/myspell/dicts".into(),
-    ];
-    if let Some(h) = std::env::var_os("HOME") {
-        v.push(std::path::Path::new(&h).join(".local/share/hunspell"));
-    }
-    v
+    crate::os_paths::hunspell_dirs(
+        crate::os_paths::Os::current(),
+        &crate::os_paths::Env::from_system(),
+    )
 }
 
 /// The Hunspell `(aff, dic)` pair for a language tag: the exact tag (`en-GB` → `en_GB`), else the

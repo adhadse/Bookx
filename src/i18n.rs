@@ -315,6 +315,10 @@ fn locale_dirs() -> Vec<PathBuf> {
     if let Some(d) = directories::BaseDirs::new() {
         v.push(d.data_dir().join("locale"));
     }
+    v.extend(crate::os_paths::bundled_locale_dirs(
+        crate::os_paths::Os::current(),
+        &crate::os_paths::Env::from_system(),
+    ));
     v
 }
 

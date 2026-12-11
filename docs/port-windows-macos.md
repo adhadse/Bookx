@@ -46,7 +46,7 @@ as Unix-only dependencies, the `windows_subsystem` attribute). What the first Wi
 | `bookx-serve/src/stream.rs` (**security**) | `open_plain` used `O_NOFOLLOW \| O_NONBLOCK` to refuse a link swapped in after the path check; non-Unix just opened the file | Windows: open with `FILE_FLAG_OPEN_REPARSE_POINT` and refuse a file that has `FILE_ATTRIBUTE_REPARSE_POINT` (symlink or junction), so the final component cannot be a link that appeared after `canonicalize`. Same guarantee for the last component; no FIFOs exist. Other platforms (neither Unix nor Windows) refuse linked files. The `/proc/self/fd` containment check stays Linux-only (Windows has no equivalent without `unsafe`/`GetFinalPathNameByHandle`); the canonicalize check before it covers the directory components. macOS keeps `O_NOFOLLOW` and the dev/ino identity check. |
 | `bookx-formats/src/helper.rs` | `OpenOptionsExt::mode(0o600)` for the helper's temp file | mode only on Unix; Windows temp dir is per user already |
 | `bookx-tts/src/download.rs` | `FileExt::read_exact_at`/`write_all_at` | small shim on Windows over `seek_read`/`seek_write` |
-| root `Cargo.toml`, `src/diag_system.rs` | `rustix` (does not compile on Windows) for free disk space | `rustix` is a Unix target dependency; Windows reports no free-space line (needs `unsafe` FFI) |
+| root `Cargo.toml`, `src/diag_system.rs`, `bookx-serve/src/devfs.rs` | `rustix` (does not compile on Windows) for free disk space | `rustix` is a Unix target dependency; Windows uses `fs4::statvfs` (safe crate), so the free-space line and the low-disk checks work there too ([port-os-integration.md](port-os-integration.md) §3) |
 | `bookx-cli/src/deep.rs` | `bookx_probe::runner` (Unix-only, bubblewrap/prlimit) | isolation facts are `(false, false)` off Unix (Deep Check engine is Linux/macOS only, as `bookx-probe` already is) |
 | `bookx-plugin/src/adapters.rs` | listing helper returned `a\b\c.epub` on Windows | the plugin ABI says `/` on every platform: normalised (a real Windows bug, a no-op on Unix) |
 | `build-aux/macos-bundle.sh` | `dylibbundler -od` on every call **wiped** `Frameworks/` of the earlier calls, so the app died at start with `Library not loaded: libpangocairo` | `-of` after the first call, plus a check that every `@executable_path` reference resolves (found by the smoke test) |
@@ -66,21 +66,23 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 * **ONNX Runtime download catalogue** (`bookx-tts`): only `linux-x64`/`linux-arm64` entries; Kokoro/Piper cannot be set up.
   Needs `win-x64`, `osx-arm64`, `osx-x86_64` entries with pinned SHA-256 (M).
 * espeak-ng is bundled by both bundle scripts but its data path and the `ESPEAK_DATA_PATH` wiring were not tested.
-* Spell checking: Hunspell dictionary folders (`src/editor_spell_dicts.rs`) are Linux paths; add `$(brew --prefix)/share/hunspell`,
-  `~/Library/Spelling` and a bundled folder on Windows (S).
-* Calibre tools lookup (`ebook-convert`): add the macOS app path and `C:\Program Files\Calibre2` (S).
+* Spell checking: Hunspell folders per OS (Homebrew, `/Library/Spelling`, `~/Library/Spelling`, the bundle's `share/hunspell` on both) are
+  searched since `port-os` ([port-os-integration.md](port-os-integration.md) §2). The bundles ship **no** dictionaries yet.
+* Calibre: library detection follows Calibre's own `global.py.json` per OS and the default folders. There is no run-time `ebook-convert` lookup in the code (only tests use it).
 * MTP/GVfs devices, udisks mount detection, `/proc/mounts`, `XDG_RUNTIME_DIR` gvfs paths in `bookx-backup`: absent here, so
   those sources are just not offered. Plain folders and WebDAV destinations should work.
-* Network-share detection of the library lock (`/proc/self/mountinfo`) is Linux-only; stale-lock takeover after a crash
-  does not work off Linux (the tests `a_lock_left_by_a_killed_bookx_is_taken_over...` fail on Windows): after a crash
-  the user would be told the library is in use. Needs `pid_alive` on both OSes (safe through `sysinfo`, or `nix` on macOS).
+* Network-share detection of the library lock (`/proc/self/mountinfo`) is Linux-only. Stale-lock takeover after a crash now works off Linux:
+  Windows has no kernel lock and decides by pid **and process start time** through `sysinfo` (pid reuse is not mistaken for the holder, an
+  undecidable answer counts as alive); macOS keeps `flock` ([port-os-integration.md](port-os-integration.md) §1).
 * Passwords: stored in the Credential Manager / Keychain through `keyring` (no plaintext fallback was added). **Not
   exercised in CI** (the smoke test uses `BOOKX_SECRETS=memory`); the Keychain may prompt on first use of an ad-hoc signed
   app, and Credential Manager blobs are limited to 2560 bytes (enough for passwords, not for big tokens).
-* Desktop integration (`.desktop`, MIME, `bookx://`): `Info.plist` has document types and the URL scheme; Windows has
-  nothing (needs registry keys or MSIX). Opening a file from Finder arrives as a GApplication `open`; untested.
-* Paths: `directories` gives `~/Library/Application Support/com.adhadse.Bookx` and `%APPDATA%`; places that build
-  `~/.config` or `~/.local/share` by hand were not audited (user-facing docs say the XDG paths).
+* Desktop integration: macOS `Info.plist` has document types and imported UTIs generated from one table (`bookx-cli integrate macos-plist`) and the app sets
+  `HANDLES_OPEN` so Finder's open-document reaches it; Windows has opt-in per-user `Register-FileTypes.cmd` / `Unregister-FileTypes.cmd` in the zip (HKCU,
+  "Open with", Default apps entry, `bookx://`). Round trip tested on the runners, not on real hardware ([port-os-integration.md](port-os-integration.md) §4).
+  MSIX/installer (default-app prompt, Start menu) is still open.
+* Paths: `directories` gives `~/Library/Application Support/com.adhadse.Bookx` and `%APPDATA%`; the audit found no hand-built `~/.config` or
+  `~/.local/share` except the Hunspell one, now per OS (user-facing docs still say the XDG paths).
 
 ## 4. Test results on the runners
 
@@ -138,7 +140,7 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 | Work | Size |
 |---|---|
 | `cpal` audio sink (WASAPI/CoreAudio) for read aloud and audiobooks, ONNX Runtime catalogue entries | M (3-5 days) |
-| Triage the failing tests (decide fix test vs. code), stale-lock takeover, free space, Hunspell and Calibre paths, XDG path audit | M (3-4 days) |
+| Triage the failing tests (decide fix test vs. code); stale-lock takeover, free space, Hunspell and Calibre paths, XDG audit, file associations are done on `port-os` | S-M |
 | Hands-on testing on a real PC and a real Mac: fonts, HiDPI, IME, Cmd shortcuts, dark mode, file dialogs, accessibility triage | M-L (1 week, and findings feed more work) |
 | Windows installer path (zip + winget/Scoop is S; MSIX + signing M), icons, file association | S-M |
 | macOS signing, notarization, dmg, Homebrew cask | S-M once the Developer ID exists |

@@ -99,6 +99,9 @@ done
 iconutil -c icns "$ICONSET" -o "$C/Resources/Bookx.icns"
 
 echo "==> Info.plist"
+# document types and imported type declarations come from `bookx-cli integrate macos-plist` (one table, unit-tested,
+# docs/port-os-integration.md); the app handles Finder's "open document" as the GApplication `open` signal
+DOCTYPES="$("$TARGET_DIR/bookx-cli" integrate macos-plist)"
 cat > "$C/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -119,15 +122,7 @@ cat > "$C/Info.plist" <<PLIST
     <key>CFBundleURLName</key><string>Bookx link</string>
     <key>CFBundleURLSchemes</key><array><string>bookx</string></array>
   </dict></array>
-  <key>CFBundleDocumentTypes</key><array><dict>
-    <key>CFBundleTypeName</key><string>E-book</string>
-    <key>CFBundleTypeRole</key><string>Viewer</string>
-    <key>LSHandlerRank</key><string>Alternate</string>
-    <key>LSItemContentTypes</key><array>
-      <string>org.idpf.epub-container</string><string>com.amazon.mobi</string>
-      <string>com.adobe.pdf</string><string>public.rtf</string>
-    </array>
-  </dict></array>
+$DOCTYPES
 </dict></plist>
 PLIST
 

@@ -43,6 +43,53 @@ check "bookx-cli adds a Markdown file to a library (SQLite catalogue)" $?
 grep -q "Port Smoke Book" "$OUT/cli-list.txt"
 check "the book is in the catalogue" $?
 
+# file associations: the registry file and the plist entries come from one table in the CLI
+"$CLI" integrate windows-reg --exe 'C:\Users\Test User\Bookx\bin\bookx.exe' >"$OUT/filetypes.reg" 2>&1
+grep -q 'OpenWithProgids\]' "$OUT/filetypes.reg" && grep -q '\\"C:\\\\Users\\\\Test User\\\\Bookx\\\\bin\\\\bookx.exe\\" \\"%1\\"' "$OUT/filetypes.reg"
+check "the registry file for Open with names the program with spaces in its path" $?
+"$CLI" integrate windows-reg --exe 'C:\B\bookx.exe' --unregister >"$OUT/filetypes-remove.reg" 2>&1 && grep -q '^\[-HKEY_CURRENT_USER' "$OUT/filetypes-remove.reg"
+check "the file that removes the registration deletes the keys" $?
+"$CLI" integrate macos-plist >"$OUT/plist-types.xml" 2>&1
+grep -q 'UTImportedTypeDeclarations' "$OUT/plist-types.xml" && grep -q 'org.idpf.epub-container' "$OUT/plist-types.xml"
+check "the Info.plist document types are generated" $?
+BUNDLE_ROOT=$(cd "$(dirname "$BIN")/.." && pwd)
+if [ -f "$BUNDLE_ROOT/Info.plist" ]; then
+    grep -q 'CFBundleDocumentTypes' "$BUNDLE_ROOT/Info.plist" && grep -q 'UTImportedTypeDeclarations' "$BUNDLE_ROOT/Info.plist" && grep -q 'com.adhadse.bookx.azw3' "$BUNDLE_ROOT/Info.plist"
+    check "Bookx.app/Contents/Info.plist declares the e-book document types" $?
+    if command -v plutil >/dev/null; then
+        plutil -lint "$BUNDLE_ROOT/Info.plist" >"$OUT/plutil.txt" 2>&1
+        check "Info.plist is a valid property list (plutil -lint)" $?
+        LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+        if [ -x "$LSREG" ]; then
+            "$LSREG" -f "$BUNDLE_ROOT/.." >/dev/null 2>&1
+            "$LSREG" -dump 2>/dev/null | grep -q "com.adhadse.bookx.azw3"
+            check "Launch Services knows the imported type com.adhadse.bookx.azw3 after registering the app" $?
+        fi
+    fi
+fi
+if [ -f "$BUNDLE_ROOT/Register-FileTypes.cmd" ]; then
+    grep -q 'integrate windows-reg' "$BUNDLE_ROOT/Register-FileTypes.cmd" && grep -q -- '--unregister' "$BUNDLE_ROOT/Unregister-FileTypes.cmd"
+    check "the bundle has Register-FileTypes.cmd and Unregister-FileTypes.cmd" $?
+    REGEXE=$(command -v reg.exe || echo /c/Windows/System32/reg.exe)
+    if [ -x "$REGEXE" ] || command -v "$REGEXE" >/dev/null; then
+        # a real round trip in the runner's own HKCU: register, see it, unregister, see it gone
+        NATIVE_ROOT=$(cygpath -w "$BUNDLE_ROOT")
+        MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$NATIVE_ROOT\\Register-FileTypes.cmd" >"$OUT/register.txt" 2>&1
+        check "Register-FileTypes.cmd imports the registry file" $?
+        MSYS2_ARG_CONV_EXCL='*' "$REGEXE" query 'HKCU\Software\Classes\.epub\OpenWithProgids' >"$OUT/query.txt" 2>&1
+        grep -q 'Bookx.Book' "$OUT/query.txt"
+        check "HKCU .epub OpenWithProgids lists Bookx.Book after registering" $?
+        MSYS2_ARG_CONV_EXCL='*' "$REGEXE" query 'HKCU\Software\Classes\Bookx.Book\shell\open\command' >"$OUT/query-cmd.txt" 2>&1
+        grep -qi 'bookx.exe' "$OUT/query-cmd.txt"
+        check "the open command points at the bundled bookx.exe" $?
+        MSYS2_ARG_CONV_EXCL='*' cmd.exe /c "$NATIVE_ROOT\\Unregister-FileTypes.cmd" >"$OUT/unregister.txt" 2>&1
+        check "Unregister-FileTypes.cmd imports the removal" $?
+        MSYS2_ARG_CONV_EXCL='*' "$REGEXE" query 'HKCU\Software\Classes\Bookx.Book' >"$OUT/query-after.txt" 2>&1
+        ! grep -q 'Bookx' "$OUT/query-after.txt"
+        check "the Bookx.Book key is gone after unregistering" $?
+    fi
+fi
+
 # the GUI. Own config, cache and library so nothing of the runner's profile matters; passwords never leave memory
 export BOOKX_SECRETS=memory
 export BOOKX_LIBRARY=$W/lib
