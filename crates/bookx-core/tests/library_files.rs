@@ -63,7 +63,11 @@ fn all_files(root: &Path) -> Vec<String> {
             if p.is_dir() {
                 stack.push(p);
             } else {
-                let rel = p.strip_prefix(root).unwrap().to_string_lossy().to_string();
+                let rel = p
+                    .strip_prefix(root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 if !rel.starts_with(".bookx/") {
                     out.push(rel); // the state folder (log, layout) is not book data
                 }

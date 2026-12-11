@@ -360,6 +360,24 @@ mod tests {
         }
     }
 
+    #[cfg(not(unix))]
+    #[test]
+    fn deep_check_says_it_is_unavailable_without_unix() {
+        let d = tmp("unavailable");
+        let mut err = Vec::new();
+        let off = CannedFetcher {
+            offline: true,
+            ..Default::default()
+        };
+        let m = make_engine(&args("koreader", false), &off, &d, &mut err)
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(m.contains("not available on this system"), "{m}");
+    }
+
+    // Deep Check needs KOReader's Linux build and Unix process groups: on Windows it says it is unavailable
+    #[cfg(unix)]
     #[test]
     fn engines_and_their_failures() {
         let d = tmp("engines");

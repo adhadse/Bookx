@@ -413,7 +413,12 @@ mod tests {
         let sc = d.scope();
         assert!(!sc.include_books);
         assert_eq!(sc.max_file_size, Some(2 * 1024 * 1024));
-        assert_eq!(d.repo_store().unwrap().label(), "/mnt/usb/Bookx Backup");
+        assert_eq!(
+            d.repo_store().unwrap().label(),
+            std::path::Path::new("/mnt/usb")
+                .join("Bookx Backup")
+                .to_string_lossy()
+        );
         let w = Destination::webdav("d2", "n", "https://c.example/dav", "u", "p");
         assert!(
             w.repo_store()

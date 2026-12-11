@@ -255,7 +255,8 @@ pub fn is_gvfs_mtp(path: &Path) -> bool {
         .any(|c| c.as_os_str().to_string_lossy().starts_with("mtp:"))
 }
 
-#[cfg(test)]
+// GVfs MTP mount names contain `:`, which a Windows file system cannot hold: these tests are for Unix
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

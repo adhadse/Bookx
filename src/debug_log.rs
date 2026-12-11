@@ -154,11 +154,18 @@ impl Scrubber {
         for v in secrets {
             out = out.replace(v.as_str(), "<secret>");
         }
-        let lib = s.library.trim_end_matches('/');
+        let lib = s.library.trim_end_matches(['/', '\\']);
         if lib.len() > 1 {
-            out = out.replace(lib, "<library>");
+            // the path may be printed with either separator
+            for variant in [
+                lib.to_string(),
+                lib.replace('\\', "/"),
+                lib.replace('/', "\\"),
+            ] {
+                out = out.replace(&variant, "<library>");
+            }
             // the folder's own name (`Alice's Ebooks`) names a person as well as the path does
-            if let Some(name) = lib.rsplit('/').next() {
+            if let Some(name) = lib.rsplit(['/', '\\']).next() {
                 const COMMON: &[&str] = &[
                     "books",
                     "library",
@@ -233,7 +240,7 @@ pub fn scrub_for(cfg: &crate::config::Config, lib: &crate::core::library::Librar
         home: directories::BaseDirs::new()
             .map(|d| d.home_dir().display().to_string())
             .unwrap_or_default(),
-        user: std::env::var("USER").unwrap_or_default(),
+        user: crate::diagnostics::current_user(),
         library: lib.root.display().to_string(),
         titles: lib
             .books
@@ -343,6 +350,23 @@ mod tests {
             ],
             secrets: vec!["hunter2-pass".into(), "xy".into()],
             ..Scrub::default()
+        }
+    }
+
+    #[test]
+    fn a_windows_library_folder_is_hidden_whatever_separator_the_text_uses() {
+        let rules = Scrub {
+            library: r"C:\Users\Anna\Alice's Ebooks".into(),
+            ..Scrub::default()
+        };
+        for text in [
+            r"cannot open C:\Users\Anna\Alice's Ebooks\x.epub",
+            "cannot open C:/Users/Anna/Alice's Ebooks/x.epub",
+            "cannot open ~/Alice's Ebooks/x.epub",
+        ] {
+            let out = scrub(text, &rules);
+            assert!(!out.contains("Alice"), "{out}");
+            assert!(out.contains("<library>"), "{out}");
         }
     }
 
