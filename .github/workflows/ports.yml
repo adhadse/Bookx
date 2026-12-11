@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       intel:
-        description: Also build macOS Intel (slow: Homebrew compiles from source and often hits the timeout; deferred)
+        description: "Also build macOS Intel (slow, deferred: Homebrew compiles from source and often hits the timeout)"
         type: boolean
         default: false
   pull_request:
