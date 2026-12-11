@@ -15,6 +15,11 @@ name: ports
 # macOS uses Homebrew's gtk4 and libadwaita. Actions are pinned by commit SHA like the other workflows.
 on:
   workflow_dispatch:
+    inputs:
+      intel:
+        description: "Also build macOS Intel (slow, deferred: Homebrew compiles from source and often hits the timeout)"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/ports.yml
@@ -123,13 +128,9 @@ jobs:
     name: macOS ${{ matrix.arch }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # macos-14 is refused by GitHub for this repository (docs/macos-port.md); macos-15 is Apple silicon
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
+      # macOS Intel is deferred: only built on a manual run with the `intel` input (docs/port-windows-macos.md)
+      # macos-14 is refused by GitHub for this repository (docs/macos-port.md); macos-15 is Apple silicon
+      matrix: ${{ fromJSON(inputs.intel && '{"include":[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]}' || '{"include":[{"arch":"arm64","runner":"macos-15"}]}') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     steps:
