@@ -12,7 +12,7 @@ Internal note, not for the wiki. It supersedes the "never compiled" warnings in 
 | Runner | `windows-latest`, MSYS2 UCRT64, Rust target `x86_64-pc-windows-gnu` | `macos-15`, Homebrew | `macos-15-intel`, Homebrew |
 | `cargo check` of the 19 non-GUI crates | passes | passes | passes |
 | `bookx` + `bookx-cli` release build | **builds** (GTK 4, libadwaita 1.8+, GtkSourceView 5) | **builds** | **builds** |
-| `cargo test --lib` per crate | 12 of 19 crates pass, 7 have test failures (section 4) | 16 pass, 3 fail (section 4) | not recorded in this note (same code as arm64) |
+| `cargo test --lib` per crate | **all 19 crates pass**, plus integration tests, doctests and the app's 1827 unit tests (run 48787192100, section 4) | all pass (same run) | all pass (same run; its Homebrew step timed out in an earlier run, see [port-tests.md](port-tests.md)) |
 | Portable bundle | `Bookx-<ver>-windows-x64.zip` (about 90 MB): exe + DLLs + schemas + icons + pixbuf loaders | `Bookx.app` zip (about 58 MB), ad-hoc signed | same, x86_64 |
 | Smoke test of the bundle | CLI, then the GUI imports a generated book, opens it, lays out a page, dumps state, screenshot, quits: **all pass** | all pass | all pass |
 | Screenshot artifact | `reader.png` (the reader widget) and `window.png` (whole window with header bar) | `reader.png` | `reader.png` |
@@ -88,6 +88,7 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 
 `cargo test --lib` per crate, debug profile; table written to the job summary of each run by `ports-steps.sh test`.
 
+* Run 48787192100 (after every fix in port-tests.md): **all three jobs green**, no failing and no new ignored tests on Windows or macOS arm64.
 * Run 48536618388, before the fixes: **macOS arm64** 16 of 19 crates passed and **macOS x86_64** failed the same 9 tests
   (serve 4, sources 4, tts 1); **Windows** 12 of 19 (27 tests, mostly Unix assumptions in the tests, one real
   Windows bug in the player command parser, one in the sysfs identity root (macOS), CRLF checkouts of docs the tests read).
