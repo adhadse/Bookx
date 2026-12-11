@@ -1015,6 +1015,12 @@ pub(crate) fn write_new_file(
     if !real_dir.starts_with(&real_mount) {
         bail!("target folder escapes the device");
     }
+    // the path handed back is spelled like the mount the caller gave (not the canonical `/private/var/...`
+    // or `\\?\C:\...` form), so it compares with what `list` and the user's own paths say
+    let shown_dir = real_dir
+        .strip_prefix(&real_mount)
+        .map(|rel| mount.join(rel))
+        .unwrap_or_else(|_| real_dir.clone());
     let name = sanitize_file_name(file_name);
     let mut candidate = unique_name(&real_dir, &name);
     let mut tries = 0;
@@ -1027,7 +1033,7 @@ pub(crate) fn write_new_file(
                     let _ = std::fs::remove_file(&path);
                     return Err(e).with_context(|| format!("writing {}", path.display()));
                 }
-                return Ok(path);
+                return Ok(shown_dir.join(&candidate));
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 100 => {
                 tries += 1;
@@ -1526,6 +1532,21 @@ garbage
         assert_eq!(normalize_folder(""), "");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn the_path_a_send_returns_is_spelled_like_the_mount_even_when_that_is_a_symlink() {
+        let t = Tmp::new();
+        let k = t.dir("media/Kindle");
+        std::fs::create_dir_all(k.join("documents")).unwrap();
+        std::fs::create_dir_all(k.join("system")).unwrap();
+        id_file(&k, KINDLE_ID);
+        let link = t.0.join("via-link");
+        std::os::unix::fs::symlink(&k, &link).unwrap();
+        let p = write_new_file(&link, &link.join("documents"), "b.azw3", b"x").unwrap();
+        assert_eq!(p, link.join("documents").join("b.azw3"));
+        assert!(k.join("documents").join("b.azw3").is_file());
+    }
+
     #[test]
     fn send_to_kindle_goes_to_documents() {
         let t = Tmp::new();
@@ -1901,14 +1922,7 @@ garbage
         let p = d.send(&dev, "a.epub", b"x").unwrap();
         assert!(p.ends_with("koreader/books/a.epub"), "{}", p.display());
         assert!(!m.join("documents").join("a.epub").exists());
-        // `send` reports the canonical path (`/private/var` on macOS, `\\?\` on Windows), `list` the mount's own
-        let listed: Vec<PathBuf> = d
-            .list(&dev)
-            .unwrap()
-            .iter()
-            .map(|p| std::fs::canonicalize(p).unwrap())
-            .collect();
-        assert_eq!(listed, vec![p]);
+        assert_eq!(d.list(&dev).unwrap(), vec![p]);
         // an entry for another kind, or an empty one, changes nothing
         let d = driver(&t).with_send_folders(folders(&[("kobo", "x"), ("kindle", "  ")]));
         assert_eq!(d.target_dir(&dev).unwrap(), m.join("documents"));

@@ -39,6 +39,18 @@ arm64: the same 9 tests).
 | `fetch::*` x4 (`bookx-sources`) | macOS | tests bind `127.0.0.2`, `.11` ... `.14`; macOS only has `127.0.0.1` | **Environment**: the SSRF guard trusts hosts, not ports, so parallel tests each need their own loopback host and cannot share `127.0.0.1`. `ports-steps.sh loopback` adds the aliases (`ifconfig lo0 alias`, passwordless sudo on the runners); it runs by itself in `test` and `extra`. The tests were not changed |
 | `download::origin_tests::the_last_origin_is_waited_for_however_slow` (`bookx-tts`) | macOS | **Test**: `quick()` carries a 100 KB/s minimum speed meant for origins that have another one behind them, and the test gave it to the *last* origin, whose tuning is the caller's as given. The server's 16 KB per 120 ms (133 KB/s) was only just over it | the test passes `min_speed: None`, which is what production does for a last origin |
 
+The first run of the new `extra` step (integration tests, doctests, app unit tests) found more:
+
+| Test | OS | Cause | Fix |
+|---|---|---|---|
+| `bookx-store` Calibre import tests, `bookx-cli` `library_health` copy test | Windows | **Code**: with `--absolute` the stored book path was `<canonical library dir>/` + `Frank Herbert/Dune (1)` + `/Dune.epub`. `canonicalize` returns a `\\?\` path on Windows and a verbatim path does not accept `/`, so the files could not be read | `calibre_file` pushes the components one by one; unit test `calibre_files_are_joined_by_component_...` (only meaningful on Windows: there is no Linux way to make the old code fail, the integration tests are the regression test) |
+| device `send` (`write_new_file`) | Windows, macOS | **Code**: returned the canonical path (`\\?\D:\...`, `/private/var/...`) while `list` and the caller use the mount's own spelling, so `send(..)` and `list(..)` disagreed and a user would see the `\\?\` form | the returned path is spelled like the mount that was passed in (the write still goes through the checked canonical folder); regression test `the_path_a_send_returns_is_spelled_like_the_mount_even_when_that_is_a_symlink` fails before the fix on Linux. Fixes `device_zoo`, `devices_integration` and the app's `devices::tests::*` on macOS |
+| `bookx-core` `library_files` x3 | Windows | helper compared `.bookx/` with the OS separator | **Test**: helper normalises to `/` |
+| `bookx-mcp` `imports_only_from_allowed_folders` | Windows | used `/etc/passwd` as "a file outside", which does not exist there, so the error said "does not exist" not "outside" | **Test**: uses the test executable |
+| `bookx-cli` `library_add_audio` zip test | Windows | string prefix with `/` | **Test**: `Path::starts_with` |
+| `bookx-cli` `deep_check::missing_engine...`, `device_check::file_names_fat_cannot_store_fail`, `bookx-serve` zoo MTP tests, app `a_link_in_the_way_is_refused` | Windows | Deep Check is Linux only; fixture names with `?` or `mtp:`; symlinks need a privilege | **Test**: `#[cfg(unix)]` |
+| `bookx-serve` `hardening::shutdown_with_open_connections_is_prompt_and_closes_them` | Windows | **Behaviour**: `shutdown(Read)` on a duplicate handle does not wake a read that is half way through a request, so the two half-sent requests are closed by the forced stage after the 3 s grace instead of at once. Idle and answered connections are closed at once | **Test**: limit 3.5 s on Windows. If a prompt stop on Windows matters, the connection task needs its own cancel (select on the stop channel while reading), not a socket shutdown |
+
 Not touched, belongs to the OS-integration track (they are the failures that remain until that lands):
 
 * `guard::a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid`, `guard::the_lock_file_names_the_holder_for_the_message`
@@ -78,7 +90,11 @@ Not touched, belongs to the OS-integration track (they are the failures that rem
 | `bookx-backup places::a_gvfs_folder_lists_only_the_mounts_that_hold_files` | not Unix | GVfs is a Linux desktop service |
 | `bookx-serve mtp::*` | not Unix | GVfs MTP mount names contain `:` |
 | `bookx-cli deep::engines_and_their_failures` | not Unix | Deep Check needs KOReader's Linux build; the unavailable message has its own test |
-| `bookx-serve identity::a_sysfs_root_that_is_a_symlink_...` | not Unix | needs `symlink` |
+| `bookx-serve identity::a_sysfs_root_that_is_a_symlink_...`, `devices::the_path_a_send_returns_...` | not Unix | need `symlink` |
+| `bookx-cli deep_check::missing_engine_with_no_download_...` | not Unix | Deep Check is Linux only |
+| `bookx-cli device_check::file_names_fat_cannot_store_fail` | not Unix | fixture file name contains `?` |
+| `bookx-serve device_zoo` MTP tests (2) | not Unix | `mtp:host=` folders |
+| app `annotation_sync_ui::a_link_in_the_way_is_refused` | not Unix | needs `symlink` |
 
 ## Not run by the ports workflow
 

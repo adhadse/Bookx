@@ -284,6 +284,8 @@ fn the_libra_colour_zoo_entry_matches_its_real_id() {
     ));
 }
 
+// GVfs MTP folders are named `mtp:host=...`, which Windows cannot create
+#[cfg(unix)]
 #[test]
 fn a_boox_is_an_mtp_device_and_books_go_to_its_books_folder() {
     for reader in ZOO {
@@ -316,6 +318,8 @@ fn a_boox_is_an_mtp_device_and_books_go_to_its_books_folder() {
     }
 }
 
+// GVfs MTP folders are named `mtp:host=...`, which Windows cannot create
+#[cfg(unix)]
 #[test]
 fn a_boox_is_not_seen_by_the_usb_disk_driver() {
     let t = Tmp::new();
