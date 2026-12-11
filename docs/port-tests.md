@@ -67,11 +67,13 @@ Not touched, belongs to the OS-integration track (they are the failures that rem
 * `dict_install::*` x3 (app, Windows): "moving it to ...\\de-t-de" fails twice and the "next origin" test fails; not
   investigated here, dictionary paths belong to the OS-integration track.
 
-Seen once and not fixed (integration tests, not part of the lib goal): `bookx-serve` `streaming::a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable`
-on macOS x86_64 (arm64 and Windows pass). The server finishes writing 48 MB into large macOS socket buffers long before the
-slow test client has read them, so its 300 ms idle timer runs out and the follow-up request on the same connection gets no
-answer. A fix is to pipeline the second request before draining, or to shrink the buffers; not done, because it would change
-what the test says on Linux.
+`bookx-serve` `streaming::a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable` failed on both macOS jobs:
+the server finishes writing 48 MB into large macOS socket buffers long before the slow test client has read them, so its 300 ms
+idle timer ran out before the follow-up request. **Test**: the follow-up request is now pipelined with the first and its answer
+read after the drain (the drain no longer reads into it).
+
+Known infrastructure problem: the macOS x86_64 job's *Homebrew dependencies* step can time out (45 min, bottles missing so
+formulae compile from source, run 48751332613); its tests then do not run. Re-run the job.
 
 ## Portability rules for tests
 
