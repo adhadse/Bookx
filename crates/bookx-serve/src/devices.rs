@@ -1199,10 +1199,14 @@ mod tests {
             PathBuf::from("Books")
         );
         std::fs::create_dir_all(m.join("books")).unwrap();
-        assert_eq!(
-            DeviceKind::Generic.target_subdir(&m),
-            PathBuf::from("books")
-        );
+        let sub = DeviceKind::Generic.target_subdir(&m);
+        // a case-insensitive volume (macOS, Windows) cannot tell the two spellings apart: `Books` is
+        // then the existing folder, so either name has to resolve to it
+        assert!(sub.to_string_lossy().eq_ignore_ascii_case("books"));
+        assert!(m.join(&sub).is_dir());
+        if !m.join("BOOKS").is_dir() {
+            assert_eq!(sub, PathBuf::from("books"));
+        }
     }
 
     #[test]
@@ -1323,7 +1327,10 @@ garbage
         // a hostile user name cannot add path segments
         assert_eq!(default_roots_for(Some("../x")), default_roots_for(None));
         assert_eq!(default_roots_for(Some("")), default_roots_for(None));
-        assert!(!MassStorageDriver::new().roots().is_empty());
+        // only Linux has the media directories; other systems scan volumes or drive letters at runtime
+        if cfg!(target_os = "linux") {
+            assert!(!MassStorageDriver::new().roots().is_empty());
+        }
     }
 
     #[test]
@@ -1529,7 +1536,7 @@ garbage
         let d = driver(&t);
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "b.azw3", b"x").unwrap();
-        assert!(p.to_string_lossy().ends_with("/documents/b.azw3"));
+        assert!(p.ends_with(Path::new("documents").join("b.azw3")));
         assert_eq!(d.formats_for(&dev), &["azw3", "mobi", "epub"]);
     }
 
@@ -1542,7 +1549,12 @@ garbage
         let d = driver(&t);
         let dev = d.detect().remove(0);
         let p = d.send(&dev, "x.epub", b"1").unwrap();
-        assert!(p.to_string_lossy().ends_with("/books/x.epub"));
+        assert!(
+            p.ends_with(Path::new("books").join("x.epub"))
+                || p.ends_with(Path::new("Books").join("x.epub")),
+            "{}",
+            p.display()
+        );
         assert_eq!(d.formats_for(&dev), &["epub"]);
         assert_eq!(d.preferred_formats(), &["epub"]);
     }
@@ -1889,7 +1901,14 @@ garbage
         let p = d.send(&dev, "a.epub", b"x").unwrap();
         assert!(p.ends_with("koreader/books/a.epub"), "{}", p.display());
         assert!(!m.join("documents").join("a.epub").exists());
-        assert_eq!(d.list(&dev).unwrap(), vec![p]);
+        // `send` reports the canonical path (`/private/var` on macOS, `\\?\` on Windows), `list` the mount's own
+        let listed: Vec<PathBuf> = d
+            .list(&dev)
+            .unwrap()
+            .iter()
+            .map(|p| std::fs::canonicalize(p).unwrap())
+            .collect();
+        assert_eq!(listed, vec![p]);
         // an entry for another kind, or an empty one, changes nothing
         let d = driver(&t).with_send_folders(folders(&[("kobo", "x"), ("kindle", "  ")]));
         assert_eq!(d.target_dir(&dev).unwrap(), m.join("documents"));
@@ -1979,7 +1998,12 @@ garbage
             .list(&dev)
             .unwrap()
             .iter()
-            .map(|p| p.strip_prefix(&m).unwrap().to_string_lossy().into_owned())
+            .map(|p| {
+                p.strip_prefix(&m)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
             .collect();
         assert_eq!(
             names,

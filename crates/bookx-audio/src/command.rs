@@ -14,8 +14,15 @@ use anyhow::{Result, anyhow};
 pub const SYSTEM_DIRS: &[&str] = &["/usr/bin", "/bin", "/usr/local/bin", "/app/bin"];
 
 /// Splits `spec` into words: whitespace separates, `'...'` is literal, `"..."` allows `\"` and `\\`,
-/// a backslash outside quotes escapes the next character. Nothing is expanded.
+/// a backslash outside quotes escapes the next character (on Windows it is an ordinary character, so
+/// `C:\Program\x.exe` is one word). Nothing is expanded.
 pub fn split_words(spec: &str) -> Result<Vec<String>> {
+    split_words_as(spec, cfg!(windows))
+}
+
+/// [`split_words`] with the backslash rule chosen explicitly: `backslash_is_path` makes a backslash
+/// outside quotes literal (Windows paths), otherwise it escapes the next character.
+pub fn split_words_as(spec: &str, backslash_is_path: bool) -> Result<Vec<String>> {
     let mut words = Vec::new();
     let mut cur = String::new();
     let mut have = false;
@@ -52,6 +59,10 @@ pub fn split_words(spec: &str) -> Result<Vec<String>> {
                         None => return Err(anyhow!("unterminated quote in the player command")),
                     }
                 }
+            }
+            '\\' if backslash_is_path => {
+                have = true;
+                cur.push('\\');
             }
             '\\' => {
                 have = true;
@@ -123,11 +134,11 @@ mod tests {
     #[test]
     fn words_split_with_quotes_and_no_expansion() {
         assert_eq!(
-            split_words(r#"/usr/bin/x -a 'b c' "d \" e" f\ g"#).unwrap(),
+            split_words_as(r#"/usr/bin/x -a 'b c' "d \" e" f\ g"#, false).unwrap(),
             ["/usr/bin/x", "-a", "b c", "d \" e", "f g"]
         );
         assert_eq!(
-            split_words("/x $(touch /tmp/pwn) `id` ; rm -rf ~ > /etc/x").unwrap(),
+            split_words_as("/x $(touch /tmp/pwn) `id` ; rm -rf ~ > /etc/x", false).unwrap(),
             [
                 "/x",
                 "$(touch",
@@ -147,22 +158,48 @@ mod tests {
         assert_eq!(split_words("''").unwrap(), [""]);
     }
 
+    /// An absolute path on the running OS (`/usr/bin/..` or `C:/usr/bin/..`, forward slashes work on both).
+    fn abs(rest: &str) -> String {
+        if cfg!(windows) {
+            format!("C:/{rest}")
+        } else {
+            format!("/{rest}")
+        }
+    }
+
+    #[test]
+    fn a_backslash_is_a_path_separator_on_windows_and_an_escape_elsewhere() {
+        assert_eq!(
+            split_words_as(r"C:\Program\x.exe -a", true).unwrap(),
+            [r"C:\Program\x.exe", "-a"]
+        );
+        assert_eq!(
+            split_words_as(r"C:\Program\x.exe", false).unwrap(),
+            ["C:Programx.exe"]
+        );
+        assert_eq!(split_words_as(r#""a\"b" c"#, true).unwrap(), ["a\"b", "c"]);
+    }
+
     #[test]
     fn the_program_must_be_an_absolute_path() {
         assert!(parse_player("pacat --raw", &[]).is_err());
         assert!(parse_player("./pacat", &[]).is_err());
         assert!(parse_player("sh -c id", &[]).is_err());
         assert!(parse_player("   ", &[]).is_err());
-        assert!(parse_player("/usr/../bin/sh", &[]).is_err());
-        let (p, a) =
-            parse_player("/usr/bin/pacat --rate={rate}", &[("{rate}", "8000".into())]).unwrap();
-        assert_eq!(p, Path::new("/usr/bin/pacat"));
+        assert!(parse_player(&abs("usr/../bin/sh"), &[]).is_err());
+        let spec = format!("{} --rate={{rate}}", abs("usr/bin/pacat"));
+        let (p, a) = parse_player(&spec, &[("{rate}", "8000".into())]).unwrap();
+        assert_eq!(p, Path::new(&abs("usr/bin/pacat")));
         assert_eq!(a, ["--rate=8000"]);
     }
 
     #[test]
     fn substitution_cannot_add_words() {
-        let (_, a) = parse_player("/x {rate}", &[("{rate}", "1 2; id".into())]).unwrap();
+        let (_, a) = parse_player(
+            &format!("{} {{rate}}", abs("x")),
+            &[("{rate}", "1 2; id".into())],
+        )
+        .unwrap();
         assert_eq!(a, ["1 2; id"]);
     }
 

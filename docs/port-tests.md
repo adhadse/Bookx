@@ -1,0 +1,90 @@
+# Unit tests on Windows and macOS
+
+Internal notes for the `ports` workflow (`.github/workflows/ports.yml`, overview in [port-windows-macos.md](port-windows-macos.md)).
+Goal: the lib tests of every crate pass on Windows x64 (MSYS2 UCRT64, GNU target), macOS arm64 and macOS x86_64, without
+weakening any Linux test. The workflow is non-blocking; it does not run on ordinary Rust pull requests.
+
+## How to run
+
+* In CI: the `ports` workflow, steps *Unit tests of the GTK-free crates* (`build-aux/ports-steps.sh test LABEL`) and
+  *Integration tests, doctests and app unit tests* (`ports-steps.sh extra LABEL`). Every crate runs even when an earlier one
+  failed; the job summary has one table per group and a "Failing tests" block listing every failed test with the first
+  line of its panic message. The raw logs are the `bookx-<os>-logs` artifacts (`ports-logs/`).
+* Locally on a Mac or in an MSYS2 UCRT64 shell: `build-aux/ports-steps.sh test mac-local` (output to stdout when
+  `GITHUB_STEP_SUMMARY` is unset). On a Mac run `build-aux/ports-steps.sh loopback` once first (see below).
+* `extra` runs integration tests (`--tests`, tests whose name contains `budget` or `perf` skipped: debug builds on shared
+  runners say nothing about performance), doctests, and `cargo test -p bookx --bin bookx` (the app's unit tests; they need no
+  display, anything that does fails and shows up in the list).
+
+## What was wrong, and the fix
+
+Failures found in run 48536618388 (Windows: 12 of 19 crates passed, macOS arm64: 16 of 19; macOS x86_64 failed exactly like
+arm64: the same 9 tests).
+
+| Test (crate) | OS | Cause | Fix |
+|---|---|---|---|
+| `command::the_program_must_be_an_absolute_path`, `substitution_cannot_add_words` (`bookx-audio`, `bookx-tts`) | Windows | tests used `/usr/bin/pacat`, not absolute on Windows | **Test**: `abs()` helper builds `/x` or `C:/x` |
+| `command::split_words` (same) | Windows | **Code**: an unquoted `\` escaped the next character, so a player set as `C:\Tools\play.exe` became `C:Toolsplay.exe` | `split_words` treats `\` as an ordinary character on Windows (`split_words_as(spec, backslash_is_path)`); regression test `a_backslash_is_a_path_separator_on_windows_and_an_escape_elsewhere` runs both modes on Linux. Quoted words are unchanged |
+| `discover::a_mixed_folder_imports_...` (`bookx-audiobooks`) | Windows | expected `sub/c.epub`, got `sub\c.epub` | **Test**: expectations built from path components joined with `/` |
+| `places::a_gvfs_folder_lists_only_the_mounts_that_hold_files` (`bookx-backup`) | Windows | GVfs mount names contain `:`, not creatable on NTFS | **Test**: `#[cfg(unix)]` (GVfs is a Linux desktop service) |
+| `settings::old_destinations_gain_book_backup...` (`bookx-backup`) | Windows | label is `/mnt/usb\Bookx Backup` (joined with the OS separator) | **Test**: expectation built with `Path::join` |
+| `deep::engines_and_their_failures` (`bookx-cli`) | Windows | Deep Check is KOReader's Linux build; on Windows it correctly says it is unavailable | **Test**: `#[cfg(unix)]`, plus `deep_check_says_it_is_unavailable_without_unix` for the other side |
+| `mtp::*` x4 (`bookx-serve`) | Windows | fixture dirs named `mtp:host=...` | **Test**: module `#[cfg(all(test, unix))]` (GVfs MTP is Linux only) |
+| `devices::target_dirs` | Windows, macOS | `Books` and `books` are the same folder on a case-insensitive volume, so `Books` is returned | **Test**: accepts either spelling when the volume folds case, checks it resolves to the existing folder |
+| `devices::default_roots` | Windows, macOS | asserted that `/run/media`, `/media`, `/mnt` roots exist | **Test**: only asserted on Linux |
+| `devices::send_to_kindle...`, `send_to_generic...`, `listing_the_top_level_of_a_kobo...` | Windows | `ends_with("/documents/...")` and `/`-joined names | **Test**: `Path::ends_with(Path::join(..))`, names normalised to `/` |
+| `devices::a_kindle_sends_to_the_folder_the_user_chose_and_lists_it` | Windows, macOS | `send` returns the canonical path (`\\?\D:\...`, `/private/var/...`), `list` the mount's own | **Test**: compares canonical paths. Note: the `\\?\` prefix is shown to users by `send`'s return value; harmless today, strip it if the UI ever displays it |
+| `identity::sysfs_identity_reads_usb_scsi_and_filesystem_facts` | macOS | **Code**: the USB path was made relative to the *non-canonical* sysfs root while the block directory is canonical (macOS temp dirs are symlinks; real `/sys` is not, so Linux never saw it) | `SysfsIdentity::identify` canonicalises its root first; regression test `a_sysfs_root_that_is_a_symlink_still_gives_a_relative_usb_path` (symlinked root, fails before the fix on Linux) |
+| `routes::*` x6 (`bookx-serve`) | Windows | Git checked the docs and sources out with CRLF (`core.autocrlf=true` on the runner); the tests compare them byte for byte with `<!-- x:begin -->\n` markers | **Repo**: `.gitattributes` with `* text=auto eol=lf`. Every file in the index is already LF; this only changes working trees. It also keeps shell scripts runnable under MSYS2 |
+| `fetch::*` x4 (`bookx-sources`) | macOS | tests bind `127.0.0.2`, `.11` ... `.14`; macOS only has `127.0.0.1` | **Environment**: the SSRF guard trusts hosts, not ports, so parallel tests each need their own loopback host and cannot share `127.0.0.1`. `ports-steps.sh loopback` adds the aliases (`ifconfig lo0 alias`, passwordless sudo on the runners); it runs by itself in `test` and `extra`. The tests were not changed |
+| `download::origin_tests::the_last_origin_is_waited_for_however_slow` (`bookx-tts`) | macOS | **Test**: `quick()` carries a 100 KB/s minimum speed meant for origins that have another one behind them, and the test gave it to the *last* origin, whose tuning is the caller's as given. The server's 16 KB per 120 ms (133 KB/s) was only just over it | the test passes `min_speed: None`, which is what production does for a last origin |
+
+Not touched, belongs to the OS-integration track (they are the failures that remain until that lands):
+
+* `guard::a_lock_left_by_a_killed_bookx_is_taken_over_whatever_its_pid`, `guard::the_lock_file_names_the_holder_for_the_message`
+  (`bookx-store`, Windows): the library lock.
+* `devfs::free_space_of_a_real_directory` (`bookx-serve`, Windows): `free_space` returns `None` on Windows.
+
+## Portability rules for tests
+
+1. Temporary files: `std::env::temp_dir()` with a unique name, or `tempfile`; never `/tmp`. Do not compare against paths
+   you did not build with the same API: macOS temp dirs are symlinks (`/var` -> `/private/var`) and `canonicalize` changes
+   them; on Windows it adds `\\?\`.
+2. Build paths with `Path::join`; assert with `Path::ends_with` / `strip_prefix`, not `to_string_lossy().ends_with("/x")`.
+   When a test needs a string, turn `\` into `/` once, in a helper.
+3. A path that must be absolute: `/x` is not absolute on Windows. Use `C:/x` on Windows (see `abs()` in the player command
+   tests); forward slashes are valid there.
+4. Stored or generated names never contain `:`, `*`, `?`, `"`, `<`, `>`, `|` in fixtures that Windows must create (GVfs and
+   MTP mount names do: gate those tests `#[cfg(unix)]` and say why).
+5. File mode bits, `chmod`, ownership, `/proc`, `/sys`, `statvfs`, symlinks and abstract sockets are Unix. Gate with
+   `#[cfg(unix)]` and, when the other OS has its own behaviour, add the counterpart test (`#[cfg(not(unix))]`). Creating a
+   symlink on Windows needs a privilege; do not rely on it.
+6. Case-insensitive volumes (macOS default, Windows): two names differing only in case are one file. Do not create both in
+   a test; compare folded names when the code may return either.
+7. Network: bind `127.0.0.1` and port 0. If a test needs several distinct hosts (the SSRF guard is per host), say so;
+   `127.0.0.N` for N > 1 is available on Linux and Windows and on macOS only after `ports-steps.sh loopback`. Tests that
+   reach the internet honour `NET=0`.
+8. Line endings: the repo is checked out with LF everywhere (`.gitattributes`). A fixture that needs CRLF writes it
+   explicitly in the test.
+9. Timing: no assertion on the speed of a shared runner in a lib test (put it in `tests/perf_budgets.rs`, which `extra`
+   skips). When a test depends on a throttle, keep a factor of at least 3 between the throttle and the limit.
+10. Do not skip a test to make a port green. If the feature is missing on the OS, either implement it, or gate the Unix-only
+    test and write the test of what the other OS does. Every `#[cfg(...)]` gate and `ignore` goes in the list below.
+
+## Gated or ignored on purpose
+
+| Test | Gated for | Reason |
+|---|---|---|
+| `bookx-backup places::a_gvfs_folder_lists_only_the_mounts_that_hold_files` | not Unix | GVfs is a Linux desktop service |
+| `bookx-serve mtp::*` | not Unix | GVfs MTP mount names contain `:` |
+| `bookx-cli deep::engines_and_their_failures` | not Unix | Deep Check needs KOReader's Linux build; the unavailable message has its own test |
+| `bookx-serve identity::a_sysfs_root_that_is_a_symlink_...` | not Unix | needs `symlink` |
+
+## Not run by the ports workflow
+
+* `bookx-probe` (a Linux tool: KOReader and Unix process groups).
+* Performance budgets (`tests/perf_budgets.rs`) and anything that needs the network beyond loopback.
+* The GUI scenarios (`build-aux/ui-tests*.sh`: Broadway) and the GNOME Shell session tests.
+* Unaudited, no test found a problem: reserved Windows file names (`CON`, `NUL`, trailing dots or spaces) in the other
+  name generators than `bookx-sources::template`; maximum path length (260) in the library and cache layout; duplicate
+  names that differ only by case when extracting EPUBs on macOS.

@@ -2544,9 +2544,15 @@ mod origin_tests {
         let lib = noise(120_000);
         let archive = tgz_with(&[("o/lib/libonnxruntime.so.9.9", &lib, b'0')]);
         let slow = serve(archive.clone(), Mode::Ranges, 120);
+        // the last origin is not held to a minimum speed (the caller's tuning applies as given), so this one
+        // must not either: `quick()` has one for the origins that have another behind them, and a slow runner
+        // would otherwise turn 120 ms per chunk into "too slow"
         let run = install(
             file_of(vec![tgz_origin(&slow.url, &archive, &lib)]),
-            &quick(),
+            &Tuning {
+                min_speed: None,
+                ..quick()
+            },
         );
         run.result.as_ref().unwrap();
         assert_eq!(run.origins_seen, vec![0]);
