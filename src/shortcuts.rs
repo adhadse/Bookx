@@ -272,12 +272,10 @@ pub fn native_for(accel: &str, mac: bool) -> String {
 /// windows had no way to close, minimise or zoom (found in a macOS VM). Right side, as GTK's own documentation shows them.
 pub const MAC_DECORATION_LAYOUT: &str = ":minimize,maximize,close";
 
-/// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator).
+/// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
+/// close shortcut already (Ctrl+W, see `native`).
 pub fn mac_window_accels() -> &'static [(&'static str, &'static str)] {
-    &[
-        ("window.close", "<Primary>w"),
-        ("window.minimize", "<Primary>m"),
-    ]
+    &[("window.minimize", "<Primary>m")]
 }
 
 /// Is the "primary" modifier held: Control, or Command on a Mac (the key presses that are not accelerators ask this).
