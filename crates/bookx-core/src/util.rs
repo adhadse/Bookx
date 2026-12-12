@@ -567,12 +567,110 @@ pub fn sanitize_filename(name: &str) -> String {
     if s.is_empty() {
         s = "Unknown".into();
     }
+    if is_windows_device_name(&s) {
+        s.insert(0, '_');
+    }
     s
+}
+
+/// The `\\?\` form of an absolute Windows path that is too long for the classic API (260 characters), for code that
+/// passes the path to a C library which does not add the prefix itself (SQLite). `None` when the path is short enough,
+/// relative, or already in that form. `/` becomes `\` (the prefix switches off the translation).
+pub fn windows_verbatim(path: &str) -> Option<String> {
+    const LIMIT: usize = 240;
+    if path.chars().count() < LIMIT || path.starts_with("\\\\?\\") {
+        return None;
+    }
+    let p = path.replace('/', "\\");
+    if let Some(unc) = p.strip_prefix("\\\\") {
+        return Some(format!("\\\\?\\UNC\\{unc}"));
+    }
+    let b = p.as_bytes();
+    (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\')
+        .then(|| format!("\\\\?\\{p}"))
+}
+
+/// `windows_verbatim` on a `Path`; on other systems the path is returned unchanged.
+pub fn long_path(path: &std::path::Path) -> std::path::PathBuf {
+    if cfg!(windows) {
+        if let Some(v) = path.to_str().and_then(windows_verbatim) {
+            return v.into();
+        }
+    }
+    path.to_path_buf()
+}
+
+/// True when Windows treats the name as a device (`CON`, `NUL.epub`, `com1.txt`, `LPT3`): the part before the first
+/// dot, without trailing spaces, is a reserved name in any case. A file or folder of that name cannot be created or
+/// opened normally there, so the library layout and every exported file name avoid it on all systems (a library is
+/// often synced to a Windows machine).
+pub fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ');
+    let up = stem.to_uppercase();
+    matches!(
+        up.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ((up.starts_with("COM") || up.starts_with("LPT"))
+        && up.chars().count() == 4
+        && up
+            .chars()
+            .nth(3)
+            .is_some_and(|c| c.is_ascii_digit() || matches!(c, '¹' | '²' | '³')))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_windows_paths_get_the_verbatim_prefix() {
+        let long = format!("C:/Users/x/{}/library", "a".repeat(260));
+        let v = windows_verbatim(&long).unwrap();
+        assert!(
+            v.starts_with("\\\\?\\C:\\Users\\x\\aaa")
+                && v.ends_with("\\library")
+                && !v.contains('/')
+        );
+        let unc = format!("\\\\srv\\share\\{}", "b".repeat(250));
+        assert!(
+            windows_verbatim(&unc)
+                .unwrap()
+                .starts_with("\\\\?\\UNC\\srv\\share\\")
+        );
+        assert_eq!(windows_verbatim("C:/short/path"), None);
+        assert_eq!(
+            windows_verbatim(&format!("\\\\?\\C:\\{}", "a".repeat(300))),
+            None
+        );
+        assert_eq!(windows_verbatim(&"rel/".repeat(100)), None);
+    }
+
+    #[test]
+    fn device_names_get_a_prefix_and_other_names_do_not() {
+        for bad in [
+            "CON",
+            "nul",
+            "Aux",
+            "PRN",
+            "COM1",
+            "lpt9",
+            "NUL.epub",
+            "con.tar.gz",
+            "COM³",
+            "CON ",
+        ] {
+            assert!(is_windows_device_name(bad), "{bad}");
+            assert!(sanitize_filename(bad).starts_with('_'), "{bad}");
+        }
+        for ok in [
+            "Console", "CONTRACT", "COM10", "COM", "LPT", "Nulla", "The CON", "x.CON",
+        ] {
+            assert!(!is_windows_device_name(ok), "{ok}");
+            assert_eq!(sanitize_filename(ok), ok);
+        }
+        // trailing dot or space is trimmed first, then the device name is caught
+        assert_eq!(sanitize_filename("aux. "), "_aux");
+    }
 
     #[test]
     fn resolves() {

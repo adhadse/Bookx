@@ -7774,7 +7774,8 @@ impl SimpleComponent for LibraryView {
                     }
                     // `convertto=<target>:<path>` converts the selected (or first) book without dialogs
                     other if other.starts_with("convertto=") => {
-                        if let Some((id, dest)) = other[10..].rsplit_once(':') {
+                        // the first colon: a Windows destination has a drive letter (`mobi:C:/out/t.mobi`)
+                        if let Some((id, dest)) = other[10..].split_once(':') {
                             let book =
                                 self.selected.first().copied().or_else(|| {
                                     self.shared.lib.borrow().books.first().map(|b| b.id)
