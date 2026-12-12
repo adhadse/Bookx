@@ -1,0 +1,32 @@
+title = "Incremental backup to a WebDAV address (a local test server with basic authentication), list, deep verify and restore"
+needs = ["python"]
+
+[[step]]
+cli = ["library", "add", "{fix}/plain/plain.epub", "{fix}/fb2/story.fb2"]
+exit = 0
+
+[[step]]
+run = ["{py}", "{ports}/../fake-webdav.py", "{work}/dav.port", "{work}/davroot", "ports:secret"]
+background = "dav"
+settle = 3
+
+[[step]]
+env = { BOOKX_WEBDAV_PASSWORD = "secret" }
+cli = ["backup", "run", "--to", "http://127.0.0.1:{port:{work}/dav.port}/", "--user", "ports"]
+exit = 0
+expect = ["backed up 4 file\\(s\\)|backed up"]
+
+[[step]]
+env = { BOOKX_WEBDAV_PASSWORD = "secret" }
+cli = ["backup", "verify", "--to", "http://127.0.0.1:{port:{work}/dav.port}/", "--user", "ports", "--deep"]
+exit = 0
+expect = ["all good"]
+
+[[step]]
+env = { BOOKX_WEBDAV_PASSWORD = "secret" }
+cli = ["backup", "restore", "--to", "http://127.0.0.1:{port:{work}/dav.port}/", "--user", "ports", "--into", "{work}/restored", "latest"]
+exit = 0
+files = ["{work}/restored"]
+
+[[step]]
+kill = "dav"

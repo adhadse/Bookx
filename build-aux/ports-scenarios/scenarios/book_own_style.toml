@@ -1,0 +1,6 @@
+title = "A book's own style: page markers, generated content, coloured note references (issue 120 test book)"
+
+[[step]]
+gui = "library:import={fix}/pagemarks,wait:2500,read:1,wait:3500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,reader:ui-shot:{shots}/book_own_style.png,wait:600,quit"
+expect = ["^probe-colors:", "^probe-lines:"]
+reject = ["panicked", "CRITICAL"]

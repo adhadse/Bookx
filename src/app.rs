@@ -62,6 +62,16 @@ impl std::fmt::Debug for UndoFn {
 }
 
 /// The title and the text of the page that replaces the opening page when a book cannot be opened.
+/// The size a new window gets: the wanted size, but at most 90 % of the monitor (in logical pixels, the task bar or
+/// dock takes some of the rest) and never below what the window can be laid out in.
+pub fn fit_window_size(w: i32, h: i32, monitor: (i32, i32)) -> (i32, i32) {
+    let (mw, mh) = monitor;
+    if mw <= 0 || mh <= 0 {
+        return (w, h);
+    }
+    (w.min(mw * 9 / 10).max(360), h.min(mh * 9 / 10).max(360))
+}
+
 pub fn open_error_texts(pdf: bool, error: &str) -> (String, String) {
     let title = if pdf {
         tr("Could not open the PDF")
@@ -344,6 +354,17 @@ impl SimpleComponent for App {
             Some((w.parse().ok()?, h.parse().ok()?))
         }) {
             (win_w, win_h) = (w, h);
+        }
+        if cfg!(any(windows, target_os = "macos")) {
+            // Windows and macOS do not keep a new window on the screen: 1280 px wide is wider than a 1366 px laptop
+            // at 150 % scale (911 logical px), and the window buttons ended up off screen (Windows VM, scale 150 %)
+            if let Some(m) = gtk::gdk::Display::default()
+                .and_then(|d| d.monitors().item(0))
+                .and_downcast::<gtk::gdk::Monitor>()
+            {
+                let g = m.geometry();
+                (win_w, win_h) = fit_window_size(win_w, win_h, (g.width(), g.height()));
+            }
         }
         root.set_default_size(win_w, win_h);
         if cfg.maximized {
@@ -1279,10 +1300,11 @@ impl SimpleComponent for App {
                             }
                         }
                         "win-dump" => eprintln!(
-                            "window: {}x{} maximized={}",
+                            "window: {}x{} maximized={} scale={}",
                             self.window.width(),
                             self.window.height(),
-                            self.window.is_maximized()
+                            self.window.is_maximized(),
+                            self.window.scale_factor()
                         ),
                         "open-error" => {
                             let found = self.nav.visible_page().and_then(|p| {
@@ -2624,5 +2646,21 @@ mod about_tests {
             translator_credits("Ana <ana@example.org>"),
             "Ana <ana@example.org>"
         );
+    }
+}
+
+#[cfg(test)]
+mod window_fit_tests {
+    use super::fit_window_size;
+
+    #[test]
+    fn a_window_is_never_wider_than_the_monitor() {
+        // a 1366x768 laptop at 150 % scale is 911x512 logical pixels
+        assert_eq!(fit_window_size(1280, 800, (911, 512)), (819, 460));
+        // a big screen leaves the saved size alone
+        assert_eq!(fit_window_size(1280, 800, (2560, 1440)), (1280, 800));
+        // no monitor information: unchanged; a tiny one still leaves a usable window
+        assert_eq!(fit_window_size(1280, 800, (0, 0)), (1280, 800));
+        assert_eq!(fit_window_size(1280, 800, (300, 200)), (360, 360));
     }
 }

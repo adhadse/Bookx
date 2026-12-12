@@ -1,0 +1,6 @@
+title = "Library search, including the text of the books (full-text index)"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/second,wait:2500,library:import={fix}/rich,wait:2500,library:fulltext,wait:2000,library:search=text:functionality,wait:600,library:dump,library:search=text:zzzzqqqq,wait:600,library:dump,library:search=text:\"talks about\",wait:600,library:dump,library:search=title:second text:functionality,wait:600,library:dump,library:search=text:zyzzyva,wait:600,library:dump,library:search=,wait:400,library:dump,wait:600,quit"
+expect = ["^fulltext: indexed=Some\\(3\\)", "^title: .*2 of 3 books", "^title: .*0 of 3 books", "^title: .*1 of 3 books", "^title: .*3 books"]
+reject = ["panicked", "CRITICAL"]

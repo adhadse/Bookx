@@ -1,0 +1,3 @@
+title = "Send to a USB mass-storage e-reader (drive letters, safe removal, FAT32 names)"
+mode = "manual-only"
+why = "no USB passthrough in the rootless container; a Kobo/Kindle/Boox on a real Windows PC is needed (drive-letter discovery, long names on FAT32, eject)"

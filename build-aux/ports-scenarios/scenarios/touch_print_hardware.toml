@@ -1,0 +1,3 @@
+title = "Touch input and gestures, pen, printing, real speakers and headphones (device changes while playing), real file dialogs from Explorer drag and drop"
+mode = "manual-only"
+why = "no touch screen, printer or physical sound hardware in the VM; drag and drop from Explorer and the native chooser need a person"

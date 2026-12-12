@@ -1,0 +1,8 @@
+title = "Cold start to a drawn library window, measured by the app's own log (milliseconds)"
+mode = "semi"
+why = "the number is a VM number (software rendering, shared disk): it is recorded for trends, not judged"
+
+[[step]]
+gui = "wait:1200,shot:{shots}/startup_time.png,quit"
+expect = ["library opened: 0 books", "screenshot saved"]
+exit = 0

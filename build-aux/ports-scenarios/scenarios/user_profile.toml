@@ -1,0 +1,14 @@
+title = "The account name has a space and non-ASCII letters: default library in Documents, settings in AppData, import, open, and no user name in the diagnostics"
+os = ["windows"]
+lib = "default"
+needs = ["user"]
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:dump,wait:600,close:,wait:800,diag:,report:open,wait:900,report:preview,wait:600,quit"
+expect = ["^labels: 1 of \\d+", "Library: .*Bookx Library", "Settings file: ~"]
+reject = ["panicked", "CRITICAL", "J.rgen", "Ünal", "Unal"]
+
+[[step]]
+cli = ["library", "dump"]
+expect = ['"title": "UI Test Book"']
+files = ["{lib}/Test Author"]

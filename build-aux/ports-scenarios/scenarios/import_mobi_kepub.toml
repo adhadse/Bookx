@@ -1,0 +1,10 @@
+title = "A MOBI and a KEPUB file are imported through the format readers"
+
+[[step]]
+gui = "library:import={fix}/mobi,wait:3000,library:import={fix}/kepub,wait:3000,library:dump,wait:600,quit"
+expect = ["^title: Home \\| [12] books?"]
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+cli = ["--library", "{lib}", "library", "dump"]
+expect = ['"title": "UI Test Book"']

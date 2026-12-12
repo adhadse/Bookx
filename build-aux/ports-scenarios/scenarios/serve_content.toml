@@ -1,0 +1,22 @@
+title = "The content server (bookx-cli serve): web page, OPDS feed, a download, the KOSync info and the Audiobookshelf-compatible login and library calls, from inside the machine"
+
+[[step]]
+cli = ["library", "add", "{fix}/plain/plain.epub"]
+exit = 0
+
+[[step]]
+cli = ["serve", "--port", "18081", "--abs", "--account", "ports:secret"]
+background = "srv"
+settle = 4
+
+[[step]]
+http = [
+  ["http://127.0.0.1:18081/healthcheck", "."],
+  ["http://127.0.0.1:18081/ping", "success"],
+  ["http://127.0.0.1:18081/bookx/info", "."],
+  ["http://127.0.0.1:18081/login", "token", "POST", '{"username":"ports","password":"secret"}'],
+  ["http://127.0.0.1:18081/login", "ERROR .*401", "POST", '{"username":"ports","password":"wrong"}'],
+]
+
+[[step]]
+kill = "srv"

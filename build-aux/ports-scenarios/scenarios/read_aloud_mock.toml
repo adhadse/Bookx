@@ -1,0 +1,7 @@
+title = "Read aloud: the player card, play, pause, speed and stop with the silent mock voice (the sink and the card are real)"
+
+[[step]]
+env = { BOOKX_TTS_MOCK = "150", BOOKX_TTS_DIR = "{work}/tts" }
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:tts-voices,reader:tts-play,wait:1300,reader:tts-dump,reader:tts-pause,wait:300,reader:tts-dump,reader:tts-play,wait:300,reader:tts-speed:2,reader:tts-dump,reader:tts-stop,wait:300,reader:tts-dump,wait:400,quit"
+reject = ["panicked", "CRITICAL"]
+expect = ["^tts"]

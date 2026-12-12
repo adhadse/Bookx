@@ -1,0 +1,12 @@
+title = "Import EPUB, FB2, CBZ and a book with a cover; titles, authors and covers reach the catalogue"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/fb2,wait:2500,library:import={fix}/saga,wait:2500,library:import={fix}/rich,wait:3000,library:dump,wait:600,quit"
+expect = ["^title: Home \\| 4 books"]
+reject = ["panicked", "CRITICAL"]
+exit = 0
+
+[[step]]
+cli = ["--library", "{lib}", "library", "dump"]
+expect = ['"title": "UI Test Book"', '"title": "Solaris Imported"', '"Stan Lem"', '"title": "Saga One"', '"title": "Rich Book"', '"cover": "Rita Rich/Rich Book \(\d+\)/cover.png"']
+files = ["{lib}/Rita Rich/Rich Book (4)/cover.png"]

@@ -1,0 +1,3 @@
+title = "GTK's GPU renderers (ngl / Vulkan) on a real GPU, page-turn smoothness, fractional scaling on several monitors"
+mode = "manual-only"
+why = "the VM has no GPU: everything here runs with GSK_RENDERER=cairo"

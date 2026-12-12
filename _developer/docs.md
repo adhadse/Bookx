@@ -390,3 +390,5 @@ Audiobookshelf first run (`src/ui/abs_share.rs`): `prefs:abs-password=show|copy|
 Audiobooks linked to e-books (`src/ui/abs_share.rs`): `prefs:abs-linked=on|off` (the switch under the server switch; the dump has `linked=`), scenario `abs_linked` in `build-aux/ui-tests-sync.sh`; `bookx-cli serve --abs --abs-linked` is the same setting for the command line.
 
 Listening statistics (`src/app.rs`, `src/ui/mod.rs`): `audio:legacy-stats=ID:SECS` writes the `listening.json` an older Bookx leaves, `audio:stats-import` moves it into the database now (`audio_stats_import: done sessions=N finished=M | nofile | unreadable | error ..`), `audio:stats-files` lists the `listening.json*` files (`audio_stats_files:`); scenario `audio_stats_import` in `build-aux/ui-tests-audiobook.sh`.
+
+Ports (Windows, macOS): `build-aux/ports-scenarios/` runs the same dev hooks against a built bundle with a TOML scenario per feature (`run.py`, README there); `build-aux/winvm/vm.sh` runs a Windows 11 VM on a Linux box for it (`docs/port-windows-vm.md`). `app:win-dump` also prints `scale=`.

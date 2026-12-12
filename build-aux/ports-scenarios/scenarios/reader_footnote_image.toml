@@ -1,0 +1,6 @@
+title = "A footnote pops up, a picture opens in the image viewer, the contents list is nested"
+
+[[step]]
+gui = "library:import={fix}/rich,wait:2500,read:1,wait:3500,reader:link=OEBPS/c1.xhtml#fn1,wait:700,reader:dump,reader:image-click,wait:1200,reader:image-viewer=dump,reader:image-viewer=close,reader:toc,wait:500,reader:ui-shot:{shots}/reader_footnote_image.png,wait:600,quit"
+expect = ["^footnote_popup: (?!none)"]
+reject = ["panicked", "CRITICAL"]

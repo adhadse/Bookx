@@ -1,0 +1,8 @@
+title = "The ONNX Runtime for the voices downloads from its pinned URL, matches its hash and loads (needs the internet)"
+needs = ["net"]
+
+[[step]]
+cli = ["audio-check", "--seconds", "1", "--runtime", "{work}/ort"]
+timeout = 300
+exit = 0
+expect = ["onnxruntime:"]

@@ -1,0 +1,3 @@
+title = "Japanese IME composition in the search box (Microsoft IME, TSF)"
+mode = "manual-only"
+why = "needs real key input through the Text Services Framework; the VM has the keyboard layout but nothing drives composition. Also check the candidate window position next to the caret."

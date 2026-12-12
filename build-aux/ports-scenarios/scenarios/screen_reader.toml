@@ -1,0 +1,3 @@
+title = "Narrator / NVDA read the library and the reader (UI Automation from GTK 4)"
+mode = "manual-only"
+why = "needs a screen reader and a person to judge the speech; GTK 4 accessibility on Windows is the known weak spot"

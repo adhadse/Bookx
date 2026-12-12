@@ -487,7 +487,7 @@ fn pre_migration_backup(path: &Path, conn: &Connection) -> Result<Option<PathBuf
 /// SQLite's online backup of `conn` into the new file `copy`; on failure the half-written file is removed.
 fn copy_database(conn: &Connection, copy: &Path) -> Result<()> {
     let result = (|| -> Result<()> {
-        let mut dst = Connection::open(copy)?;
+        let mut dst = Connection::open(bookx_core::util::long_path(copy))?;
         let backup = rusqlite::backup::Backup::new(conn, &mut dst)?;
         backup.run_to_completion(256, Duration::from_millis(0), None)?;
         Ok(())
@@ -556,7 +556,8 @@ impl SqliteStore {
                 std::fs::create_dir_all(dir)?;
             }
         }
-        let conn = Connection::open(path)
+        // SQLite hands the name to CreateFileW as it is: a library path over 260 characters needs the `\\?\` form
+        let conn = Connection::open(bookx_core::util::long_path(path))
             .with_context(|| format!("cannot open database {}", path.display()))?;
         let backup = pre_migration_backup(path, &conn)
             .with_context(|| format!("cannot update the library {}", path.display()))?;
@@ -1162,7 +1163,7 @@ impl SqliteStore {
         }
         let tmp = tmp_sibling(path);
         let result = (|| -> Result<()> {
-            let mut dst = Connection::open(&tmp)?;
+            let mut dst = Connection::open(bookx_core::util::long_path(&tmp))?;
             {
                 let conn = self.lock();
                 let backup = rusqlite::backup::Backup::new(&conn, &mut dst)?;
@@ -1181,8 +1182,11 @@ impl SqliteStore {
     /// Replaces the whole content of this store with the backup at `path`. The backup is validated
     /// first; on error the store is unchanged. Older backups are migrated to the current schema.
     pub fn restore_from(&self, path: &Path) -> Result<()> {
-        let src = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .with_context(|| format!("cannot open backup {}", path.display()))?;
+        let src = Connection::open_with_flags(
+            bookx_core::util::long_path(path),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .with_context(|| format!("cannot open backup {}", path.display()))?;
         let version: i32 = src
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .with_context(|| format!("{} is not a Bookx database", path.display()))?;
@@ -1223,7 +1227,10 @@ impl SqliteStore {
 
     /// Like [`check_integrity`](Self::check_integrity) for a database file that may be unreadable.
     pub fn check_file(path: &Path) -> Vec<String> {
-        match Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY) {
+        match Connection::open_with_flags(
+            bookx_core::util::long_path(path),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+        ) {
             Ok(conn) => integrity_messages(&conn),
             Err(e) => vec![e.to_string()],
         }

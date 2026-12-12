@@ -1,0 +1,13 @@
+title = "Highlights, a note and a bookmark are kept across a restart"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:4000,reader:select,wait:1000,reader:hl,wait:1500,reader:bookmark-toggle,wait:900,reader:hl-count,wait:400,close:,wait:1500,wait:600,quit"
+expect = ["^marks: highlights=1"]
+
+[[step]]
+gui = "read:1,wait:4000,reader:hl-count,reader:side-open,wait:400,reader:side-state,wait:600,quit"
+expect = ["^marks: highlights=1 notes=0 bookmarks=1"]
+
+[[step]]
+cli = ["--library", "{lib}", "library", "dump"]
+expect = ['"highlights": \[\s*\{', '"bookmarks": \[\s*\{']

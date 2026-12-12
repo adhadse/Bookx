@@ -165,3 +165,9 @@ The list above names the crates that need a note. For completeness, the remainin
   Wikimedia Commons (<https://commons.wikimedia.org/wiki/Category:Little_Nemo_in_Slumberland>, tagged "Public domain") into the
   developer's cache (`~/.cache/bookx-testbooks`) so the comic pictures in the wiki can show a real comic. The pictures that show the
   pages (`wiki/docs/assets/reader-comic-*.png`) are published with the wiki, with credit to Winsor McCay on the Reading page.
+
+- Windows bundle only: `vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`, `msvcp140_1.dll` (Microsoft Visual C++ 2015-2022
+  runtime), copied from the build machine by `build-aux/windows-bundle.sh` next to `bookx.exe` so that the ONNX Runtime
+  (read aloud with Kokoro or Piper; built with MSVC and downloaded at run time) loads on a Windows that has no Visual C++
+  Redistributable. These are Microsoft "Distributable Code" that the Visual C++ Redistributable terms allow to be shipped
+  with an application (app-local deployment). They are Microsoft's, not covered by this project's licence.

@@ -282,6 +282,25 @@ mod tests {
     }
 
     #[test]
+    fn windows_device_names_never_become_a_folder_or_file_name() {
+        // found by running the Windows bundle in a VM: an author "NUL" made the folder `NUL/`, which Windows cannot create
+        let p = plan(&Layout::Tree, &meta("CON", "NUL"), 3, "epub", None, &free).unwrap();
+        assert_eq!(p.file, "_NUL/_CON (3)/_CON - _NUL.epub");
+        let p = plan(
+            &Layout::Tree,
+            &meta("NUL.epub", "aux."),
+            2,
+            "epub",
+            None,
+            &free,
+        )
+        .unwrap();
+        assert_eq!(p.file, "_aux/_NUL.epub (2)/_NUL.epub - _aux.epub");
+        let p = plan(&Layout::Flat, &meta("Dune", "Com1"), 1, "epub", None, &free).unwrap();
+        assert_eq!(p.file, "_Com1 - Dune.epub");
+    }
+
+    #[test]
     fn flat_adds_the_id_only_on_a_clash() {
         let m = meta("Dune", "Frank Herbert");
         let p = plan(&Layout::Flat, &m, 7, "epub", None, &free).unwrap();

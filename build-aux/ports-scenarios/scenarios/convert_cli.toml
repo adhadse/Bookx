@@ -1,0 +1,27 @@
+title = "bookx-cli convert writes MOBI, AZW3, FB2, KEPUB, DOCX and a Markdown-sourced EPUB"
+
+[[step]]
+mkdir = ["{work}/out"]
+
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/t.mobi"]
+exit = 0
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/t.azw3"]
+exit = 0
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/t.fb2"]
+exit = 0
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/t.kepub.epub"]
+exit = 0
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/t.docx"]
+exit = 0
+[[step]]
+cli = ["convert", "{fix}/plain/plain.epub", "{work}/out/Ünï côdé 日本.mobi"]
+exit = 0
+
+[[step]]
+run = ["{py}", "-c", "import sys,zipfile; d=r'{work}/out/'; m=lambda n: open(d+n,'rb').read()[60:68]; print('mobi', m('t.mobi')); print('azw3', m('t.azw3')); print('fb2', b'<FictionBook' in open(d+'t.fb2','rb').read()); print('kobo', b'koboSpan' in b''.join(zipfile.ZipFile(d+'t.kepub.epub').read(n) for n in zipfile.ZipFile(d+'t.kepub.epub').namelist() if n.endswith('html'))); print('docx', zipfile.ZipFile(d+'t.docx').testzip()); print('uni', m('Ünï côdé 日本.mobi'))"]
+expect = ["^mobi b'BOOKMOBI'", "^azw3 b'BOOKMOBI'", "^fb2 True", "^kobo True", "^docx None", "^uni b'BOOKMOBI'"]
