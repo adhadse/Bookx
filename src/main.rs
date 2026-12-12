@@ -210,7 +210,9 @@ fn main() {
 
     // File arguments are handled by the app itself, not by GApplication.
     let app = RelmApp::new(config::APP_ID).with_args(vec![]);
-    forward_links_to_running_instance();
+    if single_instance_forwarding() {
+        forward_links_to_running_instance();
+    }
     #[cfg(target_os = "macos")]
     handle_open_document();
     icons::install();
@@ -256,6 +258,14 @@ fn handle_open_document() {
     });
 }
 
+/// Handing a file or link to a running Bookx goes over the session bus. Windows has none (GLib: "win32 session dbus
+/// binary not found"), and there `register()` before the main loop left a process with no window that never started
+/// (found by running the Windows bundle in a VM: `bookx.exe book.epub` hung), so a Windows start with a file opens it
+/// itself.
+fn single_instance_forwarding() -> bool {
+    !cfg!(windows)
+}
+
 /// A second `bookx` while Bookx runs (`bookx bookx://open?id=3`, Open With, `bookx --doc book.epub`): hands what
 /// it was asked to the running process through application actions and leaves.
 fn forward_links_to_running_instance() {
@@ -280,5 +290,13 @@ fn forward_links_to_running_instance() {
         // let the message go out before this process ends
         app.activate();
         std::process::exit(0);
+    }
+}
+
+#[cfg(test)]
+mod main_tests {
+    #[test]
+    fn forwarding_to_a_running_instance_needs_a_session_bus() {
+        assert_eq!(super::single_instance_forwarding(), !cfg!(windows));
     }
 }

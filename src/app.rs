@@ -1279,10 +1279,11 @@ impl SimpleComponent for App {
                             }
                         }
                         "win-dump" => eprintln!(
-                            "window: {}x{} maximized={}",
+                            "window: {}x{} maximized={} scale={}",
                             self.window.width(),
                             self.window.height(),
-                            self.window.is_maximized()
+                            self.window.is_maximized(),
+                            self.window.scale_factor()
                         ),
                         "open-error" => {
                             let found = self.nav.visible_page().and_then(|p| {
