@@ -91,7 +91,11 @@ pub fn apply_app_accels(app: &gtk::Application) {
         if a.group == Group::Reader || a.group == Group::Editor || is_local_only(&a.action) {
             continue;
         }
-        let keys = cur.effective(&a.action);
+        let keys: Vec<String> = cur
+            .effective(&a.action)
+            .iter()
+            .map(|k| shortcuts::native(k))
+            .collect();
         let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
         app.set_accels_for_action(&a.action, &refs);
     }
@@ -154,7 +158,11 @@ pub fn accel_of(key: gdk::Key, mods: gdk::ModifierType) -> Option<String> {
     let name = lower.name()?;
     shortcuts::from_press(
         mods.contains(gdk::ModifierType::SHIFT_MASK),
-        mods.contains(gdk::ModifierType::CONTROL_MASK),
+        shortcuts::primary_held(
+            mods.contains(gdk::ModifierType::CONTROL_MASK),
+            mods.contains(gdk::ModifierType::META_MASK),
+            cfg!(target_os = "macos"),
+        ),
         mods.contains(gdk::ModifierType::ALT_MASK),
         mods.contains(gdk::ModifierType::SUPER_MASK),
         name.as_str(),

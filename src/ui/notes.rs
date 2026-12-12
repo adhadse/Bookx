@@ -971,7 +971,9 @@ impl State {
         {
             let f = do_save.clone();
             sc.add_shortcut(gtk::Shortcut::new(
-                gtk::ShortcutTrigger::parse_string("<Control>Return|<Control>KP_Enter"),
+                gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(
+                    "<Control>Return|<Control>KP_Enter",
+                )),
                 Some(gtk::CallbackAction::new(move |_, _| {
                     f();
                     glib::Propagation::Stop

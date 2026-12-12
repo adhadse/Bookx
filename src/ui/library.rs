@@ -46,7 +46,7 @@ fn library_keys() -> gtk::ShortcutController {
     let sc = gtk::ShortcutController::new();
     sc.set_scope(gtk::ShortcutScope::Local);
     for (accel, action) in super::shortcuts_dialog::library_local_shortcuts() {
-        if let Some(t) = gtk::ShortcutTrigger::parse_string(&accel) {
+        if let Some(t) = gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(&accel)) {
             sc.add_shortcut(gtk::Shortcut::new(
                 Some(t),
                 Some(gtk::NamedAction::new(&action)),
@@ -5921,7 +5921,7 @@ impl SimpleComponent for LibraryView {
             sc.set_propagation_phase(gtk::PropagationPhase::Bubble);
             let root_w = root.clone();
             sc.add_shortcut(gtk::Shortcut::new(
-                gtk::ShortcutTrigger::parse_string("<Control>v"),
+                gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native("<Control>v")),
                 Some(gtk::CallbackAction::new(move |_, _| {
                     let tx = tx.clone();
                     root_w.display().clipboard().read_text_async(

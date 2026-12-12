@@ -684,6 +684,11 @@ pub const COMMANDS: &[Command] = &[
 
 /// "<Control><Shift>p" as "Ctrl+Shift+P".
 pub fn accel_label(accel: &str) -> String {
+    accel_label_for(accel, cfg!(target_os = "macos"))
+}
+
+/// The same for a given system: the primary key is called Cmd on a Mac (see `shortcuts::native`).
+pub fn accel_label_for(accel: &str, mac: bool) -> String {
     if accel.is_empty() {
         return String::new();
     }
@@ -694,6 +699,7 @@ pub fn accel_label(accel: &str) -> String {
             break;
         };
         out.push(match m {
+            "Control" | "Primary" if mac => "Cmd".to_string(),
             "Control" | "Primary" => "Ctrl".to_string(),
             other => other.to_string(),
         });
@@ -1145,6 +1151,9 @@ mod tests {
     #[test]
     fn accelerators_are_shown_for_people() {
         assert_eq!(accel_label("<Control>o"), "Ctrl+O");
+        assert_eq!(accel_label_for("<Control>o", true), "Cmd+O");
+        assert_eq!(accel_label_for("<Control><Shift>p", true), "Cmd+Shift+P");
+        assert_eq!(accel_label_for("<Control>o", false), "Ctrl+O");
         assert_eq!(accel_label("<Control><Shift>p"), "Ctrl+Shift+P");
         assert_eq!(accel_label("<Control>comma"), "Ctrl+,");
         assert_eq!(accel_label("F11"), "F11");

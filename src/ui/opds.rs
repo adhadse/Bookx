@@ -251,7 +251,7 @@ fn build(shared: &SharedRef, import: Import) -> Rc<Ui> {
         let sc = gtk::ShortcutController::new();
         sc.set_scope(gtk::ShortcutScope::Local);
         sc.add_shortcut(gtk::Shortcut::new(
-            gtk::ShortcutTrigger::parse_string("<Control>f"),
+            gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native("<Control>f")),
             Some(gtk::CallbackAction::new(move |_, _| {
                 if toggle.is_visible() {
                     toggle.set_active(true);

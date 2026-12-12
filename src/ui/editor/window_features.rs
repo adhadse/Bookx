@@ -238,7 +238,7 @@ impl Editor {
         sc.set_scope(gtk::ShortcutScope::Local);
         let add = |accel: &str, id: &'static str| {
             let tx = self.sender.input_sender().clone();
-            if let Some(t) = gtk::ShortcutTrigger::parse_string(accel) {
+            if let Some(t) = gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(accel)) {
                 sc.add_shortcut(gtk::Shortcut::new(
                     Some(t),
                     Some(gtk::CallbackAction::new(move |_, _| {

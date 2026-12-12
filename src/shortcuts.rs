@@ -253,6 +253,26 @@ pub fn is_bare_text_key(accel: &str) -> bool {
     }
 }
 
+/// The accelerator as GTK is given it: on a Mac the "Control" of the defaults is the Command key (`<Primary>`: Command
+/// there, Control everywhere else), as in every Mac program, so Cmd+Q quits and Cmd+, opens the settings. Other systems
+/// get the text unchanged.
+pub fn native(accel: &str) -> String {
+    native_for(accel, cfg!(target_os = "macos"))
+}
+
+pub fn native_for(accel: &str, mac: bool) -> String {
+    if mac {
+        accel.replace("<Control>", "<Primary>")
+    } else {
+        accel.to_string()
+    }
+}
+
+/// Is the "primary" modifier held: Control, or Command on a Mac (the key presses that are not accelerators ask this).
+pub fn primary_held(control: bool, meta: bool, mac: bool) -> bool {
+    control || (mac && meta)
+}
+
 /// "<Control>o" as "Ctrl+O" (see `palette::accel_label`).
 pub fn label(accel: &str) -> String {
     palette::accel_label(accel)
@@ -858,6 +878,25 @@ mod tests {
         assert_eq!(shortcut("Reload the Book").as_deref(), Some("F5"));
         assert_eq!(shortcut("Toggle Bookmark").as_deref(), Some(""));
         assert_eq!(display("reader.reload", ""), "F5");
+    }
+
+    #[test]
+    fn on_a_mac_the_default_control_key_is_command() {
+        assert_eq!(native_for("<Control>q", true), "<Primary>q");
+        assert_eq!(native_for("<Control><Shift>p", true), "<Primary><Shift>p");
+        assert_eq!(
+            native_for("<Control>Return|<Control>KP_Enter", true),
+            "<Primary>Return|<Primary>KP_Enter"
+        );
+        // other systems get the text as it is, and a key without Control is not touched
+        assert_eq!(native_for("<Control>q", false), "<Control>q");
+        assert_eq!(native_for("F5", true), "F5");
+        assert_eq!(native_for("<Alt>Left", true), "<Alt>Left");
+        // Command counts as the primary key only on a Mac
+        assert!(primary_held(true, false, false));
+        assert!(primary_held(false, true, true));
+        assert!(!primary_held(false, true, false));
+        assert!(!primary_held(false, false, true));
     }
 
     #[test]
