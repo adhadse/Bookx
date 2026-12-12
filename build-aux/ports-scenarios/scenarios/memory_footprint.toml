@@ -1,0 +1,15 @@
+title = "Memory of the app with a book open (working set, MB) stays under a generous budget"
+os = ["windows"]
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:20000,quit"
+background = "app"
+settle = 12
+
+[[step]]
+run = ["powershell.exe", "-NoProfile", "-Command", "$w=(Get-Process bookx | Select-Object -First 1).WorkingSet64/1MB; 'working_set_mb=' + [int]$w; if ($w -gt 700) { exit 1 }"]
+expect = ["^working_set_mb=\\d+"]
+exit = 0
+
+[[step]]
+kill = "app"

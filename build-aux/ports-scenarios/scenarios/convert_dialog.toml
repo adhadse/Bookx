@@ -1,0 +1,8 @@
+title = "Convert from the library (Convert to, and the Conversion Options page)"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:convertto=mobi:{work}/out/g.mobi,wait:2500,library:convertto=fb2:{work}/out/g.fb2,wait:2000,library:convertto=bogus:{work}/out/x,wait:600,convert:open,wait:600,convert:format=epub,convert:smarten=on,convert:format=mobi,convert:close,wait:500,quit"
+expect = ["convertto: mobi -> Some\\(Ok", "convertto: fb2 -> Some\\(Ok", "^convert_options:"]
+reject = ["panicked", "CRITICAL"]
+files = ["{work}/out/g.mobi", "{work}/out/g.fb2"]
+files_absent = ["{work}/out/x"]

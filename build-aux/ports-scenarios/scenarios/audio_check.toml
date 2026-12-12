@@ -1,0 +1,17 @@
+title = "Audio output through WASAPI (cpal): the virtual device, the missing-device message, and the real default device (two tones into the VM's sound card)"
+needs = ["audio"]
+mode = "semi"
+why = "A person has to hear the tones on real hardware; the VM only proves that the device opens and the samples are consumed"
+
+[[step]]
+cli = ["audio-check", "--seconds", "2"]
+exit = 0
+expect = ["^ok"]
+
+[[step]]
+cli = ["audio-check", "--no-device", "--seconds", "1"]
+exit = 0
+
+[[step]]
+cli = ["audio-check", "--device", "--seconds", "2"]
+timeout = 60

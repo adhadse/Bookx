@@ -1,0 +1,11 @@
+title = "A library in a folder with spaces, non-ASCII letters and CJK, 200+ characters long, with a book whose file name is non-ASCII"
+lib = "{work}/Bücher mit Leerzeichen und Ünïcode 日本語 ñandú/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library"
+
+[[step]]
+gui = "library:import={fix}/unicode,wait:3500,library:import={fix}/plain,wait:2500,read:1,wait:3000,reader:dump,wait:600,close:,wait:1000,library:dump,wait:600,quit"
+expect = ["^labels: ", "^title: Home \\| \\d+ books"]
+reject = ["panicked", "CRITICAL", "failed"]
+
+[[step]]
+cli = ["library", "dump"]
+expect = ['Ünïcode Bøøk 日本語', 'Zoë Müller']

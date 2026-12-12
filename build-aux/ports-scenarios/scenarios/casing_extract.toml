@@ -1,0 +1,16 @@
+title = "Importing the same file name in a different case (Book.EPUB and book.epub) and exporting to a folder that already has one"
+os = ["windows", "macos"]
+
+[[step]]
+copy = ["{fix}/plain/plain.epub", "{work}/in/Same.epub"]
+[[step]]
+cli = ["library", "add", "{work}/in/Same.epub"]
+exit = 0
+[[step]]
+mkdir = ["{work}/out"]
+[[step]]
+cli = ["library", "export", "1", "{work}/out/same.EPUB"]
+exit = 0
+[[step]]
+cli = ["library", "export", "1", "{work}/out/SAME.epub"]
+files = ["{work}/out/same.EPUB"]

@@ -46,6 +46,14 @@ settle() {
 }
 settle
 
+# ONNX Runtime (read aloud with Kokoro/Piper, downloaded at run time) is built with MSVC and needs the Visual C++
+# runtime, which a clean Windows does not have (docs/port-windows-vm.md): ship the redistributable DLLs app-local
+# (Microsoft's redistribution terms allow this for these files; NOTICE.md). The runner has them in System32.
+for f in vcruntime140.dll vcruntime140_1.dll msvcp140.dll msvcp140_1.dll; do
+    src=$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/$f
+    if [ -e "$src" ]; then cp "$src" "$DIR/bin/"; else echo "warning: $f not found, read aloud needs the VC++ redistributable on this machine"; fi
+done
+
 echo "==> gdk-pixbuf loaders, schemas, icons, GtkSourceView and espeak-ng data"
 cp -R "$MINGW_PREFIX/lib/gdk-pixbuf-2.0" "$DIR/lib/"
 settle # the loaders have DLL dependencies of their own (librsvg, ...)

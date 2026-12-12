@@ -1,0 +1,5 @@
+title = "The reader's bars fade after a few idle seconds and come back"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3000,reader:dump,wait:9000,reader:dump,wait:600,quit"
+expect = ["^idle: false", "^idle: true"]

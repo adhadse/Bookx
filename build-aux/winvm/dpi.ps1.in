@@ -1,0 +1,10 @@
+# vm.sh dpi PERCENT: the display scale of the logged-on user (100, 125, 150, 200); takes effect after the reboot vm.sh does
+$pct = __PCT__
+$logpixels = [int](96 * $pct / 100)
+Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name LogPixels -Value $logpixels -Type DWord
+Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Value 1 -Type DWord
+# DpiValue of the per-monitor settings: -1 .. 4 steps from the recommended scale; clear it so LogPixels is used
+Remove-Item 'HKCU:\Control Panel\Desktop\PerMonitorSettings' -Recurse -ErrorAction SilentlyContinue
+Remove-Item 'HKCU:\Control Panel\Desktop\WindowMetrics\AppliedDPI' -ErrorAction SilentlyContinue
+Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name AppliedDPI -Value $logpixels -Type DWord -ErrorAction SilentlyContinue
+'scale set to ' + $pct + '% (LogPixels ' + $logpixels + ')'

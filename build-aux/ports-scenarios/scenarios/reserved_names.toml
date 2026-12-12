@@ -1,0 +1,14 @@
+title = "Titles and authors that are Windows device names (CON, NUL.epub, aux.) and an EPUB with entries that differ only in case"
+
+[[step]]
+gui = "library:import={fix}/reserved,wait:3500,library:import={fix}/casetwins,wait:3000,library:dump,wait:600,quit"
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+cli = ["library", "dump"]
+expect = ['"title": "CON"', '"title": "NUL.epub"', '"title": "Case Twins"']
+reject = ['"file": "(NUL|aux|CON|AUX|Nul)/', '"file": "[^"]*/(CON|NUL|aux)( |\.)']
+
+[[step]]
+cli = ["library", "export", "2", "{work}/out/CON.epub"]
+exit = 0

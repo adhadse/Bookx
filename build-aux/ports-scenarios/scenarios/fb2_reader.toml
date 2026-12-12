@@ -1,0 +1,5 @@
+title = "An FB2 book is read through the format reader"
+
+[[step]]
+gui = "library:import={fix}/fb2,wait:2500,read:1,wait:3500,reader:page-text,wait:600,quit"
+expect = ["The ocean was alive"]

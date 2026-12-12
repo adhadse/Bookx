@@ -1,0 +1,6 @@
+title = "Reader layout (two pages, single, scroll), margins, line height and a font family from the system"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:columns,reader:set-look=layout:single+margin:8,wait:600,reader:columns,reader:set-look=layout:scroll+margin:160,wait:600,reader:columns,reader:ui-tweak:line_height=1.9,reader:ui-tweak:font=Serif,wait:1000,reader:ui-shot:{shots}/reader_layout_fonts.png,wait:600,quit"
+expect = ["^columns:"]
+reject = ["panicked", "CRITICAL"]

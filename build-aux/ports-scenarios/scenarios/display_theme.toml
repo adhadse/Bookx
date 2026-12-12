@@ -1,0 +1,7 @@
+title = "The window size, scale factor and colour scheme the system reports (dark mode, high contrast) and a screenshot of the library and the reader"
+mode = "semi"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,app:win-dump,a11y-audit:,wait:500,shot:{shots}/display_theme_library.png,read:1,wait:3500,reader:ui-shot:{shots}/display_theme_reader.png,wait:600,quit"
+expect = ["^window: \\d+x\\d+ maximized=\\w+ scale=\\d", "^a11y-env: animations=\\w+ high_contrast=\\w+ dark=\\w+"]
+files = ["{shots}/display_theme_library.png", "{shots}/display_theme_reader.png"]

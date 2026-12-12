@@ -1,0 +1,6 @@
+title = "An EPUB with two entries whose names differ only in case opens and both chapters are readable"
+
+[[step]]
+gui = "library:import={fix}/casetwins,wait:3500,read:1,wait:3500,reader:page-text,reader:next,wait:600,reader:page-text,wait:600,quit"
+expect = ["ALPHA", "BRAVO"]
+reject = ["panicked", "CRITICAL"]

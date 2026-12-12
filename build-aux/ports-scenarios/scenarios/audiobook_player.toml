@@ -1,0 +1,8 @@
+title = "The audiobook player plays a folder of WAV files through the system audio output (position advances, chapters, resume)"
+needs = ["audio"]
+
+[[step]]
+env = { BOOKX_AUDIO_SINK = "native" }
+gui = "audio:add={fix}/audio/Tale,wait:1500,audio:open=1,wait:800,audio:dump,audio:play,wait:2500,audio:dump,audio:pause,wait:300,audio:dump,audio:seek=4000,audio:dump,audio:close,wait:800,audio:open=1,wait:600,audio:dump,audio:close,wait:500,quit"
+expect = ["^audio: state=Paused pos=0 ", "^audio: state=\\w+ pos=[1-9]\\d{3,} ", "^audio: state=Paused pos=\\d+ chapter=2/2", "pos=[1-9]\\d{3,} chapter=2/2"]
+reject = ["panicked", "CRITICAL", "error=Some"]

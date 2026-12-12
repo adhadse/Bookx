@@ -1,0 +1,8 @@
+title = "The app starts, shows its window and quits by itself"
+mode = "semi"
+
+[[step]]
+gui = "wait:1500,shot:{shots}/start_quit.png,wait:600,quit"
+reject = ["panicked", "CRITICAL"]
+exit = 0
+files = ["{shots}/start_quit.png"]

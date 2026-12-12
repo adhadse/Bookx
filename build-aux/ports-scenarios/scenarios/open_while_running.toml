@@ -1,0 +1,27 @@
+title = "Double-click a book while Bookx is already running: what the second process does (single-instance forwarding needs a session bus, which Windows does not have)"
+os = ["windows"]
+mode = "semi"
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Register-FileTypes.cmd"]
+exit = 0
+
+[[step]]
+copy = ["{fix}/second/second.epub", "{work}/open/second.epub"]
+
+[[step]]
+gui = "wait:30000,quit"
+background = "first"
+settle = 6
+
+[[step]]
+open_with = ["Bookx.Book", "{work}/open/second.epub"]
+gui = "wait:5000,library:dump,wait:500,shot:{shots}/open_while_running.png,quit"
+expect = ["^title: "]
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+kill = "first"
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Unregister-FileTypes.cmd"]

@@ -1,0 +1,6 @@
+title = "A CBZ comic opens, the page changes and the state is reported"
+
+[[step]]
+gui = "library:import={fix}/saga,wait:3000,read:1,until:comic:20000,reader:comic-state,reader:comic-goto=3,wait:700,reader:comic-state,reader:comic-key=Right,wait:600,reader:comic-state,reader:ui-shot:{shots}/comic_reader.png,wait:600,quit"
+expect = [" pages=4 page=1 ", " pages=4 page=3 ", " pages=4 page=4 "]
+reject = ["panicked", "CRITICAL"]

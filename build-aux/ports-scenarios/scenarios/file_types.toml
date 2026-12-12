@@ -1,0 +1,31 @@
+title = "Register-FileTypes.cmd writes the per-user keys; the registered open command starts Bookx on a file in a folder with spaces, a drive letter and Unicode; Unregister removes it"
+os = ["windows"]
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Register-FileTypes.cmd"]
+exit = 0
+
+[[step]]
+run = ["reg.exe", "query", "HKCU\\Software\\Classes\\.epub\\OpenWithProgids"]
+expect = ["Bookx\\.Book"]
+
+[[step]]
+run = ["reg.exe", "query", "HKCU\\Software\\Classes\\Bookx.Book\\shell\\open\\command"]
+expect = ["bookx\\.exe"]
+
+[[step]]
+copy = ["{fix}/plain/plain.epub", "{work}/Mes Livres Ünï 日本/Un livre (copie).epub"]
+
+[[step]]
+open_with = ["Bookx.Book", "{work}/Mes Livres Ünï 日本/Un livre (copie).epub"]
+gui = "wait:5000,reader:dump,wait:600,quit"
+expect = ["^labels: 1 of 9", "open_book ok"]
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Unregister-FileTypes.cmd"]
+exit = 0
+
+[[step]]
+run = ["reg.exe", "query", "HKCU\\Software\\Classes\\Bookx.Book"]
+exit = 1

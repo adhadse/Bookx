@@ -1,0 +1,8 @@
+title = "Open a book, lay out a page, turn pages, go to a chapter, change theme"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:dump,reader:next,wait:600,reader:dump,reader:goto=2,wait:800,reader:dump,reader:dark,wait:800,reader:dump,reader:sepia,wait:800,reader:dump,reader:light,wait:800,reader:dump,reader:ui-shot:{shots}/reader_open_turn.png,wait:400,close:,wait:1500,wait:600,quit"
+expect = ["^labels: 1 of 9", "^labels: [3-9] of 9", "^palette: ffffff/1c1c1e", "^palette: 1e1e21/d3d3d1"]
+reject = ["panicked", "CRITICAL"]
+exit = 0
+files = ["{shots}/reader_open_turn.png"]

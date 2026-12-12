@@ -24,12 +24,30 @@ pub fn environment(lib: &Path) -> Result<Environment> {
         return Ok(env.clone());
     }
     let env = ort::init_from(lib)
-        .map_err(|e| anyhow!("cannot load ONNX Runtime from {}: {e}", lib.display()))?
+        .map_err(|e| {
+            let msg = e.to_string();
+            anyhow!(
+                "cannot load ONNX Runtime from {}: {msg}{}",
+                lib.display(),
+                load_hint(&msg, cfg!(windows))
+            )
+        })?
         .with_name("bookx")
         .build()
         .map_err(|e| anyhow!("cannot start ONNX Runtime: {e}"))?;
     *slot = Some(env.clone());
     Ok(env)
+}
+
+/// What to tell the person when the runtime does not load: on a clean Windows the DLL fails with a bare
+/// "LoadLibraryExW failed" because it needs the Microsoft Visual C++ runtime, which Windows does not include
+/// (found in the Windows VM: a fresh Windows 11 has none of `vcruntime140.dll`, `msvcp140.dll`).
+fn load_hint(error: &str, windows: bool) -> &'static str {
+    if windows && error.contains("LoadLibrary") {
+        " (a missing Microsoft Visual C++ Redistributable is the usual cause: install \"vc_redist.x64.exe\" from https://aka.ms/vs/17/release/vc_redist.x64.exe)"
+    } else {
+        ""
+    }
 }
 
 /// Threads for inference: half the cores, at least 2, at most 8 (`$BOOKX_TTS_THREADS` sets
@@ -209,6 +227,14 @@ mod tests {
             .err()
             .unwrap();
         assert!(e.to_string().contains("cannot load ONNX Runtime"), "{e}");
+    }
+
+    #[test]
+    fn a_failed_windows_load_points_at_the_visual_cpp_runtime() {
+        let bare = "failed to load from `C:/x/onnxruntime.dll`: LoadLibraryExW failed";
+        assert!(load_hint(bare, true).contains("vc_redist.x64.exe"));
+        assert_eq!(load_hint(bare, false), "");
+        assert_eq!(load_hint("no such file", true), "");
     }
 
     #[test]

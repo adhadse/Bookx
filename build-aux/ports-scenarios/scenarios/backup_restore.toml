@@ -1,0 +1,23 @@
+title = "Incremental backup to a folder, list, verify, restore into a new folder; the catalogue backup of the library window"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/fb2,wait:2500,library:health=open,wait:800,library:health=backup,wait:2500,library:import={fix}/rich,wait:3000,library:health=restore1,wait:2000,library:health=dump,wait:600,quit"
+expect = ["^health: backup ok books=2", "^health: restored books=2"]
+
+[[step]]
+mkdir = ["{work}/dest"]
+
+[[step]]
+cli = ["backup", "run", "--to", "{work}/dest", "--manual"]
+exit = 0
+[[step]]
+cli = ["backup", "list", "--to", "{work}/dest"]
+exit = 0
+expect = ["manual|snapshot|\\d"]
+[[step]]
+cli = ["backup", "verify", "--to", "{work}/dest", "--deep"]
+exit = 0
+[[step]]
+cli = ["backup", "restore", "--to", "{work}/dest", "--into", "{work}/restored", "latest"]
+exit = 0
+files = ["{work}/restored"]
