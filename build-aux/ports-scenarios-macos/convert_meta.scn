@@ -1,0 +1,9 @@
+# edit-metadata dialog, Fetch Metadata under BOOKX_OFFLINE (nothing may leave the machine), the convert dialog and two conversions
+script=wait:2500,library:select1,wait:800,library:editmeta,wait:2500,library:fetchmeta,wait:1500,library:metadump,dialog:close,wait:400,convert:open,wait:600,convert:format=epub,convert:smarten=on,convert:close,wait:300,library:convertto=kepub:@W@/t.kepub.epub,library:convertto=azw3:@W@/t.azw3,wait:3000,quit
+lib=fresh
+timeout=90
+ok=the fetch button exists|^fetchmeta: true
+ok=the convert dialog keeps its options|convert_options: format=epub .*smarten=true
+ok=KEPUB was written|convertto: kepub -> Some\(Ok\(\(\)\)\)
+ok=AZW3 was written|convertto: azw3 -> Some\(Ok\(\(\)\)\)
+no=Fetch Metadata under BOOKX_OFFLINE did not reach the network|trace metadata request fail http=[0-9]+

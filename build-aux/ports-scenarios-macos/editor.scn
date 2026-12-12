@@ -1,0 +1,5 @@
+# the editor opens a book (the case-collision EPUB too), checks it and saves; syntax highlighting needs the GtkSourceView data
+script=edit:2,wait:3500,editor:check,wait:800,editor:toc,editor:save,wait:2000,quit
+lib=fresh
+no=the XML/HTML syntax data loads (RelaxNG schema found)|RelaxNG schema
+no=no GLib/GTK criticals|CRITICAL

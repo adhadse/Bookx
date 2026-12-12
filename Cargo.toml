@@ -65,6 +65,10 @@ features = ["libadwaita", "gnome_49"]
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# memory, CPU time and the file system of the library folder for the diagnostics (Linux reads /proc)
+sysinfo = { version = "0.38", default-features = false, features = ["system", "disk"] }
+
 [features]
 # Embed only English and the languages in po/reviewed-locales.txt (the Flathub build: Flathub refuses
 # machine-translated locales). Default off: every other channel keeps all languages. See build.rs.

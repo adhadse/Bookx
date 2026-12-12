@@ -1,0 +1,9 @@
+# Copy Diagnostics: machine facts come from the OS, the free-space line is there, no user name or home folder in it
+script=wait:1500,report:open,wait:800,report:preview,quit
+lib=fresh
+ok=memory is told as a class|- Memory: (up to 2 GB|2-4 GB|4-8 GB|8-16 GB|16-32 GB|32 GB or more)
+ok=the memory of Bookx is told|- Memory of Bookx: (under 200 MB|200-500 MB|500 MB-1 GB|1-2 GB|over 2 GB)
+ok=the file system of the library folder is told|- File system: apfs
+ok=free space is a class, never a number|- Free space: (under 200 MB|200 MB-1 GB|1-10 GB|10-100 GB|over 100 GB)
+ok=the display backend and scale are told|Display backend: macos
+no=the home folder never appears in the report|report_preview:.*(/Users/|/home/)
