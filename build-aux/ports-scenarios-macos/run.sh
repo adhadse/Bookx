@@ -146,7 +146,7 @@ check "Calibre library: export, then import into another library" $?
 # a WebDAV destination: the test server of the UI tests (Python, standard library)
 python3 "$HERE/../fake-webdav.py" "$W/webdav.port" "$W/webdav" bk:pw >/dev/null 2>&1 &
 DAV=$!
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$W/webdav.port" ] && break; sleep 0.5; done
+for _ in $(seq 1 40); do [ -s "$W/webdav.port" ] && break; sleep 0.5; done
 PORT=$(cat "$W/webdav.port" 2>/dev/null)
 BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup run --library "$L" --to "http://127.0.0.1:$PORT/" --user bk >/dev/null 2>&1 && rm -rf "$W/restored2" && BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup restore --library "$L" --to "http://127.0.0.1:$PORT/" --user bk --into "$W/restored2" >/dev/null 2>&1 && [ -f "$W/restored2/bookx-library.db" ]
 check "WebDAV backup and restore against a local test server" $?
@@ -283,9 +283,9 @@ if [ "$GUI" = 1 ]; then
         open -n -a "$APP" --stdout "$W/out/open/out.txt" --stderr "$W/out/open/err.txt" \
             --env HOME="$HOME" --env XDG_CONFIG_HOME="$XDG_CONFIG_HOME" --env XDG_CACHE_HOME="$XDG_CACHE_HOME" --env XDG_STATE_HOME="$XDG_STATE_HOME" \
             --env XDG_DATA_HOME="$XDG_DATA_HOME" --env TMPDIR="$TMPDIR" --env BOOKX_SECRETS=memory --env BOOKX_NO_MPRIS=1 --env BOOKX_OFFLINE=1 \
-            --env BOOKX_LIBRARY="$OL" --env BOOKX_LANG=en --env "BOOKX_DEV_SCRIPT=wait:9000,library:visible,quit" \
+            ${GSK_RENDERER:+--env GSK_RENDERER=$GSK_RENDERER} --env BOOKX_LIBRARY="$OL" --env BOOKX_LANG=en --env "BOOKX_DEV_SCRIPT=wait:${OPEN_WAIT:-9000},library:visible,wait:1000,quit" \
             "$S/Café ñoño 日本語 ☕ book.epub"
-        for i in $(seq 1 40); do
+        for i in $(seq 1 60); do
             P=$(pgrep -f "$B/bookx-bin" | head -1)
             [ -z "$P" ] && [ "$i" -gt 3 ] && break
             sleep 1

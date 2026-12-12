@@ -36,7 +36,7 @@ SHIFTED = {"~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6",
 
 # friendly names -> vncdotool's. On the macOS guests tried, VNC's `alt` is Command and `meta` is Option.
 ALIASES = {"cmd": "alt", "command": "alt", "option": "meta", "opt": "meta", "escape": "esc", "backspace": "bsp", "delete": "del",
-           "return": "enter", "pageup": "pgup", "pagedown": "pgdn", "control": "ctrl"}
+           "return": "enter", "comma": ",", "period": ".", "pageup": "pgup", "pagedown": "pgdn", "control": "ctrl"}
 
 
 def press_char(c, ch):
