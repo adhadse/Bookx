@@ -415,16 +415,19 @@ fn read(p: &str) -> String {
 }
 
 /// `/proc/meminfo` text for a total of `bytes`, so the one parser serves systems that have no `/proc`.
+#[cfg(any(not(target_os = "linux"), test))]
 pub fn meminfo_from_bytes(bytes: u64) -> String {
     format!("MemTotal: {} kB\n", bytes / 1024)
 }
 
 /// `/proc/self/status` text for a resident size of `bytes`.
+#[cfg(any(not(target_os = "linux"), test))]
 pub fn status_from_bytes(bytes: u64) -> String {
     format!("VmRSS: {} kB\n", bytes / 1024)
 }
 
 /// `/proc/self/stat` text (100 ticks a second) for `cpu_ms` of CPU time.
+#[cfg(any(not(target_os = "linux"), test))]
 pub fn stat_from_cpu_ms(cpu_ms: u64) -> String {
     format!(
         "1 (bookx) S 1 1 1 0 -1 0 0 0 0 0 {} 0 0 0 20 0 1 0 0 0 0",
@@ -433,6 +436,7 @@ pub fn stat_from_cpu_ms(cpu_ms: u64) -> String {
 }
 
 /// The file system of the longest mount point that holds `path`, from `(mount point, type)` pairs.
+#[cfg(any(not(target_os = "linux"), test))]
 pub fn fs_type_in_disks(disks: &[(std::path::PathBuf, String)], path: &Path) -> Option<String> {
     disks
         .iter()
