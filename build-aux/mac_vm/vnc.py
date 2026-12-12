@@ -12,7 +12,7 @@ Commands (coordinates are pixels of the VNC framebuffer; `shot` prints the size)
   shot FILE [MAXW]     save a screenshot (and FILE.small.png of at most MAXW pixels)           click X Y [BUTTON]     BUTTON 1 left (default), 2 middle, 3 right
   dblclick X Y         double click                 move X Y
   drag X1 Y1 X2 Y2     press, move, release         type TEXT              typed key by key (Latin-1 characters)
-  key COMBO            `super-q`, `super-comma`, `ctrl-super-f`, `return`, `escape`, `f11` ... (super = Command, alt = Option)
+  key COMBO            `super-q`, `super-comma`, `ctrl-super-f`, `return`, `escape`, `f11` ... (alt = Command, meta = Option (on the macOS guest tried, see ALIASES; `cmd` and `option` work too))
   scroll up|down [N]   N wheel clicks at the pointer (a two-finger scroll)                    wait SECONDS
   hold-key KEY SECS    key held down for SECONDS     ctrlclick X Y          Control+click (a right click on macOS)
 
@@ -27,6 +27,28 @@ from vncdotool import api
 
 def connect(port, password, host="127.0.0.1"):
     return api.connect(f"{host}::{port}", password=password or None, timeout=20)
+
+
+# characters a US keyboard types with Shift, and the key they sit on
+SHIFTED = {"~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
+           "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", '"': "'", "<": ",", ">": ".", "?": "/"}
+
+
+# friendly names -> vncdotool's. On the macOS guests tried, VNC's `alt` is Command and `meta` is Option.
+ALIASES = {"cmd": "alt", "command": "alt", "option": "meta", "opt": "meta", "escape": "esc", "backspace": "bsp", "delete": "del",
+           "return": "enter", "pageup": "pgup", "pagedown": "pgdn", "control": "ctrl"}
+
+
+def press_char(c, ch):
+    """Types one character: Shift is held for capitals and for the symbols above (`type` alone would send the unshifted key)."""
+    if ch == " ":
+        c.keyPress("space")
+    elif ch.isupper() or ch in SHIFTED:
+        c.keyDown("shift")
+        c.keyPress(ch.lower() if ch.isupper() else SHIFTED[ch])
+        c.keyUp("shift")
+    else:
+        c.keyPress(ch)
 
 
 def run(c, words):
@@ -66,10 +88,10 @@ def run(c, words):
         c.mouseUp(1)
     elif cmd == "type":
         for ch in " ".join(a):
-            c.keyPress("space" if ch == " " else ch)
+            press_char(c, ch)
             c.pause(0.03)
     elif cmd == "key":
-        c.keyPress(a[0])
+        c.keyPress("-".join(ALIASES.get(k, k) for k in a[0].split("-")))
     elif cmd == "hold-key":
         c.keyDown(a[0])
         c.pause(float(a[1]))
