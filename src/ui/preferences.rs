@@ -975,7 +975,7 @@ fn assemble(sections: Vec<Section>) -> (adw::Dialog, Rc<View>) {
         let sc = gtk::ShortcutController::new();
         sc.set_scope(gtk::ShortcutScope::Managed);
         sc.add_shortcut(gtk::Shortcut::new(
-            gtk::ShortcutTrigger::parse_string("<Control>f"),
+            gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native("<Control>f")),
             Some(gtk::CallbackAction::new(move |_, _| {
                 sp.set_show_sidebar(true);
                 s.grab_focus();

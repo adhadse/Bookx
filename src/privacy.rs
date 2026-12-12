@@ -128,10 +128,20 @@ pub fn is_offline() -> bool {
     std::env::var_os("BOOKX_OFFLINE").is_some() || bookx_sources::fetch::is_offline()
 }
 
+/// Whether the crates that download must refuse: the setting, the `BOOKX_OFFLINE` variable (a person who sets it
+/// expects no request to leave the machine, found by a Fetch Metadata that reached the network under it) or safe mode.
+pub fn effective_offline(setting: bool, env: bool, safe_mode: bool) -> bool {
+    setting || env || safe_mode
+}
+
 /// Turns offline mode on or off in the crates that do the downloading.
 pub fn apply(on: bool) {
-    // safe mode keeps every download off whatever the setting says
-    let on = on || crate::safe_mode::active();
+    // safe mode and the `BOOKX_OFFLINE` variable keep every download off whatever the setting says
+    let on = effective_offline(
+        on,
+        std::env::var_os("BOOKX_OFFLINE").is_some(),
+        crate::safe_mode::active(),
+    );
     bookx_sources::fetch::set_offline(on);
     bookx_tts::download::set_offline(on);
 }
@@ -153,6 +163,14 @@ pub fn describe(c: &Connection) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_offline_variable_stops_downloads_even_when_the_setting_is_off() {
+        assert!(effective_offline(false, true, false));
+        assert!(effective_offline(true, false, false));
+        assert!(effective_offline(false, false, true));
+        assert!(!effective_offline(false, false, false));
+    }
 
     #[test]
     fn ledger_is_complete_and_unique() {

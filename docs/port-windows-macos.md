@@ -156,7 +156,7 @@ Accessibility parity is the one item that may not be solvable on GTK 4 alone.
 
 ## 8. Unverified
 
-Nothing in this spike ran on a real Windows PC or Mac. Everything above rests on GitHub-hosted runners (Windows Server
+The macOS arm64 bundle has since run on a real Mac and in a macOS VM: [port-macos-real.md](port-macos-real.md) (it found a bundle that was broken on every other Mac, fixed there). Nothing in this spike ran on a real Windows PC. Everything above rests on GitHub-hosted runners (Windows Server
 image with a desktop session, macOS 15 images). The Intel macOS bundle was smoke-tested on `macos-15-intel`. Behaviour on older macOS (the plist sets 14.0 as the minimum, not verified) and on Windows 10 is unknown.
 
 ## macOS Intel: deferred

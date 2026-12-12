@@ -253,6 +253,39 @@ pub fn is_bare_text_key(accel: &str) -> bool {
     }
 }
 
+/// The accelerator as GTK is given it: on a Mac the "Control" of the defaults is the Command key (`<Meta>`: GTK 4 parses
+/// `<Primary>` as Control even there, found in a macOS VM where the menu kept showing ^Q), as in every Mac program, so Cmd+Q quits and Cmd+, opens the settings. Other systems
+/// get the text unchanged.
+pub fn native(accel: &str) -> String {
+    native_for(accel, cfg!(target_os = "macos"))
+}
+
+pub fn native_for(accel: &str, mac: bool) -> String {
+    if mac {
+        accel.replace("<Control>", "<Meta>")
+    } else {
+        accel.to_string()
+    }
+}
+
+/// Whether the library's header bars show the window buttons at their start edge. On a Mac they do: GTK draws the
+/// native close, minimise and zoom buttons at the top left (the reader had them, the library did not, so its window
+/// could not be closed or minimised with the mouse: found in a macOS VM). GNOME and Windows keep them at the end.
+pub fn start_window_buttons() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
+/// close shortcut already (Ctrl+W, see `native`).
+pub fn mac_window_accels() -> &'static [(&'static str, &'static str)] {
+    &[("window.minimize", "<Meta>m")]
+}
+
+/// Is the "primary" modifier held: Control, or Command on a Mac (the key presses that are not accelerators ask this).
+pub fn primary_held(control: bool, meta: bool, mac: bool) -> bool {
+    control || (mac && meta)
+}
+
 /// "<Control>o" as "Ctrl+O" (see `palette::accel_label`).
 pub fn label(accel: &str) -> String {
     palette::accel_label(accel)
@@ -858,6 +891,38 @@ mod tests {
         assert_eq!(shortcut("Reload the Book").as_deref(), Some("F5"));
         assert_eq!(shortcut("Toggle Bookmark").as_deref(), Some(""));
         assert_eq!(display("reader.reload", ""), "F5");
+    }
+
+    #[test]
+    fn on_a_mac_the_default_control_key_is_command() {
+        assert_eq!(native_for("<Control>q", true), "<Meta>q");
+        assert_eq!(native_for("<Control><Shift>p", true), "<Meta><Shift>p");
+        assert_eq!(
+            native_for("<Control>Return|<Control>KP_Enter", true),
+            "<Meta>Return|<Meta>KP_Enter"
+        );
+        // other systems get the text as it is, and a key without Control is not touched
+        assert_eq!(native_for("<Control>q", false), "<Control>q");
+        assert_eq!(native_for("F5", true), "F5");
+        assert_eq!(native_for("<Alt>Left", true), "<Alt>Left");
+        // Command counts as the primary key only on a Mac
+        assert!(primary_held(true, false, false));
+        assert!(primary_held(false, true, true));
+        assert!(!primary_held(false, true, false));
+        assert!(!primary_held(false, false, true));
+    }
+
+    #[test]
+    fn a_mac_window_has_a_minimise_key_nobody_else_uses() {
+        assert_eq!(start_window_buttons(), cfg!(target_os = "macos"));
+        for (action, accel) in mac_window_accels() {
+            assert!(action.starts_with("window."));
+            let ctrl = native_for("<Control>x", false).replace('x', &accel[accel.len() - 1..]);
+            let used = registry()
+                .into_iter()
+                .any(|a| Shortcuts::default().effective(&a.action).contains(&ctrl));
+            assert!(!used, "{accel} is already a shortcut of Bookx");
+        }
     }
 
     #[test]
