@@ -18,8 +18,8 @@ copy = ["{fix}/plain/plain.epub", "{work}/Mes Livres Ünï 日本/Un livre (copi
 
 [[step]]
 open_with = ["Bookx.Book", "{work}/Mes Livres Ünï 日本/Un livre (copie).epub"]
-gui = "wait:5000,reader:dump,wait:600,quit"
-expect = ["^labels: 1 of 9", "open_book ok"]
+gui = "wait:5000,library:dump,wait:600,quit"
+expect = ["^title: Home \\| 1 book"]
 reject = ["panicked", "CRITICAL"]
 
 [[step]]

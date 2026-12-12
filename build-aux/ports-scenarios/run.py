@@ -226,6 +226,8 @@ def do_step(ctx: Ctx, step: dict, i: int) -> None:
             ctx.check("the opened app finished in time", False, read_log(log)[-600:])
             return
         out = read_log(log)
+        if ctx.a.show:
+            print(f"----- {ctx.name} step {i} opened with {line}\n{out}\n-----")
         ctx.check(f"opened with: {line[:150]}", True)
         run_checks(ctx, step, out, rc)
         return

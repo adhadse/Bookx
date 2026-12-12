@@ -6,9 +6,12 @@ expect = ["^metadump:", "^fetchmeta: true"]
 reject = ["panicked", "CRITICAL", "metadata request ok"]
 
 [[step]]
-cli = ["meta", "set", "{fix}/second/second.epub", "--title", "Changed Títle", "--author", "Zoë", "--tag", "ports"]
+copy = ["{fix}/second/second.epub", "{work}/meta/second.epub"]
+
+[[step]]
+cli = ["meta", "set", "{work}/meta/second.epub", "--title", "Changed Títle", "--author", "Zoë", "--tag", "ports"]
 exit = 0
 
 [[step]]
-cli = ["meta", "show", "{fix}/second/second.epub"]
+cli = ["meta", "show", "{work}/meta/second.epub"]
 expect = ["Changed Títle", "Zoë"]

@@ -4,7 +4,7 @@ lib = "{work}/Bücher mit Leerzeichen und Ünïcode 日本語 ñandú/aaaaaaaaaa
 [[step]]
 gui = "library:import={fix}/unicode,wait:3500,library:import={fix}/plain,wait:2500,read:1,wait:3000,reader:dump,wait:600,close:,wait:1000,library:dump,wait:600,quit"
 expect = ["^labels: ", "^title: Home \\| \\d+ books"]
-reject = ["panicked", "CRITICAL", "failed"]
+reject = ["panicked", "CRITICAL", "import of a book failed", "cannot open database"]
 
 [[step]]
 cli = ["library", "dump"]

@@ -2,7 +2,7 @@
 
 Status: spike, living | Last run: 2026-12-10, [ports run 48536618388](https://github.com/adhadse/Bookx/actions/runs/48536618388) | Owner: @adhadse
 
-Internal note, not for the wiki. It supersedes the "never compiled" warnings in [windows-port.md](windows-port.md) and
+Internal note, not for the wiki. The bundle was also run in a real Windows 11 VM with a 44-scenario feature suite and the bugs it found are fixed: [port-windows-vm.md](port-windows-vm.md). It supersedes the "never compiled" warnings in [windows-port.md](windows-port.md) and
 [macos-port.md](macos-port.md) (those pages keep the packaging plans: winget, Scoop, Homebrew).
 
 ## 1. Result in one table
