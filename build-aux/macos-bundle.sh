@@ -11,7 +11,7 @@
 #   TARGET_DIR          where cargo put the binaries (default target/release)
 #   SKIP_DMG=1          only build the .app
 #
-# STATUS: builds in CI (ports workflow, docs/port-windows-macos.md); the app has not been run on real hardware.
+# STATUS: builds in CI (ports workflow, docs/port-windows-macos.md) and was run on a real Mac (docs/port-macos-real.md).
 # Needs: brew install gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -62,21 +62,26 @@ cp "$LOADERS"/*.so "$C/Resources/lib/gdk-pixbuf-2.0/loaders/" 2>/dev/null || tru
 for so in "$C"/Resources/lib/gdk-pixbuf-2.0/loaders/*.so; do
     dylibbundler -of -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$so" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null || true
 done
-GDK_PIXBUF_MODULEDIR="$C/Resources/lib/gdk-pixbuf-2.0/loaders" \
-    gdk-pixbuf-query-loaders "$C"/Resources/lib/gdk-pixbuf-2.0/loaders/*.so \
-    | sed "s#$C/Resources#@executable_path/../Resources#g" > "$C/Resources/lib/gdk-pixbuf-2.0/loaders.cache"
+# The cache is made from the ORIGINAL loaders: the bundled copies point at @executable_path/../Frameworks, which does not
+# exist next to gdk-pixbuf-query-loaders, so querying them lists no loader at all (found on a real Mac, docs/port-macos-real.md).
+# Every entry is then pointed at the bundled copy of the same name.
+gdk-pixbuf-query-loaders "$LOADERS"/*.so \
+    | sed 's#^"[^"]*/\([^/"]*\)"#"@executable_path/../Resources/lib/gdk-pixbuf-2.0/loaders/\1"#' \
+    > "$C/Resources/lib/gdk-pixbuf-2.0/loaders.cache"
+grep -q '^"@executable_path/' "$C/Resources/lib/gdk-pixbuf-2.0/loaders.cache" || { echo "the pixbuf loader cache is empty" >&2; exit 1; }
 
 echo "==> GSettings schemas, icons, espeak-ng data"
 # Homebrew links the schemas of every formula into one directory; GTK, libadwaita and GtkSourceView are in it
 cp "$BREW"/share/glib-2.0/schemas/*.gschema.xml "$C/Resources/share/glib-2.0/schemas/"
 glib-compile-schemas "$C/Resources/share/glib-2.0/schemas"
-cp -R "$BREW/share/icons/Adwaita" "$C/Resources/share/icons/"
-cp -R "$BREW/share/icons/hicolor" "$C/Resources/share/icons/" 2>/dev/null || true
+# -L: Homebrew installs most of these as symlinks into the Cellar; copied as links they dangle on any other Mac
+cp -RL "$BREW/share/icons/Adwaita" "$C/Resources/share/icons/"
+cp -RL "$BREW/share/icons/hicolor" "$C/Resources/share/icons/" 2>/dev/null || true
 mkdir -p "$C/Resources/share/icons/hicolor/scalable/apps"
 cp data/icons/hicolor/scalable/apps/$APP_ID.svg "$C/Resources/share/icons/hicolor/scalable/apps/"
 gtk4-update-icon-cache -f -t "$C/Resources/share/icons/Adwaita" 2>/dev/null || true
-cp -R "$BREW/share/gtksourceview-5" "$C/Resources/share/"
-cp -R "$BREW/share/espeak-ng-data" "$C/Resources/share/"
+cp -RL "$BREW/share/gtksourceview-5" "$C/Resources/share/"
+cp -RL "$BREW/share/espeak-ng-data" "$C/Resources/share/"
 cp "$BREW/bin/espeak-ng" "$C/MacOS/espeak-ng"
 dylibbundler -of -b -s "$BREW/lib" -s "$BREW/opt/librsvg/lib" -x "$C/MacOS/espeak-ng" -d "$C/Frameworks" -p @executable_path/../Frameworks/ >/dev/null </dev/null
 
@@ -88,6 +93,16 @@ while IFS= read -r f; do
     done < <(otool -L "$f" 2>/dev/null | awk 'NR > 1 && /@executable_path\// { print $1 }')
 done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
 [ "$missing" = 0 ] || { echo "the bundle has unresolved libraries (see above)" >&2; exit 1; }
+
+echo "==> check that nothing points outside the bundle (a link into the Cellar or a Homebrew path only works on the build machine)"
+bad=0
+while IFS= read -r l; do echo "SYMLINK: $l" >&2; bad=1; done < <(find "$C" -type l)
+while IFS= read -r f; do
+    # otool -L lists the library's own install name first for a dylib; only real dependencies matter
+    leak="$(otool -L "$f" 2>/dev/null | awk 'NR > 1 && $1 !~ /^(@executable_path\/|\/usr\/lib\/|\/System\/)/ { print $1 }' | grep -v -x -F "$(otool -D "$f" 2>/dev/null | tail -n +2)" || true)"
+    [ -z "$leak" ] || { echo "LEAK: $f needs $leak" >&2; bad=1; }
+done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
+[ "$bad" = 0 ] || { echo "the bundle refers to files outside itself (see above)" >&2; exit 1; }
 
 echo "==> icon"
 ICONSET="$(mktemp -d)/Bookx.iconset"
