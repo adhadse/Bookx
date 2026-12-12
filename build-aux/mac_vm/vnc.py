@@ -9,7 +9,7 @@ Screen Recording permission either. Needs `vncdotool` (pure Python: `pip install
   vnc.py --port 5901 [--password PW] batch < commands.txt   one command per line (blank lines and # ignored)
 
 Commands (coordinates are pixels of the VNC framebuffer; `shot` prints the size):
-  shot FILE            save a screenshot            click X Y [BUTTON]     BUTTON 1 left (default), 2 middle, 3 right
+  shot FILE [MAXW]     save a screenshot (and FILE.small.png of at most MAXW pixels)           click X Y [BUTTON]     BUTTON 1 left (default), 2 middle, 3 right
   dblclick X Y         double click                 move X Y
   drag X1 Y1 X2 Y2     press, move, release         type TEXT              typed key by key (Latin-1 characters)
   key COMBO            `super-q`, `super-comma`, `ctrl-super-f`, `return`, `escape`, `f11` ... (super = Command, alt = Option)
@@ -32,10 +32,15 @@ def connect(port, password, host="127.0.0.1"):
 def run(c, words):
     cmd, a = words[0], words[1:]
     if cmd == "shot":
-        c.captureScreen(a[0])
         from PIL import Image
 
-        print("shot", a[0], "x".join(str(v) for v in Image.open(a[0]).size))
+        c.captureScreen(a[0])
+        im = Image.open(a[0])
+        print("shot", a[0], "x".join(str(v) for v in im.size))
+        if len(a) > 1 and im.width > int(a[1]):  # a smaller copy next to it, cheap to look at
+            small = im.convert("RGB")
+            small.thumbnail((int(a[1]), int(a[1])))
+            small.save(a[0].rsplit(".", 1)[0] + ".small.png")
     elif cmd in ("click", "dblclick"):
         c.mouseMove(int(a[0]), int(a[1]))
         c.pause(0.15)

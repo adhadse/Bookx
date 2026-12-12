@@ -85,13 +85,10 @@ pub fn init(app: &impl IsA<gtk::Application>) {
     });
 }
 
-/// macOS: the window buttons (GTK has no default layout there) and Cmd+W / Cmd+M for every window.
+/// macOS: Cmd+M for every window.
 fn mac_window_setup(app: &gtk::Application) {
     if !cfg!(target_os = "macos") {
         return;
-    }
-    if let Some(s) = gtk::Settings::default() {
-        s.set_gtk_decoration_layout(Some(shortcuts::MAC_DECORATION_LAYOUT));
     }
     for (action, accel) in shortcuts::mac_window_accels() {
         app.set_accels_for_action(action, &[accel]);

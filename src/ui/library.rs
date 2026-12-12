@@ -5112,7 +5112,7 @@ impl SimpleComponent for LibraryView {
         // the sidebar has its own header bar and the content has its own, as in Files: the
         // separator runs all the way up
         let sidebar_header = adw::HeaderBar::new();
-        sidebar_header.set_show_start_title_buttons(false);
+        sidebar_header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         sidebar_header.set_show_end_title_buttons(false);
         let sidebar_view = adw::ToolbarView::new();
         sidebar_view.add_top_bar(&sidebar_header);
@@ -5152,7 +5152,7 @@ impl SimpleComponent for LibraryView {
         // title · add · search · menu. Everything else (browse panel, details, view options)
         // lives behind the menu, so the first impression is the books.
         let header = adw::HeaderBar::new();
-        header.set_show_start_title_buttons(false);
+        header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         let title = adw::WindowTitle::new(&tr("Home"), "");
         let sel_title = adw::WindowTitle::new(&trf("{} selected", &[&0]), "");
         let title_stack = gtk::Stack::new();
@@ -7520,6 +7520,10 @@ impl SimpleComponent for LibraryView {
                             self.shared.cfg.borrow().sidebar_view,
                             self.shared.cfg.borrow().device_sync.auto_sync,
                             self.shared.cfg.borrow().device_sync.include_notes
+                        );
+                        eprintln!(
+                            "start_buttons_in_header: {}",
+                            self.w.header.shows_start_title_buttons()
                         );
                         eprintln!(
                             "close_button_in_header: {}",

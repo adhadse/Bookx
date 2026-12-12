@@ -268,9 +268,12 @@ pub fn native_for(accel: &str, mac: bool) -> String {
     }
 }
 
-/// Where the window buttons go on a Mac. GTK draws them itself and, unlike on GNOME, has no default layout there: the
-/// windows had no way to close, minimise or zoom (found in a macOS VM). Right side, as GTK's own documentation shows them.
-pub const MAC_DECORATION_LAYOUT: &str = ":minimize,maximize,close";
+/// Whether the library's header bars show the window buttons at their start edge. On a Mac they do: GTK draws the
+/// native close, minimise and zoom buttons at the top left (the reader had them, the library did not, so its window
+/// could not be closed or minimised with the mouse: found in a macOS VM). GNOME and Windows keep them at the end.
+pub fn start_window_buttons() -> bool {
+    cfg!(target_os = "macos")
+}
 
 /// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
 /// close shortcut already (Ctrl+W, see `native`).
@@ -910,12 +913,8 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_window_has_buttons_and_a_minimise_key() {
-        // buttons on the right only, and every key is a valid accelerator that no default shortcut uses
-        assert!(MAC_DECORATION_LAYOUT.starts_with(':'));
-        for word in ["minimize", "maximize", "close"] {
-            assert!(MAC_DECORATION_LAYOUT.contains(word));
-        }
+    fn a_mac_window_has_a_minimise_key_nobody_else_uses() {
+        assert_eq!(start_window_buttons(), cfg!(target_os = "macos"));
         for (action, accel) in mac_window_accels() {
             assert!(action.starts_with("window."));
             let ctrl = native_for("<Control>x", false).replace('x', &accel[accel.len() - 1..]);

@@ -88,7 +88,7 @@ done
 $GUEST_SSH 'sw_vers; uname -m; mkdir -p ~/bookx-test'
 scp -i \$D/vmkey -o UserKnownHostsFile=\$D/known_hosts -o StrictHostKeyChecking=no -o LogLevel=ERROR \$D/bundle.zip admin@\$(cat \$D/vm.ip):bookx-test/
 $GUEST_SSH 'cd ~/bookx-test && ditto -x -k bundle.zip . && ls'"
-    URL=$(mac "cat \$HOME/$MAC_DIR/vnc.url")
+    URL=$(mac "cat \$HOME/$MAC_DIR/vnc.url" | sed 's/\.*$//')
     PORT=$(sed -E 's#.*:([0-9]+)$#\1#' <<<"$URL")
     PASS=$(sed -E 's#vnc://:([^@]*)@.*#\1#' <<<"$URL")
     echo "$PASS" >"$WORK/vnc.pass"
