@@ -253,8 +253,8 @@ pub fn is_bare_text_key(accel: &str) -> bool {
     }
 }
 
-/// The accelerator as GTK is given it: on a Mac the "Control" of the defaults is the Command key (`<Primary>`: Command
-/// there, Control everywhere else), as in every Mac program, so Cmd+Q quits and Cmd+, opens the settings. Other systems
+/// The accelerator as GTK is given it: on a Mac the "Control" of the defaults is the Command key (`<Meta>`: GTK 4 parses
+/// `<Primary>` as Control even there, found in a macOS VM where the menu kept showing ^Q), as in every Mac program, so Cmd+Q quits and Cmd+, opens the settings. Other systems
 /// get the text unchanged.
 pub fn native(accel: &str) -> String {
     native_for(accel, cfg!(target_os = "macos"))
@@ -262,7 +262,7 @@ pub fn native(accel: &str) -> String {
 
 pub fn native_for(accel: &str, mac: bool) -> String {
     if mac {
-        accel.replace("<Control>", "<Primary>")
+        accel.replace("<Control>", "<Meta>")
     } else {
         accel.to_string()
     }
@@ -278,7 +278,7 @@ pub fn start_window_buttons() -> bool {
 /// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
 /// close shortcut already (Ctrl+W, see `native`).
 pub fn mac_window_accels() -> &'static [(&'static str, &'static str)] {
-    &[("window.minimize", "<Primary>m")]
+    &[("window.minimize", "<Meta>m")]
 }
 
 /// Is the "primary" modifier held: Control, or Command on a Mac (the key presses that are not accelerators ask this).
@@ -895,11 +895,11 @@ mod tests {
 
     #[test]
     fn on_a_mac_the_default_control_key_is_command() {
-        assert_eq!(native_for("<Control>q", true), "<Primary>q");
-        assert_eq!(native_for("<Control><Shift>p", true), "<Primary><Shift>p");
+        assert_eq!(native_for("<Control>q", true), "<Meta>q");
+        assert_eq!(native_for("<Control><Shift>p", true), "<Meta><Shift>p");
         assert_eq!(
             native_for("<Control>Return|<Control>KP_Enter", true),
-            "<Primary>Return|<Primary>KP_Enter"
+            "<Meta>Return|<Meta>KP_Enter"
         );
         // other systems get the text as it is, and a key without Control is not touched
         assert_eq!(native_for("<Control>q", false), "<Control>q");

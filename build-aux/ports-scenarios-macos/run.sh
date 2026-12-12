@@ -12,6 +12,7 @@
 # library lock (second instance, kill -9, takeover), E a file opened through Launch Services (`open -a`, once).
 #
 # *.scn: lines `key=value`
+#   WAIT_SCALE=N in the environment multiplies every wait (a slow machine, a virtual machine); GSK_RENDERER=cairo too there
 #   script=   BOOKX_DEV_SCRIPT (`@W@` = the scenario's output folder)     lib=none|fresh|persist (a copy of the sample library)
 #   env=      NAME=VALUE (repeatable)                                      timeout=SECONDS (default 60)
 #   ok=       description|REGEX that must match the app's output           no=  description|REGEX that must not match
@@ -182,6 +183,8 @@ run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT [ENV...]; output in $W/out/NAME/{e
     local d=$W/out/$name
     mkdir -p "$d"
     script=${script//@W@/$d}
+    # a slow machine (a virtual machine) scales every wait: WAIT_SCALE=2
+    [ "${WAIT_SCALE:-1}" != 1 ] && script=$(printf '%s' "$script" | WS=$WAIT_SCALE perl -pe 's/wait:(\d+)/"wait:" . int($1 * $ENV{WS})/ge')
     # the last commands print after a short delay: do not quit on their heels
     case $script in *,quit) script=${script%quit}wait:1000,quit ;; esac
     local libdir=$W/lib-none
