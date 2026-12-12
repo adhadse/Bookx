@@ -268,6 +268,18 @@ pub fn native_for(accel: &str, mac: bool) -> String {
     }
 }
 
+/// Where the window buttons go on a Mac. GTK draws them itself and, unlike on GNOME, has no default layout there: the
+/// windows had no way to close, minimise or zoom (found in a macOS VM). Right side, as GTK's own documentation shows them.
+pub const MAC_DECORATION_LAYOUT: &str = ":minimize,maximize,close";
+
+/// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator).
+pub fn mac_window_accels() -> &'static [(&'static str, &'static str)] {
+    &[
+        ("window.close", "<Primary>w"),
+        ("window.minimize", "<Primary>m"),
+    ]
+}
+
 /// Is the "primary" modifier held: Control, or Command on a Mac (the key presses that are not accelerators ask this).
 pub fn primary_held(control: bool, meta: bool, mac: bool) -> bool {
     control || (mac && meta)
@@ -897,6 +909,23 @@ mod tests {
         assert!(primary_held(false, true, true));
         assert!(!primary_held(false, true, false));
         assert!(!primary_held(false, false, true));
+    }
+
+    #[test]
+    fn a_mac_window_has_buttons_and_a_minimise_key() {
+        // buttons on the right only, and every key is a valid accelerator that no default shortcut uses
+        assert!(MAC_DECORATION_LAYOUT.starts_with(':'));
+        for word in ["minimize", "maximize", "close"] {
+            assert!(MAC_DECORATION_LAYOUT.contains(word));
+        }
+        for (action, accel) in mac_window_accels() {
+            assert!(action.starts_with("window."));
+            let ctrl = native_for("<Control>x", false).replace('x', &accel[accel.len() - 1..]);
+            let used = registry()
+                .into_iter()
+                .any(|a| Shortcuts::default().effective(&a.action).contains(&ctrl));
+            assert!(!used, "{accel} is already a shortcut of Bookx");
+        }
     }
 
     #[test]

@@ -77,11 +77,25 @@ pub fn register() {
 pub fn init(app: &impl IsA<gtk::Application>) {
     shortcuts::load_global();
     let app = app.clone().upcast::<gtk::Application>();
+    mac_window_setup(&app);
     apply_app_accels(&app);
     shortcuts::on_change(move || {
         apply_app_accels(&app);
         refresh_rows();
     });
+}
+
+/// macOS: the window buttons (GTK has no default layout there) and Cmd+W / Cmd+M for every window.
+fn mac_window_setup(app: &gtk::Application) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    if let Some(s) = gtk::Settings::default() {
+        s.set_gtk_decoration_layout(Some(shortcuts::MAC_DECORATION_LAYOUT));
+    }
+    for (action, accel) in shortcuts::mac_window_accels() {
+        app.set_accels_for_action(action, &[accel]);
+    }
 }
 
 /// Sets the accelerators of every action that is not the library's or the reader's own key handling.
