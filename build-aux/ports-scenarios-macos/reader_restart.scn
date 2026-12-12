@@ -1,0 +1,5 @@
+# a new start of the app: the position and the annotations of reader_book are still there
+script=read:1,wait:3500,reader:dump,quit
+lib=persist
+ok=the reading position was saved|labels: 3 of 3
+ok=the highlights and bookmarks were saved|bookmarks_notes: [1-9]

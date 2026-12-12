@@ -1,0 +1,7 @@
+# full-text search over the book texts, Unicode in the query
+script=wait:2500,library:visible,library:fulltext,library:search=text:ZEBRAFOOT,wait:800,library:dump,library:indexstatus,quit
+lib=fresh
+ok=six books are shown|^visible: 5 
+ok=the text of every book is indexed|indexed=Some\(5\)
+ok=the search for a word in a footnote finds one book|title: Search results \| 1 of 5 books
+ok=the index row says so|index_status: indexed=5 books=5

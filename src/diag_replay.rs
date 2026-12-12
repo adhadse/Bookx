@@ -59,6 +59,7 @@ fn healthy_probe() -> LibraryProbe {
     LibraryProbe {
         mountinfo: "29 1 8:2 / / rw,relatime - ext4 /dev/sda2 rw\n".into(),
         canon: "/home/u/Books".into(),
+        os_fs: None,
         free: Some((200 << 30, 500 << 30)),
         sync_client: None,
         db: Some(DbProbe {

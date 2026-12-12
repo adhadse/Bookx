@@ -1,0 +1,10 @@
+# the Unicode book: layout, footnote popup, themes, bookmark, highlight, note; position and notes saved for reader_restart
+script=read:1,wait:3500,reader:columns,reader:page-text,reader:link=OEBPS/c1.xhtml#fn1,wait:600,reader:dump,reader:dark,wait:500,reader:ui-shot:@W@/dark.png,reader:sepia,wait:400,reader:ui-shot:@W@/sepia.png,reader:light,reader:next,reader:next,wait:500,reader:bookmark,reader:select,wait:600,reader:hl,wait:600,reader:select,wait:600,reader:ui-note,wait:400,reader:ui-note-save,wait:800,reader:dump,quit
+lib=persist
+timeout=90
+ok=the reader laid out columns|^columns: layout=
+ok=accented and CJK-adjacent text is on the page|page_text: .*café.*naïve.*jalapeño
+ok=a footnote link opens the footnote popup|footnote_popup: visible=true text=The footnote body says ZEBRAFOOT
+ok=the dark theme was drawn|shot: true
+ok=page turns reached the last chapter|labels: 3 of 3
+ok=a highlight was stored|hl_styles: \["background"\]

@@ -343,7 +343,7 @@ pub fn fs_class(fstype: &str) -> FsClass {
         FsClass::Overlay
     } else if [
         "ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "zfs", "tmpfs", "bcachefs", "jfs",
-        "reiserfs",
+        "reiserfs", "apfs", "hfs", "refs",
     ]
     .contains(&t.as_str())
     {
@@ -391,6 +391,9 @@ pub const FS_TYPES: &[&str] = &[
     "hfsplus",
     "udf",
     "iso9660",
+    "apfs",
+    "hfs",
+    "refs",
 ];
 
 pub fn fs_class_word(c: FsClass) -> &'static str {
@@ -409,6 +412,103 @@ pub fn fs_class_word(c: FsClass) -> &'static str {
 
 fn read(p: &str) -> String {
     std::fs::read_to_string(p).unwrap_or_default()
+}
+
+/// `/proc/meminfo` text for a total of `bytes`, so the one parser serves systems that have no `/proc`.
+pub fn meminfo_from_bytes(bytes: u64) -> String {
+    format!("MemTotal: {} kB\n", bytes / 1024)
+}
+
+/// `/proc/self/status` text for a resident size of `bytes`.
+pub fn status_from_bytes(bytes: u64) -> String {
+    format!("VmRSS: {} kB\n", bytes / 1024)
+}
+
+/// `/proc/self/stat` text (100 ticks a second) for `cpu_ms` of CPU time.
+pub fn stat_from_cpu_ms(cpu_ms: u64) -> String {
+    format!(
+        "1 (bookx) S 1 1 1 0 -1 0 0 0 0 0 {} 0 0 0 20 0 1 0 0 0 0",
+        cpu_ms / 10
+    )
+}
+
+/// The file system of the longest mount point that holds `path`, from `(mount point, type)` pairs.
+pub fn fs_type_in_disks(disks: &[(std::path::PathBuf, String)], path: &Path) -> Option<String> {
+    disks
+        .iter()
+        .filter(|(m, t)| path.starts_with(m) && !t.is_empty())
+        .max_by_key(|(m, _)| m.as_os_str().len())
+        .map(|(_, t)| t.to_ascii_lowercase())
+}
+
+/// What `/proc` tells on Linux, asked of the system elsewhere (`sysinfo`, a safe wrapper of the OS calls).
+fn meminfo_text() -> String {
+    #[cfg(target_os = "linux")]
+    {
+        read("/proc/meminfo")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_memory();
+        meminfo_from_bytes(sys.total_memory())
+    }
+}
+
+/// This process: resident memory as `/proc/self/status` text and CPU time as `/proc/self/stat` text.
+fn self_texts() -> (String, String) {
+    #[cfg(target_os = "linux")]
+    {
+        (read("/proc/self/status"), read("/proc/self/stat"))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+        let pid = Pid::from_u32(std::process::id());
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[pid]),
+            true,
+            ProcessRefreshKind::nothing().with_memory().with_cpu(),
+        );
+        sys.process(pid).map_or_else(Default::default, |p| {
+            (
+                status_from_bytes(p.memory()),
+                stat_from_cpu_ms(p.accumulated_cpu_time()),
+            )
+        })
+    }
+}
+
+/// The mount table: `/proc/self/mountinfo` on Linux; elsewhere the library's file system is asked of the OS.
+fn mounts_text() -> String {
+    read("/proc/self/mountinfo")
+}
+
+fn os_fs_type(path: &Path) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = path;
+        None
+    }
+    #[cfg(not(target_os = "linux"))]
+    os_fs_type_asked(path)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn os_fs_type_asked(path: &Path) -> Option<String> {
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    let list: Vec<(std::path::PathBuf, String)> = disks
+        .list()
+        .iter()
+        .map(|d| {
+            (
+                d.mount_point().to_path_buf(),
+                d.file_system().to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    fs_type_in_disks(&list, path)
 }
 
 /// Environment variables that only say *whether* a proxy is configured.
@@ -453,7 +553,7 @@ pub fn machine_section(display: &str, renderer: &str, var: &dyn Fn(&str) -> Stri
     .row(
         "Memory",
         Fact::choice(
-            ram_class(&read("/proc/meminfo")),
+            ram_class(&meminfo_text()),
             &[
                 "unknown",
                 "up to 2 GB",
@@ -494,11 +594,12 @@ pub fn machine_section(display: &str, renderer: &str, var: &dyn Fn(&str) -> Stri
 
 /// Memory and CPU of this process, sampled now.
 pub fn process_section(started: Option<std::time::Instant>) -> Section {
+    let (status, stat) = self_texts();
     let mut s = Section::new("This run");
     s.row(
         "Memory of Bookx",
         Fact::choice(
-            rss_class(rss_kb(&read("/proc/self/status"))),
+            rss_class(rss_kb(&status)),
             &[
                 "unknown",
                 "under 200 MB",
@@ -515,7 +616,7 @@ pub fn process_section(started: Option<std::time::Instant>) -> Section {
         s.row(
             "CPU used since start",
             Fact::choice(
-                cpu_class(&read("/proc/self/stat"), 100, up),
+                cpu_class(&stat, 100, up),
                 &[
                     "unknown",
                     "idle (under 5%)",
@@ -533,6 +634,8 @@ pub fn process_section(started: Option<std::time::Instant>) -> Section {
 #[derive(Debug, Clone, Default)]
 pub struct LibraryProbe {
     pub mountinfo: String,
+    /// The file system type the OS names for the folder where there is no mount table to read.
+    pub os_fs: Option<String>,
     pub canon: std::path::PathBuf,
     pub free: Option<(u64, u64)>,
     pub sync_client: Option<String>,
@@ -566,7 +669,8 @@ pub fn probe(root: &Path) -> LibraryProbe {
             .then(|| bookx_store::SqliteStore::check_file(&db_path).len()),
     });
     LibraryProbe {
-        mountinfo: read("/proc/self/mountinfo"),
+        mountinfo: mounts_text(),
+        os_fs: os_fs_type(&canon),
         free: free_space(&canon),
         sync_client: bookx_store::guard::sync_client(&canon, &|p| p.exists()).map(str::to_string),
         db,
@@ -581,7 +685,7 @@ pub fn probe(root: &Path) -> LibraryProbe {
 /// The library folder: file system, free space, sync clients, the catalogue and its copies.
 pub fn library_fs_section(p: &LibraryProbe) -> Section {
     let mut s = Section::new("Library folder");
-    match bookx_store::guard::fs_type_for(&p.mountinfo, &p.canon) {
+    match bookx_store::guard::fs_type_for(&p.mountinfo, &p.canon).or_else(|| p.os_fs.clone()) {
         Some(t) => {
             let c = fs_class(&t);
             s.row("File system", Fact::choice(&t, FS_TYPES)).row(
@@ -740,6 +844,47 @@ mod tests {
     }
 
     #[test]
+    fn systems_without_proc_get_the_same_classes_from_numbers() {
+        // macOS and Windows have no /proc: the OS numbers are written in /proc's format and read by the same parsers
+        assert_eq!(ram_class(&meminfo_from_bytes(24 << 30)), "16-32 GB");
+        assert_eq!(ram_class(&meminfo_from_bytes(3 << 30)), "2-4 GB");
+        assert_eq!(
+            rss_class(rss_kb(&status_from_bytes(300 << 20))),
+            "200-500 MB"
+        );
+        assert_eq!(
+            cpu_class(&stat_from_cpu_ms(500), 100, 100.0),
+            "idle (under 5%)"
+        );
+        assert_eq!(
+            cpu_class(&stat_from_cpu_ms(30_000), 100, 100.0),
+            "busy (25-75%)"
+        );
+        assert_eq!(cpu_class(&stat_from_cpu_ms(0), 100, 0.0), "unknown");
+    }
+
+    #[test]
+    fn the_file_system_comes_from_the_longest_mount_point() {
+        let d = |m: &str, t: &str| (std::path::PathBuf::from(m), t.to_string());
+        let disks = [d("/", "APFS"), d("/Volumes/Backup", "exfat"), d("/x", "")];
+        assert_eq!(
+            fs_type_in_disks(&disks, Path::new("/Users/a/Books")).as_deref(),
+            Some("apfs")
+        );
+        assert_eq!(
+            fs_type_in_disks(&disks, Path::new("/Volumes/Backup/Books")).as_deref(),
+            Some("exfat")
+        );
+        assert_eq!(
+            fs_type_in_disks(&disks, Path::new("/x/y")).as_deref(),
+            Some("apfs")
+        );
+        assert_eq!(fs_type_in_disks(&[], Path::new("/a")), None);
+        assert_eq!(fs_class("apfs"), FsClass::Local);
+        assert!(FS_TYPES.contains(&"apfs"));
+    }
+
+    #[test]
     fn cpu_use_is_told_as_a_class() {
         // pid (comm) state ppid ... utime(14) stime(15)
         let stat = |u: u64, s: u64| {
@@ -804,6 +949,7 @@ mod tests {
             mountinfo: "36 25 0:32 / /mnt/nas rw,relatime shared:1 - nfs4 server:/export rw\n"
                 .into(),
             canon: "/mnt/nas/Books".into(),
+            os_fs: None,
             free: Some((50 << 20, 500 << 30)),
             db: Some(DbProbe {
                 size: 3 << 20,

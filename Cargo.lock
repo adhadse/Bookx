@@ -564,6 +564,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "sourceview5",
+ "sysinfo",
  "tar",
  "tracing",
  "tracing-subscriber",

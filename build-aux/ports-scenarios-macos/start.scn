@@ -1,0 +1,8 @@
+# the window opens, a screenshot is taken, the app quits by itself
+script=wait:3000,library:visible,shot:@W@/win.png,quit
+lib=none
+ok=the whole window was captured|screenshot saved: .*/win.png \(1100x760\)
+ok=the main window is mapped and visible|screenshot: mapped=true realized=true visible=true
+no=no icon failed to load (a missing icon theme)|Failed to load icon
+no=no GLib/GTK criticals|CRITICAL
+no=no panic|panicked

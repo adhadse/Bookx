@@ -1,0 +1,8 @@
+# read aloud with the silent mock engine: play, pause, skip, stop, save a chapter as audio
+script=read:1,wait:3500,reader:tts-play,wait:1500,reader:tts-dump,reader:tts-pause,wait:300,reader:tts-dump,reader:tts-play,wait:600,reader:tts-skip:3,wait:300,reader:tts-dump,reader:tts-stop,reader:tts-save:chapter:@W@/chapter.wav,wait:3000,quit
+lib=fresh
+env=BOOKX_TTS_MOCK=50
+timeout=90
+ok=playing|tts: state=Playing
+ok=paused|tts: state=Paused
+ok=a chapter was saved as audio|tts_save: files=1
