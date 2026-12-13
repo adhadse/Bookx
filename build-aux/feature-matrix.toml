@@ -2103,7 +2103,7 @@ src = "crates/bookx-cli/src/deep.rs, crates/bookx-probe"
 wiki = ["deep-check.md#what-it-does", "deep-check.md#what-it-needs", "deep-check.md#limits-what-it-does-not-tell-you", "deep-check.md#command-line"]
 ui = ["editor_check"]
 cargo = ["bookx-cli/deep_check", "bookx-probe"]
-na = { windows = "Deep Check needs KOReader's Linux build and Unix process isolation; the app says it is unavailable" }
+na = { windows = "Deep Check needs KOReader's Linux build and Unix process isolation; the app says it is unavailable", macos = "Deep Check runs KOReader's Linux build (an ELF program) with bubblewrap and prlimit; none of them exists on macOS, so the engine is not offered there (the mock-engine tests still run in the cargo crates)" }
 
 # ---------------------------------------------------------------------------------------------------- prefs
 

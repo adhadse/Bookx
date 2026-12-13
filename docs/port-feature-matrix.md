@@ -23,7 +23,7 @@ matrix does not exist, when a section of the public wiki is not mapped to a feat
 |---|---|---|---|---|---|---|
 | Linux | 215 | 3 | 1 | 0 | 2 | 0 |
 | Windows | 200 | 1 | 6 | 6 | 8 | 0 |
-| macOS | 205 | 3 | 2 | 4 | 7 | 0 |
+| macOS | 204 | 3 | 2 | 4 | 8 | 0 |
 
 ## How to add a feature
 
@@ -1083,7 +1083,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 | `cli.audio-check`: bookx-cli audio-check: play a tone through read aloud and the audiobook player | auto | auto | auto |
 | `cli.device-check`: bookx-cli device-check: validate the folder layout of a mounted e-reader | auto | auto | auto |
 | `cli.integrate`: bookx-cli integrate windows-reg / macos-plist: file types and Open With for the portable builds | n/a (Linux registers file types through the .desktop file and...) | auto | auto |
-| `cli.deep-check`: Deep Check (KOReader as an engine): what it checks, engine download, status, uninstall | auto | n/a (Deep Check needs KOReader's Linux build and Unix process...) | auto |
+| `cli.deep-check`: Deep Check (KOReader as an engine): what it checks, engine download, status, uninstall | auto | n/a (Deep Check needs KOReader's Linux build and Unix process...) | n/a (Deep Check runs KOReader's Linux build (an ELF program)...) |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -1150,7 +1150,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 - `cli.deep-check` (source: crates/bookx-cli/src/deep.rs, crates/bookx-probe)
     - Linux: `cargo:bookx-cli/deep_check`, `cargo:bookx-probe`, `ui:editor_check`
     - Windows: n/a, Deep Check needs KOReader's Linux build and Unix process isolation; the app says it is unavailable
-    - macOS: `cargo:bookx-cli/deep_check`
+    - macOS: n/a, Deep Check runs KOReader's Linux build (an ELF program) with bubblewrap and prlimit; none of them exists on macOS, so the engine is not offered there (the mock-engine tests still run in the cargo crates)
 
 </details>
 
