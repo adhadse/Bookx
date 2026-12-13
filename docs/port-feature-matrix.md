@@ -23,7 +23,7 @@ matrix does not exist, when a section of the public wiki is not mapped to a feat
 |---|---|---|---|---|---|---|
 | Linux | 215 | 3 | 1 | 0 | 2 | 0 |
 | Windows | 101 | 80 | 8 | 9 | 8 | 15 |
-| macOS | 204 | 3 | 2 | 5 | 7 | 0 |
+| macOS | 205 | 3 | 2 | 4 | 7 | 0 |
 
 ## How to add a feature
 
@@ -1246,7 +1246,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 | `platform.update`: Update behaviour: no self-update, no phone-home; new versions come from GitHub Releases or the package manager | unit | unit | auto |
 | `platform.integrity-problems`: A book that did not import, library check reports missing files, something looks wrong after a metadata or layout change (troubleshooting flows) | auto | unit | auto |
 | `platform.window`: Window behaviour: native window buttons, full screen, minimise, header bars, dialogs fit small windows | auto | semi | auto |
-| `platform.gpu-rendering`: GPU rendering and page-turn smoothness (GL/Vulkan/ngl renderers, fractional scaling) | auto | manual | manual |
+| `platform.gpu-rendering`: GPU rendering and page-turn smoothness (GL/Vulkan/ngl renderers, fractional scaling) | auto | manual | auto |
 | `platform.ime`: Input methods (IME) in the search box, notes and the editor | auto | manual | auto |
 | `platform.file-dialogs`: Native file dialogs, paste and drag and drop of books from the file manager | auto | manual | auto |
 | `devtools.dev-hooks`: Developer hooks (BOOKX_DEV_SCRIPT, reader:*, library:*, editor:*): the test infrastructure itself | auto | auto | auto |
@@ -1309,7 +1309,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 - `platform.gpu-rendering` (source: src/main.rs)
     - Linux: `session:editor_completion_vulkan`
     - Windows: `win:gpu_rendering`
-    - macOS: by hand: GL renderer on a real GPU, 120 Hz (docs/port-macos-real.md §8)
+    - macOS: `mac:gpu`, by hand: the smoothness of page turns at 120 Hz and on an external monitor (docs/port-macos-real.md §8)
 - `platform.ime` (source: src/ui/library.rs)
     - Linux: `ui:editor_code_im_commit`
     - Windows: `win:ime_input`

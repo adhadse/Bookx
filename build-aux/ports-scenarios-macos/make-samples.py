@@ -170,3 +170,12 @@ epub(os.path.join(out, "picture", "Picture Book.epub"), "Picture Book", "Pia Ctu
 # a big book (about 2000 contents entries) for the sidebar and the opening page
 os.makedirs(os.path.join(out, "bigbook"), exist_ok=True)
 subprocess.run([sys.executable, os.path.join(_b, "make-big-epub.py"), os.path.join(out, "bigbook", "big.epub"), "2000"], check=False)
+
+# a tiny en_US Hunspell dictionary that knows the words of the generated test books (the editor's spelling scenarios point BOOKX_HUNSPELL at it)
+hun = os.path.join(out, "hunspell")
+os.makedirs(hun, exist_ok=True)
+_words = "Paragraph of chapter Chapter talks about functionality readers and the world around them in plain words quick brown fox Contents".split()
+with open(os.path.join(hun, "en_US.aff"), "w") as f:
+    f.write("SET UTF-8\n")
+with open(os.path.join(hun, "en_US.dic"), "w") as f:
+    f.write(f"{len(_words)}\n" + "\n".join(_words) + "\n")

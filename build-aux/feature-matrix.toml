@@ -2310,7 +2310,8 @@ src = "src/main.rs"
 wiki = ["reading.md#pages-and-layout"]
 session = ["editor_completion_vulkan"]
 win = ["gpu_rendering"]
-by_hand = { macos = "manual: GL renderer on a real GPU, 120 Hz (docs/port-macos-real.md §8)" }
+mac = ["gpu"]
+by_hand = { macos = "manual: the smoothness of page turns at 120 Hz and on an external monitor (docs/port-macos-real.md §8)" }
 
 [[feature]]
 id = "platform.ime"

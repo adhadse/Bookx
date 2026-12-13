@@ -1,10 +1,10 @@
-script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:600,keys:open,keys:dump=app.palette,keys:press=app.palette|<Control>j,keys:dump=app.palette,keys:press=app.preferences|<Control>j,wait:300,keys:settle=swap,keys:dump=app.palette,keys:dump=app.preferences,keys:press=app.about|<Control>q,keys:settle=take,keys:dump=app.quit,keys:dump=app.about,keys:press=lib.select-all|a,keys:filter=ctrl+b,keys:filter=,quit
+script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:600,keys:open,keys:dump=app.palette,keys:press=app.palette|<Control>j,keys:dump=app.palette,keys:press=app.preferences|<Control>j,wait:300,keys:settle=swap,keys:dump=app.palette,keys:dump=app.preferences,keys:press=app.about|<Control>q,keys:settle=take,keys:dump=app.quit,keys:dump=app.about,keys:press=lib.select-all|a,keys:filter=cmd+b,keys:filter=ctrl+b,keys:filter=,quit
 lib=empty
 timeout=120
 ok=shortcuts_rebind: a key that another action has is reported as a conflict|^keys: press app.preferences <Control>j -> conflict
 ok=shortcuts_rebind: the conflict can be settled by swapping|^keys: settle swap -> swapped
 ok=shortcuts_rebind: the conflict can be settled by taking the key away|^keys: settle take -> taken
 ok=shortcuts_rebind: a plain letter is refused for a library action|^keys: press lib.select-all a -> needs-modifier
-ok=shortcuts_rebind: the filter finds the action by its keys|^keys: filter="ctrl\+b" shown=[1-9][0-9]* 
+ok=shortcuts_rebind: the filter finds the action by its keys|^keys: filter="(ctrl|cmd)\+b" shown=[1-9][0-9]* 
 ok=shortcuts_rebind: an empty filter shows every action|^keys: filter="" shown=([2-9][0-9]|[1-9][0-9][0-9]) of=
 no=shortcuts_rebind: no errors or GTK warnings|panicked|CRITICAL

@@ -63,122 +63,135 @@ fi
 marker=$W/.marker
 [ -f "$marker" ] || touch "$marker"
 
-# ---------------------------------------------------------------- A: the bundle
-echo "== A: the bundle"
-codesign --verify --deep --strict "$APP" >"$W/out/codesign.txt" 2>&1
-[ $? -eq 0 ] && [ ! -s "$W/out/codesign.txt" ]
-check "codesign --verify --deep --strict passes and says nothing ($(tr '\n' ' ' <"$W/out/codesign.txt" | cut -c1-120))" $?
-n=$(find "$C" -type l | wc -l | tr -d ' ')
-[ "$n" -eq 0 ]
-check "the bundle has no symbolic links (a link into the Homebrew Cellar dangles on every other Mac; found $n)" $?
-bad=0
-while IFS= read -r f; do
-    ids=$(otool -D "$f" 2>/dev/null | tail -n +2)
-    leak=$(otool -L "$f" 2>/dev/null | awk 'NR > 1 && $1 !~ /^(@executable_path\/|\/usr\/lib\/|\/System\/)/ { print $1 }' | grep -v -x -F "$ids")
-    if [ -n "$leak" ]; then echo "     $f needs $leak"; bad=1; fi
-done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
-[ "$bad" -eq 0 ]
-check "no library refers to a path outside the bundle (no /opt/homebrew)" $?
-missing=0
-while IFS= read -r f; do
-    for dep in $(otool -L "$f" 2>/dev/null | awk 'NR > 1 && /@executable_path\// { print $1 }'); do
-        [ -e "$C/MacOS/${dep#@executable_path/}" ] || { echo "     $f needs $dep"; missing=1; }
-    done
-done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
-[ "$missing" -eq 0 ]
-check "every @executable_path reference resolves inside the bundle" $?
-file "$B/bookx-bin" | grep -q arm64
-check "bookx-bin is arm64 ($(uname -m) host)" $?
-plutil -lint "$C/Info.plist" >/dev/null 2>&1
-check "Info.plist is a valid property list" $?
-grep -q 'org.idpf.epub-container' "$C/Info.plist" && grep -q 'com.adhadse.bookx.azw3' "$C/Info.plist" && grep -q CFBundleURLSchemes "$C/Info.plist"
-check "Info.plist declares the document types and the bookx:// scheme" $?
-min=$(plutil -extract LSMinimumSystemVersion raw "$C/Info.plist" 2>/dev/null)
-info "LSMinimumSystemVersion $min, this Mac $(sw_vers -productVersion)"
-grep -c '^"@executable_path/' "$C/Resources/lib/gdk-pixbuf-2.0/loaders.cache" | grep -qv '^0$'
-check "the gdk-pixbuf loader cache lists loaders" $?
-[ -f "$C/Resources/share/icons/Adwaita/index.theme" ] && [ -f "$C/Resources/share/glib-2.0/schemas/gschemas.compiled" ] && [ -f "$C/Resources/share/gtksourceview-5/language-specs/language2.rng" ]
-check "the icon theme, the compiled schemas and the GtkSourceView data are present (readable files)" $?
-ESPEAK_DATA_PATH=$C/Resources/share/espeak-ng-data "$B/espeak-ng" -q -x "hello world" >"$W/out/espeak.txt" 2>&1
-grep -q 'h@l' "$W/out/espeak.txt" && ! grep -q 'Error processing' "$W/out/espeak.txt"
-check "the bundled espeak-ng turns text into phonemes with the bundled data ($(head -c 60 "$W/out/espeak.txt" | tr '\n' ' '))" $?
+if [ -z "$ONLY" ] || [ "$ONLY" = bundle ] || [ "$ONLY" = cli ]; then   # parts A and B (--only NAME skips them for a GUI scenario)
+    # ---------------------------------------------------------------- A: the bundle
+    echo "== A: the bundle"
+    codesign --verify --deep --strict "$APP" >"$W/out/codesign.txt" 2>&1
+    [ $? -eq 0 ] && [ ! -s "$W/out/codesign.txt" ]
+    rc=$?
+    check "codesign --verify --deep --strict passes and says nothing ($(tr '\n' ' ' <"$W/out/codesign.txt" | cut -c1-120))" $rc
+    n=$(find "$C" -type l | wc -l | tr -d ' ')
+    [ "$n" -eq 0 ]
+    check "the bundle has no symbolic links (a link into the Homebrew Cellar dangles on every other Mac; found $n)" $?
+    bad=0
+    while IFS= read -r f; do
+        ids=$(otool -D "$f" 2>/dev/null | tail -n +2)
+        leak=$(otool -L "$f" 2>/dev/null | awk 'NR > 1 && $1 !~ /^(@executable_path\/|\/usr\/lib\/|\/System\/)/ { print $1 }' | grep -v -x -F "$ids")
+        if [ -n "$leak" ]; then echo "     $f needs $leak"; bad=1; fi
+    done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
+    [ "$bad" -eq 0 ]
+    check "no library refers to a path outside the bundle (no /opt/homebrew)" $?
+    missing=0
+    while IFS= read -r f; do
+        for dep in $(otool -L "$f" 2>/dev/null | awk 'NR > 1 && /@executable_path\// { print $1 }'); do
+            [ -e "$C/MacOS/${dep#@executable_path/}" ] || { echo "     $f needs $dep"; missing=1; }
+        done
+    done < <(find "$C/MacOS" "$C/Frameworks" "$C/Resources/lib" -type f \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \))
+    [ "$missing" -eq 0 ]
+    check "every @executable_path reference resolves inside the bundle" $?
+    file "$B/bookx-bin" | grep -q arm64
+    rc=$?
+    check "bookx-bin is arm64 ($(uname -m) host)" $rc
+    plutil -lint "$C/Info.plist" >/dev/null 2>&1
+    check "Info.plist is a valid property list" $?
+    grep -q 'org.idpf.epub-container' "$C/Info.plist" && grep -q 'com.adhadse.bookx.azw3' "$C/Info.plist" && grep -q CFBundleURLSchemes "$C/Info.plist"
+    check "Info.plist declares the document types and the bookx:// scheme" $?
+    min=$(plutil -extract LSMinimumSystemVersion raw "$C/Info.plist" 2>/dev/null)
+    info "LSMinimumSystemVersion $min, this Mac $(sw_vers -productVersion)"
+    grep -c '^"@executable_path/' "$C/Resources/lib/gdk-pixbuf-2.0/loaders.cache" | grep -qv '^0$'
+    check "the gdk-pixbuf loader cache lists loaders" $?
+    [ -f "$C/Resources/share/icons/Adwaita/index.theme" ] && [ -f "$C/Resources/share/glib-2.0/schemas/gschemas.compiled" ] && [ -f "$C/Resources/share/gtksourceview-5/language-specs/language2.rng" ]
+    check "the icon theme, the compiled schemas and the GtkSourceView data are present (readable files)" $?
+    ESPEAK_DATA_PATH=$C/Resources/share/espeak-ng-data "$B/espeak-ng" -q -x "hello world" >"$W/out/espeak.txt" 2>&1
+    grep -q 'h@l' "$W/out/espeak.txt" && ! grep -q 'Error processing' "$W/out/espeak.txt"
+    rc=$?
+    check "the bundled espeak-ng turns text into phonemes with the bundled data ($(head -c 60 "$W/out/espeak.txt" | tr '\n' ' '))" $rc
 
-# ---------------------------------------------------------------- B: the command line tool
-echo "== B: bookx-cli"
-"$CLI" --version >"$W/out/version.txt" 2>&1
-check "bookx-cli --version ($(cat "$W/out/version.txt"))" $?
-L=$W/lib-cli
-rm -rf "$L"
-mkdir -p "$L"
-for f in "Café ñoño 日本語 ☕ book.epub" case-collision.epub "Comic Ünï.cbz" tale.fb2 plain.md; do
-    "$CLI" --library "$L" library add "$S/$f" >"$W/out/add.txt" 2>&1
-    check "library add: $f ($(tail -1 "$W/out/add.txt"))" $?
-done
-"$CLI" --library "$L" library list | grep -q "Café ñoño 日本語  —  Zoë Müller"
-check "the Unicode title and author come back from the catalogue unchanged" $?
-"$CLI" --library "$L" library check 2>&1 | grep -q ", 0 problem(s)"
-check "library check: no problems" $?
-"$CLI" --library "$L" search 'title:Tale' 2>&1 | grep -q 'FB2 Tale'
-check "search finds a book by title" $?
-for t in out.kepub.epub out.azw3 out.mobi out.fb2 out.docx out.txt; do
-    "$CLI" convert "$S/Café ñoño 日本語 ☕ book.epub" "$W/$t" >/dev/null 2>&1 && [ -s "$W/$t" ]
-    check "convert EPUB -> $t" $?
-done
-"$CLI" convert "$W/out.azw3" "$W/back.epub" >/dev/null 2>&1 && [ -s "$W/back.epub" ]
-check "convert AZW3 -> EPUB (round trip)" $?
-"$CLI" convert "$S/Comic Ünï.cbz" "$W/comic.epub" >/dev/null 2>&1 && [ -s "$W/comic.epub" ]
-check "convert CBZ -> EPUB" $?
-"$CLI" inspect "$S/case-collision.epub" 2>&1 | grep -q 'Spine: *2 documents'
-check "inspect reads an EPUB whose entries differ only in case (both chapters)" $?
-rm -rf "$W/bk" "$W/restored"
-mkdir -p "$W/bk"
-"$CLI" backup run --library "$L" --to "$W/bk" >/dev/null 2>&1
-check "backup run to a folder" $?
-"$CLI" backup verify --library "$L" --to "$W/bk" --deep 2>&1 | grep -q 'all good'
-check "backup verify --deep" $?
-"$CLI" backup restore --library "$L" --to "$W/bk" --into "$W/restored" >/dev/null 2>&1 && "$CLI" --library "$W/restored" library check 2>&1 | grep -q ", 0 problem(s)"
-check "backup restore into a new library, which checks clean" $?
-mkdir -p "$W/bk-enc"
-BOOKX_BACKUP_PASSPHRASE=pass-phrase-1 "$CLI" backup run --library "$L" --to "$W/bk-enc" --encrypt >/dev/null 2>&1 && BOOKX_BACKUP_PASSPHRASE=pass-phrase-1 "$CLI" backup verify --library "$L" --to "$W/bk-enc" >/dev/null 2>&1
-check "encrypted backup and verify with the passphrase" $?
-rm -rf "$W/calibre" "$W/lib-cal"
-mkdir -p "$W/calibre" "$W/lib-cal"
-"$CLI" library --library "$L" export-calibre "$W/calibre" >/dev/null 2>&1 && "$CLI" library --library "$W/lib-cal" import-calibre "$W/calibre" 2>&1 | grep -q 'book(s) imported'
-check "Calibre library: export, then import into another library" $?
-# a WebDAV destination: the test server of the UI tests (Python, standard library)
-python3 "$HERE/../fake-webdav.py" "$W/webdav.port" "$W/webdav" bk:pw >/dev/null 2>&1 &
-DAV=$!
-for _ in $(seq 1 40); do [ -s "$W/webdav.port" ] && break; sleep 0.5; done
-PORT=$(cat "$W/webdav.port" 2>/dev/null)
-BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup run --library "$L" --to "http://127.0.0.1:$PORT/" --user bk >/dev/null 2>&1 && rm -rf "$W/restored2" && BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup restore --library "$L" --to "http://127.0.0.1:$PORT/" --user bk --into "$W/restored2" >/dev/null 2>&1 && [ -f "$W/restored2/bookx-library.db" ]
-check "WebDAV backup and restore against a local test server" $?
-kill "$DAV" 2>/dev/null
-wait "$DAV" 2>/dev/null
-# the content server: OPDS with a login, and the Audiobookshelf-compatible API, on loopback
-SP=$((20000 + $$ % 20000))
-"$CLI" serve --library "$L" --bind 127.0.0.1 --port $SP --user t:pw123 --abs >"$W/out/serve.txt" 2>&1 &
-SRV=$!
-sleep 3
-[ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$SP/opds")" = 401 ]
-check "the content server refuses OPDS without a login" $?
-curl -s -m 5 -u t:pw123 "http://127.0.0.1:$SP/opds" | grep -q '<feed'
-check "the content server answers OPDS with the login" $?
-curl -s -m 5 -u t:pw123 -o "$W/dl.epub" "http://127.0.0.1:$SP/download/1.epub" && python3 -c "import sys,zipfile;zipfile.ZipFile(sys.argv[1]).testzip()" "$W/dl.epub"
-check "a book downloads as a valid EPUB" $?
-curl -s -m 5 -X POST -H 'Content-Type: application/json' -d '{"username":"t","password":"pw123"}' "http://127.0.0.1:$SP/login" | grep -q 'serverSettings'
-check "the Audiobookshelf-compatible login answers" $?
-kill "$SRV" 2>/dev/null
-wait "$SRV" 2>/dev/null
-"$CLI" audio-check --seconds 1 >"$W/out/audio-virtual.txt" 2>&1
-check "audio: read aloud and the audiobook player into the virtual device ($(grep -c '^ok' "$W/out/audio-virtual.txt") checks ok)" $?
-"$CLI" audio-check --no-device --seconds 1 >"$W/out/audio-none.txt" 2>&1
-check "audio: a missing device is reported, not a crash" $?
-if [ "${NET:-1}" != 0 ]; then
-    "$CLI" audio-check --seconds 1 --runtime "$W/ort" >"$W/out/ort.txt" 2>&1
-    check "ONNX Runtime downloads, matches its hash and loads ($(grep 'onnxruntime:' "$W/out/ort.txt" | head -1 | sed 's/^ *//'))" $?
+    # ---------------------------------------------------------------- B: the command line tool
+    echo "== B: bookx-cli"
+    "$CLI" --version >"$W/out/version.txt" 2>&1
+    rc=$?
+    check "bookx-cli --version ($(cat "$W/out/version.txt"))" $rc
+    L=$W/lib-cli
+    rm -rf "$L"
+    mkdir -p "$L"
+    for f in "Café ñoño 日本語 ☕ book.epub" case-collision.epub "Comic Ünï.cbz" tale.fb2 plain.md; do
+        "$CLI" --library "$L" library add "$S/$f" >"$W/out/add.txt" 2>&1
+        rc=$?
+        check "library add: $f ($(tail -1 "$W/out/add.txt"))" $rc
+    done
+    "$CLI" --library "$L" library list | grep -q "Café ñoño 日本語  —  Zoë Müller"
+    check "the Unicode title and author come back from the catalogue unchanged" $?
+    "$CLI" --library "$L" library check 2>&1 | grep -q ", 0 problem(s)"
+    check "library check: no problems" $?
+    "$CLI" --library "$L" search 'title:Tale' 2>&1 | grep -q 'FB2 Tale'
+    check "search finds a book by title" $?
+    for t in out.kepub.epub out.azw3 out.mobi out.fb2 out.docx out.txt; do
+        "$CLI" convert "$S/Café ñoño 日本語 ☕ book.epub" "$W/$t" >/dev/null 2>&1 && [ -s "$W/$t" ]
+        check "convert EPUB -> $t" $?
+    done
+    "$CLI" convert "$W/out.azw3" "$W/back.epub" >/dev/null 2>&1 && [ -s "$W/back.epub" ]
+    check "convert AZW3 -> EPUB (round trip)" $?
+    "$CLI" convert "$S/Comic Ünï.cbz" "$W/comic.epub" >/dev/null 2>&1 && [ -s "$W/comic.epub" ]
+    check "convert CBZ -> EPUB" $?
+    "$CLI" inspect "$S/case-collision.epub" 2>&1 | grep -q 'Spine: *2 documents'
+    check "inspect reads an EPUB whose entries differ only in case (both chapters)" $?
+    rm -rf "$W/bk" "$W/restored"
+    mkdir -p "$W/bk"
+    "$CLI" backup run --library "$L" --to "$W/bk" >/dev/null 2>&1
+    check "backup run to a folder" $?
+    "$CLI" backup verify --library "$L" --to "$W/bk" --deep 2>&1 | grep -q 'all good'
+    check "backup verify --deep" $?
+    "$CLI" backup restore --library "$L" --to "$W/bk" --into "$W/restored" >/dev/null 2>&1 && "$CLI" --library "$W/restored" library check 2>&1 | grep -q ", 0 problem(s)"
+    check "backup restore into a new library, which checks clean" $?
+    mkdir -p "$W/bk-enc"
+    BOOKX_BACKUP_PASSPHRASE=pass-phrase-1 "$CLI" backup run --library "$L" --to "$W/bk-enc" --encrypt >/dev/null 2>&1 && BOOKX_BACKUP_PASSPHRASE=pass-phrase-1 "$CLI" backup verify --library "$L" --to "$W/bk-enc" >/dev/null 2>&1
+    check "encrypted backup and verify with the passphrase" $?
+    rm -rf "$W/calibre" "$W/lib-cal"
+    mkdir -p "$W/calibre" "$W/lib-cal"
+    "$CLI" library --library "$L" export-calibre "$W/calibre" >/dev/null 2>&1 && "$CLI" library --library "$W/lib-cal" import-calibre "$W/calibre" 2>&1 | grep -q 'book(s) imported'
+    check "Calibre library: export, then import into another library" $?
+    # a WebDAV destination: the test server of the UI tests (Python, standard library)
+    rm -rf "$W/webdav.port" "$W/webdav"
+    python3 "$HERE/../fake-webdav.py" "$W/webdav.port" "$W/webdav" bk:pw >/dev/null 2>&1 &
+    DAV=$!
+    for _ in $(seq 1 40); do [ -s "$W/webdav.port" ] && break; sleep 0.5; done
+    PORT=$(cat "$W/webdav.port" 2>/dev/null)
+    BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup run --library "$L" --to "http://127.0.0.1:$PORT/" --user bk >/dev/null 2>&1 && rm -rf "$W/restored2" && BOOKX_WEBDAV_PASSWORD=pw "$CLI" backup restore --library "$L" --to "http://127.0.0.1:$PORT/" --user bk --into "$W/restored2" >/dev/null 2>&1 && [ -f "$W/restored2/bookx-library.db" ]
+    check "WebDAV backup and restore against a local test server" $?
+    kill "$DAV" 2>/dev/null
+    wait "$DAV" 2>/dev/null
+    # the content server: OPDS with a login, and the Audiobookshelf-compatible API, on loopback
+    SP=$((20000 + $$ % 20000))
+    "$CLI" serve --library "$L" --bind 127.0.0.1 --port $SP --user t:pw123 --abs >"$W/out/serve.txt" 2>&1 &
+    SRV=$!
+    sleep 3
+    [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$SP/opds")" = 401 ]
+    check "the content server refuses OPDS without a login" $?
+    curl -s -m 5 -u t:pw123 "http://127.0.0.1:$SP/opds" | grep -q '<feed'
+    check "the content server answers OPDS with the login" $?
+    curl -s -m 5 -u t:pw123 -o "$W/dl.epub" "http://127.0.0.1:$SP/download/1.epub" && python3 -c "import sys,zipfile;zipfile.ZipFile(sys.argv[1]).testzip()" "$W/dl.epub"
+    check "a book downloads as a valid EPUB" $?
+    curl -s -m 5 -X POST -H 'Content-Type: application/json' -d '{"username":"t","password":"pw123"}' "http://127.0.0.1:$SP/login" | grep -q 'serverSettings'
+    check "the Audiobookshelf-compatible login answers" $?
+    kill "$SRV" 2>/dev/null
+    wait "$SRV" 2>/dev/null
+    "$CLI" audio-check --seconds 1 >"$W/out/audio-virtual.txt" 2>&1
+    rc=$?
+    check "audio: read aloud and the audiobook player into the virtual device ($(grep -c '^ok' "$W/out/audio-virtual.txt") checks ok)" $rc
+    "$CLI" audio-check --no-device --seconds 1 >"$W/out/audio-none.txt" 2>&1
+    check "audio: a missing device is reported, not a crash" $?
+    if [ "${NET:-1}" != 0 ]; then
+        "$CLI" audio-check --seconds 1 --runtime "$W/ort" >"$W/out/ort.txt" 2>&1
+        rc=$?
+        check "ONNX Runtime downloads, matches its hash and loads ($(grep 'onnxruntime:' "$W/out/ort.txt" | head -1 | sed 's/^ *//'))" $rc
+    fi
 fi
 
 # ---------------------------------------------------------------- C: the GUI, one launch per .scn
+# the regular expressions run in a UTF-8 locale (`.` is one character, not one byte: the quotes are curly)
+# `no=` checks ignore one upstream message: GTK's macOS backend asserts `gdk_surface_thaw_updates: update_freeze_count > 0` now and
+# then when a window is shown or closed (docs/port-macos-real.md section 4); every other CRITICAL still fails the check.
 run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT PRE-COMMANDS-FILE [ENV...]; output in $W/out/NAME/{err,out}.txt
     local name=$1 script=$2 lib=$3 limit=$4 pre=$5
     shift 5
@@ -201,6 +214,13 @@ run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT PRE-COMMANDS-FILE [ENV...]; output
     : >"$d/err.txt"
     (
         for e in "$@"; do e=${e//@W@/$d}; export "${e//@S@/$S}"; done
+        # every scenario has its own settings, caches and state (a language chosen in one must not reach the next);
+        # only `lib=persist` shares them, because the restart scenario needs what the first one left
+        if [ "$lib" != persist ]; then
+            export HOME=$W/h/$name XDG_CONFIG_HOME=$W/h/$name/xdg/config XDG_CACHE_HOME=$W/h/$name/xdg/cache XDG_STATE_HOME=$W/h/$name/xdg/state XDG_DATA_HOME=$W/h/$name/xdg/data TMPDIR=$W/h/$name/tmp
+            rm -rf "$W/h/$name"
+            mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$TMPDIR"
+        fi
         export BOOKX_LIBRARY=$libdir BOOKX_SIZE=1100x760 BOOKX_DEV_SCRIPT="$script"
         exec "$B/bookx" >"$d/out.txt" 2>"$d/err.txt"
     ) &
@@ -241,11 +261,11 @@ if [ "$GUI" = 1 ]; then
         run_gui "$name" "$script" "$lib" "$limit" "$W/pre-$name.sh" ${envs[@]+"${envs[@]}"}
         check "$name: the script ran to its end and the app quit by itself (${LAST_WALL}s)" $TIMED_OUT
         for o in ${oks[@]+"${oks[@]}"}; do
-            grep -E -q -- "${o#*|}" "$W/out/$name/err.txt"
+            LC_ALL=en_US.UTF-8 grep -E -q -- "${o#*|}" "$W/out/$name/err.txt"
             check "$name: ${o%%|*}" $?
         done
         for o in ${nos[@]+"${nos[@]}"}; do
-            ! grep -E -q -- "${o#*|}" "$W/out/$name/err.txt"
+            ! grep -v -F 'gdk_surface_thaw_updates' "$W/out/$name/err.txt" | LC_ALL=en_US.UTF-8 grep -E -q -- "${o#*|}"
             check "$name: ${o%%|*}" $?
         done
     done
@@ -304,21 +324,25 @@ if [ "$GUI" = 1 ]; then
 fi
 
 # ---------------------------------------------------------------- F: where the app keeps its state
-echo "== F: profile folders and the local log"
-CFGF=$(find "$W/home" "$W/xdg" -name config.json -path '*ookx*' 2>/dev/null | head -1)
-[ -n "$CFGF" ] && [ -s "$CFGF" ]
-check "the settings are written below the redirected home, not in the real ~/Library ($(echo "$CFGF" | sed "s#^$W/##"))" $?
-LOGF=$(find "$W/home" "$W/xdg" -name bookx.log 2>/dev/null | head -1)
-[ -n "$LOGF" ] && [ -s "$LOGF" ]
-check "the local log is written below the redirected home ($(echo "$LOGF" | sed "s#^$W/##"))" $?
-if [ -n "$LOGF" ]; then
-    [ "$(stat -f %Lp "$LOGF" 2>/dev/null || stat -c %a "$LOGF")" = 600 ] && [ "$(stat -f %Lp "$(dirname "$LOGF")" 2>/dev/null || stat -c %a "$(dirname "$LOGF")")" = 700 ]
-    check "the log file is 0600 in a 0700 folder" $?
-    ! grep -q -F "$HOME" "$LOGF"
-    check "the log holds no path below the home folder (scrubbed)" $?
+if [ "$GUI" = 1 ]; then
+    echo "== F: profile folders and the local log"
+    CFGF=$(find "$W/home" "$W/xdg" "$W/h" -name config.json -path '*ookx*' 2>/dev/null | head -1)
+    [ -n "$CFGF" ] && [ -s "$CFGF" ]
+    rc=$?
+    check "the settings are written below the redirected home, not in the real ~/Library ($(echo "$CFGF" | sed "s#^$W/##"))" $rc
+    LOGF=$(find "$W/home" "$W/xdg" "$W/h" -name bookx.log 2>/dev/null | head -1)
+    [ -n "$LOGF" ] && [ -s "$LOGF" ]
+    rc=$?
+    check "the local log is written below the redirected home ($(echo "$LOGF" | sed "s#^$W/##"))" $rc
+    if [ -n "$LOGF" ]; then
+        [ "$(stat -f %Lp "$LOGF" 2>/dev/null || stat -c %a "$LOGF")" = 600 ] && [ "$(stat -f %Lp "$(dirname "$LOGF")" 2>/dev/null || stat -c %a "$(dirname "$LOGF")")" = 700 ]
+        check "the log file is 0600 in a 0700 folder" $?
+        ! grep -q -F "$HOME" "$LOGF"
+        check "the log holds no path below the home folder (scrubbed)" $?
+    fi
+    find "$W/home" "$W/xdg" "$W/h" -type f -path '*ache*' 2>/dev/null | grep -q .
+    check "caches are written below the redirected home" $?
 fi
-find "$W/home" "$W/xdg" -type f -path '*ache*' 2>/dev/null | grep -q .
-check "caches are written below the redirected home" $?
 
 # ---------------------------------------------------------------- leaks
 echo "== files outside the work folder"

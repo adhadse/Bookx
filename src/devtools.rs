@@ -128,6 +128,14 @@ pub fn run_script(cmds: Vec<String>, run: impl Fn(&str) + 'static) {
     step(cmds.into(), std::rc::Rc::new(run));
 }
 
+/// The scale a screenshot is painted at: the window's own scale factor (2 on a Retina display, so the picture has the
+/// pixels the screen has), or `BOOKX_SHOT_SCALE` (1 to 4) when set.
+pub fn shot_scale(scale_factor: i32, env: Option<&str>) -> f32 {
+    env.and_then(|v| v.trim().parse::<f32>().ok())
+        .filter(|v| (1.0..=4.0).contains(v))
+        .unwrap_or_else(|| scale_factor.clamp(1, 4) as f32)
+}
+
 pub fn screenshot(path: &str, which: usize) {
     let wins: Vec<gtk::Window> = gtk::Window::list_toplevels()
         .into_iter()
@@ -161,6 +169,13 @@ pub fn screenshot(path: &str, which: usize) {
         paintable.intrinsic_height()
     );
     let snapshot = gtk::Snapshot::new();
+    let scale = shot_scale(
+        win.scale_factor(),
+        std::env::var("BOOKX_SHOT_SCALE").ok().as_deref(),
+    );
+    if scale > 1.0 {
+        snapshot.scale(scale, scale);
+    }
     paintable.snapshot(&snapshot, w as f64, h as f64);
     let Some(node) = snapshot.to_node() else {
         eprintln!("screenshot: empty node");
@@ -174,12 +189,32 @@ pub fn screenshot(path: &str, which: usize) {
     if let Err(e) = texture.save_to_png(path) {
         eprintln!("screenshot failed: {e}");
     } else {
-        eprintln!("screenshot saved: {path} ({w}x{h})");
+        eprintln!("screenshot saved: {path} ({w}x{h}, scale {scale})");
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_screenshot_has_the_pixels_of_the_screen() {
+        assert_eq!(super::shot_scale(1, None), 1.0);
+        assert_eq!(super::shot_scale(2, None), 2.0);
+        assert_eq!(super::shot_scale(0, None), 1.0, "a nonsense factor is one");
+        assert_eq!(super::shot_scale(9, None), 4.0, "and a huge one is capped");
+        assert_eq!(super::shot_scale(1, Some("2")), 2.0, "the variable wins");
+        assert_eq!(super::shot_scale(2, Some("1")), 1.0);
+        assert_eq!(
+            super::shot_scale(2, Some("nope")),
+            2.0,
+            "an unreadable variable is ignored"
+        );
+        assert_eq!(
+            super::shot_scale(1, Some("40")),
+            1.0,
+            "so is one out of range"
+        );
+    }
+
     #[test]
     fn a_counter_probe_holds_once_the_count_is_reached() {
         assert!(!super::probe_holds("t-count>=2"));

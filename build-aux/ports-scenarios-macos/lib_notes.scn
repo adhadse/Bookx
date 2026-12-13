@@ -6,7 +6,7 @@ ok=notes: note popover is modal so it can take keyboard focus|ui-note: autohide=
 ok=notes: popover is non-modal again afterwards|^autohide: false
 ok=notes_edit_export: editing a note saves it|^notes_edit: ok=true note="changed blue note"
 ok=lib9_notes_edit_dialog: Edit Note is a dialog with a header|^dialog: .*heading="Edit Note"
-ok=lib9_notes_edit_dialog: Ctrl+Enter is the save shortcut|^notes_editdialog_keys: .*<Control>Return
+ok=lib9_notes_edit_dialog: Ctrl+Enter is the save shortcut|^notes_editdialog_keys: .*<(Control|Meta)>Return
 ok=lib9_notes_edit_dialog: Save stores the text|^notes_edit: ok=true note="typed in the dialog"
 no=notes_window: no errors|panicked|CRITICAL
 no=lib12_quickview_notes: no errors or GTK warnings|panicked|CRITICAL

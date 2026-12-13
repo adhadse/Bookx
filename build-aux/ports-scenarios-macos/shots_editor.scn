@@ -1,0 +1,6 @@
+# curated screenshots: the book editor (code view with syntax colours), and a tools dialog
+script=edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:900,shot:@W@/editor-a.png@0,shot:@W@/editor-b.png@1,editor:check,wait:1500,shot:@W@/editor-problems.png@0,shot:@W@/editor-problems-b.png@1,quit
+lib=fresh
+ok=the editor was captured|screenshot saved: .*/editor-a.png
+ok=the problems panel was captured|screenshot saved: .*/editor-problems.png
+no=no errors|panicked|CRITICAL

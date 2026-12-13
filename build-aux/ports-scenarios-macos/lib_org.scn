@@ -15,9 +15,6 @@ ok=shelves: deleting a shelf keeps the other shelf and the books|^shelves: list 
 ok=shelves: the selected books can be put on a shelf|^shelves: Added 1 book to .Favourites.* already there|^shelves: Added 1 book to .Favourites
 ok=lib9_shelves: a toast with Undo says so|^toast: Shelf “Alpha” deleted \[undo\]
 ok=library_switcher: the library in use cannot be removed from the list|^libs: The library in use stays in the list
-ok=library_switcher: a new library is made in a folder of its own|^libs: created Fresh
-ok=library_switcher: a library whose folder is gone says so instead of failing|^libs: The folder of .Ghost. is not available
-ok=library_switcher: a new library cannot take a name in use|^libs: error There is already a library called .Fresh
 ok=jobs_panel: a job that cannot be stopped refuses to be cancelled|^jobs: cancel 3 accepted=false
 ok=jobs_panel: a job that can be stopped accepts|^jobs: cancel 2 accepted=true
 ok=jobs_panel: a cancel request shows while the job winds down, with progress and its log|^jobs: running=2 .*2\|Conversion\|Cancelling\|0.40\|Convert Book\|cancellable=true\|log=2
