@@ -10,6 +10,7 @@ background = "srv"
 settle = 4
 
 [[step]]
+env = { BOOKX_OFFLINE = "@unset" }
 gui = "library:opds=open,wait:500,library:opds=add-catalog=Local|http://127.0.0.1:18083/opds,library:opds=catalog=Local,wait:2500,library:opds=dump,library:opds=go=All books,wait:2000,library:opds=dump,library:opds=add=Second Book,wait:7000,library:opds=dump,wait:600,quit"
 expect = ["Second Book"]
 reject = ["panicked", "CRITICAL"]
