@@ -30,7 +30,7 @@ call the cask `bookx-app`. Decide before publishing.)
 1. Tag `vX.Y.Z` and wait for the release assets.
 2. Formula: `url` to `https://github.com/adhadse/Bookx/archive/refs/tags/vX.Y.Z.tar.gz`, `sha256` from
    `curl -L <url> | shasum -a 256`.
-3. Cask: `version` and the two `sha256` values of `Bookx-X.Y.Z-arm64.dmg` and `Bookx-X.Y.Z-x86_64.dmg`.
+3. Cask: `version` and the two `sha256` values of `bookx-X.Y.Z-macos-arm64.dmg` (the Intel one is deferred).
 4. `brew audit --strict --new --online adhadse/bookx/bookx` and `brew test bookx`; `brew install --build-from-source bookx`
    on both Apple silicon and Intel. `brew bump-formula-pr` and `brew bump-cask-pr` can automate steps 2 and 3
    (or the `homebrew/actions` workflow in the tap).
