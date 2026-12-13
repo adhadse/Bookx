@@ -10,8 +10,9 @@ DIR="$OUT/Bookx"
 echo "==> zip"
 ZIP="$OUT/Bookx-$VERSION-windows-x64.zip"
 rm -f "$ZIP"
-(cd "$OUT" && powershell -NoProfile -Command "Compress-Archive -Path Bookx -DestinationPath '$(basename "$ZIP")'" 2>/dev/null \
-    || zip -qr "$(basename "$ZIP")" Bookx)
+# Info-ZIP, not PowerShell's Compress-Archive: that one wrote "Bookx\bin\bookx.exe" entry names (backslashes), which other unzip
+# tools extract as one file with a backslash in its name (found by desktop-package-check.sh in the first dry run).
+(cd "$OUT" && zip -qr -X "$(basename "$ZIP")" Bookx)
 (cd "$OUT" && sha256sum "$(basename "$ZIP")" | tee "$(basename "$ZIP").sha256")
 du -sh "$DIR"
 echo "built $ZIP"

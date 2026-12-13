@@ -62,8 +62,7 @@ and **every signing step** (no certificate exists). Both signing paths and the n
 * Authenticode steps (PFX and Azure): never run. `signtool` is looked up under `Windows Kits\10\bin\*\x64` on the runner; if the runner image moves it, the step says so and fails.
 * Notarization: never run; the hardened-runtime entitlement is a best guess from the audio notes (library validation), to be confirmed with the first signed build
   (start it, play read aloud with a downloaded ONNX Runtime).
-* The zip is made with PowerShell `Compress-Archive` on the runner (falling back to `zip`); the content check refuses backslash entry names so a
-  zip that other tools could not unpack fails early.
+* The zip is made with Info-ZIP `zip` (PowerShell `Compress-Archive` wrote backslash entry names; the dry run's content check caught it). The check refuses backslash names.
 * Intel macOS, Windows on Arm, an installer, winget/Scoop/Homebrew cask manifests, auto-update: deferred.
 * The page text claims "macOS 14 or newer (tested on macOS 26)": the plist sets 14 as the minimum and it was not run on 14 or 15 by hand.
 * Everything in [port-windows-macos.md](port-windows-macos.md) section 5 (fonts, HiDPI, IME, accessibility on a real PC and Mac) still applies; the release
