@@ -201,6 +201,14 @@ pub use bookx_core as core;
 use relm4::RelmApp;
 
 fn main() {
+    if let Some(v) = windows_a11y_backend(
+        cfg!(windows),
+        std::env::var("GTK_A11Y").ok().as_deref(),
+        std::env::var("BOOKX_WIN_A11Y").ok().as_deref(),
+    ) {
+        ui::gtk_env::set_before_gtk("GTK_A11Y", v);
+    }
+
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)
@@ -267,6 +275,19 @@ fn handle_open_document() {
 /// itself.
 fn single_instance_forwarding() -> bool {
     !cfg!(windows)
+}
+
+/// The GTK accessibility backend on Windows. GTK 4.24's UI Automation backend calls into the page widget's text
+/// interface and crashes the process (a call through a null function pointer, found by the Windows VM scenarios:
+/// keyboard selection, saving a vocabulary word; docs/bugs.md). Until that is fixed the backend is switched off there
+/// (`GTK_A11Y=none`); `BOOKX_WIN_A11Y=1` or a `GTK_A11Y` of the user's own keeps it. Nothing changes elsewhere.
+fn windows_a11y_backend(
+    windows: bool,
+    gtk_a11y: Option<&str>,
+    opt_in: Option<&str>,
+) -> Option<&'static str> {
+    let opted_in = opt_in.is_some_and(|v| !v.is_empty() && v != "0");
+    (windows && gtk_a11y.is_none() && !opted_in).then_some("none")
 }
 
 /// Windows: the running Bookx listens on a loopback socket (`single_instance.rs`) and a second start hands it the
@@ -379,6 +400,20 @@ fn forward_links_to_running_instance() {
 
 #[cfg(test)]
 mod main_tests {
+    #[test]
+    fn the_windows_accessibility_backend_is_off_unless_asked_for() {
+        use super::windows_a11y_backend as f;
+        assert_eq!(f(true, None, None), Some("none"));
+        assert_eq!(f(true, None, Some("0")), Some("none"));
+        assert_eq!(f(true, None, Some("1")), None, "opted in");
+        assert_eq!(
+            f(true, Some("uia"), None),
+            None,
+            "the user's own choice stays"
+        );
+        assert_eq!(f(false, None, None), None, "other systems are untouched");
+    }
+
     #[test]
     fn forwarding_to_a_running_instance_needs_a_session_bus() {
         assert_eq!(super::single_instance_forwarding(), !cfg!(windows));

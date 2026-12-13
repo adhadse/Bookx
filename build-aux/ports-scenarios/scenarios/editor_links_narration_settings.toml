@@ -1,0 +1,34 @@
+title = "Editor: external links check and download, repair, narration into the EPUB and its playback, open from the command line; Settings Backup"
+
+[[step]]
+mkdir = ["{work}/net"]
+
+[[step]]
+label = "links"
+env = { BOOKX_EDITOR_NET_MOCK = "{work}/net" }
+gui = '''library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:x:write-file={work}/net/ok.html|ok,editor:x:put=OEBPS/c1.xhtml|<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title><link rel="stylesheet" href="https://mock.example/remote.css"/></head><body><p><a href="https://mock.example/ok.html">ok</a><a href="https://mock.example/gone">gone</a></p></body></html>,editor:x:links-check,wait:500,editor:dump,editor:x:put=OEBPS/c2.xhtml|<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body><p><a href="C3.xhtml">x</a></p></body></html>,editor:x:repair-links,wait:500,editor:cat=OEBPS/c2.xhtml,wait:300,quit'''
+expect = ["^editor_x: links: .*https://mock.example/ok.html=Ok", "https://mock.example/gone=NotFound"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "narration"
+env = { BOOKX_TTS_MOCK = "150", BOOKX_TTS_DIR = "{work}/tts" }
+gui = "edit:1,wait:3500,editor:tool=plugin:narration:start,wait:8000,editor:save,wait:800,read:1,wait:3500,reader:tts-play,wait:300,reader:tts-dump,wait:1500,reader:tts-dump,reader:tts-stop,wait:300,reader:tts-dump,quit"
+expect = ["^tts"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "open the editor from the command line, then back up the settings"
+gui = "wait:2500,edit-file:{fix}/plain/plain.epub|c1.xhtml|Paragraph 3,wait:3000,editor:cur,editor:tabs,wait:500,quit"
+expect = ["^editor_cur: |^editor: |c1.xhtml"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+gui = "settings:export={work}/settings.json,wait:300,settings:import={work}/settings.json,wait:800,settings:get=font_size,settings:import=/no/such/file.json,wait:300,quit"
+expect = ["^settings_io: exported bytes=\\d+", "^settings_io: preview ", "^settings_io: refused "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+files = ["{work}/settings.json"]

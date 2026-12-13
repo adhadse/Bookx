@@ -1,0 +1,12 @@
+title = "The editor: window layout at 900 px, the Book menu, the command palette, editor preferences, view and colour schemes"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:resize=900x600,wait:1800,editor:find-open,editor:check,wait:1500,editor:header-info,editor:layout,editor:find-info,editor:check:panel,editor:switcher-info,editor:resize=1380x860,wait:1800,editor:layout,editor:header-info,editor:book-menu-state,wait:900,editor:book-menu-activate=Preferences,wait:1500,editor:book-menu-activate=About Bookx,wait:1500,editor:cmdpalette,wait:600,palette:type=split,wait:300,palette:dump,palette:type=zzqq,wait:300,palette:dump,palette:close,wait:300,editor:prefs-dump,editor:prefs-set=tab_width=4,editor:prefs-set=insert_spaces=false,editor:prefs-set=line_numbers=false,editor:prefs-set=right_margin=true,editor:prefs-set=scheme=kate,wait:400,editor:prefs-dump,editor:open=OEBPS/c1.xhtml,wait:500,editor:view,editor:scheme=dark,editor:scheme=light,editor:scheme=eink,editor:open=OEBPS/content.opf,wait:300,editor:view,editor:view-opt=whitespace:on,wait:200,editor:view,editor:view-opt=minimap:off,wait:200,editor:view,quit"
+expect = [
+  "^editor_header: buttons=\\d+ inside=yes",
+  "^editor_layout: win=",
+  "^editor_prefs: tab=",
+  "^editor_menu: |^editor_book_menu",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

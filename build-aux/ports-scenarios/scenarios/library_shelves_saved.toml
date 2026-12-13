@@ -1,0 +1,21 @@
+title = "Shelves (create, add, drop books on them, open), saved searches and virtual libraries, several libraries and the background jobs list"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/second,wait:2500,library:shelf=create=Favourites,library:shelf=create=To Read,library:shelf=drop=Favourites|1+2,library:shelf=add=To Read|2,library:shelf=dump,library:shelf=open=Favourites,wait:700,library:visible,library:shelf=open=To Read,wait:700,library:visible,library:saved=add=Mine|author:test,library:saved=add=Others|author:other,library:saved=dump,library:search=search:Mine,wait:700,library:visible,library:search=,library:saved=vl=Others,wait:700,library:visible,library:saved=vl-off,wait:500,library:visible,jobs:dump,jobs:start=convert|Convert Book|cancel,jobs:progress=1|0.4|2 of 5,jobs:open,wait:600,jobs:rows,jobs:close,jobs:finish=1|ok,jobs:dump,quit"
+expect = [
+  "^shelves: list .*Favourites=\\d:",
+  "^shelves: drop handled=true",
+  "^visible: 2\\b",
+  "^visible: 1\\b",
+  "^jobs: running=1 ",
+  "^jobs: rows .*Convert Book",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "several libraries"
+gui = "library:import={fix}/plain,wait:2500,library:libs=dump,library:libs=folder={work}/lib2,wait:3500,library:dump,library:libs=dump,library:libs=rename=lib2|Second,library:libs=switch=lib,wait:3500,library:dump,library:libs=dump,quit"
+expect = ["^libs: ", "^title: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

@@ -1,0 +1,33 @@
+title = "Editor code view (syntax, marks, pairs, hidden characters, format, insert, auto close), spelling with a dictionary and a personal one, fonts and the cover"
+
+[[step]]
+mkdir = ["{work}/hs", "{work}/fonts"]
+
+[[step]]
+write = ["{work}/hs/en_US.aff", "SET UTF-8\n"]
+
+[[step]]
+write = ["{work}/hs/en_US.dic", "12\nparagraph\nof\nchapter\ntalks\nabout\nfunctionality\nreaders\nand\nthe\nworld\naround\nthem\n"]
+
+[[step]]
+label = "code view"
+gui = '''library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:500,editor:syntax-state,editor:marks,editor:find-in-text=Paragraph 2 of,editor:insert=<b>NEW</b> ,editor:find-in-text=Paragraph 5 of,editor:insert=<p>added</p>\n,wait:300,editor:marks,editor:find-in-text=h1>Chapter,editor:pair,editor:hidden,editor:view-opt=whitespace:on,wait:300,editor:hidden,editor:code:menu,editor:find-in-text=Paragraph 6 of|sel,editor:code:format=bold,editor:has=<b>,editor:code:insert-link=c2.xhtml||The second,editor:find-in-text=</body>,editor:code:autoclose=<div><p>t</,editor:code:dump,wait:300,quit'''
+expect = ["^editor_marks: |^marks: ", "^editor_pair: |^pair: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "spelling"
+env = { BOOKX_HUNSPELL_USER = "{work}/hs" }
+gui = '''edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:500,editor:find-in-text=Paragraph 2 of,editor:insert=<p>Wrods and tehe wrods</p>,wait:300,editor:spell:open,wait:1800,editor:spell:dump,editor:spots,editor:spell:select=Wrods,wait:300,editor:spell:sel,editor:spell:new-dict=Fantasy,wait:300,editor:spell:select=tehe,wait:300,editor:spell:add=Fantasy,wait:1500,editor:spell:dump,editor:spell:change=words,wait:300,quit'''
+expect = ["^editor_spell_panel: open=true"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "fonts and the cover"
+env = { BOOKX_FONT_DIRS = "{work}/fonts" }
+gui = '''edit:1,wait:3500,editor:x:write-font={work}/fonts/tiny.ttf,editor:x:put=OEBPS/c2.xhtml|<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body><p style="font-family: Tiny Test">ABC</p></body></html>,editor:x:embed=Tiny Test|subset,wait:500,editor:x:fonts-manage=list,editor:x:fonts-manage=rename=Tiny Test|Pocket Serif,wait:500,editor:cat=OEBPS/style.css,editor:x:fonts-manage=list,editor:x:add-png=orphan.png,editor:x:unused-media-list,editor:x:unused-media,wait:500,editor:x:cover=gen;crop=1;size=3,wait:800,editor:x:cover-state,editor:dump,editor:save,wait:800,quit'''
+expect = ["^editor_x: fonts", "^editor_x: cover"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

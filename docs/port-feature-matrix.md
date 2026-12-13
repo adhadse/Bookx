@@ -22,7 +22,7 @@ matrix does not exist, when a section of the public wiki is not mapped to a feat
 | Platform | auto | unit | semi | manual | na | untested |
 |---|---|---|---|---|---|---|
 | Linux | 215 | 3 | 1 | 0 | 2 | 0 |
-| Windows | 101 | 80 | 8 | 9 | 8 | 15 |
+| Windows | 200 | 1 | 6 | 6 | 8 | 0 |
 | macOS | 104 | 79 | 11 | 5 | 7 | 15 |
 
 ## How to add a feature
@@ -44,44 +44,44 @@ Browsing, selecting, organising and checking the catalogue.
 | `library.start`: Start, quit and the library window shows (the app starts, draws its window and ends cleanly) | auto | auto | auto |
 | `library.import`: Add books: files, folders, drag and drop, many formats at once, with covers and metadata | auto | auto | auto |
 | `library.open`: Open a book from the library, from the command line (--doc) and with Open With | auto | auto | auto |
-| `library.sidebar`: Sidebar destinations, filters and customising which entries show | auto | unit | unit |
-| `library.views`: Grid, details, table and cards views, grouping, sorting, columns, continue-reading banner | auto | semi | unit |
-| `library.selection`: Selecting books: click, range, select mode, bulk actions header | auto | **UNTESTED** | **UNTESTED** |
-| `library.book-menu`: The book menu: open, edit, convert, send, remove, copy citation and more per book | auto | **UNTESTED** | **UNTESTED** |
-| `library.main-menu`: The main menu of the library window (preferences, health, shortcuts, about, report) | auto | **UNTESTED** | **UNTESTED** |
-| `library.health`: Library Health: check, repair, trash, history and undo, tidy, provenance, snapshots | auto | unit | auto |
+| `library.sidebar`: Sidebar destinations, filters and customising which entries show | auto | auto | unit |
+| `library.views`: Grid, details, table and cards views, grouping, sorting, columns, continue-reading banner | auto | auto | unit |
+| `library.selection`: Selecting books: click, range, select mode, bulk actions header | auto | auto | **UNTESTED** |
+| `library.book-menu`: The book menu: open, edit, convert, send, remove, copy citation and more per book | auto | auto | **UNTESTED** |
+| `library.main-menu`: The main menu of the library window (preferences, health, shortcuts, about, report) | auto | auto | **UNTESTED** |
+| `library.health`: Library Health: check, repair, trash, history and undo, tidy, provenance, snapshots | auto | auto | auto |
 | `library.lock`: Locking and read-only: a second instance opens read-only, a stale lock is taken over | auto | auto | auto |
-| `library.fixity`: File integrity: checksums of the book files and a drift check against the catalogue | auto | unit | unit |
-| `library.attention`: Needs attention: books with missing metadata, duplicates, weak covers, and the weak filter | auto | unit | unit |
-| `library.favourites`: Favourites, star ratings and tags | auto | unit | unit |
+| `library.fixity`: File integrity: checksums of the book files and a drift check against the catalogue | auto | auto | unit |
+| `library.attention`: Needs attention: books with missing metadata, duplicates, weak covers, and the weak filter | auto | auto | unit |
+| `library.favourites`: Favourites, star ratings and tags | auto | auto | unit |
 | `library.search`: Library search box: text, field queries, filters, chips, search placeholder | auto | auto | auto |
-| `library.custom-columns`: Custom columns: text, number, rating, date, yes/no, list columns, shown in table and editable | auto | unit | unit |
-| `library.replace-fields`: Search and replace in book fields (many books at once, one undo step) | auto | unit | unit |
-| `library.marks`: Marking books (marks column and mark filter) | auto | **UNTESTED** | **UNTESTED** |
-| `library.related`: Related books and notes in the details panel and quick view | auto | unit | unit |
-| `library.tag-tree`: Tags as a tree (hierarchical tags, sidebar tree) | auto | unit | unit |
-| `library.series`: Series: series view, order, series number, next volume | auto | unit | unit |
-| `library.works`: Editions and formats of one work: group editions, link, prefer, per-book formats | auto | unit | unit |
-| `library.authors`: Authors: people view, merged spellings and pen names, rename with aliases | auto | unit | unit |
-| `library.drm`: Copy protection: books with DRM are marked and not opened, never removed | auto | unit | unit |
-| `library.trackers`: Reading trackers (Hardcover, status shelves) and their preview | auto | unit | unit |
-| `library.audiobooks-view`: Audiobooks in the library: badges, filters, rows, empty state | auto | **UNTESTED** | **UNTESTED** |
-| `library.saved-searches`: Saved searches and virtual libraries | auto | unit | unit |
-| `library.shelves`: Shelves, collections and tags (create, add, reorder, send a shelf to a device) | auto | unit | unit |
-| `library.multi-library`: Several libraries: switcher, registry, open another folder | auto | unit | unit |
-| `library.jobs`: Background jobs panel (progress, cancel, finished list) | auto | unit | unit |
-| `library.citations`: Export citations (BibTeX, RIS, CSL style bibliography) from the library or the CLI | auto | unit | unit |
-| `library.duplicates`: Duplicates: find and merge books that are the same | auto | unit | unit |
+| `library.custom-columns`: Custom columns: text, number, rating, date, yes/no, list columns, shown in table and editable | auto | auto | unit |
+| `library.replace-fields`: Search and replace in book fields (many books at once, one undo step) | auto | auto | unit |
+| `library.marks`: Marking books (marks column and mark filter) | auto | auto | **UNTESTED** |
+| `library.related`: Related books and notes in the details panel and quick view | auto | auto | unit |
+| `library.tag-tree`: Tags as a tree (hierarchical tags, sidebar tree) | auto | auto | unit |
+| `library.series`: Series: series view, order, series number, next volume | auto | auto | unit |
+| `library.works`: Editions and formats of one work: group editions, link, prefer, per-book formats | auto | auto | unit |
+| `library.authors`: Authors: people view, merged spellings and pen names, rename with aliases | auto | auto | unit |
+| `library.drm`: Copy protection: books with DRM are marked and not opened, never removed | auto | auto | unit |
+| `library.trackers`: Reading trackers (Hardcover, status shelves) and their preview | auto | auto | unit |
+| `library.audiobooks-view`: Audiobooks in the library: badges, filters, rows, empty state | auto | auto | **UNTESTED** |
+| `library.saved-searches`: Saved searches and virtual libraries | auto | auto | unit |
+| `library.shelves`: Shelves, collections and tags (create, add, reorder, send a shelf to a device) | auto | auto | unit |
+| `library.multi-library`: Several libraries: switcher, registry, open another folder | auto | auto | unit |
+| `library.jobs`: Background jobs panel (progress, cancel, finished list) | auto | auto | unit |
+| `library.citations`: Export citations (BibTeX, RIS, CSL style bibliography) from the library or the CLI | auto | auto | unit |
+| `library.duplicates`: Duplicates: find and merge books that are the same | auto | auto | unit |
 | `library.watched-folder`: Watched folder (inbox) and the text index (full text of the books) | auto | auto | auto |
 | `library.catalogue`: The catalogue: SQLite database, schema migrations with a safe copy, JSON export of everything | auto | auto | auto |
 | `library.calibre-import`: Import a Calibre library (metadata.db) with a report; detect Calibre's library folder | auto | auto | auto |
 | `library.calibre-export`: Export the library as a Calibre library | auto | auto | auto |
 | `library.small-covers`: Small and oddly shaped covers: list and fix | auto | auto | auto |
-| `library.remove-undo`: Removing books goes to the trash and every removal can be undone with a toast | auto | unit | unit |
+| `library.remove-undo`: Removing books goes to the trash and every removal can be undone with a toast | auto | auto | unit |
 | `library.covers`: Covers in the grid: extraction, caching, dominant colour tiles | auto | auto | auto |
-| `library.scale`: Large libraries (20k and 100k books) stay responsive | auto | **UNTESTED** | **UNTESTED** |
-| `library.notes-view`: Notes & Highlights window in the library (list, filter, edit, open the passage, export) | auto | unit | unit |
-| `library.add-isbn`: Add a book by ISBN and an empty record; add another format to a book | auto | unit | unit |
+| `library.scale`: Large libraries (20k and 100k books) stay responsive | auto | auto | **UNTESTED** |
+| `library.notes-view`: Notes & Highlights window in the library (list, filter, edit, open the passage, export) | auto | auto | unit |
+| `library.add-isbn`: Add a book by ISBN and an empty record; add another format to a book | auto | auto | unit |
 | `library.archive-import`: ZIP and RAR archives with several books: pick which to add | auto | auto | auto |
 
 <details><summary>Tests and sources of this area</summary>
@@ -100,21 +100,24 @@ Browsing, selecting, organising and checking the catalogue.
     - macOS: `cargo:bookx/launch`, `mac:@open`, by hand: Finder Open With into the running instance (docs/port-macos-real.md §6)
 - `library.sidebar` (source: src/ui/library_sidebar.rs)
     - Linux: `cargo:bookx/library_nav`, `ui:sidebar_views`, `ui:sidebar_filter_search`, `ui:lib10_sidebar_customize`, `ui:lib10_sidebar_hidden_view_and_reset`, `session:library_sidebar`
-    - Windows: `cargo:bookx/library_nav`
+    - Windows: `cargo:bookx/library_nav`, `win:library_selection_menus`
     - macOS: `cargo:bookx/library_nav`
 - `library.views` (source: src/ui/library.rs, src/grid_columns.rs, src/card_layout.rs)
     - Linux: `cargo:bookx/grid_columns`, `cargo:bookx/grid_fill`, `ui:lib9_table_sort`, `ui:lib9_table_columns_900x600`, `ui:lib9_cards`, `ui:lib9_group_authors`, `ui:lib9_group_remember`, `ui:lib9_details_toggle`, `ui:lib8_view_options`, `ui:grid_reflow_1400x900`, `ui:details_panel`, `ui:details_narrow`, `ui:continue_banner`, `ui:banner_session`, `ui:banner_ladder`, `ui:lib9_grid_clamp`, `ui:lib9_grid_empty_click`, `session:library_tiles_reflow`, `session:library_hero_light`
-    - Windows: `cargo:bookx/grid_columns`, `cargo:bookx/grid_fill`, `win:cover_display`
+    - Windows: `cargo:bookx/grid_columns`, `cargo:bookx/grid_fill`, `win:cover_display`, `win:library_selection_menus`
     - macOS: `cargo:bookx/grid_columns`, `cargo:bookx/grid_fill`
 - `library.selection` (source: src/ui/library.rs)
     - Linux: `ui:selection_clicks`, `ui:lib8_selection_header`, `ui:lib12_shelf_send`, `session:library_selection_clicks`
+    - Windows: `win:library_selection_menus`
 - `library.book-menu` (source: src/ui/library.rs)
     - Linux: `ui:lib9_book_menu`, `ui:lib8_menus`, `ui:lib9_citation`, `session:library_context_menu`
+    - Windows: `win:library_selection_menus`
 - `library.main-menu` (source: src/ui/library.rs)
     - Linux: `ui:lib8_menus`, `ui:lib10_standard_keys`, `session:header_menus`, `session:library_standard_keys`
+    - Windows: `win:library_selection_menus`
 - `library.health` (source: src/ui/health.rs, src/library_health.rs)
     - Linux: `cargo:bookx-store/health`, `cargo:bookx/library_health`, `cargo:bookx-cli/library_health`, `ui:health_check`, `ui:health_tabs`, `ui:health_trash`, `ui:health_undo_empty`, `ui:health_tidy`, `ui:health_provenance`, `ui:health_auto_snapshots`, `ui:health_auto_off`, `ui:health_buttons`, `ui:health_layout`, `ui:health_layout_template`, `ui:health_layout_linked`, `ui:health_inbox`, `ui:health_sync_warning`, `ui:lib9_trash_undo`
-    - Windows: `cargo:bookx-store/health`, `cargo:bookx/library_health`, `cargo:bookx-cli/library_health`
+    - Windows: `cargo:bookx-store/health`, `cargo:bookx/library_health`, `cargo:bookx-cli/library_health`, `win:library_health_attention`
     - macOS: `cargo:bookx-store/health`, `cargo:bookx/library_health`, `cargo:bookx-cli/library_health`, `mac:@cli`
 - `library.lock` (source: crates/bookx-store/src/guard.rs)
     - Linux: `cargo:bookx-store/guard`, `ui:health_readonly`, `ui:health_stale_lock`, `ui:health_stale_lock_same_pid`
@@ -122,15 +125,15 @@ Browsing, selecting, organising and checking the catalogue.
     - macOS: `cargo:bookx-store/guard`, `mac:@lock`
 - `library.fixity` (source: crates/bookx-core/src/fixity.rs)
     - Linux: `cargo:bookx-core/fixity`, `cargo:bookx-cli/library_health`, `ui:health_check`
-    - Windows: `cargo:bookx-core/fixity`, `cargo:bookx-cli/library_health`
+    - Windows: `cargo:bookx-core/fixity`, `cargo:bookx-cli/library_health`, `win:library_health_attention`
     - macOS: `cargo:bookx-core/fixity`, `cargo:bookx-cli/library_health`
 - `library.attention` (source: src/needs_attention.rs, src/health_attention.rs)
     - Linux: `cargo:bookx/needs_attention`, `cargo:bookx/health_attention`, `ui:health_attention`, `ui:health_attention_none`, `ui:health_attention_dups`, `ui:lib11_attention_select`, `ui:meta_attention`, `ui:meta_weak_filter`
-    - Windows: `cargo:bookx/needs_attention`, `cargo:bookx/health_attention`
+    - Windows: `cargo:bookx/needs_attention`, `cargo:bookx/health_attention`, `win:library_health_attention`
     - macOS: `cargo:bookx/needs_attention`, `cargo:bookx/health_attention`
 - `library.favourites` (source: src/tags.rs)
     - Linux: `cargo:bookx/tags`, `ui:favourites_rating_tags`, `session:library_favourites_light`
-    - Windows: `cargo:bookx/tags`
+    - Windows: `cargo:bookx/tags`, `win:library_selection_menus`
     - macOS: `cargo:bookx/tags`
 - `library.search` (source: src/ui/library.rs, crates/bookx-core/src/query.rs)
     - Linux: `cargo:bookx-core/query`, `ui:lib8_search_placeholder`, `ui:search_persists`, `ui:fulltext_search`, `session:library_filter_light`
@@ -138,67 +141,69 @@ Browsing, selecting, organising and checking the catalogue.
     - macOS: `cargo:bookx-core/query`, `mac:library_search`, `mac:@cli`
 - `library.custom-columns` (source: src/ui/custom_columns.rs, src/library_custom.rs)
     - Linux: `cargo:bookx-core/custom_columns`, `cargo:bookx-store/custom_columns`, `cargo:bookx/library_custom`, `ui:lib12_custom_columns`, `session:custom_columns_dialog`
-    - Windows: `cargo:bookx-core/custom_columns`, `cargo:bookx-store/custom_columns`, `cargo:bookx/library_custom`
+    - Windows: `cargo:bookx-core/custom_columns`, `cargo:bookx-store/custom_columns`, `cargo:bookx/library_custom`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx-core/custom_columns`, `cargo:bookx-store/custom_columns`, `cargo:bookx/library_custom`
 - `library.replace-fields` (source: src/ui/replace_fields.rs, crates/bookx-core/src/replace.rs)
     - Linux: `cargo:bookx-core/replace`, `cargo:bookx-cli/more`, `ui:lib12_records_replace_marks`
-    - Windows: `cargo:bookx-core/replace`, `cargo:bookx-cli/more`
+    - Windows: `cargo:bookx-core/replace`, `cargo:bookx-cli/more`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx-core/replace`, `cargo:bookx-cli/more`
 - `library.marks` (source: src/ui/library.rs)
     - Linux: `ui:lib12_records_replace_marks`
+    - Windows: `win:library_selection_menus`
 - `library.related` (source: src/library_related.rs)
     - Linux: `cargo:bookx/library_related`, `ui:lib12_quickview_notes`
-    - Windows: `cargo:bookx/library_related`
+    - Windows: `cargo:bookx/library_related`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx/library_related`
 - `library.tag-tree` (source: src/library_tagtree.rs)
     - Linux: `cargo:bookx/library_tagtree`, `ui:lib12_tag_tree`
-    - Windows: `cargo:bookx/library_tagtree`
+    - Windows: `cargo:bookx/library_tagtree`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx/library_tagtree`
 - `library.series` (source: src/series_view.rs)
     - Linux: `cargo:bookx/series_view`, `ui:meta_series`, `ui:meta_series_number`
-    - Windows: `cargo:bookx/series_view`
+    - Windows: `cargo:bookx/series_view`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx/series_view`
 - `library.works` (source: src/works.rs, src/work_groups.rs, src/ui/library_works.rs, src/book_formats.rs)
     - Linux: `cargo:bookx/works`, `cargo:bookx/work_groups`, `cargo:bookx/book_formats`, `cargo:bookx-store/formats_aliases`, `cargo:bookx-core/formats_merge`, `ui:works_*`, `ui:meta_works`, `ui:cat_formats`, `ui:cat_formats_remove`, `ui:works_row_activate`, `session:works_editions_light_wide`
-    - Windows: `cargo:bookx/works`, `cargo:bookx/work_groups`, `cargo:bookx/book_formats`, `cargo:bookx-store/formats_aliases`, `cargo:bookx-core/formats_merge`
+    - Windows: `cargo:bookx/works`, `cargo:bookx/work_groups`, `cargo:bookx/book_formats`, `cargo:bookx-store/formats_aliases`, `cargo:bookx-core/formats_merge`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx/works`, `cargo:bookx/work_groups`, `cargo:bookx/book_formats`, `cargo:bookx-store/formats_aliases`, `cargo:bookx-core/formats_merge`
 - `library.authors` (source: src/authors_view.rs, src/ui/authors.rs)
     - Linux: `cargo:bookx/authors_view`, `cargo:bookx-sources/library_tools`, `ui:cat_authors`
-    - Windows: `cargo:bookx/authors_view`, `cargo:bookx-sources/library_tools`
+    - Windows: `cargo:bookx/authors_view`, `cargo:bookx-sources/library_tools`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx/authors_view`, `cargo:bookx-sources/library_tools`
 - `library.drm` (source: crates/bookx-core/src/drm.rs)
     - Linux: `cargo:bookx-core/drm`, `ui:cat_drm`
-    - Windows: `cargo:bookx-core/drm`
+    - Windows: `cargo:bookx-core/drm`, `win:reader_formats_rtl_vertical`
     - macOS: `cargo:bookx-core/drm`
 - `library.trackers` (source: src/tracker_sync.rs, src/hardcover_sync.rs, src/ui/trackers.rs)
     - Linux: `cargo:bookx/tracker_sync`, `cargo:bookx/hardcover_sync`, `cargo:bookx-sources/hardcover`, `ui:cat_trackers`, `ui:win9_trackers_preview`
-    - Windows: `cargo:bookx/tracker_sync`, `cargo:bookx/hardcover_sync`, `cargo:bookx-sources/hardcover`
+    - Windows: `cargo:bookx/tracker_sync`, `cargo:bookx/hardcover_sync`, `cargo:bookx-sources/hardcover`, `win:library_trackers_preflight`
     - macOS: `cargo:bookx/tracker_sync`, `cargo:bookx/hardcover_sync`, `cargo:bookx-sources/hardcover`
 - `library.audiobooks-view` (source: src/ui/audiobooks.rs)
     - Linux: `ui:cat_audiobooks`, `ui:win9_audiobooks_rows`, `ui:win9_audiobooks_empty`, `ui:audio_badge_corner`, `ui:audio_badge_corner_rtl`
+    - Windows: `win:audiobook_library_mini`
 - `library.saved-searches` (source: src/saved_searches.rs, src/ui/saved.rs)
     - Linux: `cargo:bookx/saved_searches`, `ui:saved_searches`, `ui:lib9_saved_and_tips`, `ui:win8_saved_undo`
-    - Windows: `cargo:bookx/saved_searches`
+    - Windows: `cargo:bookx/saved_searches`, `win:library_shelves_saved`
     - macOS: `cargo:bookx/saved_searches`
 - `library.shelves` (source: src/shelves.rs, src/ui/shelves.rs)
     - Linux: `cargo:bookx/shelves`, `cargo:bookx-store/store`, `ui:shelves`, `ui:lib9_shelves`, `ui:lib12_shelf_send`
-    - Windows: `cargo:bookx/shelves`, `cargo:bookx-store/store`
+    - Windows: `cargo:bookx/shelves`, `cargo:bookx-store/store`, `win:library_shelves_saved`
     - macOS: `cargo:bookx/shelves`, `cargo:bookx-store/store`
 - `library.multi-library` (source: src/libraries.rs, src/ui/library_switcher.rs)
     - Linux: `cargo:bookx/libraries`, `cargo:bookx-store/store`, `ui:library_switcher`
-    - Windows: `cargo:bookx/libraries`, `cargo:bookx-store/store`
+    - Windows: `cargo:bookx/libraries`, `cargo:bookx-store/store`, `win:library_shelves_saved`
     - macOS: `cargo:bookx/libraries`, `cargo:bookx-store/store`
 - `library.jobs` (source: src/jobs.rs, src/ui/jobs.rs)
     - Linux: `cargo:bookx/jobs`, `ui:jobs_panel`, `ui:jobs_layout`, `ui:lib9_jobs`, `ui:lib9_jobs_button_idle`, `ui:device_ui_job`, `session:library_jobs_light`
-    - Windows: `cargo:bookx/jobs`
+    - Windows: `cargo:bookx/jobs`, `win:library_shelves_saved`
     - macOS: `cargo:bookx/jobs`
 - `library.citations` (source: src/ui/citations.rs, crates/bookx-sources/src/citation.rs)
     - Linux: `cargo:bookx-sources/citation`, `ui:win8_citations_window`, `ui:pain_citations`, `ui:copy_with_citation`, `ui:lib9_citation`
-    - Windows: `cargo:bookx-sources/citation`
+    - Windows: `cargo:bookx-sources/citation`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx-sources/citation`
 - `library.duplicates` (source: src/duplicates.rs, src/ui/duplicates.rs)
     - Linux: `cargo:bookx/duplicates`, `cargo:bookx-sources/dedup`, `ui:duplicates`, `ui:health_attention_dups`
-    - Windows: `cargo:bookx/duplicates`, `cargo:bookx-sources/dedup`
+    - Windows: `cargo:bookx/duplicates`, `cargo:bookx-sources/dedup`, `win:library_health_attention`
     - macOS: `cargo:bookx/duplicates`, `cargo:bookx-sources/dedup`
 - `library.watched-folder` (source: crates/bookx-core/src/inbox.rs, src/fulltext.rs, src/ui/folder_watch.rs, src/ui/index_status.rs)
     - Linux: `cargo:bookx-core/inbox`, `cargo:bookx/fulltext`, `cargo:bookx-store/search`, `ui:lib12_inbox_watch_and_index`, `ui:health_inbox`, `ui:fulltext_search`
@@ -222,7 +227,7 @@ Browsing, selecting, organising and checking the catalogue.
     - macOS: `cargo:bookx-sources/cover_quality`, `cargo:bookx-cli/more`
 - `library.remove-undo` (source: src/remove_undo.rs)
     - Linux: `cargo:bookx/remove_undo`, `ui:toast_undo_roundtrip`, `ui:lib10_catalogue_remove_undo`, `ui:health_trash`
-    - Windows: `cargo:bookx/remove_undo`
+    - Windows: `cargo:bookx/remove_undo`, `win:library_health_attention`
     - macOS: `cargo:bookx/remove_undo`
 - `library.covers` (source: src/library_cover.rs, src/cover_color.rs, src/ui/covers.rs)
     - Linux: `cargo:bookx/cover_color`, `cargo:bookx/library_cover`, `ui:import_formats`
@@ -230,13 +235,14 @@ Browsing, selecting, organising and checking the catalogue.
     - macOS: `cargo:bookx/cover_color`, `cargo:bookx/library_cover`, `mac:start`, by hand: Retina covers (docs/port-macos-real.md §2)
 - `library.scale` (source: crates/bookx-store, src/ui/library.rs)
     - Linux: `cargo:bookx-store/perf_budgets`, `ui:scale_grid_20k`, `ui:scale_library_100k`, `ui:grid_stalls_2000`, `session:library_scroll_20k`, `session:library_stalls_2000`
+    - Windows: `win:library_scale`
 - `library.notes-view` (source: src/notes_view.rs, src/ui/notes.rs)
     - Linux: `cargo:bookx/notes_view`, `cargo:bookx-lookup/notes_query`, `ui:notes`, `ui:notes_window`, `ui:notes_edit_export`, `ui:notes_open_passage`, `ui:lib8_notes_selection`, `ui:lib8_notes_empty`, `ui:lib9_notes_edit_dialog`, `ui:lib9_notes_menus_900x600`, `session:library_notes_light_wide`
-    - Windows: `cargo:bookx/notes_view`, `cargo:bookx-lookup/notes_query`
+    - Windows: `cargo:bookx/notes_view`, `cargo:bookx-lookup/notes_query`, `win:annotations_notes_export`
     - macOS: `cargo:bookx/notes_view`, `cargo:bookx-lookup/notes_query`
 - `library.add-isbn` (source: src/ui/import_isbn.rs, crates/bookx-core/src/empty.rs)
     - Linux: `cargo:bookx-core/empty`, `cargo:bookx-cli/more`, `ui:lib9_import_dialog`, `ui:cat_import_format`
-    - Windows: `cargo:bookx-core/empty`, `cargo:bookx-cli/more`
+    - Windows: `cargo:bookx-core/empty`, `cargo:bookx-cli/more`, `win:library_catalogue_tools`
     - macOS: `cargo:bookx-core/empty`, `cargo:bookx-cli/more`
 - `library.archive-import` (source: crates/bookx-core/src/archive_books.rs)
     - Linux: `cargo:bookx-core/archive_books`, `cargo:bookx-formats/evil_rar`
@@ -253,29 +259,29 @@ Opening a book, pages, text, themes, footnotes, focus.
 |---|---|---|---|
 | `reader.open-turn`: Open a book in the reader, lay out pages, turn pages with keys, mouse, wheel and taps, go to a chapter | auto | auto | auto |
 | `reader.layout`: Layout modes: two pages, single page, scroll; margins; line height; Knuth-Plass breaking; hyphenation | auto | auto | auto |
-| `reader.menu`: The reader menu and the Appearance popover (font, size, spacing, theme, layout) | auto | **UNTESTED** | **UNTESTED** |
+| `reader.menu`: The reader menu and the Appearance popover (font, size, spacing, theme, layout) | auto | auto | **UNTESTED** |
 | `reader.sidebar`: Reader sidebar: contents, bookmarks, notes, search, go to, back and forward, images, book map | auto | auto | auto |
-| `reader.book-map`: Book map: overview of the book with thumbnails and the reading position | auto | unit | unit |
+| `reader.book-map`: Book map: overview of the book with thumbnails and the reading position | auto | auto | unit |
 | `reader.themes`: Themes (light, sepia, dark, your own) and colours; themes follow the system scheme | auto | auto | auto |
 | `reader.book-style`: The book's own style: CSS colours, generated content, floats, page markers, accent colours, margin notes | auto | auto | unit |
-| `reader.footer`: The footer: pages left, time, percent, chapter, configurable items and presets | auto | unit | unit |
-| `reader.selection`: Selecting text: mouse drag, handles, keyboard selection, selection popover (colours, note, copy, look up) | auto | unit | semi |
-| `reader.typography`: Typography settings: hyphenation, justification, ligatures, optimal line breaking, page numbering | auto | unit | unit |
+| `reader.footer`: The footer: pages left, time, percent, chapter, configurable items and presets | auto | auto | unit |
+| `reader.selection`: Selecting text: mouse drag, handles, keyboard selection, selection popover (colours, note, copy, look up) | auto | auto | semi |
+| `reader.typography`: Typography settings: hyphenation, justification, ligatures, optimal line breaking, page numbering | auto | auto | unit |
 | `reader.footnotes`: Footnotes: popup of the note, link hints, links between chapters, bookx:// and web links | auto | auto | auto |
 | `reader.focus`: Reader focus: hide the interface, bars that fade, focus while playing and speed reading | auto | auto | unit |
-| `reader.speed-reading`: Speed reading (RSVP): words one at a time, speed, keys, not at the same time as read aloud | auto | unit | unit |
-| `reader.ruler`: Reading ruler: a bar that follows the line, with keyboard and touch | auto | unit | unit |
-| `reader.profiles`: Per-book looks and reading profiles (a book remembers its theme, font and layout) | auto | unit | unit |
+| `reader.speed-reading`: Speed reading (RSVP): words one at a time, speed, keys, not at the same time as read aloud | auto | auto | unit |
+| `reader.ruler`: Reading ruler: a bar that follows the line, with keyboard and touch | auto | auto | unit |
+| `reader.profiles`: Per-book looks and reading profiles (a book remembers its theme, font and layout) | auto | auto | unit |
 | `reader.position`: Reading position and reading goals are kept across restarts | auto | auto | auto |
-| `reader.jump-history`: Back and forward through places jumped to, jump buttons | auto | unit | unit |
+| `reader.jump-history`: Back and forward through places jumped to, jump buttons | auto | auto | unit |
 | `reader.big-books`: Very large books open fast (first page quickly, the rest in the background) | auto | auto | **UNTESTED** |
-| `reader.errors`: A book that cannot be opened shows a clear page instead of crashing | auto | unit | unit |
+| `reader.errors`: A book that cannot be opened shows a clear page instead of crashing | auto | auto | unit |
 | `reader.links-images`: Pictures open in an image viewer with alt text; image alt in page text | auto | auto | unit |
-| `reader.fixed-rtl`: Fixed-layout books and right-to-left text | auto | **UNTESTED** | **UNTESTED** |
-| `reader.page-numbers`: Printed page labels from the EPUB page list in the footer and in Go to | auto | unit | unit |
-| `reader.theme-editor`: Your own reader themes: editor, import and export | auto | unit | unit |
+| `reader.fixed-rtl`: Fixed-layout books and right-to-left text | auto | auto | **UNTESTED** |
+| `reader.page-numbers`: Printed page labels from the EPUB page list in the footer and in Go to | auto | auto | unit |
+| `reader.theme-editor`: Your own reader themes: editor, import and export | auto | auto | unit |
 | `reader.fonts`: Font family of the reader: system fonts, the book's own fonts, per-book font choice | auto | auto | semi |
-| `reader.style-tweaks`: Style tweaks: your own CSS on top of the book, per book or for all books | auto | unit | unit |
+| `reader.style-tweaks`: Style tweaks: your own CSS on top of the book, per book or for all books | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -289,13 +295,14 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-text/typography`, `cargo:bookx-text/hyphenate`, `cargo:bookx-text/paragraph`, `mac:reader_book`
 - `reader.menu` (source: src/ui/reader_menu.rs, src/ui/reader_settings_extra.rs)
     - Linux: `ui:reader_menu_structure`, `ui:reader_text_popover`, `ui:text_appearance_tweaks`, `ui:reader_new_keys`, `session:header_menus`
+    - Windows: `win:reader_menu_typography`
 - `reader.sidebar` (source: src/ui/reader_side.rs, src/ui/reader_goto.rs, src/ui/reader_search.rs, src/jump_history.rs)
     - Linux: `cargo:bookx/jump_history`, `cargo:bookx/goto`, `cargo:bookx/toc_fold`, `cargo:bookx-lookup/search`, `ui:side_perf`, `ui:side_notes`, `ui:side_a11y`, `ui:reader_goto`, `ui:goto_live_hint`, `ui:toc_collapse`, `ui:search_options`, `ui:search_no_results_page`, `ui:image_viewer`, `ui:skim_preview`, `session:reader_sidebar_toggle`, `session:reader_goto_keys`
     - Windows: `cargo:bookx/jump_history`, `cargo:bookx/goto`, `cargo:bookx/toc_fold`, `cargo:bookx-lookup/search`, `win:reader_footnote_image`, `win:reader_open_turn`
     - macOS: `cargo:bookx/jump_history`, `cargo:bookx/goto`, `cargo:bookx/toc_fold`, `cargo:bookx-lookup/search`, `mac:reader_book`
 - `reader.book-map` (source: src/ui/reader_map.rs, src/ui/map_thumbs.rs, crates/bookx-lookup/src/bookmap.rs)
     - Linux: `cargo:bookx-lookup/bookmap`, `cargo:bookx-lookup/mapview`, `cargo:bookx-lookup/thumbs`, `cargo:bookx/map_thumb_disk`, `ui:book_map`, `ui:win9_book_map`, `ui:map_thumb_faithful`, `ui:map_thumb_perf`, `session:book_map_wheel_drag`, `session:book_map_look`
-    - Windows: `cargo:bookx-lookup/bookmap`, `cargo:bookx-lookup/mapview`, `cargo:bookx-lookup/thumbs`, `cargo:bookx/map_thumb_disk`
+    - Windows: `cargo:bookx-lookup/bookmap`, `cargo:bookx-lookup/mapview`, `cargo:bookx-lookup/thumbs`, `cargo:bookx/map_thumb_disk`, `win:reader_select_notes_map`
     - macOS: `cargo:bookx-lookup/bookmap`, `cargo:bookx-lookup/mapview`, `cargo:bookx-lookup/thumbs`, `cargo:bookx/map_thumb_disk`
 - `reader.themes` (source: src/reader_themes.rs, src/ui/reader_theme_editor.rs)
     - Linux: `cargo:bookx/reader_themes`, `cargo:bookx/book_colors`, `ui:reader_themes`, `ui:book_colors`, `ui:style_accent_colors`, `session:theme_change`, `session:library_look_dark`
@@ -307,15 +314,15 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-text/css_robustness`, `cargo:bookx/marginals`
 - `reader.footer` (source: src/ui/reader_footer.rs, src/footer_stats.rs)
     - Linux: `cargo:bookx/footer_stats`, `ui:footer_config`, `ui:footer_popover`, `ui:footer_live`, `ui:footer_dialog`, `ui:ltr_footer`, `ui:rtl_footer`, `ui:status_line`, `session:reader_footer_popover`
-    - Windows: `cargo:bookx/footer_stats`
+    - Windows: `cargo:bookx/footer_stats`, `win:reader_looks_footer_goto`
     - macOS: `cargo:bookx/footer_stats`
 - `reader.selection` (source: src/ui/sel_handles.rs, src/selection_handles.rs)
     - Linux: `cargo:bookx/selection_handles`, `ui:selection_handles`, `ui:selection_handles_columns`, `ui:selection_handles_vertical`, `ui:selection_popover_dialogs`, `ui:selection_popover_narrow`, `ui:keyboard_selection`, `ui:keyboard_selection_extended_after_popover`, `ui:popover_dismiss`, `session:reader_selection_handles`, `session:reader_selection_popover_under_dialog`
-    - Windows: `cargo:bookx/selection_handles`
+    - Windows: `cargo:bookx/selection_handles`, `win:reader_select_notes_map`
     - macOS: `cargo:bookx/selection_handles`, by hand: mouse drag selects text, toolbar shows (docs/port-macos-real.md §6)
 - `reader.typography` (source: crates/bookx-text/src/typography.rs)
     - Linux: `cargo:bookx-text/typography`, `cargo:bookx/tweaks`, `ui:hyphenation`, `ui:optimal_breaks`, `ui:style_tweaks`
-    - Windows: `cargo:bookx-text/typography`, `cargo:bookx/tweaks`
+    - Windows: `cargo:bookx-text/typography`, `cargo:bookx/tweaks`, `win:reader_menu_typography`
     - macOS: `cargo:bookx-text/typography`, `cargo:bookx/tweaks`
 - `reader.footnotes` (source: src/footnotes.rs, src/links.rs)
     - Linux: `cargo:bookx/footnotes`, `cargo:bookx/links`, `ui:footnote_popup`, `ui:link_hints`, `ui:uri_links`
@@ -327,15 +334,15 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/chrome_visibility`
 - `reader.speed-reading` (source: src/ui/rsvp.rs, crates/bookx-lookup/src/rsvp.rs)
     - Linux: `cargo:bookx-lookup/rsvp`, `cargo:bookx/rsvp_view`, `ui:speed_reading`, `ui:speed_reading_page`, `ui:speed_reading_keys`, `ui:speed_reading_vs_read_aloud`, `session:speed_reading_real`
-    - Windows: `cargo:bookx-lookup/rsvp`, `cargo:bookx/rsvp_view`
+    - Windows: `cargo:bookx-lookup/rsvp`, `cargo:bookx/rsvp_view`, `win:reader_select_notes_map`
     - macOS: `cargo:bookx-lookup/rsvp`, `cargo:bookx/rsvp_view`
 - `reader.ruler` (source: src/reading_ruler.rs, src/ui/reading_ruler.rs)
     - Linux: `cargo:bookx/reading_ruler`, `ui:pain_ruler`, `ui:ruler_touch`, `session:reading_ruler_keys`
-    - Windows: `cargo:bookx/reading_ruler`
+    - Windows: `cargo:bookx/reading_ruler`, `win:reader_menu_typography`
     - macOS: `cargo:bookx/reading_ruler`
 - `reader.profiles` (source: src/reading_profiles.rs, src/look_sync.rs)
     - Linux: `cargo:bookx/reading_profiles`, `cargo:bookx/look_sync`, `cargo:bookx-serve/look_repair`, `ui:book_looks`, `ui:profiles_migrate`
-    - Windows: `cargo:bookx/reading_profiles`, `cargo:bookx/look_sync`, `cargo:bookx-serve/look_repair`
+    - Windows: `cargo:bookx/reading_profiles`, `cargo:bookx/look_sync`, `cargo:bookx-serve/look_repair`, `win:reader_looks_footer_goto`
     - macOS: `cargo:bookx/reading_profiles`, `cargo:bookx/look_sync`, `cargo:bookx-serve/look_repair`
 - `reader.position` (source: src/goals.rs, src/reading_stats.rs)
     - Linux: `cargo:bookx/goals`, `cargo:bookx/reading_stats`, `ui:reading_goals`, `ui:reading_stats`
@@ -343,14 +350,14 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/goals`, `cargo:bookx/reading_stats`, `mac:reader_restart`
 - `reader.jump-history` (source: src/jump_history.rs)
     - Linux: `cargo:bookx/jump_history`, `ui:reader_jump_buttons`, `ui:reader_goto`
-    - Windows: `cargo:bookx/jump_history`
+    - Windows: `cargo:bookx/jump_history`, `win:reader_looks_footer_goto`
     - macOS: `cargo:bookx/jump_history`
 - `reader.big-books` (source: src/ui/reader.rs)
     - Linux: `ui:big_book_reader`, `ui:big_book_window`, `ui:big_book_opening_page`, `ui:reader_budget`, `session:big_book_reader_session`
     - Windows: `win:memory_footprint`
 - `reader.errors` (source: src/ui/reader.rs)
     - Linux: `cargo:bookx-core/evil_epub`, `cargo:bookx-formats/evil_inputs`, `ui:reader_open_error`, `ui:audio_unplayable`
-    - Windows: `cargo:bookx-core/evil_epub`, `cargo:bookx-formats/evil_inputs`
+    - Windows: `cargo:bookx-core/evil_epub`, `cargo:bookx-formats/evil_inputs`, `win:reader_formats_rtl_vertical`
     - macOS: `cargo:bookx-core/evil_epub`, `cargo:bookx-formats/evil_inputs`
 - `reader.links-images` (source: src/image_view.rs, src/ui/image_viewer.rs)
     - Linux: `cargo:bookx/image_view`, `ui:image_viewer`, `ui:image_alt_in_page_text`
@@ -358,13 +365,14 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/image_view`
 - `reader.fixed-rtl` (source: crates/bookx-text, src/ui/reader.rs)
     - Linux: `ui:fixed_layout`, `ui:rtl_text`, `ui:rtl_book`, `ui:rtl_footer`, `ui:ltr_book_tap`, `session:a11y_rtl_keys`
+    - Windows: `win:reader_formats_rtl_vertical`
 - `reader.page-numbers` (source: src/page_list.rs, crates/bookx-text/src/pages.rs)
     - Linux: `cargo:bookx/page_list`, `cargo:bookx-text/pages`, `ui:reader_goto`, `ui:footer_config`
-    - Windows: `cargo:bookx/page_list`, `cargo:bookx-text/pages`
+    - Windows: `cargo:bookx/page_list`, `cargo:bookx-text/pages`, `win:reader_looks_footer_goto`
     - macOS: `cargo:bookx/page_list`, `cargo:bookx-text/pages`
 - `reader.theme-editor` (source: src/ui/reader_theme_editor.rs, src/reader_themes.rs)
     - Linux: `cargo:bookx/reader_themes`, `ui:reader_themes`
-    - Windows: `cargo:bookx/reader_themes`
+    - Windows: `cargo:bookx/reader_themes`, `win:reader_looks_footer_goto`
     - macOS: `cargo:bookx/reader_themes`
 - `reader.fonts` (source: src/ui/reader_fonts.rs, src/tweaks.rs)
     - Linux: `cargo:bookx/tweaks`, `ui:book_looks`, `ui:text_appearance_tweaks`, `ui:style_tweaks`
@@ -372,7 +380,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/tweaks`, by hand: CJK and glyph fallback against another reader (docs/port-macos-real.md §7)
 - `reader.style-tweaks` (source: src/tweaks.rs, src/ui/reader_style.rs)
     - Linux: `cargo:bookx/tweaks`, `ui:style_tweaks`, `ui:book_styles`, `ui:book_looks`
-    - Windows: `cargo:bookx/tweaks`
+    - Windows: `cargo:bookx/tweaks`, `win:reader_menu_typography`
     - macOS: `cargo:bookx/tweaks`
 
 </details>
@@ -382,12 +390,12 @@ Opening a book, pages, text, themes, footnotes, focus.
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
 | `annotations.highlights`: Highlights in colours and styles, notes and bookmarks in the reader; adjust handles; note tooltips | auto | auto | auto |
-| `annotations.anchoring`: Highlights stay where their text is (anchored by text, repaired after the book changes) | auto | unit | unit |
+| `annotations.anchoring`: Highlights stay where their text is (anchored by text, repaired after the book changes) | auto | auto | unit |
 | `annotations.history`: History and restore of highlights, notes and bookmarks (journal in the catalogue) | auto | auto | auto |
 | `annotations.device-colours`: Colours and styles from your e-reader are kept (highlights repair) | auto | auto | auto |
-| `annotations.import`: Import highlights from KOReader, Kindle clippings, Kobo and other files | auto | unit | unit |
-| `annotations.export`: Export annotations: Markdown, HTML, JSON, CSV, Readwise, Anki, and as a file next to the book | auto | unit | unit |
-| `annotations.side-notes`: Notes in the reader sidebar and a note per highlight | auto | unit | unit |
+| `annotations.import`: Import highlights from KOReader, Kindle clippings, Kobo and other files | auto | auto | unit |
+| `annotations.export`: Export annotations: Markdown, HTML, JSON, CSV, Readwise, Anki, and as a file next to the book | auto | auto | unit |
+| `annotations.side-notes`: Notes in the reader sidebar and a note per highlight | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -397,11 +405,11 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-text/highlight`, `cargo:bookx-core/annotation_journal`, `mac:reader_book`, `mac:reader_restart`, by hand: selection toolbar with colours, note and copy in the VM (docs/port-macos-real.md §6)
 - `annotations.anchoring` (source: crates/bookx-core/src/anchor.rs, src/highlight_repair.rs)
     - Linux: `cargo:bookx-core/anchor`, `cargo:bookx-core/anchor_text`, `cargo:bookx/highlight_repair`, `ui:hl_anchor`, `ui:hl_repair`, `ui:hl_colors`, `session:highlight_import_anchor`, `session:highlight_colors_painted`
-    - Windows: `cargo:bookx-core/anchor`, `cargo:bookx-core/anchor_text`, `cargo:bookx/highlight_repair`
+    - Windows: `cargo:bookx-core/anchor`, `cargo:bookx-core/anchor_text`, `cargo:bookx/highlight_repair`, `win:annotations_notes_export`
     - macOS: `cargo:bookx-core/anchor`, `cargo:bookx-core/anchor_text`, `cargo:bookx/highlight_repair`
 - `annotations.history` (source: src/annotation_history.rs, src/ui/annotation_history.rs)
     - Linux: `cargo:bookx-store/annotation_history`, `cargo:bookx-store/annotation_history_migration`, `cargo:bookx/annotation_history`, `ui:annotation_history_restore_after_device_delete`
-    - Windows: `cargo:bookx-store/annotation_history`, `cargo:bookx-store/annotation_history_migration`, `cargo:bookx/annotation_history`
+    - Windows: `cargo:bookx-store/annotation_history`, `cargo:bookx-store/annotation_history_migration`, `cargo:bookx/annotation_history`, `win:annotations_notes_export`
     - macOS: `cargo:bookx-store/annotation_history`, `cargo:bookx-store/annotation_history_migration`, `cargo:bookx/annotation_history`
 - `annotations.device-colours` (source: src/highlight_repair.rs, crates/bookx-cli/src/highlights.rs)
     - Linux: `cargo:bookx-cli/highlights`, `cargo:bookx-serve/highlight_looks`, `ui:koreader_annotations_colours`
@@ -409,15 +417,15 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-cli/highlights`, `cargo:bookx-serve/highlight_looks`
 - `annotations.import` (source: src/annotation_import.rs)
     - Linux: `cargo:bookx/annotation_import`, `ui:annotations_import`, `ui:annotations_import_devices`
-    - Windows: `cargo:bookx/annotation_import`
+    - Windows: `cargo:bookx/annotation_import`, `win:annotations_notes_export`
     - macOS: `cargo:bookx/annotation_import`
 - `annotations.export` (source: src/annotation_export.rs, crates/bookx-lookup/src/export.rs)
     - Linux: `cargo:bookx/annotation_export`, `cargo:bookx-lookup/export`, `cargo:bookx-lookup/anki`, `cargo:bookx/send_notes`, `cargo:bookx/readwise_sync`, `ui:annotations_export`, `ui:notes_readwise_job`, `ui:send_with_notes`
-    - Windows: `cargo:bookx/annotation_export`, `cargo:bookx-lookup/export`, `cargo:bookx-lookup/anki`, `cargo:bookx/send_notes`, `cargo:bookx/readwise_sync`
+    - Windows: `cargo:bookx/annotation_export`, `cargo:bookx-lookup/export`, `cargo:bookx-lookup/anki`, `cargo:bookx/send_notes`, `cargo:bookx/readwise_sync`, `win:annotations_notes_export`
     - macOS: `cargo:bookx/annotation_export`, `cargo:bookx-lookup/export`, `cargo:bookx-lookup/anki`, `cargo:bookx/send_notes`, `cargo:bookx/readwise_sync`
 - `annotations.side-notes` (source: src/side_notes.rs, src/ui/note_row.rs)
     - Linux: `cargo:bookx/side_notes`, `ui:side_notes`, `ui:notes_check_geometry`
-    - Windows: `cargo:bookx/side_notes`
+    - Windows: `cargo:bookx/side_notes`, `win:reader_select_notes_map`
     - macOS: `cargo:bookx/side_notes`
 
 </details>
@@ -426,33 +434,33 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
-| `lookup.dictionaries`: Dictionaries (StarDict): automatic download, install, order, lookup popup, default on, offline behaviour | auto | unit | semi |
-| `lookup.wikipedia-translate`: Wikipedia and translation lookups with pictures, order of web sites, history, offline messages | auto | unit | unit |
-| `lookup.vocabulary`: Vocabulary: words saved from lookups, list with filters, glossary import/export, remove with undo, marks in text | auto | unit | unit |
-| `lookup.own-terms`: My own words and definitions: user terms and phrases, scopes, shown in lookups | auto | unit | unit |
-| `lookup.statistics`: Reading statistics: time, pages, streaks, per book and per day; empty state | auto | unit | unit |
+| `lookup.dictionaries`: Dictionaries (StarDict): automatic download, install, order, lookup popup, default on, offline behaviour | auto | auto | semi |
+| `lookup.wikipedia-translate`: Wikipedia and translation lookups with pictures, order of web sites, history, offline messages | auto | auto | unit |
+| `lookup.vocabulary`: Vocabulary: words saved from lookups, list with filters, glossary import/export, remove with undo, marks in text | auto | auto | unit |
+| `lookup.own-terms`: My own words and definitions: user terms and phrases, scopes, shown in lookups | auto | auto | unit |
+| `lookup.statistics`: Reading statistics: time, pages, streaks, per book and per day; empty state | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
 - `lookup.dictionaries` (source: src/dictionaries.rs, src/dict_install.rs, src/dict_auto.rs, src/ui/dict_settings.rs, crates/bookx-lookup/src/stardict.rs)
     - Linux: `cargo:bookx/dict_install`, `cargo:bookx/dictionaries`, `cargo:bookx/dict_auto`, `cargo:bookx/dict_catalog`, `cargo:bookx-lookup/evil_stardict`, `cargo:bookx-lookup/dictset`, `ui:dictionary`, `ui:dictionary_button`, `ui:dictionary_missing`, `ui:dict_*`, `session:lookup_dictionary`, `session:lookup_dictionary_download`
-    - Windows: `cargo:bookx/dict_install`, `cargo:bookx/dictionaries`, `cargo:bookx/dict_auto`, `cargo:bookx/dict_catalog`, `cargo:bookx-lookup/evil_stardict`, `cargo:bookx-lookup/dictset`
+    - Windows: `cargo:bookx/dict_install`, `cargo:bookx/dictionaries`, `cargo:bookx/dict_auto`, `cargo:bookx/dict_catalog`, `cargo:bookx-lookup/evil_stardict`, `cargo:bookx-lookup/dictset`, `win:lookup_dict_vocab`
     - macOS: `cargo:bookx/dict_install`, `cargo:bookx/dictionaries`, `cargo:bookx/dict_auto`, `cargo:bookx/dict_catalog`, `cargo:bookx-lookup/evil_stardict`, `cargo:bookx-lookup/dictset`, by hand: dictionary button in the selection toolbar (docs/port-macos-real.md §6)
 - `lookup.wikipedia-translate` (source: crates/bookx-sources/src/wikipedia.rs, src/ui/lookup_settings.rs, src/web.rs)
     - Linux: `cargo:bookx-sources/wikipedia`, `cargo:bookx/lookup_prefs`, `ui:wiki_image`, `ui:wiki_image_cached`, `ui:wiki_image_offline`, `ui:wiki_image_missing`, `ui:sources_priority_ui`, `ui:pain_offline`, `session:lookup_wikipedia`, `session:lookup_translate`, `session:lookup_wikipedia_image`, `session:lookup_wikipedia_image_net`
-    - Windows: `cargo:bookx-sources/wikipedia`, `cargo:bookx/lookup_prefs`
+    - Windows: `cargo:bookx-sources/wikipedia`, `cargo:bookx/lookup_prefs`, `win:lookup_dict_vocab`
     - macOS: `cargo:bookx-sources/wikipedia`, `cargo:bookx/lookup_prefs`
 - `lookup.vocabulary` (source: src/vocabulary.rs, src/ui/vocab_list.rs, crates/bookx-lookup/src/vocab.rs)
     - Linux: `cargo:bookx-lookup/vocab`, `cargo:bookx/vocabulary`, `cargo:bookx/vocab_marks`, `ui:vocabulary`, `ui:vocab_*`, `ui:win8_vocab_placeholders`, `ui:win9_vocab_remove_undo`, `ui:win9_vocab_header`, `session:vocab_words_page`
-    - Windows: `cargo:bookx-lookup/vocab`, `cargo:bookx/vocabulary`, `cargo:bookx/vocab_marks`
+    - Windows: `cargo:bookx-lookup/vocab`, `cargo:bookx/vocabulary`, `cargo:bookx/vocab_marks`, `win:lookup_dict_vocab`
     - macOS: `cargo:bookx-lookup/vocab`, `cargo:bookx/vocabulary`, `cargo:bookx/vocab_marks`
 - `lookup.own-terms` (source: src/ui/vocab_own.rs, crates/bookx-lookup/src/own.rs)
     - Linux: `cargo:bookx-lookup/own`, `ui:vocab_own_*`, `session:vocab_own_light_wide`, `session:vocab_own_in_lookup`, `session:vocab_own_keyboard`
-    - Windows: `cargo:bookx-lookup/own`
+    - Windows: `cargo:bookx-lookup/own`, `win:lookup_dict_vocab`
     - macOS: `cargo:bookx-lookup/own`
 - `lookup.statistics` (source: src/reading_stats.rs, src/ui/stats.rs, crates/bookx-lookup/src/stats.rs, crates/bookx-store/src/stats.rs)
     - Linux: `cargo:bookx-lookup/stats`, `cargo:bookx-store/stats_migration`, `cargo:bookx/reading_stats`, `ui:reading_stats`, `ui:win8_stats_empty`
-    - Windows: `cargo:bookx-lookup/stats`, `cargo:bookx-store/stats_migration`, `cargo:bookx/reading_stats`
+    - Windows: `cargo:bookx-lookup/stats`, `cargo:bookx-store/stats_migration`, `cargo:bookx/reading_stats`, `win:reader_select_notes_map`
     - macOS: `cargo:bookx-lookup/stats`, `cargo:bookx-store/stats_migration`, `cargo:bookx/reading_stats`
 
 </details>
@@ -461,17 +469,17 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
-| `formats-read.pdf`: PDF reading: open, navigate, outline, select and highlight, search, crop and invert, password, scanned, reflow, bookmarks | auto | unit | unit |
+| `formats-read.pdf`: PDF reading: open, navigate, outline, select and highlight, search, crop and invert, password, scanned, reflow, bookmarks | auto | auto | unit |
 | `formats-read.comics`: Comics and manga (CBZ, CBR, CBT): single, two-page and webtoon layouts, reading direction, smart zoom, guided panels, thumbnails, memory | auto | auto | auto |
-| `formats-read.vertical`: Vertical writing (Japanese, Chinese): layout, chapters, scrolling, read aloud, Aozora | auto | unit | unit |
+| `formats-read.vertical`: Vertical writing (Japanese, Chinese): layout, chapters, scrolling, read aloud, Aozora | auto | auto | unit |
 | `formats-read.fb2`: FB2, MOBI, AZW3, DOCX, RTF and other formats read through the format readers | auto | auto | auto |
-| `formats-read.comic-settings`: Comic settings page: reading direction, fit, smart zoom defaults, e-ink, per-book memory | auto | unit | unit |
+| `formats-read.comic-settings`: Comic settings page: reading direction, fit, smart zoom defaults, e-ink, per-book memory | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
 - `formats-read.pdf` (source: crates/bookx-pdf, src/pdf.rs, src/ui/reader_pdf.rs)
     - Linux: `cargo:bookx-pdf`, `cargo:bookx-formats/pdf`, `ui:pdf_*`, `ui:pdf_menu_narrow`, `session:pdf_reading`
-    - Windows: `cargo:bookx-pdf`, `cargo:bookx-formats/pdf`
+    - Windows: `cargo:bookx-pdf`, `cargo:bookx-formats/pdf`, `win:pdf_reader`
     - macOS: `cargo:bookx-pdf`, `cargo:bookx-formats/pdf`
 - `formats-read.comics` (source: crates/bookx-comic, src/comic.rs, src/ui/reader_comic.rs)
     - Linux: `cargo:bookx-comic`, `cargo:bookx/comic`, `ui:comic_*`, `ui:comic_menu_and_look`, `session:comic_smart_zoom`, `session:comic_manga`, `session:comic_modes_input`, `session:comic_dark_and_light`
@@ -479,7 +487,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-comic`, `cargo:bookx/comic`, `mac:comic`
 - `formats-read.vertical` (source: crates/bookx-text/src/vertical.rs)
     - Linux: `cargo:bookx-text/pipeline`, `ui:vertical_*`, `session:vertical_reading`, `session:vertical_aozora`
-    - Windows: `cargo:bookx-text/pipeline`
+    - Windows: `cargo:bookx-text/pipeline`, `win:reader_formats_rtl_vertical`
     - macOS: `cargo:bookx-text/pipeline`
 - `formats-read.fb2` (source: crates/bookx-formats)
     - Linux: `cargo:bookx-formats/readers`, `ui:import_formats`
@@ -487,7 +495,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-formats/readers`, `mac:@cli`, `mac:@convert`
 - `formats-read.comic-settings` (source: src/ui/comic_settings.rs, crates/bookx-comic/src/settings.rs)
     - Linux: `cargo:bookx-comic`, `ui:comic_prefs`, `ui:comic_look`, `ui:comic_memory`, `ui:comic_fit`, `ui:comic_ignore_info_and_library_direction`
-    - Windows: `cargo:bookx-comic`
+    - Windows: `cargo:bookx-comic`, `win:comic_settings`
     - macOS: `cargo:bookx-comic`
 
 </details>
@@ -498,7 +506,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 |---|---|---|---|
 | `audiobooks.add`: Adding an audiobook: folder, zip, single file; tags, chapters and cover; filters | auto | auto | auto |
 | `audiobooks.player`: The player: play, pause, seek, chapters, speed, sleep timer, bookmarks, resume, finished, cover banner | auto | auto | auto |
-| `audiobooks.mini-player`: Mini player bar that follows you through the app (dock, editor, close, replay) | auto | unit | unit |
+| `audiobooks.mini-player`: Mini player bar that follows you through the app (dock, editor, close, replay) | auto | auto | unit |
 | `audiobooks.media-keys`: Keyboard and media keys, MPRIS (desktop media controls) | auto | n/a (MPRIS is a D-Bus service of Linux desktops; no media-key...) | n/a (MPRIS is a D-Bus service of Linux desktops; Now Playing...) |
 | `audiobooks.statistics`: Listening statistics and import of state from other apps | auto | auto | auto |
 | `audiobooks.link`: An audiobook for an e-book you own: link them and switch between reading and listening | auto | auto | auto |
@@ -518,7 +526,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-audio/player`, `cargo:bookx-audio/stretch`, `cargo:bookx-audio/decode`, `cargo:bookx/audiobook`, `mac:audiobook`, by hand: real speakers and AirPods (docs/port-macos-real.md §7)
 - `audiobooks.mini-player` (source: src/mini_player.rs, src/ui/mini_player.rs)
     - Linux: `cargo:bookx/mini_player`, `ui:audio_mini_*`
-    - Windows: `cargo:bookx/mini_player`
+    - Windows: `cargo:bookx/mini_player`, `win:audiobook_library_mini`
     - macOS: `cargo:bookx/mini_player`
 - `audiobooks.media-keys` (source: src/mpris.rs)
     - Linux: `cargo:bookx/mpris`, `session:audiobook_mpris`
@@ -554,9 +562,9 @@ Opening a book, pages, text, themes, footnotes, focus.
 | `readaloud.player-card`: Read aloud: the player card (play, pause, skip, speed, chapters, sleep timer), drag, restore, many books | auto | auto | auto |
 | `readaloud.voices`: Voices: Kokoro and Piper (ONNX Runtime, espeak-ng), download of the first voice, model catalogue, installed packs, offline install | auto | auto | auto |
 | `readaloud.server`: A voice server (OpenAI-compatible, XTTS v2, Fish Speech) as the voice | auto | auto | auto |
-| `readaloud.save-audio`: Save as audio: a chapter or the book as a WAV (and later) file | auto | unit | auto |
-| `readaloud.narration`: Narrating a book into the EPUB (media overlays), play it back with highlighting; the editor adds and removes narration | auto | unit | unit |
-| `readaloud.settings`: Read aloud settings: engine, voice, cache, limits (Preferences, Text to Speech) | auto | unit | unit |
+| `readaloud.save-audio`: Save as audio: a chapter or the book as a WAV (and later) file | auto | auto | auto |
+| `readaloud.narration`: Narrating a book into the EPUB (media overlays), play it back with highlighting; the editor adds and removes narration | auto | auto | unit |
+| `readaloud.settings`: Read aloud settings: engine, voice, cache, limits (Preferences, Text to Speech) | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -574,15 +582,15 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-tts/live`, `cargo:bookx-tts/server`
 - `readaloud.save-audio` (source: src/tts_export.rs, crates/bookx-tts/src/export.rs)
     - Linux: `cargo:bookx/tts_export`, `cargo:bookx-tts/export`, `ui:tts_save_audio`
-    - Windows: `cargo:bookx/tts_export`, `cargo:bookx-tts/export`
+    - Windows: `cargo:bookx/tts_export`, `cargo:bookx-tts/export`, `win:read_aloud_settings_save`
     - macOS: `cargo:bookx/tts_export`, `cargo:bookx-tts/export`, `mac:readaloud`
 - `readaloud.narration` (source: src/narration.rs, src/overlay_play.rs, crates/bookx-editing/src/media_overlay_narrate.rs)
     - Linux: `cargo:bookx-editing/media_overlay`, `cargo:bookx-editing/media_overlay_narrate`, `cargo:bookx/narration`, `cargo:bookx/overlay_play`, `ui:editor_narration`, `ui:reader_narration`, `ui:editor_narration_background`
-    - Windows: `cargo:bookx-editing/media_overlay`, `cargo:bookx-editing/media_overlay_narrate`, `cargo:bookx/narration`, `cargo:bookx/overlay_play`
+    - Windows: `cargo:bookx-editing/media_overlay`, `cargo:bookx-editing/media_overlay_narrate`, `cargo:bookx/narration`, `cargo:bookx/overlay_play`, `win:editor_links_narration_settings`
     - macOS: `cargo:bookx-editing/media_overlay`, `cargo:bookx-editing/media_overlay_narrate`, `cargo:bookx/narration`, `cargo:bookx/overlay_play`
 - `readaloud.settings` (source: src/ui/tts_settings.rs)
     - Linux: `cargo:bookx-tts/offline`, `ui:tts_settings_page`
-    - Windows: `cargo:bookx-tts/offline`
+    - Windows: `cargo:bookx-tts/offline`, `win:read_aloud_settings_save`
     - macOS: `cargo:bookx-tts/offline`
 
 </details>
@@ -592,29 +600,29 @@ Opening a book, pages, text, themes, footnotes, focus.
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
 | `editor.open-save`: Open a book in the editor (from the library or `bookx-cli edit`), edit text, save into the EPUB, tabs, foreign-file banner | auto | auto | auto |
-| `editor.code-view`: The code view: syntax highlighting, marks column, pairs, hidden characters, navigation, rename, format, hints, insert, context menu | auto | manual | auto |
-| `editor.completion-snippets`: Completion and snippets: tag, attribute and class completion, snippet engine and files, Tab | auto | unit | unit |
-| `editor.preferences`: Editor preferences: code font, tab width, colour scheme and own schemes, spell underlines, keys | auto | unit | unit |
-| `editor.files`: Files and tabs: rename and bulk rename with link repair, new file and templates, merge by dragging, reorder, file list extras | auto | unit | unit |
-| `editor.search`: Editor search and replace: find bar, modes (text, regex, function, fuzzy), scopes, saved searches, search in tags | auto | unit | unit |
-| `editor.tags`: Tag actions and the markup menu: wrap, unwrap, rename tag, insert hyperlink, image, table | auto | unit | unit |
-| `editor.check`: Checking the book: the validator, the Problems panel, jump to next problem, compact list | auto | unit | auto |
-| `editor.toc`: Table of contents: generate, edit, move, nest, drag and drop, mark as TOC | auto | unit | auto |
-| `editor.spelling`: Spelling: check panel, live underlines, Hunspell dictionaries per OS, user words, import of dictionaries | auto | manual | manual |
-| `editor.reports`: Reports: words, characters, classes, files, links, images, styles; open from a row | auto | unit | unit |
-| `editor.special-chars`: Special characters: search by name, recent, insert | auto | unit | unit |
-| `editor.preview`: Preview: live rendering with synchronised scrolling, click selects the source, reload, pick, colours | auto | unit | unit |
-| `editor.split-merge`: Splitting a file at the cursor or at headings, merging with the next file | auto | unit | unit |
-| `editor.checkpoints-compare`: Checkpoints (create, restore, compare) and compare with another book, revert buttons | auto | unit | unit |
-| `editor.live-css`: Live CSS: edit the style and see the page change at once | auto | unit | unit |
-| `editor.tools.fix-clean`: Tools, Fix & Clean: reformat markup, smarten punctuation, fix HTML, upgrade to EPUB 3, fix problems automatically | auto | unit | unit |
-| `editor.tools.styles`: Tools, Styles: transform styles and HTML rule builders, remove unused CSS, filter style information | auto | unit | unit |
-| `editor.tools.media-fonts`: Tools, Media and Fonts: delete unused media, manage and embed fonts, set cover, compress images, shrink fonts, external resources | auto | manual | manual |
-| `editor.tools.structure-access`: Tools, Structure and Accessibility: semantics, accessibility metadata, check accessibility, jacket page, inline contents page, arrange files | auto | unit | unit |
-| `editor.tools.links`: Tools, Links: check external links, repair broken links, move files to a folder | auto | unit | unit |
-| `editor.tools.plugins`: Tools, Plugins: transforms and actions of plugins in the editor, trust sheet, safe mode | auto | unit | unit |
-| `editor.book-menu`: The Book menu: properties, metadata, convert, export, preferences, window features | auto | unit | unit |
-| `editor.window`: Editor window: panels, sidebar names, small windows (900 px), banner, dialogs density | auto | **UNTESTED** | **UNTESTED** |
+| `editor.code-view`: The code view: syntax highlighting, marks column, pairs, hidden characters, navigation, rename, format, hints, insert, context menu | auto | auto | auto |
+| `editor.completion-snippets`: Completion and snippets: tag, attribute and class completion, snippet engine and files, Tab | auto | auto | unit |
+| `editor.preferences`: Editor preferences: code font, tab width, colour scheme and own schemes, spell underlines, keys | auto | auto | unit |
+| `editor.files`: Files and tabs: rename and bulk rename with link repair, new file and templates, merge by dragging, reorder, file list extras | auto | auto | unit |
+| `editor.search`: Editor search and replace: find bar, modes (text, regex, function, fuzzy), scopes, saved searches, search in tags | auto | auto | unit |
+| `editor.tags`: Tag actions and the markup menu: wrap, unwrap, rename tag, insert hyperlink, image, table | auto | auto | unit |
+| `editor.check`: Checking the book: the validator, the Problems panel, jump to next problem, compact list | auto | auto | auto |
+| `editor.toc`: Table of contents: generate, edit, move, nest, drag and drop, mark as TOC | auto | auto | auto |
+| `editor.spelling`: Spelling: check panel, live underlines, Hunspell dictionaries per OS, user words, import of dictionaries | auto | auto | manual |
+| `editor.reports`: Reports: words, characters, classes, files, links, images, styles; open from a row | auto | auto | unit |
+| `editor.special-chars`: Special characters: search by name, recent, insert | auto | auto | unit |
+| `editor.preview`: Preview: live rendering with synchronised scrolling, click selects the source, reload, pick, colours | auto | auto | unit |
+| `editor.split-merge`: Splitting a file at the cursor or at headings, merging with the next file | auto | auto | unit |
+| `editor.checkpoints-compare`: Checkpoints (create, restore, compare) and compare with another book, revert buttons | auto | auto | unit |
+| `editor.live-css`: Live CSS: edit the style and see the page change at once | auto | auto | unit |
+| `editor.tools.fix-clean`: Tools, Fix & Clean: reformat markup, smarten punctuation, fix HTML, upgrade to EPUB 3, fix problems automatically | auto | auto | unit |
+| `editor.tools.styles`: Tools, Styles: transform styles and HTML rule builders, remove unused CSS, filter style information | auto | auto | unit |
+| `editor.tools.media-fonts`: Tools, Media and Fonts: delete unused media, manage and embed fonts, set cover, compress images, shrink fonts, external resources | auto | auto | manual |
+| `editor.tools.structure-access`: Tools, Structure and Accessibility: semantics, accessibility metadata, check accessibility, jacket page, inline contents page, arrange files | auto | auto | unit |
+| `editor.tools.links`: Tools, Links: check external links, repair broken links, move files to a folder | auto | auto | unit |
+| `editor.tools.plugins`: Tools, Plugins: transforms and actions of plugins in the editor, trust sheet, safe mode | auto | auto | unit |
+| `editor.book-menu`: The Book menu: properties, metadata, convert, export, preferences, window features | auto | auto | unit |
+| `editor.window`: Editor window: panels, sidebar names, small windows (900 px), banner, dialogs density | auto | auto | **UNTESTED** |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -624,94 +632,95 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/editor_state`, `cargo:bookx-editing/pipeline`, `mac:editor`
 - `editor.code-view` (source: src/ui/editor/codeview.rs, src/ui/syntax.rs, src/editor_marks.rs)
     - Linux: `cargo:bookx-editing/code_format`, `cargo:bookx-editing/code_marks`, `cargo:bookx-editing/code_nav`, `cargo:bookx-editing/code_style`, `cargo:bookx/editor_marks`, `ui:editor_code_*`, `ui:editor_syntax_normal_file`, `ui:editor_live_marks`, `ui:editor_live_pairs`, `ui:editor_live_hidden`, `ui:editor_marks_append`, `ui:editor_code_ctrl_hover`, `ui:editor_markup_menu`, `ui:editor_goto_mark`, `ui:editor_code_im_commit`, `session:editor_code_ctrl_click`, `session:editor_code_context_menu`, `session:editor_code_format_keys`, `session:editor_code_marks_visual`, `session:editor_code_tag_keys`, `session:editor_ctrl_hover`, `session:editor_alt_x`
-    - Windows: `cargo:bookx-editing/code_format`, `cargo:bookx-editing/code_marks`, `cargo:bookx-editing/code_nav`, `cargo:bookx-editing/code_style`, `cargo:bookx/editor_marks`, by hand: Japanese IME composition (scenario ime_input)
+    - Windows: `cargo:bookx-editing/code_format`, `cargo:bookx-editing/code_marks`, `cargo:bookx-editing/code_nav`, `cargo:bookx-editing/code_style`, `cargo:bookx/editor_marks`, `win:editor_code_spelling_fonts`
     - macOS: `cargo:bookx-editing/code_format`, `cargo:bookx-editing/code_marks`, `cargo:bookx-editing/code_nav`, `cargo:bookx-editing/code_style`, `cargo:bookx/editor_marks`, `mac:editor`, by hand: syntax highlighting needs the GtkSourceView data (docs/port-macos-real.md §2)
 - `editor.completion-snippets` (source: src/editor_complete.rs, src/editor_snippets.rs, src/ui/editor/completion.rs, src/ui/editor/snippets.rs)
     - Linux: `cargo:bookx/editor_complete`, `cargo:bookx/editor_snippets`, `ui:editor_code_complete`, `ui:editor_completion_debounce`, `ui:editor_snippet_engine`, `ui:editor_snippet_files`, `ui:editor_snippet_form`, `ui:editor_live_complete`, `ui:editor_live_snippets`, `session:editor_code_complete_keys`, `session:editor_snippet_tab`, `session:editor_completion_vulkan`
-    - Windows: `cargo:bookx/editor_complete`, `cargo:bookx/editor_snippets`
+    - Windows: `cargo:bookx/editor_complete`, `cargo:bookx/editor_snippets`, `win:editor_window_prefs_palette`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx/editor_complete`, `cargo:bookx/editor_snippets`
 - `editor.preferences` (source: src/editor_prefs.rs, src/ui/editor/prefs_page.rs)
     - Linux: `cargo:bookx/editor_prefs`, `cargo:bookx/editor_keymap`, `ui:editor_prefs_live`, `ui:editor_prefs_persist`, `ui:editor_keys_registry`, `ui:editor10_sidebar_key_and_prefs`, `ui:editor_colors`, `ui:editor_live_a11y_spelling`, `session:editor_prefs_page`, `session:editor_rebind_real_keys`
-    - Windows: `cargo:bookx/editor_prefs`, `cargo:bookx/editor_keymap`
+    - Windows: `cargo:bookx/editor_prefs`, `cargo:bookx/editor_keymap`, `win:editor_window_prefs_palette`
     - macOS: `cargo:bookx/editor_prefs`, `cargo:bookx/editor_keymap`
 - `editor.files` (source: crates/bookx-editing/src/files.rs, src/ui/editor/files.rs)
     - Linux: `cargo:bookx-editing/files`, `cargo:bookx-editing/fonts_images_integration`, `ui:editor_rename_refs`, `ui:editor_x_files`, `ui:editor_struct_merge_drag`, `ui:editor_palette`, `session:editor_file_drag_merge`, `session:editor_file_drag_reorder`, `session:editor_palette_keys`
-    - Windows: `cargo:bookx-editing/files`, `cargo:bookx-editing/fonts_images_integration`
+    - Windows: `cargo:bookx-editing/files`, `cargo:bookx-editing/fonts_images_integration`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx-editing/files`, `cargo:bookx-editing/fonts_images_integration`
 - `editor.search` (source: src/editor_search.rs, src/ui/editor/search_bar.rs)
     - Linux: `cargo:bookx/editor_search`, `cargo:bookx/editor_search_modes`, `cargo:bookx/editor_search_fn`, `cargo:bookx/editor_search_fuzzy`, `cargo:bookx/editor_search_saved`, `cargo:bookx-editing/tag_search`, `cargo:bookx-editing/fuzzy`, `ui:editor_search_context`, `ui:editor_search_bar`, `ui:editor_search_markup_tag`, `ui:editor_saved_searches`, `ui:editor_function_mode`, `ui:editor_fuzzy_mode`, `ui:editor_fn_functions`, `ui:editor_find_rows`, `session:editor_search_bar_session`
-    - Windows: `cargo:bookx/editor_search`, `cargo:bookx/editor_search_modes`, `cargo:bookx/editor_search_fn`, `cargo:bookx/editor_search_fuzzy`, `cargo:bookx/editor_search_saved`, `cargo:bookx-editing/tag_search`, `cargo:bookx-editing/fuzzy`
+    - Windows: `cargo:bookx/editor_search`, `cargo:bookx/editor_search_modes`, `cargo:bookx/editor_search_fn`, `cargo:bookx/editor_search_fuzzy`, `cargo:bookx/editor_search_saved`, `cargo:bookx-editing/tag_search`, `cargo:bookx-editing/fuzzy`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx/editor_search`, `cargo:bookx/editor_search_modes`, `cargo:bookx/editor_search_fn`, `cargo:bookx/editor_search_fuzzy`, `cargo:bookx/editor_search_saved`, `cargo:bookx-editing/tag_search`, `cargo:bookx-editing/fuzzy`
 - `editor.tags` (source: crates/bookx-editing/src/tags.rs, src/ui/editor/tags.rs)
     - Linux: `cargo:bookx-editing/markup`, `cargo:bookx-editing/links_property`, `ui:editor_tags`, `ui:editor_x_links`, `ui:editor_code_insert`, `ui:editor_markup_menu`, `session:editor_markup_menu_fits_1280`, `session:editor_code_insert_dialogs`
-    - Windows: `cargo:bookx-editing/markup`, `cargo:bookx-editing/links_property`
+    - Windows: `cargo:bookx-editing/markup`, `cargo:bookx-editing/links_property`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx-editing/markup`, `cargo:bookx-editing/links_property`
 - `editor.check` (source: crates/bookx-editing/src/validate.rs, src/ui/editor/check_panel.rs)
     - Linux: `cargo:bookx-editing/validate_integration`, `cargo:bookx-editing/epubveri_oracle`, `cargo:bookx-editing/robustness`, `ui:editor_check`, `ui:editor_problems`, `ui:editor_problems_compact`, `session:editor_problems_open`
-    - Windows: `cargo:bookx-editing/validate_integration`, `cargo:bookx-editing/epubveri_oracle`, `cargo:bookx-editing/robustness`
+    - Windows: `cargo:bookx-editing/validate_integration`, `cargo:bookx-editing/epubveri_oracle`, `cargo:bookx-editing/robustness`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/validate_integration`, `cargo:bookx-editing/epubveri_oracle`, `cargo:bookx-editing/robustness`, `mac:editor`
 - `editor.toc` (source: crates/bookx-editing/src/toc_gen.rs, src/ui/editor/toc_tab.rs)
     - Linux: `cargo:bookx-editing/toc_gen`, `cargo:bookx-editing/toc_ops`, `ui:editor_toc`, `ui:editor_struct_toc`, `session:editor_toc_drag`
-    - Windows: `cargo:bookx-editing/toc_gen`, `cargo:bookx-editing/toc_ops`
+    - Windows: `cargo:bookx-editing/toc_gen`, `cargo:bookx-editing/toc_ops`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx-editing/toc_gen`, `cargo:bookx-editing/toc_ops`, `mac:editor`
 - `editor.spelling` (source: crates/bookx-editing/src/spell.rs, src/editor_spell.rs, src/editor_spell_dicts.rs)
     - Linux: `cargo:bookx-editing/spell_integration`, `cargo:bookx/editor_spell`, `cargo:bookx/editor_spell_dicts`, `cargo:bookx-editing/spell_user`, `cargo:bookx/os_paths`, `ui:editor_spelling`, `ui:editor_live_spell`, `ui:editor_live_spellpanel`, `ui:editor_live_spellpanel_scope`, `ui:editor_live_spelldicts`, `ui:editor_spell_undo`
-    - Windows: `cargo:bookx-editing/spell_integration`, `cargo:bookx/editor_spell`, `cargo:bookx/editor_spell_dicts`, `cargo:bookx-editing/spell_user`, `cargo:bookx/os_paths`, by hand: a dictionary dropped into share/hunspell (docs/port-os-integration.md §6)
+    - Windows: `cargo:bookx-editing/spell_integration`, `cargo:bookx/editor_spell`, `cargo:bookx/editor_spell_dicts`, `cargo:bookx-editing/spell_user`, `cargo:bookx/os_paths`, `win:editor_code_spelling_fonts`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/spell_integration`, `cargo:bookx/editor_spell`, `cargo:bookx/editor_spell_dicts`, `cargo:bookx-editing/spell_user`, `cargo:bookx/os_paths`, by hand: Hunspell dictionary in ~/Library/Spelling (docs/port-os-integration.md §6)
 - `editor.reports` (source: crates/bookx-editing/src/reports.rs, src/ui/editor/reports.rs)
     - Linux: `cargo:bookx-editing/reports`, `cargo:bookx-editing/css_compare_reports`, `ui:editor_reports`, `session:editor_reports_double_click`
-    - Windows: `cargo:bookx-editing/reports`, `cargo:bookx-editing/css_compare_reports`
+    - Windows: `cargo:bookx-editing/reports`, `cargo:bookx-editing/css_compare_reports`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/reports`, `cargo:bookx-editing/css_compare_reports`
 - `editor.special-chars` (source: src/editor_chars.rs, src/ui/editor/special_chars.rs, crates/bookx-editing/src/charinfo.rs)
     - Linux: `cargo:bookx/editor_chars`, `cargo:bookx-editing/charinfo`, `ui:editor_chars`, `ui:editor_chars_narrow`
-    - Windows: `cargo:bookx/editor_chars`, `cargo:bookx-editing/charinfo`
+    - Windows: `cargo:bookx/editor_chars`, `cargo:bookx-editing/charinfo`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx/editor_chars`, `cargo:bookx-editing/charinfo`
 - `editor.preview` (source: src/ui/editor/preview.rs, crates/bookx-editing/src/preview_map.rs)
     - Linux: `cargo:bookx-editing/preview_map`, `cargo:bookx-editing/scroll_sync`, `ui:editor_pv_*`, `ui:editor_scroll_sync`, `ui:editor_scroll_sync_old`, `ui:editor11_preview_colours`, `ui:editor_preview_head_900`, `session:editor_preview_click`, `session:editor_scroll_sync_wheel`
-    - Windows: `cargo:bookx-editing/preview_map`, `cargo:bookx-editing/scroll_sync`
+    - Windows: `cargo:bookx-editing/preview_map`, `cargo:bookx-editing/scroll_sync`, `win:editor_preview_css`
     - macOS: `cargo:bookx-editing/preview_map`, `cargo:bookx-editing/scroll_sync`
 - `editor.split-merge` (source: crates/bookx-editing/src/split_merge.rs, src/ui/editor/split.rs)
     - Linux: `cargo:bookx-editing/split_merge_integration`, `ui:editor_split_merge`, `ui:editor_split_cursor`, `ui:editor_split_pick`, `ui:editor_split_dialog`, `session:editor_split_at_cursor`
-    - Windows: `cargo:bookx-editing/split_merge_integration`
+    - Windows: `cargo:bookx-editing/split_merge_integration`, `win:editor_edit_search_tags`
     - macOS: `cargo:bookx-editing/split_merge_integration`
 - `editor.checkpoints-compare` (source: crates/bookx-editing/src/checkpoints.rs, crates/bookx-editing/src/compare.rs)
     - Linux: `cargo:bookx-editing/checkpoints`, `cargo:bookx-editing/compare`, `ui:editor_checkpoints`, `ui:editor_checkpoint_rows`, `ui:editor_checkpoints_dialog`, `ui:editor_compare`, `ui:editor_revert_buttons`, `ui:editor_revert_enabled`
-    - Windows: `cargo:bookx-editing/checkpoints`, `cargo:bookx-editing/compare`
+    - Windows: `cargo:bookx-editing/checkpoints`, `cargo:bookx-editing/compare`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/checkpoints`, `cargo:bookx-editing/compare`
 - `editor.live-css` (source: crates/bookx-editing/src/live_css.rs, src/ui/editor/live_css.rs)
     - Linux: `cargo:bookx-editing/live_css`, `ui:editor_live_css`
-    - Windows: `cargo:bookx-editing/live_css`
+    - Windows: `cargo:bookx-editing/live_css`, `win:editor_preview_css`
     - macOS: `cargo:bookx-editing/live_css`
 - `editor.tools.fix-clean` (source: crates/bookx-editing/src/fixes.rs, src/editor_tools.rs, src/ui/editor/tools.rs)
     - Linux: `cargo:bookx-editing/fixes`, `cargo:bookx-editing/upgrade`, `cargo:bookx-editing/pipeline`, `cargo:bookx/editor_tools`, `cargo:bookx-cli/more`, `ui:editor_tools`, `ui:editor_x_text`, `ui:editor_x_dialogs`, `ui:editor_delete_rules`, `ui:editor_header_menus`, `session:editor_tools_smoke_1280`, `session:editor_tools_smoke_900`
-    - Windows: `cargo:bookx-editing/fixes`, `cargo:bookx-editing/upgrade`, `cargo:bookx-editing/pipeline`, `cargo:bookx/editor_tools`, `cargo:bookx-cli/more`
+    - Windows: `cargo:bookx-editing/fixes`, `cargo:bookx-editing/upgrade`, `cargo:bookx-editing/pipeline`, `cargo:bookx/editor_tools`, `cargo:bookx-cli/more`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/fixes`, `cargo:bookx-editing/upgrade`, `cargo:bookx-editing/pipeline`, `cargo:bookx/editor_tools`, `cargo:bookx-cli/more`
 - `editor.tools.styles` (source: crates/bookx-editing/src/transform_css.rs, transform_html.rs, filter_styles.rs)
     - Linux: `cargo:bookx-editing/transform_css`, `cargo:bookx-editing/transform_html`, `cargo:bookx-editing/filter_styles`, `ui:editor_x_styles`
-    - Windows: `cargo:bookx-editing/transform_css`, `cargo:bookx-editing/transform_html`, `cargo:bookx-editing/filter_styles`
+    - Windows: `cargo:bookx-editing/transform_css`, `cargo:bookx-editing/transform_html`, `cargo:bookx-editing/filter_styles`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/transform_css`, `cargo:bookx-editing/transform_html`, `cargo:bookx-editing/filter_styles`
 - `editor.tools.media-fonts` (source: crates/bookx-editing/src/fonts_manage.rs, images.rs, cover.rs, src/ui/editor/fonts_manager.rs)
     - Linux: `cargo:bookx-editing/fonts_images_integration`, `cargo:bookx-editing/fonts_manage`, `cargo:bookx-editing/cover`, `cargo:bookx-editing/images`, `cargo:bookx-editing/font_layout`, `ui:editor_x_media`, `ui:editor_x_embed_dialog`, `ui:editor_struct_fonts`, `ui:editor_struct_cover`, `ui:editor_fonts_empty`, `ui:editor_cover_dialog`
-    - Windows: `cargo:bookx-editing/fonts_images_integration`, `cargo:bookx-editing/fonts_manage`, `cargo:bookx-editing/cover`, `cargo:bookx-editing/images`, `cargo:bookx-editing/font_layout`, by hand: embedding system fonts (font discovery differs per OS)
+    - Windows: `cargo:bookx-editing/fonts_images_integration`, `cargo:bookx-editing/fonts_manage`, `cargo:bookx-editing/cover`, `cargo:bookx-editing/images`, `cargo:bookx-editing/font_layout`, `win:editor_code_spelling_fonts`
     - macOS: `cargo:bookx-editing/fonts_images_integration`, `cargo:bookx-editing/fonts_manage`, `cargo:bookx-editing/cover`, `cargo:bookx-editing/images`, `cargo:bookx-editing/font_layout`, by hand: embedding system fonts
 - `editor.tools.structure-access` (source: crates/bookx-editing/src/accessibility.rs, jacket.rs, a11y_meta.rs, inline_toc.rs)
     - Linux: `cargo:bookx-editing/accessibility`, `cargo:bookx-editing/jacket`, `cargo:bookx-editing/a11y_meta`, `cargo:bookx-editing/inline_toc`, `cargo:bookx-editing/semantics`, `ui:editor_x_access`, `ui:editor_struct_a11y`, `ui:editor_struct_jacket`, `ui:editor_struct_html`, `ui:editor_a11y_sets`, `ui:editor_struct_dialogs`, `session:editor_struct_dialogs_1280`, `session:editor_struct_dialogs_900`
-    - Windows: `cargo:bookx-editing/accessibility`, `cargo:bookx-editing/jacket`, `cargo:bookx-editing/a11y_meta`, `cargo:bookx-editing/inline_toc`, `cargo:bookx-editing/semantics`
+    - Windows: `cargo:bookx-editing/accessibility`, `cargo:bookx-editing/jacket`, `cargo:bookx-editing/a11y_meta`, `cargo:bookx-editing/inline_toc`, `cargo:bookx-editing/semantics`, `win:editor_check_reports_history`
     - macOS: `cargo:bookx-editing/accessibility`, `cargo:bookx-editing/jacket`, `cargo:bookx-editing/a11y_meta`, `cargo:bookx-editing/inline_toc`, `cargo:bookx-editing/semantics`
 - `editor.tools.links` (source: crates/bookx-editing/src/links.rs)
     - Linux: `cargo:bookx-editing/links_property`, `ui:editor_x_links`, `ui:editor_links_progress`
-    - Windows: `cargo:bookx-editing/links_property`
+    - Windows: `cargo:bookx-editing/links_property`, `win:editor_links_narration_settings`
     - macOS: `cargo:bookx-editing/links_property`
 - `editor.tools.plugins` (source: src/ui/editor/plugin_host.rs, src/ui/plugin_trust.rs)
     - Linux: `cargo:bookx-plugin/editor_plugin`, `ui:editor_plugin_trim`, `ui:editor_plugin_off`, `ui:editor_plugin_trust_sheet`, `ui:editor_plugin_safe_mode`, `session:plugin_trust_sheet`
-    - Windows: `cargo:bookx-plugin/editor_plugin`
+    - Windows: `cargo:bookx-plugin/editor_plugin`, `win:editor_plugin_trim`
     - macOS: `cargo:bookx-plugin/editor_plugin`
 - `editor.book-menu` (source: src/ui/editor/mod.rs)
     - Linux: `cargo:bookx/editor_structure`, `ui:editor_book_menu_enabled`, `ui:editor_x_window`, `ui:editor_header_menus`, `ui:editor_toast_undo`
-    - Windows: `cargo:bookx/editor_structure`
+    - Windows: `cargo:bookx/editor_structure`, `win:editor_window_prefs_palette`
     - macOS: `cargo:bookx/editor_structure`
 - `editor.window` (source: src/ui/editor/mod.rs)
     - Linux: `ui:editor_main_900`, `ui:editor_panels_one`, `ui:editor_sidebar_names`, `ui:editor_dialog_density_900`, `ui:editor_view`, `ui:big_book_editor`, `session:editor_code_dialogs_small`, `session:big_book_editor_session`, `session:dialog_close_keys`
+    - Windows: `win:editor_window_prefs_palette`
 
 </details>
 
@@ -721,8 +730,8 @@ Opening a book, pages, text, themes, footnotes, focus.
 |---|---|---|---|
 | `metadata.edit`: Edit metadata: title, authors, series, tags, language, identifiers, description, rating; edit dialog | auto | auto | auto |
 | `metadata.fetch`: Fetch Metadata from Open Library, Google Books, Wikidata, Hardcover: one book, many books, new books automatically | auto | auto | auto |
-| `metadata.sources-priority`: Metadata sources: which source wins per field, author name order | auto | unit | unit |
-| `metadata.preflight`: Check before sending or converting: warns about missing title, author, cover, unreadable names for a device | auto | unit | unit |
+| `metadata.sources-priority`: Metadata sources: which source wins per field, author name order | auto | auto | unit |
+| `metadata.preflight`: Check before sending or converting: warns about missing title, author, cover, unreadable names for a device | auto | auto | unit |
 | `metadata.provenance`: Metadata provenance: who set each field, tidy and undo | auto | auto | auto |
 | `metadata.identifiers`: ISBN and identifier handling, filename guessing, name tidy | auto | auto | auto |
 | `metadata.covers`: Covers: set, crop, generate from title, fetch; the library shows them | auto | auto | auto |
@@ -739,11 +748,11 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-sources/metadata_lookup`, `cargo:bookx-sources/offline`, `cargo:bookx/metadata_fetch`, `cargo:bookx/bulk_fetch`, `cargo:bookx/source_priority`, `mac:convert_meta`
 - `metadata.sources-priority` (source: src/source_priority.rs, src/ui/source_settings.rs)
     - Linux: `cargo:bookx/source_priority`, `cargo:bookx-sources/aliases`, `ui:sources_priority_ui`
-    - Windows: `cargo:bookx/source_priority`, `cargo:bookx-sources/aliases`
+    - Windows: `cargo:bookx/source_priority`, `cargo:bookx-sources/aliases`, `win:prefs_window_search_shortcuts`
     - macOS: `cargo:bookx/source_priority`, `cargo:bookx-sources/aliases`
 - `metadata.preflight` (source: src/preflight.rs, src/ui/preflight.rs)
     - Linux: `cargo:bookx/preflight`, `ui:meta_preflight`, `ui:meta_preflight_gate`, `ui:meta_preflight_device`
-    - Windows: `cargo:bookx/preflight`
+    - Windows: `cargo:bookx/preflight`, `win:library_trackers_preflight`
     - macOS: `cargo:bookx/preflight`
 - `metadata.provenance` (source: crates/bookx-store/src/provenance.rs)
     - Linux: `cargo:bookx-store/extras`, `ui:meta_tidy_provenance`, `ui:meta_editor_provenance`, `ui:meta_bulk_provenance`, `ui:health_provenance`, `ui:patches_provenance`
@@ -1030,7 +1039,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
 | `mcp.server`: MCP server for AI assistants: stdio and HTTP with bearer token; tools, resources, prompts; read-only by default, writes behind --allow-write with undo | auto | auto | auto |
-| `mcp.settings`: MCP page in Preferences: switch, port, token, may change the library, ready-made settings for Claude, Cursor, opencode | auto | **UNTESTED** | **UNTESTED** |
+| `mcp.settings`: MCP page in Preferences: switch, port, token, may change the library, ready-made settings for Claude, Cursor, opencode | auto | auto | **UNTESTED** |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -1040,6 +1049,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-mcp/protocol`, `cargo:bookx-mcp/http`, `cargo:bookx-mcp/subscribe`, `cargo:bookx-cli/mcp`
 - `mcp.settings` (source: src/mcp_host.rs, src/ui/mcp_settings.rs)
     - Linux: `ui:mcp_settings_page`
+    - Windows: `win:prefs_mcp_safe_mode`
 
 </details>
 
@@ -1057,7 +1067,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 | `cli.highlights`: bookx-cli highlights repair | auto | auto | auto |
 | `cli.audiobooks`: bookx-cli audiobooks list / progress and abs tokens list / revoke | auto | auto | auto |
 | `cli.catalog`: bookx-cli catalog (CSV/JSON of chosen columns), polish, fonts, saved-search, fetch-news | auto | auto | auto |
-| `cli.edit`: bookx-cli edit: open a book in the editor at a file and text | auto | **UNTESTED** | **UNTESTED** |
+| `cli.edit`: bookx-cli edit: open a book in the editor at a file and text | auto | auto | **UNTESTED** |
 | `cli.mcp`: bookx-cli mcp (stdio, --http) | auto | auto | auto |
 | `cli.audio-check`: bookx-cli audio-check: play a tone through read aloud and the audiobook player | auto | auto | auto |
 | `cli.device-check`: bookx-cli device-check: validate the folder layout of a mounted e-reader | auto | auto | auto |
@@ -1108,6 +1118,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx-cli/extras`, `cargo:bookx-cli/catalogue`
 - `cli.edit` (source: crates/bookx-cli/src/lib.rs)
     - Linux: `ui:editor_x_edit_cli`
+    - Windows: `win:editor_links_narration_settings`
 - `cli.mcp` (source: crates/bookx-cli/src/mcp.rs)
     - Linux: `cargo:bookx-cli/mcp`
     - Windows: `cargo:bookx-cli/mcp`
@@ -1135,12 +1146,12 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
-| `prefs.window`: Preferences window: 12 pages, live apply, page switching keys, no Save button | auto | **UNTESTED** | semi |
-| `prefs.search`: Search in Preferences: find a page or a choice of a drop-down | auto | **UNTESTED** | **UNTESTED** |
-| `prefs.shortcuts`: Keyboard shortcuts: tables for library, reader, audiobook player, editor; rebind, reset, export and import; shortcuts window | auto | unit | semi |
-| `prefs.palette`: Command palette: search every action of the library, reader and editor with its keys | auto | unit | unit |
-| `prefs.language`: Interface language: translations (de, es, fr, hi, ...), plurals, language picker, applied after restart | auto | unit | unit |
-| `prefs.settings-backup`: Settings Backup: export and import preferences as JSON (never passwords) with a preview of the changes | auto | unit | unit |
+| `prefs.window`: Preferences window: 12 pages, live apply, page switching keys, no Save button | auto | auto | semi |
+| `prefs.search`: Search in Preferences: find a page or a choice of a drop-down | auto | auto | **UNTESTED** |
+| `prefs.shortcuts`: Keyboard shortcuts: tables for library, reader, audiobook player, editor; rebind, reset, export and import; shortcuts window | auto | auto | semi |
+| `prefs.palette`: Command palette: search every action of the library, reader and editor with its keys | auto | auto | unit |
+| `prefs.language`: Interface language: translations (de, es, fr, hi, ...), plurals, language picker, applied after restart | auto | auto | unit |
+| `prefs.settings-backup`: Settings Backup: export and import preferences as JSON (never passwords) with a preview of the changes | auto | auto | unit |
 | `prefs.profile-folders`: Where settings and data are stored per OS (XDG on Linux, Application Support on macOS, AppData on Windows) | unit | auto | unit |
 | `prefs.theme-scheme`: Colour scheme: follow system, light, dark (libadwaita) and the system's high contrast | auto | semi | semi |
 
@@ -1148,24 +1159,26 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 - `prefs.window` (source: src/ui/preferences.rs)
     - Linux: `ui:prefs_sidebar`, `ui:sync_prefs_ia`, `session:editor_prefs_page`, `session:secrets_prompt_from_preferences`
+    - Windows: `win:prefs_window_search_shortcuts`
     - macOS: by hand: Cmd+, opens Preferences (docs/port-macos-real.md §6)
 - `prefs.search` (source: src/ui/preferences.rs)
     - Linux: `ui:prefs_search`, `session:a11y_prefs_search`
+    - Windows: `win:prefs_window_search_shortcuts`
 - `prefs.shortcuts` (source: src/shortcuts.rs, src/ui/shortcuts_dialog.rs)
     - Linux: `cargo:bookx/shortcuts`, `cargo:bookx/editor_keymap`, `ui:shortcuts_rebind`, `ui:shortcuts_files`, `ui:shortcuts_loaded`, `ui:lib10_standard_keys`, `ui:editor_keys_registry`, `session:shortcuts_real_keys`, `session:editor_rebind_real_keys`, `session:library_standard_keys`
-    - Windows: `cargo:bookx/shortcuts`, `cargo:bookx/editor_keymap`
+    - Windows: `cargo:bookx/shortcuts`, `cargo:bookx/editor_keymap`, `win:prefs_window_search_shortcuts`
     - macOS: `cargo:bookx/shortcuts`, `cargo:bookx/editor_keymap`, by hand: Cmd replaces Ctrl: Cmd+Q, Cmd+, Cmd+F, Cmd+O, Cmd+M (docs/port-macos-real.md §6)
 - `prefs.palette` (source: src/palette.rs, src/ui/palette.rs)
     - Linux: `cargo:bookx/palette`, `ui:palette_library`, `ui:palette_reader`, `ui:vocab_palette_and_prefs`, `ui:editor_palette`, `ui:report_menu_palette`, `session:a11y_palette_keys`, `session:editor_palette_keys`
-    - Windows: `cargo:bookx/palette`
+    - Windows: `cargo:bookx/palette`, `win:prefs_window_search_shortcuts`
     - macOS: `cargo:bookx/palette`
 - `prefs.language` (source: src/i18n.rs, src/ui/language_settings.rs, po/)
     - Linux: `cargo:bookx/i18n`, `ui:i18n_french_hindi`, `ui:i18n_plurals_de_es`, `ui:library_subtitle_translated`, `ui:language`
-    - Windows: `cargo:bookx/i18n`
+    - Windows: `cargo:bookx/i18n`, `win:prefs_window_search_shortcuts`
     - macOS: `cargo:bookx/i18n`
 - `prefs.settings-backup` (source: src/settings_io.rs, src/ui/settings_io.rs)
     - Linux: `cargo:bookx/settings_io`, `session:settings_backup_dialogs`
-    - Windows: `cargo:bookx/settings_io`
+    - Windows: `cargo:bookx/settings_io`, `win:editor_links_narration_settings`
     - macOS: `cargo:bookx/settings_io`
 - `prefs.profile-folders` (source: src/config.rs, src/os_paths.rs)
     - Linux: `cargo:bookx/os_paths`, `cargo:bookx/config`
@@ -1183,11 +1196,11 @@ Opening a book, pages, text, themes, footnotes, focus.
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
 | `access.screen-reader`: Screen reader support: accessible names, roles, announcements (Orca on Linux, Narrator/NVDA, VoiceOver) | auto | manual | manual |
-| `access.keyboard-only`: Reading and selecting with the keyboard only; focus order; Esc order; dialogs close with Esc | auto | **UNTESTED** | **UNTESTED** |
+| `access.keyboard-only`: Reading and selecting with the keyboard only; focus order; Esc order; dialogs close with Esc | auto | auto | **UNTESTED** |
 | `access.scale-motion`: Contrast, motion and size: text scale, reduced motion, windows at 900 px and 1.5x scale | auto | semi | semi |
 | `access.eink`: E-ink mode and touch: black on white, no animation, bars stay, wide tap zones, touch gestures, large controls, comics on e-ink | auto | manual | manual |
-| `access.night-schedule`: Night schedule: switch to a dark theme by time of day | auto | **UNTESTED** | **UNTESTED** |
-| `access.dyslexia-fonts`: Reading aids: OpenDyslexic option, word and letter spacing, bold, contrast tweaks | auto | unit | unit |
+| `access.night-schedule`: Night schedule: switch to a dark theme by time of day | auto | auto | **UNTESTED** |
+| `access.dyslexia-fonts`: Reading aids: OpenDyslexic option, word and letter spacing, bold, contrast tweaks | auto | auto | unit |
 
 <details><summary>Tests and sources of this area</summary>
 
@@ -1197,9 +1210,10 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/a11y`, by hand: VoiceOver on the library and the reader (docs/port-macos-real.md §7)
 - `access.keyboard-only` (source: src/ui/reader.rs)
     - Linux: `ui:keyboard_selection`, `ui:reader_esc_order`, `ui:win8_ctrl_w`, `session:a11y_keyboard_only`, `session:dialog_close_keys`
+    - Windows: `win:reader_select_notes_map`
 - `access.scale-motion` (source: src/style.css)
     - Linux: `ui:win11_scale_library`, `ui:win11_scale_reader`, `ui:win11_scale_editor`, `ui:win9_scale_dialogs`, `ui:audio_mini_scale_900x600`
-    - Windows: `win:display_theme`
+    - Windows: `win:display_theme`, `win:display_scale`
     - macOS: by hand: Retina scale 2 reported and drawn (docs/port-macos-real.md §2)
 - `access.eink` (source: src/eink.rs, src/gestures.rs)
     - Linux: `cargo:bookx/eink`, `cargo:bookx/gestures`, `ui:eink_mode`, `ui:touch_gestures`, `ui:tap_zones`, `ui:cards_layout_eink`, `ui:comic_eink`
@@ -1207,9 +1221,10 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/eink`, `cargo:bookx/gestures`, by hand: trackpad pinch and swipe cannot be sent over VNC (docs/port-macos-real.md §6)
 - `access.night-schedule` (source: src/ui/reader.rs)
     - Linux: `ui:night_schedule`
+    - Windows: `win:reader_looks_footer_goto`
 - `access.dyslexia-fonts` (source: crates/bookx-text/src/aids.rs, src/aids_prefs.rs)
     - Linux: `cargo:bookx/aids_prefs`, `cargo:bookx-text/typography`, `ui:text_appearance_tweaks`, `ui:style_tweaks`
-    - Windows: `cargo:bookx/aids_prefs`, `cargo:bookx-text/typography`
+    - Windows: `cargo:bookx/aids_prefs`, `cargo:bookx-text/typography`, `win:reader_menu_typography`
     - macOS: `cargo:bookx/aids_prefs`, `cargo:bookx-text/typography`
 
 </details>
@@ -1221,15 +1236,15 @@ Opening a book, pages, text, themes, footnotes, focus.
 | `platform.install-linux`: Install: Flatpak, deb, rpm, tarball; verify (cosign, SHA256SUMS); sandbox permissions; update; uninstall; build from source | semi | n/a (Flatpak, deb and rpm are Linux packages; the Windows...) | n/a (Flatpak, deb and rpm are Linux packages; the macOS build...) |
 | `platform.install-bundle`: The Windows zip and the macOS app bundle: self-contained, no Homebrew, signature, no link outside the bundle | n/a (Linux has packages instead of a bundle) | semi | auto |
 | `platform.file-types`: Open With and double click: .desktop MIME types on Linux, per-user registry keys on Windows, Info.plist document types on macOS; bookx:// links | auto | auto | auto |
-| `platform.single-instance`: A second launch forwards the files to the running instance | auto | semi | auto |
+| `platform.single-instance`: A second launch forwards the files to the running instance | auto | auto | auto |
 | `platform.diagnostics`: Copy Diagnostics: system, file system and free space of the library disk, no personal data (home, user, paths hidden on every OS) | auto | auto | auto |
 | `platform.report-problem`: Report a problem dialog: summary, opt-in details, privacy, crash on start report, old version notice | auto | auto | auto |
 | `platform.debug-log`: Debug log and stall watcher (what the app was doing when it was slow) | unit | semi | unit |
-| `platform.safe-mode`: Safe mode: start without plugins, patches, network and servers | auto | unit | unit |
+| `platform.safe-mode`: Safe mode: start without plugins, patches, network and servers | auto | auto | unit |
 | `platform.privacy-offline`: Offline mode and the list of everything Bookx can connect to; BOOKX_OFFLINE | auto | auto | auto |
 | `platform.secrets`: Passwords in the system store (Secret Service, Credential Manager, Keychain) or a master-password vault; migration of old plaintext | auto | manual | semi |
 | `platform.update`: Update behaviour: no self-update, no phone-home; new versions come from GitHub Releases or the package manager | unit | unit | unit |
-| `platform.integrity-problems`: A book that did not import, library check reports missing files, something looks wrong after a metadata or layout change (troubleshooting flows) | auto | unit | unit |
+| `platform.integrity-problems`: A book that did not import, library check reports missing files, something looks wrong after a metadata or layout change (troubleshooting flows) | auto | auto | unit |
 | `platform.window`: Window behaviour: native window buttons, full screen, minimise, header bars, dialogs fit small windows | auto | semi | auto |
 | `platform.gpu-rendering`: GPU rendering and page-turn smoothness (GL/Vulkan/ngl renderers, fractional scaling) | auto | manual | manual |
 | `platform.ime`: Input methods (IME) in the search box, notes and the editor | auto | manual | semi |
@@ -1269,7 +1284,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/debug_log`, `cargo:bookx/diag_stall`, `cargo:bookx/applog`
 - `platform.safe-mode` (source: src/safe_mode.rs)
     - Linux: `cargo:bookx/safe_mode`, `ui:editor_plugin_safe_mode`, `session:safe_mode_start`
-    - Windows: `cargo:bookx/safe_mode`
+    - Windows: `cargo:bookx/safe_mode`, `win:prefs_mcp_safe_mode`
     - macOS: `cargo:bookx/safe_mode`
 - `platform.privacy-offline` (source: src/privacy.rs, src/ui/privacy_settings.rs)
     - Linux: `cargo:bookx/privacy`, `cargo:bookx-sources/offline`, `ui:pain_offline`, `ui:dict_offline`, `ui:tts_prep_offline`
@@ -1285,11 +1300,11 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/release_consistency`, `cargo:bookx/version`
 - `platform.integrity-problems` (source: src/library_health.rs)
     - Linux: `cargo:bookx-cli/library_health`, `ui:health_check`, `ui:health_undo_empty`
-    - Windows: `cargo:bookx-cli/library_health`
+    - Windows: `cargo:bookx-cli/library_health`, `win:library_health_attention`
     - macOS: `cargo:bookx-cli/library_health`
 - `platform.window` (source: src/ui/library.rs, src/shortcuts.rs)
     - Linux: `ui:win11_scale_library`, `ui:reader_narrow_600x600`
-    - Windows: by hand: display_theme screenshot
+    - Windows: `win:display_theme`, `win:screens`
     - macOS: `mac:start`, by hand: green button = full screen, yellow = minimise (docs/port-macos-real.md §6)
 - `platform.gpu-rendering` (source: src/main.rs)
     - Linux: `session:editor_completion_vulkan`
@@ -1322,23 +1337,9 @@ Priority is the order of the areas above (library and reading first). Run the it
 
 None.
 
-### Windows: 15 untested
+### Windows: 0 untested
 
-1. `library.selection`: Selecting books: click, range, select mode, bulk actions header
-2. `library.book-menu`: The book menu: open, edit, convert, send, remove, copy citation and more per book
-3. `library.main-menu`: The main menu of the library window (preferences, health, shortcuts, about, report)
-4. `library.marks`: Marking books (marks column and mark filter)
-5. `library.audiobooks-view`: Audiobooks in the library: badges, filters, rows, empty state
-6. `library.scale`: Large libraries (20k and 100k books) stay responsive
-7. `reader.menu`: The reader menu and the Appearance popover (font, size, spacing, theme, layout)
-8. `reader.fixed-rtl`: Fixed-layout books and right-to-left text
-9. `editor.window`: Editor window: panels, sidebar names, small windows (900 px), banner, dialogs density
-10. `mcp.settings`: MCP page in Preferences: switch, port, token, may change the library, ready-made settings for Claude, Cursor, opencode
-11. `cli.edit`: bookx-cli edit: open a book in the editor at a file and text
-12. `prefs.window`: Preferences window: 12 pages, live apply, page switching keys, no Save button
-13. `prefs.search`: Search in Preferences: find a page or a choice of a drop-down
-14. `access.keyboard-only`: Reading and selecting with the keyboard only; focus order; Esc order; dialogs close with Esc
-15. `access.night-schedule`: Night schedule: switch to a dark theme by time of day
+None.
 
 ### macOS: 15 untested
 
@@ -1362,88 +1363,9 @@ None.
 
 These are the next candidates for a Windows or macOS scenario, in priority order (a GUI feature that only a unit test covers). The Linux scenario in brackets is the one to port: its dev script (`build-aux/ui-tests*.sh`) usually runs unchanged in `build-aux/ports-scenarios/scenarios/*.toml` or a `.scn` file.
 
-### Windows: 80 unit-only
+### Windows: 1 unit-only
 
-1. `library.sidebar`: Sidebar destinations, filters and customising which entries show [Linux: sidebar_views, sidebar_filter_search, lib10_sidebar_customize]
-2. `library.health`: Library Health: check, repair, trash, history and undo, tidy, provenance, snapshots [Linux: health_check, health_tabs, health_trash]
-3. `library.fixity`: File integrity: checksums of the book files and a drift check against the catalogue [Linux: health_check]
-4. `library.attention`: Needs attention: books with missing metadata, duplicates, weak covers, and the weak filter [Linux: health_attention, health_attention_none, health_attention_dups]
-5. `library.favourites`: Favourites, star ratings and tags [Linux: favourites_rating_tags]
-6. `library.custom-columns`: Custom columns: text, number, rating, date, yes/no, list columns, shown in table and editable [Linux: lib12_custom_columns]
-7. `library.replace-fields`: Search and replace in book fields (many books at once, one undo step) [Linux: lib12_records_replace_marks]
-8. `library.related`: Related books and notes in the details panel and quick view [Linux: lib12_quickview_notes]
-9. `library.tag-tree`: Tags as a tree (hierarchical tags, sidebar tree) [Linux: lib12_tag_tree]
-10. `library.series`: Series: series view, order, series number, next volume [Linux: meta_series, meta_series_number]
-11. `library.works`: Editions and formats of one work: group editions, link, prefer, per-book formats [Linux: works_*, meta_works, cat_formats]
-12. `library.authors`: Authors: people view, merged spellings and pen names, rename with aliases [Linux: cat_authors]
-13. `library.drm`: Copy protection: books with DRM are marked and not opened, never removed [Linux: cat_drm]
-14. `library.trackers`: Reading trackers (Hardcover, status shelves) and their preview [Linux: cat_trackers, win9_trackers_preview]
-15. `library.saved-searches`: Saved searches and virtual libraries [Linux: saved_searches, lib9_saved_and_tips, win8_saved_undo]
-16. `library.shelves`: Shelves, collections and tags (create, add, reorder, send a shelf to a device) [Linux: shelves, lib9_shelves, lib12_shelf_send]
-17. `library.multi-library`: Several libraries: switcher, registry, open another folder [Linux: library_switcher]
-18. `library.jobs`: Background jobs panel (progress, cancel, finished list) [Linux: jobs_panel, jobs_layout, lib9_jobs]
-19. `library.citations`: Export citations (BibTeX, RIS, CSL style bibliography) from the library or the CLI [Linux: win8_citations_window, pain_citations, copy_with_citation]
-20. `library.duplicates`: Duplicates: find and merge books that are the same [Linux: duplicates, health_attention_dups]
-21. `library.remove-undo`: Removing books goes to the trash and every removal can be undone with a toast [Linux: toast_undo_roundtrip, lib10_catalogue_remove_undo, health_trash]
-22. `library.notes-view`: Notes & Highlights window in the library (list, filter, edit, open the passage, export) [Linux: notes, notes_window, notes_edit_export]
-23. `reader.book-map`: Book map: overview of the book with thumbnails and the reading position [Linux: book_map, win9_book_map, map_thumb_faithful]
-24. `reader.footer`: The footer: pages left, time, percent, chapter, configurable items and presets [Linux: footer_config, footer_popover, footer_live]
-25. `reader.selection`: Selecting text: mouse drag, handles, keyboard selection, selection popover (colours, note, copy, look up) [Linux: selection_handles, selection_handles_columns, selection_handles_vertical]
-26. `reader.typography`: Typography settings: hyphenation, justification, ligatures, optimal line breaking, page numbering [Linux: hyphenation, optimal_breaks, style_tweaks]
-27. `reader.speed-reading`: Speed reading (RSVP): words one at a time, speed, keys, not at the same time as read aloud [Linux: speed_reading, speed_reading_page, speed_reading_keys]
-28. `reader.ruler`: Reading ruler: a bar that follows the line, with keyboard and touch [Linux: pain_ruler, ruler_touch]
-29. `reader.profiles`: Per-book looks and reading profiles (a book remembers its theme, font and layout) [Linux: book_looks, profiles_migrate]
-30. `reader.jump-history`: Back and forward through places jumped to, jump buttons [Linux: reader_jump_buttons, reader_goto]
-31. `reader.errors`: A book that cannot be opened shows a clear page instead of crashing [Linux: reader_open_error, audio_unplayable]
-32. `annotations.anchoring`: Highlights stay where their text is (anchored by text, repaired after the book changes) [Linux: hl_anchor, hl_repair, hl_colors]
-33. `annotations.import`: Import highlights from KOReader, Kindle clippings, Kobo and other files [Linux: annotations_import, annotations_import_devices]
-34. `annotations.export`: Export annotations: Markdown, HTML, JSON, CSV, Readwise, Anki, and as a file next to the book [Linux: annotations_export, notes_readwise_job, send_with_notes]
-35. `annotations.side-notes`: Notes in the reader sidebar and a note per highlight [Linux: side_notes, notes_check_geometry]
-36. `lookup.dictionaries`: Dictionaries (StarDict): automatic download, install, order, lookup popup, default on, offline behaviour [Linux: dictionary, dictionary_button, dictionary_missing]
-37. `lookup.wikipedia-translate`: Wikipedia and translation lookups with pictures, order of web sites, history, offline messages [Linux: wiki_image, wiki_image_cached, wiki_image_offline]
-38. `lookup.vocabulary`: Vocabulary: words saved from lookups, list with filters, glossary import/export, remove with undo, marks in text [Linux: vocabulary, vocab_*, win8_vocab_placeholders]
-39. `lookup.own-terms`: My own words and definitions: user terms and phrases, scopes, shown in lookups [Linux: vocab_own_*]
-40. `lookup.statistics`: Reading statistics: time, pages, streaks, per book and per day; empty state [Linux: reading_stats, win8_stats_empty]
-41. `formats-read.pdf`: PDF reading: open, navigate, outline, select and highlight, search, crop and invert, password, scanned, reflow, bookmarks [Linux: pdf_*, pdf_menu_narrow]
-42. `formats-read.vertical`: Vertical writing (Japanese, Chinese): layout, chapters, scrolling, read aloud, Aozora [Linux: vertical_*]
-43. `audiobooks.mini-player`: Mini player bar that follows you through the app (dock, editor, close, replay) [Linux: audio_mini_*]
-44. `readaloud.save-audio`: Save as audio: a chapter or the book as a WAV (and later) file [Linux: tts_save_audio]
-45. `readaloud.narration`: Narrating a book into the EPUB (media overlays), play it back with highlighting; the editor adds and removes narration [Linux: editor_narration, reader_narration, editor_narration_background]
-46. `readaloud.settings`: Read aloud settings: engine, voice, cache, limits (Preferences, Text to Speech) [Linux: tts_settings_page]
-47. `editor.completion-snippets`: Completion and snippets: tag, attribute and class completion, snippet engine and files, Tab [Linux: editor_code_complete, editor_completion_debounce, editor_snippet_engine]
-48. `editor.preferences`: Editor preferences: code font, tab width, colour scheme and own schemes, spell underlines, keys [Linux: editor_prefs_live, editor_prefs_persist, editor_keys_registry]
-49. `editor.files`: Files and tabs: rename and bulk rename with link repair, new file and templates, merge by dragging, reorder, file list extras [Linux: editor_rename_refs, editor_x_files, editor_struct_merge_drag]
-50. `editor.search`: Editor search and replace: find bar, modes (text, regex, function, fuzzy), scopes, saved searches, search in tags [Linux: editor_search_context, editor_search_bar, editor_search_markup_tag]
-51. `editor.tags`: Tag actions and the markup menu: wrap, unwrap, rename tag, insert hyperlink, image, table [Linux: editor_tags, editor_x_links, editor_code_insert]
-52. `editor.check`: Checking the book: the validator, the Problems panel, jump to next problem, compact list [Linux: editor_check, editor_problems, editor_problems_compact]
-53. `editor.toc`: Table of contents: generate, edit, move, nest, drag and drop, mark as TOC [Linux: editor_toc, editor_struct_toc]
-54. `editor.reports`: Reports: words, characters, classes, files, links, images, styles; open from a row [Linux: editor_reports]
-55. `editor.special-chars`: Special characters: search by name, recent, insert [Linux: editor_chars, editor_chars_narrow]
-56. `editor.preview`: Preview: live rendering with synchronised scrolling, click selects the source, reload, pick, colours [Linux: editor_pv_*, editor_scroll_sync, editor_scroll_sync_old]
-57. `editor.split-merge`: Splitting a file at the cursor or at headings, merging with the next file [Linux: editor_split_merge, editor_split_cursor, editor_split_pick]
-58. `editor.checkpoints-compare`: Checkpoints (create, restore, compare) and compare with another book, revert buttons [Linux: editor_checkpoints, editor_checkpoint_rows, editor_checkpoints_dialog]
-59. `editor.live-css`: Live CSS: edit the style and see the page change at once [Linux: editor_live_css]
-60. `editor.tools.fix-clean`: Tools, Fix & Clean: reformat markup, smarten punctuation, fix HTML, upgrade to EPUB 3, fix problems automatically [Linux: editor_tools, editor_x_text, editor_x_dialogs]
-61. `editor.tools.styles`: Tools, Styles: transform styles and HTML rule builders, remove unused CSS, filter style information [Linux: editor_x_styles]
-62. `editor.tools.structure-access`: Tools, Structure and Accessibility: semantics, accessibility metadata, check accessibility, jacket page, inline contents page, arrange files [Linux: editor_x_access, editor_struct_a11y, editor_struct_jacket]
-63. `editor.tools.links`: Tools, Links: check external links, repair broken links, move files to a folder [Linux: editor_x_links, editor_links_progress]
-64. `editor.tools.plugins`: Tools, Plugins: transforms and actions of plugins in the editor, trust sheet, safe mode [Linux: editor_plugin_trim, editor_plugin_off, editor_plugin_trust_sheet]
-65. `editor.book-menu`: The Book menu: properties, metadata, convert, export, preferences, window features [Linux: editor_book_menu_enabled, editor_x_window, editor_header_menus]
-66. `metadata.sources-priority`: Metadata sources: which source wins per field, author name order [Linux: sources_priority_ui]
-67. `metadata.preflight`: Check before sending or converting: warns about missing title, author, cover, unreadable names for a device [Linux: meta_preflight, meta_preflight_gate, meta_preflight_device]
-68. `prefs.shortcuts`: Keyboard shortcuts: tables for library, reader, audiobook player, editor; rebind, reset, export and import; shortcuts window [Linux: shortcuts_rebind, shortcuts_files, shortcuts_loaded]
-69. `prefs.palette`: Command palette: search every action of the library, reader and editor with its keys [Linux: palette_library, palette_reader, vocab_palette_and_prefs]
-70. `prefs.language`: Interface language: translations (de, es, fr, hi, ...), plurals, language picker, applied after restart [Linux: i18n_french_hindi, i18n_plurals_de_es, library_subtitle_translated]
-71. `prefs.settings-backup`: Settings Backup: export and import preferences as JSON (never passwords) with a preview of the changes
-72. `platform.safe-mode`: Safe mode: start without plugins, patches, network and servers [Linux: editor_plugin_safe_mode]
-73. `platform.update`: Update behaviour: no self-update, no phone-home; new versions come from GitHub Releases or the package manager
-74. `platform.integrity-problems`: A book that did not import, library check reports missing files, something looks wrong after a metadata or layout change (troubleshooting flows) [Linux: health_check, health_undo_empty]
-75. `library.add-isbn`: Add a book by ISBN and an empty record; add another format to a book [Linux: lib9_import_dialog, cat_import_format]
-76. `reader.page-numbers`: Printed page labels from the EPUB page list in the footer and in Go to [Linux: reader_goto, footer_config]
-77. `reader.theme-editor`: Your own reader themes: editor, import and export [Linux: reader_themes]
-78. `access.dyslexia-fonts`: Reading aids: OpenDyslexic option, word and letter spacing, bold, contrast tweaks [Linux: text_appearance_tweaks, style_tweaks]
-79. `reader.style-tweaks`: Style tweaks: your own CSS on top of the book, per book or for all books [Linux: style_tweaks, book_styles, book_looks]
-80. `formats-read.comic-settings`: Comic settings page: reading direction, fit, smart zoom defaults, e-ink, per-book memory [Linux: comic_prefs, comic_look, comic_memory]
+1. `platform.update`: Update behaviour: no self-update, no phone-home; new versions come from GitHub Releases or the package manager
 
 ### macOS: 79 unit-only
 

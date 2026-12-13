@@ -1,0 +1,259 @@
+title = "Screenshots of the real GTK UI of this platform for the wiki: library, reader (light, dark, sepia), the book's own style, editor, preferences, About and dialogs (whole screen, taken in the desktop session)"
+mode = "semi"
+os = ["windows"]
+
+[[step]]
+label = "library"
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/rich,wait:2500,library:import={fix}/second,wait:2500,library:import={fix}/saga,wait:2500,library:import={fix}/fb2,wait:2500,library:wide,wait:2000,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 26
+
+[[step]]
+fullshot = "{shots}/library-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "library-selection"
+gui = "library:wide,wait:1500,library:select1,wait:1500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/library-selection-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "reader-light"
+gui = "read:1,wait:4500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/reader-light-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "reader-dark"
+gui = "read:1,wait:3500,reader:dark,wait:1500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/reader-dark-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "reader-sepia"
+gui = "read:1,wait:3500,reader:sepia,wait:1500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/reader-sepia-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "reader-menu"
+gui = "read:1,wait:3500,reader:menu-popup,wait:1500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/reader-menu-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "book-map"
+gui = "read:1,wait:3500,reader:map,wait:1800,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/reader-book-map-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "book-own-style"
+gui = "library:import={fix}/pagemarks,wait:3000,read:6,wait:4500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/book-own-style-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "editor"
+gui = "edit:1,wait:4500,editor:open=OEBPS/c1.xhtml,wait:2000,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/editor-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "editor-check"
+gui = "edit:1,wait:4500,editor:open=OEBPS/c1.xhtml,wait:800,editor:check,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/editor-check-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "preferences"
+gui = "prefs:,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/preferences-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "preferences-reading"
+gui = "prefs:,wait:1500,prefs:pick=Reading,wait:1800,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/preferences-reading-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "about"
+gui = "action:about,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/about-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "shortcuts"
+gui = "action:shortcuts,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/dialog-shortcuts-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "statistics"
+gui = "stats:show,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/dialog-statistics-{tag}.png"
+
+[[step]]
+kill = "app"
+
+[[step]]
+label = "report"
+gui = "report:open,wait:2500,wait:40000,quit"
+background = "app"
+settle = 1
+timeout = 120
+
+[[step]]
+sleep = 13
+
+[[step]]
+fullshot = "{shots}/dialog-report-{tag}.png"
+
+[[step]]
+kill = "app"

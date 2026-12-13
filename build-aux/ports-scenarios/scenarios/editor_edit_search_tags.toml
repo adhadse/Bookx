@@ -1,0 +1,18 @@
+title = "Editing: find and replace in several modes, tag actions, the table of contents, splitting and merging, snippets, special characters, files"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:500,editor:search:status,editor:search:find=functionality,editor:search:scope=text,editor:search:count,editor:search:status,editor:search:opt=word,editor:search:count,editor:search:opt=no-word,editor:search:mode=regex,editor:search:status,editor:search:mode=function,editor:search:status,editor:search:scope=open,editor:search:find=Chapter,editor:search:count,editor:search:status,editor:find-in-text=h1>Chapter,editor:tag=select,editor:cur,editor:tag=jump,editor:find-in-text=Chapter 1</h1>,editor:tag=heading2,editor:has=<h2>Chapter 1</h2>,editor:tag=heading1,editor:find-in-text=Paragraph 1 of,editor:tag=rename|div,editor:has=<div>Paragraph 1 of,editor:snippet-run=p|hello,editor:snippet-run=<a|word,editor:chars:open,wait:500,editor:chars:dump,editor:chars:search=acute,wait:600,editor:chars:dump,editor:chars:insert=€,wait:300,editor:has=€,editor:chars:close,editor:toc-dump,editor:tocgen=headings|2|replace,wait:400,editor:toc-dump,editor:x:groups,editor:x:drop=OEBPS/c3.xhtml|OEBPS/c1.xhtml|before,wait:500,editor:x:spine,editor:save,wait:800,quit"
+expect = [
+  "^editor_search: ",
+  "^editor_chars: ",
+  "^editor_toc: entries=",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "split and merge"
+gui = "edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:500,editor:dump,editor:addheading,editor:split,wait:800,editor:dump,editor:merge,wait:800,editor:dump,quit"
+expect = ["^editor: files=\\d+"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
