@@ -31,6 +31,7 @@ file_types
 # 2 the editor
 editor_open_save
 editor_window_prefs_palette
+editor_fits_screen
 editor_edit_search_tags
 editor_check_reports_history
 editor_preview_css

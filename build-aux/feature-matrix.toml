@@ -1384,7 +1384,7 @@ ui = ["editor_main_900", "editor_panels_one", "editor_sidebar_names", "editor_di
 session = ["editor_code_dialogs_small", "big_book_editor_session", "dialog_close_keys"]
 
 # ---------------------------------------------------------------------------------------------------- metadata
-win = ["editor_window_prefs_palette"]
+win = ["editor_window_prefs_palette", "editor_fits_screen"]
 
 [[feature]]
 id = "metadata.edit"

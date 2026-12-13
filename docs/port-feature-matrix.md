@@ -720,7 +720,7 @@ Opening a book, pages, text, themes, footnotes, focus.
     - macOS: `cargo:bookx/editor_structure`
 - `editor.window` (source: src/ui/editor/mod.rs)
     - Linux: `ui:editor_main_900`, `ui:editor_panels_one`, `ui:editor_sidebar_names`, `ui:editor_dialog_density_900`, `ui:editor_view`, `ui:big_book_editor`, `session:editor_code_dialogs_small`, `session:big_book_editor_session`, `session:dialog_close_keys`
-    - Windows: `win:editor_window_prefs_palette`
+    - Windows: `win:editor_window_prefs_palette`, `win:editor_fits_screen`
 
 </details>
 

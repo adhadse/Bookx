@@ -192,6 +192,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | 11 | `reader_select_notes_map` | Reading Statistics: `<1 min` read as markup (all systems) | escaped (bug 47) | `a_duration_under_a_minute_is_safe_in_markup` |
 | 12 | `annotations_notes_export` | A remembered Notes view at start-up: GTK warning, wrong page (all systems) | page built first (bug 48) | Broadway scenario `notes_view_restored` |
 | 13 | the first screenshots | `func -` gap in justified text: Georgia has no U+2010 | Pango's own breaking for such fonts (bug 50) | `a_font_without_the_hyphen_glyph_keeps_pangos_own_breaking` |
+| 15 | the visible run | The editor window (1380x860) was wider than a 1280x800 screen: buttons and preview off screen | `app::fitted_to_screen` for the editor too (bug 53) | `a_window_is_never_wider_than_the_monitor`, scenario `editor_fits_screen` |
 | 14 | `diagnostics` | `unknown` memory, CPU time and file system on Windows | sysinfo (already in), and a Windows path match for the file system (bug 51) | `a_windows_drive_holds_its_folders_whatever_the_spelling`, scenario `diagnostics` |
 
 Environment and test bugs found on the way (not product bugs): the directory cache of an SMB share made the first job
