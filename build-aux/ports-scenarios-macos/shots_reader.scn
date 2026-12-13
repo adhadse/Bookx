@@ -1,6 +1,7 @@
 # curated screenshots: the reader in light, sepia and dark, and the book's own style
 script=read:1,wait:3500,app:win-size=1100x760,wait:1500,reader:light,wait:800,shot:@W@/reader-light.png,reader:sepia,wait:800,shot:@W@/reader-sepia.png,reader:dark,wait:800,shot:@W@/reader-dark.png,reader:light,reader:ui-styles-off,wait:900,shot:@W@/reader-book-style-off.png,reader:ui-styles-on,wait:900,shot:@W@/reader-book-style-on.png,quit
 lib=fresh
+env=BOOKX_SHOT_SCALE=2
 ok=light was captured|screenshot saved: .*/reader-light.png
 ok=sepia was captured|screenshot saved: .*/reader-sepia.png
 ok=dark was captured|screenshot saved: .*/reader-dark.png

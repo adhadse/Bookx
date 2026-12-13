@@ -169,8 +169,13 @@ pub fn screenshot(path: &str, which: usize) {
         paintable.intrinsic_height()
     );
     let snapshot = gtk::Snapshot::new();
+    // a window can still say 1 on macOS while the monitor (and the report's "display scale") says 2
+    let monitor_scale = gtk::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_then(|m| m.downcast::<gtk::gdk::Monitor>().ok())
+        .map_or(1, |m| m.scale_factor());
     let scale = shot_scale(
-        win.scale_factor(),
+        win.scale_factor().max(monitor_scale),
         std::env::var("BOOKX_SHOT_SCALE").ok().as_deref(),
     );
     if scale > 1.0 {
