@@ -1,6 +1,6 @@
 # The Windows bundle in a real Windows VM
 
-Status: working, run on 2026-12-12 | Internal note, not for the wiki | Follows [port-windows-macos.md](port-windows-macos.md)
+Status: working, every feature of the matrix run on 2026-12-13 | Internal note, not for the wiki | Follows [port-windows-macos.md](port-windows-macos.md)
 
 The ports workflow proves that the Windows bundle builds, that the unit tests pass and that one smoke script starts the GUI.
 This note is about what happens when the **real bundle** (`bookx-windows-x64` artifact) runs in a **real Windows** and a
@@ -31,6 +31,9 @@ gh run download RUN_ID -n bookx-windows-x64 -D $WINVM/dl
 BUNDLE_ZIP=$WINVM/dl/bookx-windows-x64/Bookx-*-windows-x64.zip build-aux/winvm/vm.sh setup   # unzip to C:\bookx, embeddable Python to C:\py
 build-aux/winvm/vm.sh scenarios --audio --user        # run every scenario, results in $WINVM/out
 build-aux/winvm/vm.sh scenarios --only reader_open_turn --show
+build-aux/winvm/vm.sh watch                           # a visible run of every scenario in priority order (section 2a)
+build-aux/winvm/vm.sh screens [1x|200]                # the curated wiki screenshots of the current display scale
+build-aux/winvm/vm.sh prep                            # quiet the desktop: no OneDrive or notification pop-ups, no sleep
 build-aux/winvm/vm.sh run job.ps1                     # any PowerShell file inside the VM
 build-aux/winvm/vm.sh shot a.png                      # screenshot of the VM screen (QEMU monitor)
 build-aux/winvm/vm.sh dpi 150                         # display scale of the user (100|125|150|200), reboots
@@ -38,7 +41,7 @@ build-aux/winvm/vm.sh user 'Jürgen Ünal'              # a non-ASCII account wi
 build-aux/winvm/vm.sh stop | down | wipe              # shut down | remove the container | delete the disk
 ```
 
-Web viewer (VNC in the browser): <http://127.0.0.1:8006>. Ports 8080-8085 of the guest are published on
+**Web viewer (VNC in the browser): <http://localhost:8006>** (`vm.sh up` publishes container port 8006 on 127.0.0.1 and warns when it does not answer; the page is noVNC and shows the real Windows desktop, where the Bookx windows appear: the scenario runner and the Bookx windows run in the logged-on desktop session of the watcher, not in a hidden one). Ports 8080-8085 of the guest are published on
 127.0.0.1:18080-18085 of the host (`USER_PORTS`), so a server started inside the VM can be reached from the host.
 
 **Time.** First start: download 8 GB (5 to 15 minutes), unattended install and OEM first-boot about 25 minutes, 40 minutes
@@ -75,66 +78,28 @@ Dev hooks are the ones of [_developer/docs.md](../_developer/docs.md), so a scen
 Windows only (`os = ["windows"]`: file types, memory) are skipped there. macOS is **not** virtualised here (Apple's licence
 allows macOS VMs on Apple hardware only).
 
-### Results (run 4 of the bundle, after the fixes below)
+### 2a. The visible run (`vm.sh watch`)
 
-| Scenario | Result | What it checks |
-|---|---|---|
-| `annotations_persist` | pass | Highlights, a note and a bookmark are kept across a restart |
-| `audio_check` | semi | Audio output through WASAPI (cpal): the virtual device, the missing-device message, and the real default device (two tones into the VM's sound card) |
-| `audiobook_player` | pass | The audiobook player plays a folder of WAV files through the system audio output (position advances, chapters, resume) |
-| `backup_restore` | pass | Incremental backup to a folder, list, verify, restore into a new folder; the catalogue backup of the library window |
-| `book_own_style` | pass | A book's own style: page markers, generated content, coloured note references (issue 120 test book) |
-| `case_twin_epub` | pass | An EPUB with two entries whose names differ only in case opens and both chapters are readable |
-| `casing_extract` | pass | Importing the same file name in a different case (Book.EPUB and book.epub) and exporting to a folder that already has one |
-| `comic_reader` | pass | A CBZ comic opens, the page changes and the state is reported |
-| `convert_cli` | pass | bookx-cli convert writes MOBI, AZW3, FB2, KEPUB, DOCX and a Markdown-sourced EPUB |
-| `convert_dialog` | pass | Convert from the library (Convert to, and the Conversion Options page) |
-| `cover_display` | semi | The library grid shows the cover of a book (screenshot for a person to look at) |
-| `diagnostics` | pass | Copy Diagnostics and the problem report name the Windows system, the file system and free space of the library disk, and no personal data |
-| `display_theme` | semi | The window size, scale factor and colour scheme the system reports (dark mode, high contrast) and a screenshot of the library and the reader |
-| `editor_open_save` | pass | The editor opens a book, a text edit is saved into the EPUB |
-| `fb2_reader` | pass | An FB2 book is read through the format reader |
-| `file_types` | pass | Register-FileTypes.cmd writes the per-user keys; the registered open command starts Bookx on a file in a folder with spaces, a drive letter and Unicode; Unregister removes it |
-| `gpu_rendering` | manual | GTK's GPU renderers (ngl / Vulkan) on a real GPU, page-turn smoothness, fractional scaling on several monitors |
-| `ime_input` | manual | Japanese IME composition in the search box (Microsoft IME, TSF) |
-| `import_formats` | pass | Import EPUB, FB2, CBZ and a book with a cover; titles, authors and covers reach the catalogue |
-| `import_mobi_kepub` | pass | A MOBI and a KEPUB file are imported through the format readers |
-| `installer_defender` | manual | SmartScreen and Defender on the downloaded zip, installing under Program Files, OneDrive-redirected Documents, per-user vs all-users install |
-| `library_lock` | pass | A second instance on the same library is read-only; after the first is killed (taskkill /F) the next one takes the lock over |
-| `memory_footprint` | pass | Memory of the app with a book open (working set, MB) stays under a generous budget |
-| `metadata_offline` | pass | Edit metadata (CLI and dialog); Fetch Metadata with the network off fails politely |
-| `opds_client_local` | pass | The OPDS catalogue window browses and downloads from a Bookx server running on the same machine (loopback HTTP, a real socket on Windows) |
-| `open_while_running` | semi | Double-click a book while Bookx is already running: what the second process does (single-instance forwarding needs a session bus, which Windows does not have) |
-| `read_aloud_mock` | pass | Read aloud: the player card, play, pause, speed and stop with the silent mock voice (the sink and the card are real) |
-| `reader_chrome` | pass | The reader's bars fade after a few idle seconds and come back |
-| `reader_footnote_image` | pass | A footnote pops up, a picture opens in the image viewer, the contents list is nested |
-| `reader_layout_fonts` | pass | Reader layout (two pages, single, scroll), margins, line height and a font family from the system |
-| `reader_open_turn` | pass | Open a book, lay out a page, turn pages, go to a chapter, change theme |
-| `reserved_names` | pass | Titles and authors that are Windows device names (CON, NUL.epub, aux.) and an EPUB with entries that differ only in case |
-| `runtime_download` | pass | The ONNX Runtime for the voices downloads from its pinned URL, matches its hash and loads (needs the internet) |
-| `screen_reader` | manual | Narrator / NVDA read the library and the reader (UI Automation from GTK 4) |
-| `search_fulltext` | pass | Library search, including the text of the books (full-text index) |
-| `serve_content` | pass | The content server (bookx-cli serve): web page, OPDS feed, a download, the KOSync info and the Audiobookshelf-compatible login and library calls, from inside the machine |
-| `serve_opds_open` | pass | An open (no password) server lists the book in OPDS and the web page and serves the file |
-| `start_quit` | semi | The app starts, shows its window and quits by itself |
-| `startup_time` | semi | Cold start to a drawn library window, measured by the app's own log (milliseconds) |
-| `touch_print_hardware` | manual | Touch input and gestures, pen, printing, real speakers and headphones (device changes while playing), real file dialogs from Explorer drag and drop |
-| `unicode_long_paths` | pass | A library in a folder with spaces, non-ASCII letters and CJK, 200+ characters long, with a book whose file name is non-ASCII |
-| `usb_reader` | manual | Send to a USB mass-storage e-reader (drive letters, safe removal, FAT32 names) |
-| `user_profile` | pass | The account name has a space and non-ASCII letters: default library in Documents, settings in AppData, import, open, and no user name in the diagnostics |
-| `webdav_backup` | pass | Incremental backup to a WebDAV address (a local test server with basic authentication), list, deep verify and restore |
+`vm.sh watch [--pause S] [--slow F] [runner args]` runs every scenario in the priority order of
+`build-aux/ports-scenarios/order.txt` (start and the library, the reader, annotations, formats, library tools, the editor,
+preferences and appearance, audio, servers and tools, the long tail) with the window in front: after every command of a dev
+script the runner waits `--pause` seconds (default 1.5), `--slow` stretches every `wait:`, `build-aux/winvm/watch.ps1` (started in the
+desktop session by the runner) shows the scenario name and its title in a bar at the top of the screen (always on top, no focus,
+mouse clicks fall through), keeps the mouse pointer over the window in front (so the browser view shows where things happen)
+and takes a full-screen screenshot every four seconds into `$OUT/watch/`; `vm.sh` copies all screenshots to `$WINVM/shots/`.
+Windows are not minimised. A scenario file can opt out of the added pauses with `watch = false`. Open <http://localhost:8006>
+before starting it. A plain run (`vm.sh scenarios`) is the same without pauses and takes about 25 minutes.
 
-Totals of the last full run (bundle of ports run 48981504337, account `Jürgen Ünal`, 100 % scale): **31 pass, 6 semi, 0 fail,
-6 manual-only** (the one failure of that run was a scenario that changed a shared fixture, fixed and re-run green). `semi`
-scenarios pass their checks and leave a screenshot under `$WINVM/out/shots/` for a person; `semi` is also used where the
-number is only recorded (`startup_time`) or the outcome is a known gap (`open_while_running`, section 4).
-`audio_check` runs `bookx-cli audio-check --device` through WASAPI into the emulated Intel HDA card: it proves the device opens
-and the samples are consumed, not that anything is audible.
+Screenshots: `vm.sh screens 1x` (after `vm.sh dpi 100`) and `vm.sh screens 200` (after `vm.sh dpi 200`) run the `screens` scenario, which
+starts the app per scene and takes a **whole-screen** picture of the real Windows desktop (window frame, task bar, the
+evaluation watermark) with `screenshot.ps1`. The curated set is copied under descriptive names to
+`~/.cache/port-screens/windows/` (`library`, `library-selection`, `reader-light|dark|sepia`, `reader-menu`, `reader-book-map`,
+`book-own-style`, `editor`, `editor-check`, `preferences`, `preferences-reading`, `about`, `dialog-shortcuts`, `dialog-statistics`,
+`dialog-report`, each as `NAME-1x.png` and `NAME-200.png`). They are not in git (size); the wiki will need to crop and frame them.
 
-Display variants run by hand with `vm.sh dpi` and the registry (screenshots in `$WINVM/out-*`, not in git): 150 % and 200 %
-scale, dark mode (`AppsUseLightTheme=0`: `a11y-env: dark=true`, the window follows), high contrast
-(`SPI_SETHIGHCONTRAST`: `high_contrast=true`). Section 4 has what they showed.
+### 2b. Results (bundle of ports run 49111229280, account `Jürgen Ünal`, 100 % scale)
 
+RESULTS_TABLE
 
 ## 3. Bugs found, and what was done
 

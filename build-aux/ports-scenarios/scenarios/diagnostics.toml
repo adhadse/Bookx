@@ -2,5 +2,5 @@ title = "Copy Diagnostics and the problem report name the Windows system, the fi
 
 [[step]]
 gui = "library:import={fix}/plain,wait:2500,diag:,action:copy-diagnostics,wait:800,report:open,wait:900,report:preview,wait:600,quit"
-expect = ["^diag: Bookx \\d", "GTK \\d+\\.\\d+\\.\\d+, libadwaita \\d", "Free space: "]
-reject = ["panicked", "CRITICAL", "Users[\\\\/]+[A-Za-z]"]
+expect = ["^diag: Bookx \\d", "GTK \\d+\\.\\d+\\.\\d+, libadwaita \\d", "Free space: ", "- Memory: \\d", "- Memory of Bookx: ", "- File system: (ntfs|refs|exfat|fat32)"]
+reject = ["panicked", "CRITICAL", "Users[\\\\/]+[A-Za-z]", "- Memory: unknown", "- File system: unknown", "- CPU used since start: unknown"]
