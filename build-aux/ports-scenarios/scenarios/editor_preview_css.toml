@@ -1,0 +1,7 @@
+title = "Preview and Live CSS in the editor: synchronised scrolling, click to select the source, reload, the style of a paragraph"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:800,editor:pv-state,editor:find-in-text=Paragraph 20 of,wait:500,editor:pv-where,editor:pv-follow=off,editor:pv-scroll-top,wait:300,editor:pv-follow=on,editor:pv-scroll-top,wait:300,editor:pv-click-block=3,wait:500,editor:pv-where,editor:pv-code-sel,editor:pv-auto=off,editor:find-in-text=<p>Paragraph 3 of,editor:insert=<p>Extra block</p>,wait:800,editor:pv-state,editor:pv-refresh,wait:300,editor:pv-state,editor:pv-auto=on,editor:css-show,editor:find-in-text=Paragraph 3 of,editor:css-dump,editor:css-jump=p,wait:400,editor:cur,editor:open=OEBPS/style.css,wait:300,editor:css-dump,wait:300,quit"
+expect = ["^editor_pv: |^pv_"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

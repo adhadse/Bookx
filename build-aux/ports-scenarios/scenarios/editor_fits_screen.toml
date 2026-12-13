@@ -1,0 +1,8 @@
+title = "The editor window is not wider than the screen (1380x860 does not fit a 1280x800 screen; the buttons on the right were off screen)"
+os = ["windows"]
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:layout,editor:header-info,wait:300,quit"
+expect = ["^editor_layout: win=(\\d{3}|1[01]\\d\\d)x\\d+", "^editor_header: buttons=\\d+ inside=yes"]
+reject = ["panicked", "CRITICAL"]
+exit = 0

@@ -1,0 +1,35 @@
+title = "Fixed-layout and right-to-left books, vertical Japanese text, a book that cannot be opened and a copy-protected book"
+
+[[step]]
+label = "right to left"
+gui = "library:import={fix}/rtl,wait:2500,read:1,wait:3500,reader:page-text,reader:dump,reader:next,wait:600,reader:next,wait:600,reader:dump,reader:tap=0.9,wait:700,reader:dump,reader:tap=0.1,wait:700,reader:dump,reader:swipe-left,wait:700,reader:dump,reader:nav-layout,wait:300,quit"
+expect = ["^nav_layout: .*rtl=true", "^labels: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "fixed layout"
+gui = "library:import={fix}/fixed,wait:2500,read:2,wait:3500,reader:dump,reader:next,wait:1000,reader:dump,wait:300,quit"
+expect = ["^labels: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "vertical writing"
+gui = "library:import={fix}/vertical,wait:2500,read:3,wait:3500,reader:ui-vertical,reader:page-text,reader:ui-vsel:5:60,reader:next,wait:300,reader:ui-vertical,reader:goto=1,wait:1500,reader:ui-vertical,reader:goto=0,wait:1000,reader:ui-vertical,reader:scroll,wait:1200,reader:ui-vertical,wait:300,quit"
+expect = ["^vertical: .*mode=vertical-rl"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "a book that fails to open"
+gui = "library:import={fix}/plain,wait:2500,app:fail-open,read:1,wait:1500,app:open-error,wait:300,quit"
+expect = ["^open_error: shown=true"]
+reject = ["panicked", "CRITICAL"]
+exit = 0
+
+[[step]]
+label = "copy protection"
+gui = "library:import={fix}/drm,wait:3000,library:formats=drm,wait:500,quit"
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

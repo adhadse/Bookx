@@ -14,6 +14,13 @@ OUTDIR/
   unicode/, reserved/, casetwins/   a book with a Unicode file name; books titled CON and NUL.epub by NUL and aux.;
                          an EPUB with two entries that differ only in case
   pagemarks/pagemarks.epub  the book's-own-style test book of build-aux/make-pagemarks-epub.py (issue 120)
+  rtl/rtl.epub           Arabic and Hebrew, page-progression-direction rtl
+  fixed/picture.epub     a fixed-layout (pre-paginated) book of two pictures
+  vertical/vertical.epub a Japanese book in vertical lines (build-aux/make-vertical-epubs.py)
+  drm/locked.epub        an EPUB with an encryption.xml (copy protection: marked, not opened)
+  pdf/story.pdf          a six page PDF with text (Helvetica)
+  csv/goodreads.csv      a Goodreads export for the trackers preview
+  clippings/My Clippings.txt   a Kindle clippings file with highlights of "UI Test Book"
 """
 import argparse
 import math
@@ -27,6 +34,7 @@ import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+VERSION = "v3"
 CONTAINER = (
     '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
     '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
@@ -89,6 +97,7 @@ def plain(path: Path, title: str, author: str) -> None:
     files: dict[str, str | bytes] = {"nav.xhtml": xhtml("Contents", '<nav epub:type="toc"><ol>' + "".join(f'<li><a href="c{c}.xhtml">Chapter {c}</a></li>' for c in (1, 2, 3)) + "</ol></nav>")}
     for c in (1, 2, 3):
         files[f"c{c}.xhtml"] = xhtml(f"Chapter {c}", f"<h1>Chapter {c}</h1>{paragraphs(c)}")
+    files["style.css"] = "p { margin: 0 0 .5em }\n.unused { color: blue }\nh1 { font-family: Georgia, serif; font-style: normal }\n"
     epub(path, title, author, files, ["c1.xhtml", "c2.xhtml", "c3.xhtml"], nav="nav.xhtml")
 
 
@@ -157,13 +166,88 @@ def case_dup(path: Path) -> None:
         z.writestr("OEBPS/text.xhtml", xhtml("B", "<p>Lower case entry text BRAVO.</p>"))
 
 
+def patch_epub(path: Path, edit) -> None:
+    """Rewrites the OPF of an EPUB (`edit` gets and returns its text)."""
+    tmp = path.with_suffix(".tmp")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
+        for i in zin.infolist():
+            data = zin.read(i.filename)
+            if i.filename == "OEBPS/content.opf":
+                data = edit(data.decode("utf-8")).encode("utf-8")
+            zout.writestr(i, data, zipfile.ZIP_STORED if i.filename == "mimetype" else zipfile.ZIP_DEFLATED)
+    tmp.replace(path)
+
+
+def rtl(path: Path) -> None:
+    ar = "هذا نص تجريبي طويل للقراءة من اليمين إلى اليسار، ويجب أن تنتقل الصفحات في هذا الكتاب من اليسار إلى اليمين كما في الكتب العربية."
+    he = "זהו טקסט ניסיון ארוך לקריאה מימין לשמאל, והדפים בספר הזה מתהפכים בכיוון ההפוך כמו בספרים בעברית."
+    body = "".join(f"<p>{i}. {ar if i % 2 else he}</p>" for i in range(1, 60))
+    page = (
+        '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar"><head><title>c</title></head>'
+        f'<body dir="rtl"><h1>الفصل الأول</h1>{body}</body></html>'
+    )
+    epub(path, "Right To Left Book", "Rtl Author", {"c1.xhtml": page}, ["c1.xhtml"])
+    patch_epub(path, lambda t: t.replace("<spine>", '<spine page-progression-direction="rtl">').replace("<dc:language>en<", "<dc:language>ar<"))
+
+
+def fixed(path: Path) -> None:
+    files: dict[str, str | bytes] = {"i1.png": png(400, 300, (200, 60, 60)), "i2.png": png(300, 400, (60, 160, 90))}
+    for n in (1, 2):
+        files[f"p{n}.xhtml"] = (
+            '<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>p</title>'
+            f'<meta name="viewport" content="width=400, height=300"/></head><body><img src="i{n}.png" alt="page {n}"/></body></html>'
+        )
+    epub(path, "Picture Book", "Fixed Author", files, ["p1.xhtml", "p2.xhtml"])
+    patch_epub(path, lambda t: t.replace("</metadata>", '<meta property="rendition:layout">pre-paginated</meta></metadata>'))
+
+
+def drm(path: Path) -> None:
+    plain(path, "Locked Tale", "Closed Writer")
+    tmp = path.with_suffix(".tmp")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
+        for i in zin.infolist():
+            zout.writestr(i, zin.read(i.filename), zipfile.ZIP_STORED if i.filename == "mimetype" else zipfile.ZIP_DEFLATED)
+        zout.writestr(
+            "META-INF/encryption.xml",
+            '<?xml version="1.0"?><encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">'
+            '<enc:EncryptedData><enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/>'
+            '<enc:CipherData><enc:CipherReference URI="OEBPS/c1.xhtml"/></enc:CipherData></enc:EncryptedData></encryption>',
+        )
+    tmp.replace(path)
+
+
+def pdf(path: Path, pages: int = 6) -> None:
+    """A small text PDF: one Helvetica line per page, the fox sentence on every page."""
+    objs: list[bytes] = [b"<< /Type /Catalog /Pages 2 0 R >>"]
+    kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(pages))
+    objs.append(f"<< /Type /Pages /Kids [{kids}] /Count {pages} >>".encode())
+    font = 3 + 2 * pages
+    for i in range(pages):
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 560] /Contents {4 + 2 * i} 0 R /Resources << /Font << /F1 {font} 0 R >> >> >>".encode())
+        text = f"BT /F1 20 Tf 40 480 Td (Page {i + 1} of the test PDF) Tj 0 -40 Td /F1 14 Tf (The quick brown fox jumps over the lazy dog.) Tj 0 -24 Td (Second line of page {i + 1} with a lazy dog.) Tj ET"
+        objs.append(f"<< /Length {len(text)} >>\nstream\n{text}\nendstream".encode())
+    objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    out = bytearray(b"%PDF-1.4\n")
+    offs = []
+    for n, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += f"{n} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for o in offs:
+        out += f"{o:010} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(out))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cli", required=True)
     ap.add_argument("out")
     a = ap.parse_args()
     out = Path(a.out)
-    if (out / ".done").exists():
+    if (out / ".done").exists() and (out / ".done").read_text() == VERSION:
         return 0
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -182,12 +266,34 @@ def main() -> int:
     case_dup(out / "casetwins" / "case-twins.epub")
     (out / "pagemarks").mkdir()
     subprocess.run([sys.executable, str(HERE.parent / "make-pagemarks-epub.py"), str(out / "pagemarks" / "pagemarks.epub")], check=True)
+    rtl(out / "rtl" / "rtl.epub")
+    fixed(out / "fixed" / "picture.epub")
+    drm(out / "drm" / "locked.epub")
+    pdf(out / "pdf" / "story.pdf")
+    (out / "vertical").mkdir()
+    vt = HERE.parent / "make-vertical-epubs.py"
+    if vt.exists():
+        subprocess.run([sys.executable, str(vt), "synthetic", str(out / "vertical" / "vertical.epub")], check=True)
+    (out / "csv").mkdir()
+    (out / "csv" / "goodreads.csv").write_text(
+        'Book Id,Title,Author,ISBN13,My Rating,Date Read,Bookshelves,Exclusive Shelf\n1,UI Test Book,Test Author,"=""9780441172719""",5,2021/03/14,"favorites, sci-fi",read\n'
+        '2,Second Book,Other Author,"=""""",0,,classics,to-read\n3,Not Mine,Nobody,,4,,,read\n',
+        encoding="utf-8",
+    )
+    (out / "clippings").mkdir()
+    (out / "clippings" / "My Clippings.txt").write_text(
+        "UI Test Book (Test Author)\n- Your Highlight on page 1 | location 10-12 | Added on Monday, March 1, 2021 10:00:00 AM\n\n"
+        "Paragraph 3 of chapter 1 talks about functionality\n==========\n"
+        "UI Test Book (Test Author)\n- Your Highlight on page 2 | location 20-22 | Added on Monday, March 1, 2021 10:05:00 AM\n\n"
+        "readers and the world around them\n==========\n",
+        encoding="utf-8",
+    )
     for name in ("mobi/plain.mobi", "kepub/plain.kepub.epub"):
         (out / name).parent.mkdir()
         r = subprocess.run([a.cli, "convert", str(out / "plain" / "plain.epub"), str(out / name)], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"fixtures: could not make {name}: {r.stderr.strip()[:200]}", file=sys.stderr)
-    (out / ".done").write_text("ok")
+    (out / ".done").write_text(VERSION)
     return 0
 
 

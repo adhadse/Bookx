@@ -446,6 +446,11 @@ scenario() {
             cp "$d/cfg/bookx/config.json" "$d/cfg/bookx/config.json.old"
             chmod 644 "$d/cfg/bookx/config.json" "$d/cfg/bookx/config.json.old"
             ;;
+        notes_view_restored)
+            # the settings of a run that ended on the Notes & Highlights page
+            mkdir -p "$d/cfg/bookx"
+            printf '{"sidebar_view":"notes"}' >"$d/cfg/bookx/config.json"
+            ;;
         sync_restart)
             # the settings file a previous run left: the Bookx sync server was on, an account was logged in
             mkdir -p "$d/cfg/bookx"
@@ -3313,6 +3318,12 @@ scenario prefs_search 'prefs:,wait:800,palette:open,wait:600,palette:type=sync,w
     sed -n 1p <<<"$P" | grep -q "Setting|"; check "settings of the Sync page are in the search index" $?
     sed -n 2p <<<"$P" | grep -q "Setting|"; check "settings of the E-mail section are in the search index" $?
     sed -n 3p <<<"$P" | grep -q "Setting|\|Command|"; check "plugin settings are in the search index" $?'
+
+# the Notes & Highlights page shown at start-up (the view of the last run) is built before it is shown
+scenario notes_view_restored 'wait:1500,library:dump,quit' '
+    ! has "Gtk-WARNING|Child name"; check "restoring the Notes view at start-up gives no GTK warning" $?
+    has "^view: notes"; check "the Notes & Highlights page is the one shown" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
 
 scenario prefs_sidebar 'prefs:,wait:900,prefs:dump,prefs:search=hyphen,wait:400,prefs:dump,prefs:search=your address,wait:400,prefs:dump,prefs:search=sync,wait:400,prefs:dump,prefs:search=zzqq,wait:400,prefs:dump,prefs:search=,wait:400,prefs:dump,prefs:pick=Patches,wait:300,prefs:dump,quit' '
     P=$(grep "^prefs: query" <<<"$OUT")

@@ -286,6 +286,21 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-12-13: Windows single instance over a loopback socket (docs/bugs.md #46)
+
+Windows has no session bus, so a second `bookx.exe book.epub` opened a second read-only window. The running Bookx now listens on `127.0.0.1:<port chosen by the system>` and publishes the port and a random secret in `instance.json` in the per-user local data folder (`src/single_instance.rs`). Checklist (section 8):
+
+- **Untrusted bytes?** One line of at most 256 KiB, read within 2 s, JSON with at most 1000 entries; anything else gets `no` and nothing runs. Bad-input tests: `garbage_and_unfinished_lines_are_refused`, `too_many_entries_are_refused`.
+- **Path from a file or the network?** The paths in a request are what the user's own second process was started with, and go through the same `app.open-files` / `open-doc` actions as Open With on Linux (import, never executed). A request is only honoured when it is signed with the secret, so another local account (which can reach the loopback port) cannot make Bookx import anything: `a_request_signed_with_another_secret_is_refused_and_nothing_runs`.
+- **Executes something?** No.
+- **Listener?** Loopback only, an owner-only file (`0600` on Unix, the account's ACL on `%LOCALAPPDATA%` on Windows), a SHA-256 over secret, nonce and body, compared in constant time; the secret never goes over the wire, so a stale file whose port another program now uses learns nothing (`the_secret_never_goes_over_the_wire_and_the_comparison_is_exact`). Replay of a captured request needs a local process that can read loopback traffic of the same machine; it can only repeat an import of a path the user once chose.
+- **New dependency / secret?** No new dependency (`sha2`, `uuid` through `bookx_mcp::generate_token` are already there). The secret lives only in that file and in memory; it is not a configuration field.
+- **Fail-safe:** no file, nobody listening, no answer in 2 s or a wrong answer means "start normally"; the library lock stays the source of truth.
+- **Scenario on the real bundle:** `open_while_running` in the Windows VM.
+
+Also in this change: `src/ui/gtk_env.rs` is a one-line `unsafe` (`glib::setenv` before GTK and any thread start) to set `GTK_A11Y=none` on Windows, because GTK 4.24's UI Automation backend crashes the process through the page text widget (docs/port-windows-vm.md section 3).
+
+
 ### 2026-12-02: OPDS serves books linked from a Calibre library outside the library folder (issue #73)
 
 Linked books keep absolute paths in the catalogue and were refused as "outside the library root". This is a deliberate widening of what the content server reads, so the rule is narrow:

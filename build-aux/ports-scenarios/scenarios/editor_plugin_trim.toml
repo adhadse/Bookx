@@ -1,0 +1,20 @@
+title = "A WebAssembly plugin in the editor (Tools, Plugins): the example plugin trims trailing white space, one checkpoint, and a plugin that is not switched on offers nothing"
+
+[[step]]
+copy = ["{ports}/../../examples/plugins/trim-whitespace", "{work}/plugins/trim-whitespace"]
+
+[[step]]
+label = "off"
+env = { BOOKX_PLUGINS = "{work}/plugins" }
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:tool=plugin:action:org.bookx.example.trim-whitespace:trim,wait:500,editor:dump,editor:cmdpalette,wait:500,palette:type=Trim Trailing,wait:300,palette:dump,palette:close,wait:300,quit"
+expect = ["is not enabled"]
+reject = ["panicked", "CRITICAL", "^palette: .*Trim Trailing Whitespace"]
+exit = 0
+
+[[step]]
+label = "on"
+env = { BOOKX_PLUGINS = "{work}/plugins" }
+gui = '''plugins:enable=org.bookx.example.trim-whitespace,wait:300,edit:1,wait:3500,editor:x:put=OEBPS/c1.xhtml|<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>\n<p>Trailing</p>   \n<p>clean</p>\n<p>tabs</p>  \n</body></html>,editor:tool=plugin:action:org.bookx.example.trim-whitespace:trim,wait:1000,editor:cat=OEBPS/c1.xhtml,editor:cps,editor:dump,editor:cmdpalette,wait:500,palette:type=Trim Trailing,wait:300,palette:dump,palette:close,wait:300,quit'''
+expect = ["^editor_cat: .*<body>⏎<p>Trailing</p>⏎<p>clean</p>⏎<p>tabs</p>⏎</body>", "^editor_cps: Before: Trim Trailing Whitespace$", "toast=\"Trimmed \\d+ files?", "^palette: .*Trim Trailing Whitespace"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

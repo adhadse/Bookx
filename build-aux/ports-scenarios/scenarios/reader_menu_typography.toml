@@ -1,0 +1,12 @@
+title = "Reader menu and Appearance popover, text options, hyphenation and optimal breaks, style tweaks, the reading ruler"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3000,reader:menu-dump,reader:ruler-state,reader:ruler=toggle,wait:300,reader:ruler=state,reader:ruler=down,reader:ruler=up,reader:ruler=toggle,reader:menu-popup,wait:600,a11y-audit:,reader:menu-popdown,wait:300,reader:text-dump,reader:text-more=open,wait:700,reader:text-hyphen=off,wait:300,reader:text-dump,reader:text-more=close,wait:300,reader:dump,reader:ui-hyphen-off,wait:800,reader:dump,reader:ui-hyphen-on,wait:800,reader:ui-optimal-off,wait:800,reader:dump,reader:ui-optimal-on,wait:800,reader:ui-tweaks-state,reader:ui-tweak:weight=600,reader:ui-tweak:word_spacing=0.2,reader:ui-tweak:kerning=off,wait:1000,reader:ui-tweaks-state,reader:ui-tweak:css=p { text-indent: 3em },wait:1200,reader:ui-tweaks-state,reader:ui-tweak:reset=1,wait:800,reader:ui-tweaks-state,wait:300,quit"
+expect = [
+  "^reader_menu: entries=\\d+ sections=\\d+ submenus=\\d+",
+  "Preferences \\[app.preferences\\]",
+  "^ruler: enabled=",
+  "^labels: \\d+ of \\d+",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

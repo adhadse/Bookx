@@ -1,0 +1,12 @@
+title = "PDF: open, navigate, outline, select and highlight with a note, search, crop and invert, bookmarks, reflow, narrow menu"
+
+[[step]]
+gui = "library:import={fix}/pdf,wait:3500,read:1,wait:3000,reader:pdf-state,reader:pdf-lists,reader:pdf-goto=4,wait:600,reader:pdf-state,reader:pdf-view=single,wait:800,reader:pdf-state,reader:pdf-turn,wait:600,reader:pdf-state,reader:pdf-select=quick brown,wait:500,reader:pdf-style=underline,reader:pdf-note=Remember the fox,wait:500,reader:pdf-select=lazy dog,wait:500,reader:pdf-highlight=blue,wait:500,reader:pdf-highlights,reader:pdf-search=fox,wait:3000,reader:pdf-search-state,reader:pdf-search-next,wait:600,reader:pdf-search-state,reader:pdf-search=zyzzyva,wait:2500,reader:pdf-search-state,reader:pdf-crop=on,wait:2500,reader:pdf-state,reader:pdf-invert=on,wait:1500,reader:pdf-state,reader:pdf-crop=off,reader:pdf-invert=off,wait:800,reader:pdf-goto=3,wait:500,reader:pdf-bookmark,wait:300,reader:pdf-tab=notes,reader:pdf-lists,reader:menu-dump,app:win-size=600x600,wait:1500,reader:header-dump,reader:menu-dump,reader:pdf-reflow,wait:3500,reader:page-text,wait:300,quit"
+expect = [
+  "^pdf_state: ",
+  "^pdf_search: ",
+  "^reader_menu: entries=\\d+",
+  "^reader_header: width=\\d+",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

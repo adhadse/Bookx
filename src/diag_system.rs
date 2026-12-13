@@ -435,6 +435,34 @@ pub fn stat_from_cpu_ms(cpu_ms: u64) -> String {
     )
 }
 
+/// A Windows path as a key to compare: no `\\?\` prefix, forward slashes, lower case, no trailing slash
+/// (`\\?\C:\Users\Me\Books` and `c:/users/me/books/` are the same folder; the drive root is `c:`).
+#[cfg(any(windows, test))]
+pub fn windows_path_key(p: &str) -> String {
+    let p = p
+        .strip_prefix("\\\\?\\UNC\\")
+        .map(|r| format!("\\\\{r}"))
+        .unwrap_or_else(|| p.strip_prefix("\\\\?\\").unwrap_or(p).to_string());
+    p.replace('\\', "/")
+        .to_lowercase()
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// [`fs_type_in_disks`] for Windows paths: the drive `C:\` holds `\\?\c:\users\me` and `C:/Users/Me`.
+#[cfg(any(windows, test))]
+pub fn fs_type_in_disks_windows(disks: &[(String, String)], path: &str) -> Option<String> {
+    let key = windows_path_key(path);
+    disks
+        .iter()
+        .filter(|(m, t)| {
+            let mk = windows_path_key(m);
+            !t.is_empty() && (key == mk || key.starts_with(&format!("{mk}/")))
+        })
+        .max_by_key(|(m, _)| windows_path_key(m).len())
+        .map(|(_, t)| t.to_ascii_lowercase())
+}
+
 /// The file system of the longest mount point that holds `path`, from `(mount point, type)` pairs.
 #[cfg(any(not(target_os = "linux"), test))]
 pub fn fs_type_in_disks(disks: &[(std::path::PathBuf, String)], path: &Path) -> Option<String> {
@@ -512,6 +540,16 @@ fn os_fs_type_asked(path: &Path) -> Option<String> {
             )
         })
         .collect();
+    #[cfg(windows)]
+    {
+        let strs: Vec<(String, String)> = list
+            .iter()
+            .map(|(m, t)| (m.to_string_lossy().into_owned(), t.clone()))
+            .collect();
+        if let Some(t) = fs_type_in_disks_windows(&strs, &path.to_string_lossy()) {
+            return Some(t);
+        }
+    }
     fs_type_in_disks(&list, path)
 }
 
@@ -886,6 +924,39 @@ mod tests {
         assert_eq!(fs_type_in_disks(&[], Path::new("/a")), None);
         assert_eq!(fs_class("apfs"), FsClass::Local);
         assert!(FS_TYPES.contains(&"apfs"));
+    }
+
+    #[test]
+    fn a_windows_drive_holds_its_folders_whatever_the_spelling() {
+        let d = |m: &str, t: &str| (m.to_string(), t.to_string());
+        let disks = [d("C:\\", "NTFS"), d("D:\\", "exFAT")];
+        for p in [
+            "C:\\Users\\Me\\Books",
+            "\\\\?\\C:\\Users\\Me\\Books",
+            "c:/users/me/books/",
+            "C:\\bookx-vm\\work\\lib",
+        ] {
+            assert_eq!(
+                fs_type_in_disks_windows(&disks, p).as_deref(),
+                Some("ntfs"),
+                "{p}"
+            );
+        }
+        assert_eq!(
+            fs_type_in_disks_windows(&disks, "D:/Books").as_deref(),
+            Some("exfat")
+        );
+        assert_eq!(fs_type_in_disks_windows(&disks, "E:/x"), None);
+        assert_eq!(fs_type_in_disks_windows(&[], "C:/x"), None);
+        assert_eq!(
+            windows_path_key("\\\\?\\UNC\\srv\\share\\a"),
+            "//srv/share/a"
+        );
+        // a folder whose name merely starts like the drive's is not on it
+        assert_eq!(
+            fs_type_in_disks_windows(&[d("C:\\Data", "ntfs")], "C:\\Database\\x"),
+            None
+        );
     }
 
     #[test]

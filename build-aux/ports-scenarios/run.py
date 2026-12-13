@@ -2,6 +2,7 @@
 """Runs the platform-neutral feature scenarios of the ports (docs/port-windows-vm.md, build-aux/ports-scenarios/README.md).
 
   python3 run.py --exe BOOKX --cli BOOKX_CLI --work DIR [--out DIR] [--only a,b] [--list] [--no-net] [--wipe-profile]
+                 [--watch [--pause S] [--slow F] [--helper watch.ps1]] [--ordered]
 
 A scenario is one TOML file in scenarios/. It runs steps (a GUI run driven by BOOKX_DEV_SCRIPT, a bookx-cli call, any
 program, a background instance that is killed later) and checks their output with regular expressions. Standard library
@@ -51,6 +52,80 @@ def kill_hard(proc: subprocess.Popen) -> None:
         os.kill(proc.pid, signal.SIGKILL)
 
 
+class Watch:
+    """The visible run: a pause after every GUI step, slower waits, the scenario name on screen, screenshots.
+
+    On Windows a helper (`build-aux/winvm/watch.ps1`) runs in the desktop session: a caption bar, the pointer parked
+    over the window in front and full-screen screenshots on request. Elsewhere only the pauses apply.
+    """
+
+    def __init__(self, a, out: Path):
+        self.pause = a.pause
+        self.slow = a.slow
+        self.dir = out / "watch"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.proc = None
+        self.n = 0
+        helper = Path(a.helper) if a.helper else HERE.parent / "winvm" / "watch.ps1"
+        if WINDOWS and helper.exists():
+            for f in ("stop", "shot.req"):
+                (self.dir / f).unlink(missing_ok=True)
+            self.proc = subprocess.Popen(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(helper), str(self.dir)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+    def caption(self, text: str) -> None:
+        (self.dir / "caption.txt").write_text(text, encoding="utf-8")
+
+    def shot(self, name: str, wait: float = 3.0) -> None:
+        if not self.proc:
+            return
+        target = self.dir / f"{name}.png"
+        req = self.dir / "shot.req"
+        req.write_text(str(target), encoding="utf-8")
+        t0 = time.time()
+        while req.exists() and time.time() - t0 < wait:
+            time.sleep(0.1)
+
+    def stop(self) -> None:
+        if self.proc:
+            (self.dir / "stop").write_text("1")
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                kill_hard(self.proc)
+
+    def script(self, script: str) -> tuple[str, float]:
+        """The dev script with a pause after every command and the waits stretched; and the seconds this adds."""
+        out, added = [], 0.0
+        for cmd in script.split(","):
+            if cmd.startswith("wait:"):
+                try:
+                    ms = int(cmd[5:])
+                except ValueError:
+                    out.append(cmd)
+                    continue
+                stretched = int(ms * self.slow)
+                added += (stretched - ms) / 1000
+                out.append(f"wait:{stretched}")
+                continue
+            if cmd == "quit":
+                out.append(f"wait:{int(self.pause * 2000)}")
+                added += self.pause * 2
+            out.append(cmd)
+            if cmd != "quit" and cmd:
+                out.append(f"wait:{int(self.pause * 1000)}")
+                added += self.pause
+        return ",".join(out), added
+
+
+def ordered(files: list[Path]) -> list[Path]:
+    """The scenarios in the priority order of order.txt (core reading and library first); unlisted ones last."""
+    order = [l.strip() for l in (HERE / "order.txt").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    rank = {n: i for i, n in enumerate(order)}
+    return sorted(files, key=lambda f: (rank.get(f.stem, len(rank)), f.stem))
+
+
 class Ctx:
     def __init__(self, a, name: str):
         self.a = a
@@ -68,8 +143,10 @@ class Ctx:
             "bundle": posix(Path(a.exe).resolve().parent.parent),
             "py": posix(sys.executable),
             "ports": posix(HERE),
+            "tag": os.environ.get("PORTS_TAG", "1x"),  # the display scale the screenshots are taken at (screens scenario)
         }
         self.lib_override = None
+        self.spec: dict = {}
         self.bg: dict[str, tuple[subprocess.Popen, Path]] = {}
         self.results: list[dict] = []
 
@@ -90,6 +167,7 @@ class Ctx:
             XDG_STATE_HOME=str(d / "state"),
             XDG_DATA_HOME=str(d / "data"),
             BOOKX_OFFLINE="1",
+            BOOKX_NO_FORWARD="1",  # a second instance on purpose must not hand its work to the first (Windows)
             BOOKX_DICT_AUTO="off",
             BOOKX_NO_MPRIS="1",
             GSK_RENDERER="cairo",
@@ -98,7 +176,10 @@ class Ctx:
         if self.lib_override == "default":
             e.pop("BOOKX_LIBRARY", None)
         for k, v in extra.items():
-            e[k] = self.sub(str(v))
+            if v == "@unset":  # a variable the harness sets by default and this step wants absent
+                e.pop(k, None)
+            else:
+                e[k] = self.sub(str(v))
         return e
 
     def check(self, what: str, ok: bool, detail: str = "") -> None:
@@ -130,6 +211,11 @@ def run_checks(ctx: Ctx, step: dict, out: str, rc: int | None) -> None:
             ctx.check(f"{f} contains /{rx}/", False, str(e))
             continue
         ctx.check(f"{f} contains /{rx}/", re.search(ctx.sub(rx), txt, re.M) is not None, txt[-300:])
+    for f, rx in step.get("file_rejects", []):  # [file, regex]: the file must not match
+        p = Path(ctx.sub(f))
+        txt = p.read_bytes().decode("utf-8", "replace") if p.exists() else ""
+        m = re.search(ctx.sub(rx), txt, re.M)
+        ctx.check(f"{f} has no /{rx}/", m is None, f"found: {m.group(0)!r}" if m else "")
     for item in step.get("http", []):  # [url, regex] or [url, regex, "POST", body]
         url, rx = ctx.sub(item[0]), item[1]
         req = urllib.request.Request(url, method=item[2] if len(item) > 2 else "GET", data=item[3].encode() if len(item) > 3 else None,
@@ -193,6 +279,16 @@ def do_step(ctx: Ctx, step: dict, i: int) -> None:
         ctx.check(f"{step['kill']} was still running when killed", alive, "it had exited by itself")
         run_checks(ctx, step, out, None)
         return
+    if "fullshot" in step:  # a screenshot of the whole screen (Windows only): the real window with its frame and the desktop
+        target = Path(ctx.sub(step["fullshot"]))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not WINDOWS:
+            ctx.check("full-screen screenshots are taken on Windows only", True)
+            return
+        script = HERE.parent / "winvm" / "screenshot.ps1"
+        subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(target)], capture_output=True, timeout=60)
+        ctx.check(f"screenshot {target.name}", target.exists() and target.stat().st_size > 0, str(target))
+        return
     if "wait" in step:
         p, log = ctx.bg.pop(step["wait"])
         try:
@@ -233,12 +329,15 @@ def do_step(ctx: Ctx, step: dict, i: int) -> None:
         return
     if "gui" in step:
         env["BOOKX_DEV_SCRIPT"] = ctx.sub(step["gui"])
+        if WATCH and ctx.spec.get("watch", True):
+            env["BOOKX_DEV_SCRIPT"], extra_s = WATCH.script(env["BOOKX_DEV_SCRIPT"])
+            timeout += extra_s * 1.2 + 20
         argv = [ctx.vars["exe"]] + [ctx.sub(x) for x in step.get("args", [])]
     elif "cli" in step:
         argv = [ctx.vars["cli"]] + [ctx.sub(x) for x in step["cli"]]
     elif "run" in step:
         argv = [ctx.sub(x) for x in step["run"]]
-    elif any(k in step for k in ("http", "files", "files_absent", "file_contains")):
+    elif any(k in step for k in ("http", "files", "files_absent", "file_contains", "file_rejects")):
         run_checks(ctx, step, "", None)  # only checks: the state of the machine after earlier steps
         return
     else:
@@ -251,7 +350,17 @@ def do_step(ctx: Ctx, step: dict, i: int) -> None:
     p, log = spawn(ctx, argv, env, f"step{i}")
     t0 = time.time()
     try:
-        rc = p.wait(timeout=timeout)
+        if WATCH and "gui" in step:
+            tick = 0
+            while p.poll() is None and time.time() - t0 < timeout:
+                time.sleep(0.5)
+                tick += 1
+                if tick % 8 == 4:  # a screenshot of the screen every four seconds
+                    WATCH.n += 1
+                    WATCH.shot(f"{ctx.name}-{WATCH.n:03d}")
+            rc = p.wait(timeout=1)
+        else:
+            rc = p.wait(timeout=timeout)
         timed_out = False
     except subprocess.TimeoutExpired:
         kill_hard(p)
@@ -269,7 +378,10 @@ def do_step(ctx: Ctx, step: dict, i: int) -> None:
     run_checks(ctx, step, out, rc)
 
 
-def run_scenario(a, path: Path, fixtures_ok: bool) -> dict:
+WATCH: "Watch | None" = None
+
+
+def run_scenario(a, path: Path, fixtures_ok: bool, position: str = "") -> dict:
     name = path.stem
     spec = tomllib.loads(path.read_text(encoding="utf-8"))
     res = {"name": name, "title": spec.get("title", ""), "mode": spec.get("mode", "automated"), "needs": spec.get("needs", [])}
@@ -288,6 +400,9 @@ def run_scenario(a, path: Path, fixtures_ok: bool) -> dict:
         if need == "windows-admin" and not a.admin:
             return res | {"status": "skip", "reason": "no --admin"}
     ctx = Ctx(a, name)
+    ctx.spec = spec
+    if WATCH:
+        WATCH.caption(f"{position}  {name}: {res['title']}"[:140])
     if ctx.dir.exists():
         shutil.rmtree(ctx.dir, ignore_errors=True)
     ctx.dir.mkdir(parents=True)
@@ -332,9 +447,17 @@ def main() -> int:
     ap.add_argument("--audio", action="store_true", help="the machine has an audio output (or a virtual one)")
     ap.add_argument("--user", action="store_true", help="running as the account with a non-ASCII name")
     ap.add_argument("--admin", action="store_true")
+    ap.add_argument("--watch", action="store_true", help="a visible run: pauses, slow waits, the scenario name on screen, screenshots (implies --ordered)")
+    ap.add_argument("--pause", type=float, default=1.5, help="--watch: seconds to wait after each GUI step")
+    ap.add_argument("--slow", type=float, default=1.0, help="--watch: multiplier for every wait: of a dev script")
+    ap.add_argument("--helper", default="", help="--watch: the on-screen helper (default build-aux/winvm/watch.ps1, Windows only)")
+    ap.add_argument("--ordered", action="store_true", help="run in the priority order of order.txt (core reading and library first)")
     ap.add_argument("--wipe-profile", action="store_true", help="delete the per-user app folders before every scenario (a disposable machine only)")
     a = ap.parse_args()
+    global WATCH
     files = sorted((HERE / "scenarios").glob("*.toml"))
+    if a.ordered or a.watch:
+        files = ordered(files)
     if a.only:
         want = set(a.only.split(","))
         files = [f for f in files if f.stem in want]
@@ -351,14 +474,19 @@ def main() -> int:
     work.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, str(HERE / "fixtures.py"), "--cli", a.cli, str(work / "fixtures")], check=True)
     results = []
-    for f in files:
-        r = run_scenario(a, f, True)
+    if a.watch:
+        WATCH = Watch(a, Path(a.out).resolve())
+    for k, f in enumerate(files, 1):
+        r = run_scenario(a, f, True, f"{k}/{len(files)}")
         results.append(r)
         print(f"{r['status'].upper():7} {r['name']:32} {r.get('seconds', ''):>6} {r.get('reason', '')}")
         for c in r.get("checks", []):
             if not c["ok"]:
                 print(f"          FAIL {c['check']}\n               {c['detail'][:700]}")
         sys.stdout.flush()
+    if WATCH:
+        WATCH.caption("done")
+        WATCH.stop()
     Path(a.out, "results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
     n = {k: sum(1 for r in results if r["status"] == k) for k in ("pass", "semi", "fail", "skip", "manual")}
     print("summary:", " ".join(f"{k}={v}" for k, v in n.items()))

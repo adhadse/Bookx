@@ -1,0 +1,26 @@
+title = "Library Health (check, trash, undo, tabs, tidy), file integrity, needs attention, duplicates and the undo toast"
+
+[[step]]
+label = "a duplicated library"
+cli = ["--library", "{lib}", "library", "add", "--allow-duplicates", "{fix}/plain/plain.epub"]
+exit = 0
+
+[[step]]
+cli = ["--library", "{lib}", "library", "add", "--allow-duplicates", "{fix}/plain/plain.epub"]
+exit = 0
+
+[[step]]
+cli = ["--library", "{lib}", "library", "add", "{fix}/second/second.epub"]
+exit = 0
+
+[[step]]
+gui = "wait:1500,library:dups,library:dupsshow,wait:1000,library:health=open,wait:800,library:health=check,wait:1500,library:health=dump,library:health=tab=duplicates,wait:500,library:health=dump,library:health=tab=editions,library:health=dump,library:health=tab=attention,library:health=dump,library:health=tab=backups,library:health=dump,library:health=verify,wait:1500,library:health=dump,library:mergedups,wait:800,library:dups,library:dump,app:toast-undo-test,wait:400,app:toast-undo-press,wait:200,app:toast-undo-press,quit"
+expect = [
+  "^health: check books=\\d+ findings=\\d+",
+  "^health_tab:",
+  "^mergedups: removed \\d",
+  "^toast_undo: pressed",
+  "^toast_undo: none",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

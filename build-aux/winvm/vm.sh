@@ -8,6 +8,10 @@
 #   build-aux/winvm/vm.sh put SRC DST_REL       copy a file or folder into the shared folder (C:/ is not touched: Z:\DST_REL)
 #   build-aux/winvm/vm.sh get SRC_REL DST       copy from the shared folder out
 #   build-aux/winvm/vm.sh shot FILE.png         screenshot of the VM screen through the QEMU monitor
+#   build-aux/winvm/vm.sh scenarios [runner args]   run the scenarios in the VM (results in $OUT, default $WINVM/out)
+#   build-aux/winvm/vm.sh watch [--pause S] [--slow F] [runner args]   a visible run: open http://localhost:8006 and watch
+#   build-aux/winvm/vm.sh screens [TAG]         the curated wiki screenshots into ~/.cache/port-screens/windows (TAG 1x, 200 ...)
+#   build-aux/winvm/vm.sh dpi 100|125|150|175|200   the display scale of the logged-on user (reboots)
 #   build-aux/winvm/vm.sh stop | down | wipe    shut down gracefully | stop the container | delete the VM disk
 #   build-aux/winvm/vm.sh status | log
 set -euo pipefail
@@ -42,7 +46,10 @@ up)
     podman cp "$HERE/jobd.py" "$NAME:/tmp/jobd.py" >/dev/null
     podman exec -d "$NAME" python3 /tmp/jobd.py 8099
     rm -f "$WINVM"/shared/jobs/*
-    echo "VM started; the viewer is http://127.0.0.1:8006 ; 'vm.sh wait' blocks until Windows is ready"
+    if ! curl -fsS -o /dev/null --max-time 5 http://localhost:8006/ 2>/dev/null; then
+        echo "warning: the web viewer does not answer on http://localhost:8006 yet (it starts with the container)" >&2
+    fi
+    echo "VM started. Watch it in your browser: http://localhost:8006   ('vm.sh wait' blocks until Windows is ready)"
     ;;
 wait)
     t=${1:-3600}
@@ -93,11 +100,14 @@ scenarios)
     ROOT=$(cd "$HERE/../.." && pwd)
     rm -rf "$WINVM/tmp/repo" "$WINVM/shared/repo.zip" "$WINVM/shared/uploads/out.zip"
     mkdir -p "$WINVM/tmp/repo/build-aux"
-    cp -r "$ROOT/build-aux/ports-scenarios" "$ROOT/build-aux/make-pagemarks-epub.py" "$ROOT"/build-aux/fake-webdav.py "$WINVM/tmp/repo/build-aux/"
+    cp -r "$ROOT/build-aux/ports-scenarios" "$ROOT/build-aux/make-pagemarks-epub.py" "$ROOT/build-aux/make-vertical-epubs.py" "$ROOT"/build-aux/fake-webdav.py "$WINVM/tmp/repo/build-aux/"
+    mkdir -p "$WINVM/tmp/repo/build-aux/winvm" "$WINVM/tmp/repo/examples/plugins/trim-whitespace"
+    cp "$ROOT"/examples/plugins/trim-whitespace/plugin.toml "$ROOT"/examples/plugins/trim-whitespace/plugin.wasm "$WINVM/tmp/repo/examples/plugins/trim-whitespace/"
+    cp "$ROOT"/build-aux/winvm/watch.ps1 "$ROOT"/build-aux/winvm/screenshot.ps1 "$WINVM/tmp/repo/build-aux/winvm/"
     (cd "$WINVM/tmp/repo" && python3 -c "import shutil; shutil.make_archive('$WINVM/shared/repo','zip','.')")
     q=""
     for a in "$@"; do q+="'$a',"; done
-    { echo "\$RUNNER_ARGS = @(${q%,})"; cat "$HERE/scenarios.ps1"; } >"$WINVM/tmp/scen-job.ps1"
+    { echo "\$env:PORTS_TAG = '${PORTS_TAG:-1x}'"; echo "\$RUNNER_ARGS = @(${q%,})"; cat "$HERE/scenarios.ps1"; } >"$WINVM/tmp/scen-job.ps1"
     rc=0
     "$0" run "$WINVM/tmp/scen-job.ps1" "${SCEN_TIMEOUT:-3600}" || rc=$?
     OUT=${OUT:-$WINVM/out}
@@ -113,7 +123,26 @@ for i in z.infolist():  # Windows PowerShell 5 writes backslashes into the entry
     else:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(z.read(i))"
+    # every screenshot of the run (the app's own and the full-screen ones) for a person to look at
+    mkdir -p "$WINVM/shots"
+    for f in "$OUT"/shots/*.png "$OUT"/watch/*.png; do [ -f "$f" ] && cp "$f" "$WINVM/shots/"; done
     exit $rc
+    ;;
+watch)
+    # a visible run through every scenario in the priority order: the pause after each GUI step is --pause (default 1.5 s),
+    # --slow stretches every wait of a dev script. Open http://localhost:8006 first.
+    echo "Open http://localhost:8006 in your browser now: the Bookx windows appear on the Windows desktop there."
+    OUT=${OUT:-$WINVM/out-watch} SCEN_TIMEOUT=${SCEN_TIMEOUT:-14400} "$0" scenarios --watch --audio --user "$@"
+    ;;
+screens)
+    # the curated screenshots (library, reader light/dark/sepia, the book's own style, editor, preferences, About, dialogs)
+    # of the current display scale, copied under descriptive names to ~/.cache/port-screens/windows/
+    tag=${1:-1x}
+    dest=${PORT_SCREENS:-$HOME/.cache/port-screens/windows}
+    mkdir -p "$dest"
+    PORTS_TAG=$tag OUT=$WINVM/out-screens-$tag "$0" scenarios --only screens --audio --user || true
+    cp "$WINVM/out-screens-$tag"/shots/*-"$tag".png "$dest"/ 2>/dev/null || true
+    ls "$dest"
     ;;
 dpi)
     # vm.sh dpi 150: change the display scale of the user and reboot (the scale is read at logon)
@@ -148,6 +177,10 @@ EOS
     sleep 30
     rm -f "$WINVM"/shared/results/ping.* "$WINVM"/shared/jobs/*
     "$0" wait 600
+    ;;
+prep)
+    # quiet the desktop (OneDrive and notification pop-ups, sleep) before a visible run or screenshots
+    "$0" run "$HERE/prep.ps1" 60
     ;;
 put)
     mkdir -p "$(dirname "$WINVM/shared/$2")"

@@ -84,10 +84,10 @@ pub fn show(parent: &adw::ApplicationWindow, shared: &SharedRef) {
 
     let numbers = adw::PreferencesGroup::new();
     if !is_empty(&summary) {
-        numbers.set_description(Some(&trf(
+        numbers.set_description(Some(&glib_escape(&trf(
             "Read {} today",
             &[&duration_text(summary.today_secs)],
-        )));
+        ))));
     }
     if is_empty(&summary) {
         let hint = adw::StatusPage::new();
@@ -160,7 +160,8 @@ fn property_row(name: &str, value: &str) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     row.add_css_class("property");
     row.set_title(name);
-    row.set_subtitle(value);
+    // a subtitle is markup: "<1 min" must not be read as a tag
+    row.set_subtitle(&glib_escape(value));
     row.set_subtitle_selectable(true);
     row
 }
@@ -451,6 +452,15 @@ pub fn dev_goals(shared: &SharedRef, arg: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_duration_under_a_minute_is_safe_in_markup() {
+        let text = crate::reading_stats::duration_text(10);
+        assert_eq!(text, "<1 min");
+        assert_eq!(super::glib_escape(&text), "&lt;1 min");
+        assert!(relm4::gtk::pango::parse_markup(&super::glib_escape(&text), '\0').is_ok());
+        assert!(relm4::gtk::pango::parse_markup(&text, '\0').is_err());
+    }
+
     use super::*;
 
     #[test]
