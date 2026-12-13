@@ -5,6 +5,9 @@
     (`![..](assets/x-light.png#only-light)` and `![..](assets/x-dark.png#only-dark)`) with alt text;
   * every picture a page shows is in the manifest for that page, so a scene (build-aux/session/scenarios_wiki*.py) takes it;
   * no asset is unused (no orphans);
+  * pictures captured outside this repository (Windows and macOS windows, build-aux/wiki-external.txt, made into assets by
+    build-aux/wiki-external.py) count as taken by that tool; each block needs its source, the OS and when/where it was captured, the
+    page(s) must list and show it, the alt text must name the operating system, and each file stays under a size limit;
   * terminal pictures (build-aux/wiki-terminal.txt) and diagrams (build-aux/wiki-diagrams.py) count as taken by their tool;
     the page a terminal entry names must list it in the manifest;
   * every scene named in the manifest's scene list exists in the scenario files and every picture's scene is run by
@@ -60,6 +63,55 @@ def generated_pictures():
     block = re.search(r"^DIAGRAMS = \{(.*?)\}", src, re.M | re.S)
     diagrams = {n: None for n in re.findall(r'"([a-z0-9-]+)":', block.group(1))} if block else {}
     return terminal, diagrams
+
+
+EXTERNAL_MAX_BYTES = 250_000
+EXTERNAL_OS_WORDS = {"windows": ("windows",), "macos": ("macos", "mac")}
+
+
+def external_pictures():
+    """{name: {key: value}} of build-aux/wiki-external.txt (the module reads it without Pillow)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("wiki_external", os.path.join(ROOT, "build-aux", "wiki-external.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.entries(os.path.join(ROOT, "build-aux", "wiki-external.txt")), mod.crop_box
+
+
+def external_problems(ext, crop_box, pages, alts, sizes, reserved=()):
+    """What is wrong with the externally captured pictures. `pages` is the manifest {page: [names]}, `alts` {(page, name):
+    alt text of the light variant}, `sizes` {file name: bytes}, `reserved` the names of terminal pictures and diagrams."""
+    out = []
+    for name, e in ext.items():
+        where = f"build-aux/wiki-external.txt [{name}]"
+        for key in ("page", "os", "source", "captured"):
+            if not e.get(key, "").strip():
+                out.append(f"{where}: no {key}")
+        if name in reserved:
+            out.append(f"{where}: the name is also a terminal picture or a diagram")
+        os_name = e.get("os", "")
+        if os_name not in EXTERNAL_OS_WORDS:
+            out.append(f"{where}: os must be windows or macos")
+        elif not e.get("source", "").startswith(os_name + "/"):
+            out.append(f"{where}: the source must be below {os_name}/ (a capture of that system)")
+        try:
+            crop_box(e.get("crop"))
+            int(e.get("width", "1000"))
+        except ValueError as err:
+            out.append(f"{where}: {err}")
+        for page in e.get("page", "").split():
+            if name not in pages.get(page, []):
+                out.append(f"{where}: {page} must list {name} in build-aux/wiki-pictures.txt")
+            alt = alts.get((page, name))
+            words = EXTERNAL_OS_WORDS.get(os_name, ())
+            if alt is not None and not any(w in alt.lower() for w in words):
+                out.append(f"{page}: the alt text of {name} must say which system it was captured on ({' or '.join(words)}): {alt!r}")
+        for style in ("light", "dark"):
+            size = sizes.get(f"{name}-{style}.png")
+            if size is not None and size > EXTERNAL_MAX_BYTES:
+                out.append(f"assets/{name}-{style}.png is {size // 1024} KB, over the {EXTERNAL_MAX_BYTES // 1024} KB limit for a captured picture "
+                           f"(lower its width in {where})")
+    return out
 
 
 def video_manifest():
@@ -150,6 +202,7 @@ def main():
     listed = {n for v in pages.values() for n in v}
     # what each page shows
     shown = {}
+    alts = {}
     for f in sorted(os.listdir(DOCS)):
         if not f.endswith(".md"):
             continue
@@ -161,6 +214,7 @@ def main():
             shown.setdefault(f, []).append(name)
         for alt, name in light:
             shown.setdefault(f, []).append(name)
+            alts[(f, name)] = alt
             if not alt.strip():
                 problems.append(f"{f}: the picture {name} has no alt text")
             if name not in dark:
@@ -225,13 +279,17 @@ def main():
     terminal, diagrams = generated_pictures()
     taken.update(terminal)
     taken.update(diagrams)
+    ext, crop_box = external_pictures()
+    taken.update(ext)
     for n in sorted(listed):
         if n not in taken:
             problems.append(f"no scene takes the picture {n}")
     for n, page in terminal.items():
         if n not in pages.get(page, []):
             problems.append(f"build-aux/wiki-terminal.txt says {n} is shown by {page}, but build-aux/wiki-pictures.txt does not list it there")
-    total = sum(os.path.getsize(os.path.join(ASSETS, f)) for f in os.listdir(ASSETS)) / 1e6
+    sizes = {f: os.path.getsize(os.path.join(ASSETS, f)) for f in os.listdir(ASSETS)}
+    problems += external_problems(ext, crop_box, pages, alts, sizes, set(terminal) | set(diagrams))
+    total = sum(sizes.values()) / 1e6
     if total > budget:
         problems.append(f"the assets are {total:.1f} MB, over the {budget:.0f} MB budget")
     vp, n_clips = video_problems()

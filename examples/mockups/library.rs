@@ -1156,7 +1156,7 @@ pub fn run(out: &mut Svg) {
     let s = out;
     s.text(90.0, 130.0, 74.0, true, "#2e3436", "start", "Bookx");
     s.lines(90.0, 180.0, 17.0, 24.0, "#5e5c64", &[
-        "Library — a Calibre-class library manager, built natively for GNOME with GTK4 + libadwaita, written entirely in Rust.",
+        "Library — a Calibre-class library manager, built with GTK4 + libadwaita, written entirely in Rust.",
         "The first screen is just your books: a yellow Continue Reading card, covers with progress, and a header with add, search and the menu.",
         "A sidebar like Files (Home, Recent, Favourites, Notes, shelves) sits on the left; the details of a selected book slide in on the right.",
     ]);

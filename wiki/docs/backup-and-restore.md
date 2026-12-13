@@ -46,6 +46,13 @@ instead of failing half way.
 
 ## Where backups go
 
+!!! note "Windows and macOS"
+
+    Bookx does not find drives, network shares or cloud accounts by itself on Windows and macOS (that uses Linux desktop
+    services, and the rows about GNOME below do not apply). Choose a **folder** as the place: an external drive, a mapped
+    network drive or a mounted share, or a folder your cloud client (OneDrive, Dropbox, iCloud Drive, Google Drive)
+    keeps in sync. Network backups to a **WebDAV** address work on all three systems.
+
 Further down the Backups page of Library Health, the **Where backups go** list shows every place with its **path or address**,
 **what it copies** (for example *Books, covers and catalogue*), how many **backups** and books it holds, their **size**, the
 **time of the last one**, what the **next backup will copy**, and a **status**:

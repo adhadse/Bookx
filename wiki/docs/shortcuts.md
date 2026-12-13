@@ -3,6 +3,14 @@
 Press ++ctrl+question++ in the app (or choose *Keyboard Shortcuts* in the main menu, the hamburger button at the right of the header bar) to see the main shortcuts. This page lists them all. Most of them can be changed:
 see [Changing shortcuts](#changing-shortcuts).
 
+!!! note "Windows and macOS"
+
+    The tables show the keys for Linux. On **Windows** they are the same (++ctrl++). On a **Mac** the key written
+    ++ctrl++ is ++cmd++ (Command): ++cmd+o++ adds books, ++cmd+f++ searches, ++cmd+comma++ opens Preferences, ++cmd+k++
+    opens the command palette, ++cmd+q++ quits, and ++cmd+m++ minimises. Keys without Ctrl (++f9++, ++escape++, the
+    arrow keys, ++space++) are the same everywhere. A few mouse combinations with Ctrl (zoom with Ctrl and the wheel)
+    still use Control on a Mac. See [Install on macOS](install-macos.md#keyboard-menus-and-windows).
+
 ## Everywhere
 
 | Action | Shortcut |

@@ -56,8 +56,9 @@ ALL_SCENARIOS=$(echo $ALL_SCENARIOS)
 SCENARIOS=${SCENARIOS:-$ALL_SCENARIOS}
 # the pictures the pages use: build-aux/wiki-pictures.txt ("<page.md>: <name> ..."); a missing one fails the run
 VIDEOS_LIST=$(grep -v '^#' build-aux/wiki-videos.txt | cut -d: -f2- | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
-# terminal pictures (build-aux/terminal-shot.py, wiki-terminal.txt) and diagrams (build-aux/wiki-diagrams.py) are not taken by a scene
-GENERATED=$( { grep -o '^\[[a-z0-9-]*\]' build-aux/wiki-terminal.txt | tr -d '[]'; /usr/bin/python3 build-aux/wiki-diagrams.py --list; } 2>/dev/null)
+# terminal pictures (build-aux/terminal-shot.py, wiki-terminal.txt), diagrams (build-aux/wiki-diagrams.py) and the captures made on real
+# Windows and macOS machines (build-aux/wiki-external.py, wiki-external.txt; raw captures stay outside git) are not taken by a scene
+GENERATED=$( { grep -o '^\[[a-z0-9-]*\]' build-aux/wiki-terminal.txt | tr -d '[]'; grep -o '^\[[a-z0-9-]*\]' build-aux/wiki-external.txt | tr -d '[]'; /usr/bin/python3 build-aux/wiki-diagrams.py --list; } 2>/dev/null)
 PICTURES=$(grep -v '^#' build-aux/wiki-pictures.txt | cut -d: -f2- | tr ' ' '\n' | grep -v '^$' | sort -u | grep -vxF "$GENERATED" | tr '\n' ' ')
 PY=/usr/bin/python3; [ -x "$PY" ] || PY=$(command -v python3)
 # the comic pictures show a real public-domain comic ("Little Nemo in Slumberland", Winsor McCay, 1905; see docs/test-books.md);

@@ -332,3 +332,24 @@ Owner requirement: every wiki section and subsection carries at least one image.
   (*Play in Bookx*). Those sections stay in the baseline.
 - **Size:** the sources in `wiki/docs/assets` are PNG (the budget of `check-wiki-pictures.py` counts them); terminal pictures and diagrams
   are tiny palette PNGs, the screenshots are the usual 256-colour details.
+
+### Pictures captured on Windows and macOS (external category)
+
+- A Windows or macOS window cannot be taken by a Linux session, so those pictures are **real captures** made by the port scenarios
+  (`vm.sh screens 1x` for Windows 11, `shots_*.scn` with `BOOKX_SHOT_SCALE=2` for the Mac; see `docs/port-windows-vm.md`,
+  `docs/port-macos-real.md`). The raw captures are big and stay outside git (`~/.cache/port-screens/{windows,macos}/`).
+  `build-aux/wiki-external.py --src DIR` crops, shrinks (width in the manifest) and frames them like every detail picture, and writes
+  `NAME-light.png` and `NAME-dark.png` (the same pixels, the outline and shadow of each page palette), so the framing, centring, size and
+  light/dark checks apply unchanged. Nothing is drawn or retouched.
+- The list is `build-aux/wiki-external.txt` (one block per picture: page(s), os, source, crop, width, `captured` = date and machine).
+  `check-wiki-pictures.py` counts the names as taken (no scene), and fails when a block lacks a key, the source is not below the
+  matching `windows/` or `macos/`, the page does not list or show the picture, the alt text does not name the operating system, or a file is
+  over 250 KB. `wiki-screenshots.sh` leaves them out of the scene list. Tests: `build-aux/tests/test_wiki_external.py`.
+- A capture is made on one system colour scheme, so the light and dark variants of a picture are the same window (macOS shots are dark,
+  Windows light); a light-mode macOS set is still to do. The 200 % Windows shots were not used: the 1280x800 screen shows the larger window cut off.
+- **What is not a screenshot:** the SmartScreen box and the macOS Open Anyway steps have no real capture (the one file named
+  `gatekeeper-not-opened.png` shows System Settings behind a VM terminal, not the dialog), so the install pages use labelled diagrams
+  (`windows-smartscreen`, `macos-gatekeeper`; their captions say "not a screenshot"). Replace them with real captures when a Windows PC with
+  SmartScreen and a macOS 14/15 Mac are available. The `shortcuts.png` of the Mac set shows ^ instead of Cmd (bug 54), so it is not used.
+- **Budget:** the assets were at 27.7 MB of the 30 MB budget before these pictures; they are now at about 29.3 MB. The next wave of pictures
+  needs smaller widths or a decision about the budget.

@@ -8,6 +8,13 @@
 
 ## The Devices button
 
+!!! note "Windows and macOS"
+
+    Noticing a plugged-in e-reader, USB drive or Android phone is a Linux desktop feature (it uses the system's mount
+    services). On **Windows and macOS** Bookx does not detect devices and has no MTP phone support; only plain folders
+    and drives that you choose by path are offered. Syncing over the network (KOReader progress sync, the library
+    server, WebDAV folders, e-mail) works on all three systems. See [Platform support](platform-support.md).
+
 <figure markdown="1">
 ![The connected e-reader banner in the library](assets/library-device-banner-light.png#only-light)
 ![The connected e-reader banner in the library](assets/library-device-banner-dark.png#only-dark)
@@ -284,7 +291,7 @@ Limits you should know:
 Android e-readers such as **Boox** are not disks: they appear as a phone (MTP). Bookx can send books to them and list what
 is there, but it does not copy books from them into the library; copy the files to your computer and use **Add Books**.
 
-An Android phone mounted through your desktop (GNOME Files, gvfs) appears as a device, under
+An Android phone mounted through your Linux desktop (GNOME Files, gvfs) appears as a device, under
 `/run/user/<uid>/gvfs/mtp:…`. Limits: free space is often unknown, a locked phone shows nothing, and there is no
 Kobo database handling.
 

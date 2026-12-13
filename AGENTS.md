@@ -34,6 +34,8 @@ Whenever you add a feature, change behaviour or fix a bug, add or update tests *
   (run by `build-aux/wiki.sh` and CI) enforces it as a ratchet: a new or changed section without a picture fails, and
   `build-aux/wiki-images-baseline.json` (the old pages not yet done, see `docs/wiki-notes.md`) only shrinks.
   Write for users: how to do it, what to expect, limits. No internal status, no agent notes.
+  Pictures of Windows and macOS windows are real captures listed in `build-aux/wiki-external.txt` (made by
+  `build-aux/wiki-external.py`, raw files stay outside git); what cannot be captured is a labelled diagram, never a faked window.
   **The live site only changes with a release**: pushes to `main` build and check the wiki but never deploy it. It is
   deployed from a release tag (`release.yml`) or by an explicit manual run of the wiki deploy workflow, so the
   documentation never describes a feature that no download has yet (`docs/releasing.md`).

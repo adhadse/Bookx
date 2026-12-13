@@ -70,8 +70,8 @@ the catalogue (into the trash); it does not touch other files.
 Open the speaker popover: the line under the buttons says which voice is reading and why it is not the one you chose.
 
 * *Kokoro is not downloaded* / *no Piper voice is downloaded*: download it in Bookx Preferences (main menu → Preferences) on the **Text to Speech** page.
-* *espeak-ng is not installed*: Kokoro and Piper need the `espeak-ng` package.
-* *no audio player found*: install PulseAudio or PipeWire tools (`pacat`, `pw-cat`) or `alsa-utils` (`aplay`).
+* *espeak-ng is not installed* (Linux): Kokoro and Piper need the `espeak-ng` package. The Windows folder and the Mac app include it.
+* *no audio player found* (Linux): install PulseAudio or PipeWire tools (`pacat`, `pw-cat`) or `alsa-utils` (`aplay`). Windows and macOS play through the system sound and need no player; see [Problems on Windows](#problems-on-windows) and [on a Mac](#problems-on-a-mac).
 * *cannot reach the voice server*: start the server, check the address, use **Test** on the settings page.
 * *Preparing voice* stays at 0% or says you are offline: the default voice (about 130 MB) is downloaded the first time you
   press Read Aloud. Connect to the internet and press *Try again* (the part already downloaded is kept), or choose
@@ -83,8 +83,11 @@ More in [Read aloud](read-aloud.md).
 
 ## There are no dictionaries or the spelling check finds nothing
 
-The reader looks for StarDict dictionaries in `~/.local/share/bookx/dictionaries/`. The editor's spelling check uses
-the Hunspell dictionaries installed on the system. Install a dictionary package for your language.
+The reader looks for StarDict dictionaries in `~/.local/share/bookx/dictionaries/` (Windows:
+`%APPDATA%\adhadse\Bookx\data\dictionaries`, macOS: `~/Library/Application Support/com.adhadse.Bookx/dictionaries`). The
+editor's spelling check uses Hunspell dictionaries. On Linux install a dictionary package for your language; the Windows
+and macOS builds include none, so add the `.aff` and `.dic` files yourself (where:
+[Windows](install-windows.md#read-aloud-spell-check-and-other-extras), [macOS](install-macos.md#read-aloud-spell-check-and-passwords)).
 
 ## Wikipedia or translation does not respond
 
@@ -92,7 +95,7 @@ These look-ups go to the web. Check your network connection.
 
 ## My device does not show up
 
-- Make sure it is mounted (GNOME Files shows it). For phones, unlock the phone and choose file transfer.
+- Windows and macOS do not detect devices at all (see [Platform support](platform-support.md)); on Linux: make sure it is mounted (GNOME Files shows it). For phones, unlock the phone and choose file transfer.
 - A USB stick, a card reader or an e-reader Bookx does not recognise is never offered as a device by itself. Open the Devices window, **Settings** page, **Other drives**: it lists such drives, and **Use as an e-reader** makes Bookx treat one as a reader. See [How Bookx recognises a device](devices-and-sharing.md#recognition).
 - Run `bookx-cli device-check <mount>` and look at what it reports.
 - Device support has been tried on real hardware with one Kobo (a Kobo Libra Colour) only; everything else is tested with simulated devices. Please report what you see, including the output of
@@ -100,7 +103,8 @@ These look-ups go to the web. Check your network connection.
 
 ## Where are my settings and data?
 
-See [Install](install.md#where-things-are-stored). Reading positions, highlights and bookmarks live in the library
+See [Install](install.md#where-things-are-stored) (Linux), [Windows](install-windows.md#where-your-data-is) and
+[macOS](install-macos.md#where-your-data-is). Reading positions, highlights and bookmarks live in the library
 database, so they travel with the library folder.
 
 ## Does Bookx send anything to the internet?
@@ -162,6 +166,118 @@ says so in a message. Characters in an identifier can be written as `%XX` (`doi%
 !!! note "Limitations"
     - There is no automatic update check; download the next release from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest) (see [Install](install.md#update)) or rebuild from source.
     - Accessibility for screen readers is incomplete in the reader view (the text is drawn by Bookx itself).
+
+## Problems on Windows
+
+![Report a Problem on Windows 11: what happened, what is included and the buttons Copy Report, Save Report and Open GitHub Issue](assets/win-report-light.png#only-light)
+![Report a Problem on Windows 11: what happened, what is included and the buttons Copy Report, Save Report and Open GitHub Issue](assets/win-report-dark.png#only-dark)
+
+The picture is Bookx on Windows 11: *Report a Problem* in the main menu works the same as on every system. Installing is
+described in [Install on Windows](install-windows.md); what differs is on [Platform support](platform-support.md).
+
+#### Windows protected your PC (SmartScreen)
+
+Choose **More info**, then **Run anyway**. Bookx is not signed with a publisher certificate yet, so Windows warns about
+a program it does not know. Check the download first ([Verify your download](install.md#verify-your-download)). Steps:
+[the first start](install-windows.md#the-first-start). If you cannot see *Run anyway*, right-click the zip → *Properties*
+→ tick **Unblock** → *OK*, unzip again, and start `bin\bookx.exe`.
+
+#### Nothing happens when I start it, or it closes at once
+
+Start from the `Bookx\bin` folder, not from a shortcut to a copy of `bookx.exe` alone (the program needs the DLLs and
+`share` folder next to it). Check that your antivirus did not remove a file; unzip the release again into a new folder.
+Bookx has no console window, so look at the log: `%LOCALAPPDATA%\adhadse\Bookx\data\state\bookx.log` (type it into File
+Explorer's address bar). Try [safe mode](#safe-mode): `bin\bookx.exe --safe-mode`.
+
+#### The window is too large, too small or blurry (display scale 125 to 175 %)
+
+The window is never larger than 90 % of your screen. GTK 4 on Windows draws icons and spacing at 100 % between 100 and
+199 % display scale and only the text follows your setting, so Bookx can look small; at 200 % it is scaled in full.
+For one proportional size start it with `GDK_WIN32_DISABLE_HIDPI=1` (PowerShell: `$env:GDK_WIN32_DISABLE_HIDPI = "1"; .\bin\bookx.exe`),
+which makes Windows stretch the window: the size is right and the picture is a little softer. Drag the window to resize it.
+
+#### No sound, or no natural voice
+
+- Read aloud and audiobooks play on the Windows **default playback device**; check that it is the one you want and not
+  muted, then start reading again. There is no device picker.
+- If the card says the speech runtime **could not be loaded** or names the *Visual C++ Redistributable*, install
+  <https://aka.ms/vs/17/release/vc_redist.x64.exe> or unzip Bookx again into a new folder (the runtime files are in `bin`).
+- *Preparing voice* needs the internet once (about 130 MB). See [Read aloud](read-aloud.md) and
+  [the extras on Windows](install-windows.md#read-aloud-spell-check-and-other-extras).
+- There is no spell-check dictionary until you add one: [where to put it](install-windows.md#read-aloud-spell-check-and-other-extras).
+
+#### A screen reader reads nothing
+
+Screen reader support is switched off on Windows because it crashed the app; see
+[what is different on Windows](install-windows.md#what-is-different-on-windows).
+
+#### Where are the logs, the settings and my books?
+
+| What | Where |
+|---|---|
+| Log, crash notes | `%LOCALAPPDATA%\adhadse\Bookx\data\state` |
+| Settings | `%APPDATA%\adhadse\Bookx\config\config.json` |
+| Library | `Documents\Bookx Library`, unless you chose another folder |
+
+*Main menu → About Bookx → Troubleshooting* shows the version, the last log lines and **Copy Diagnostics**, which names
+the library and settings paths (with `~` for your user folder). Paste a path from there into File Explorer.
+
+#### Reporting a problem on Windows
+
+Use **Main menu → Report a Problem → Open GitHub Issue** (or *Copy Report*, *Save Report*) as described
+[above](#how-to-report-a-problem). Say that you use the Windows zip and the version number from *About Bookx*, and whether
+the display scale is not 100 %. The report names the Windows version and the file system, and never your user name.
+
+## Problems on a Mac
+
+![About Bookx on macOS with What's New, Details, Report an Issue and Troubleshooting](assets/mac-about-light.png#only-light)
+![About Bookx on macOS with What's New, Details, Report an Issue and Troubleshooting](assets/mac-about-dark.png#only-dark)
+
+The picture is *About Bookx* on macOS: **Troubleshooting** is the page with the version, the log and *Copy
+Diagnostics*. Installing is described in [Install on macOS](install-macos.md).
+
+#### "Bookx" Not Opened, or "cannot be opened because Apple cannot check it"
+
+Choose **Done** (not *Move to Trash*), then open **System Settings → Privacy & Security**, scroll to **Security** and
+click **Open Anyway** next to Bookx, confirm, and enter your password. The button is there for about an hour after the
+attempt. Or run `xattr -dr com.apple.quarantine /Applications/Bookx.app` once in Terminal. Steps:
+[the first start](install-macos.md#the-first-start). Bookx is not notarized yet, so this is expected; it only happens the
+first time (and again after you replace the app with a new download).
+
+#### It does not start on my Mac
+
+Bookx needs an Apple silicon Mac and macOS 14 or newer; there is no Intel build. Start it from Terminal to see messages:
+`/Applications/Bookx.app/Contents/MacOS/bookx`. The log is `~/Library/Application Support/com.adhadse.Bookx/state/bookx.log`.
+
+#### The window is too large or small
+
+The first window is at most 90 % of your screen. Resize it like any window; the green button goes full screen and back.
+
+#### No sound, no voice, shortcuts
+
+- Read aloud and audiobooks play on the Mac's **default output**. Check the volume and the output in *System Settings →
+  Sound*. *Preparing voice* needs the internet once (about 130 MB); see [Read aloud](read-aloud.md).
+- The shortcut key is **Cmd**, not Ctrl: [Keyboard shortcuts](install-macos.md#keyboard-menus-and-windows).
+- A password is not saved: your login keychain is probably locked. Unlock it in *Keychain Access* and save the password
+  again; see [Passwords](backup-and-restore.md#passwords).
+- Spell check finds no dictionary: [put one in `~/Library/Spelling`](install-macos.md#read-aloud-spell-check-and-passwords).
+
+#### Where are the logs, the settings and my books?
+
+| What | Where |
+|---|---|
+| Log, crash notes | `~/Library/Application Support/com.adhadse.Bookx/state` |
+| Settings | `~/Library/Application Support/com.adhadse.Bookx/config.json` |
+| Library | `~/Documents/Bookx Library`, unless you chose another folder |
+
+In Finder, **Go → Go to Folder…** (++cmd+shift+g++) opens a path. *Main menu → About Bookx → Troubleshooting* shows the
+version, the log and **Copy Diagnostics**.
+
+#### Reporting a problem on a Mac
+
+Use **Main menu → Report a Problem → Open GitHub Issue** (or *Copy Report*, *Save Report*) as described
+[above](#how-to-report-a-problem). Say that you use the Mac app, the version from *About Bookx* and your macOS version.
+The report names the macOS version and the file system, and never your user name.
 
 ## Questions and answers
 

@@ -8,6 +8,8 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Added
 
+- The documentation and README present Bookx as an app for Linux, Windows and macOS (not only for GNOME): there are install pages for Windows and macOS (first start, where the data is, Open with, extras such as read aloud voices and spell check dictionaries), a platform support page that lists what differs between the three systems, and Windows and macOS entries in Troubleshooting. Pictures taken on real Windows and macOS systems are in the wiki.
+
 - Releases now carry a Windows zip (`bookx-<version>-windows-x64.zip`) and a Mac app for Apple silicon (`bookx-<version>-macos-arm64.dmg` and `.zip`) next to the Linux files, with the same checksums and signatures. They are not signed with a Windows or Apple publisher certificate yet, so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start; the install page says how.
 
 - `bookx-cli audio-check` plays a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for your speakers) and says what reached the output, or that there is no sound device.

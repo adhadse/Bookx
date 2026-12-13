@@ -242,8 +242,10 @@ Memory: about 400 MB with Kokoro loaded.
   for those languages.
 * Numbers, dates and abbreviations are read the way `espeak-ng` expands them; unusual ones can be wrong.
 * Pause silences the output at once; on resume the part you had not heard yet is played again.
-* Natural voices need `espeak-ng` and a command-line audio player (`pacat` or `pw-cat` from PulseAudio/PipeWire, or
-  `aplay`).
+* On Linux, natural voices need `espeak-ng` and a command-line audio player (`pacat` or `pw-cat` from
+  PulseAudio/PipeWire, or `aplay`). The Windows folder and the Mac app include `espeak-ng` and play through the system's
+  sound output (the default device, no picker); nobody has yet listened to a whole book on real speakers there. Details:
+  [Windows](install-windows.md#read-aloud-spell-check-and-other-extras), [macOS](install-macos.md#read-aloud-spell-check-and-passwords).
 * Audio files are WAV only.
 * The natural voices have been tested with generated audio and a silent output; pausing, the look-ahead and the voice download have not yet been heard on every real sound card.
 
@@ -258,7 +260,8 @@ To install without a network: download `libonnxruntime.so` 1.31.1 for Linux (the
 [ONNX Runtime release](https://github.com/microsoft/onnxruntime/releases/tag/v1.31.1), 29,345,384 bytes for x86-64) on another computer, put it in
 `~/.local/share/bookx/tts/onnxruntime/libonnxruntime.so` (the *Speech runtime* folder shown on the settings page) and press **Download**
 next to the voice: Bookx sees that the file is there and has the right checksum and does not download it again. Models can be placed the
-same way in their folders.
+same way in their folders. On Windows the runtime file is `onnxruntime.dll` in `%APPDATA%\adhadse\Bookx\data\tts\onnxruntime\`, on a
+Mac `libonnxruntime.dylib` in `~/Library/Application Support/com.adhadse.Bookx/tts/onnxruntime/`.
 
 ## Privacy and licences
 
