@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,stats:state,stats:show,wait:600,a11y-audit:,dialog:ctrlw,wait:400,quit
+lib=empty
+timeout=120
+ok=win8_stats_empty: a library with no reading is empty|^stats: empty=true
+ok=win8_stats_empty: every control of the empty Statistics window has a name|^a11y: controls=[0-9]+ problems=0
+no=win8_stats_empty: no errors or GTK warnings|panicked|CRITICAL

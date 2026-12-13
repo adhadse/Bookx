@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:header-info,editor:tools-menu,editor:book-menu,quit
+lib=empty
+timeout=120
+ok=c_editor_header_menus: the hook reports editor_header|^editor_header: 
+ok=c_editor_header_menus: the hook reports editor_menu|^editor_menu: 
+no=c_editor_header_menus: no errors|panicked|CRITICAL

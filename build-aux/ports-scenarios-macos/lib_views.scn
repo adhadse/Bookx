@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:table,wait:700,library:sortstate,library:sortcol=Author(s):desc,wait:600,library:sortstate,library:sortcol=Author(s),wait:600,library:sortstate,library:sort=2,wait:600,library:sortstate,library:sort=3,wait:600,library:sortstate,library:wide,wait:500,library:checks,library:hover=0,wait:200,library:checks,library:check=0,wait:500,library:checks,library:cardclick=1,wait:500,library:checks,library:selhdr,library:unhover=0,wait:200,library:checks,library:cancel-selection,wait:500,library:checks,library:longpress=1,wait:500,library:checks,library:carddesc=0,library:carddesc=1,library:wide,wait:600,library:group-expand=Authors,wait:300,library:group=Authors,library:group-showall=Authors,wait:300,library:wide,wait:500,library:details-state,library:details-click,wait:300,library:details-state,library:select1,wait:500,library:details-state,library:details-click,wait:300,library:details-state,library:unselect,wait:300,library:select1,wait:500,library:details-state,library:wide,wait:300,library:viewopts,library:table,wait:500,library:viewopts,library:grid,wait:500,library:viewopts,library:wide,wait:300,library:dump,library:select1,wait:800,library:dump,library:selectall,wait:800,library:dump,library:unselect,wait:800,library:dump,library:select1,wait:800,library:dump,wait:900,library:gridwidth,quit
+lib=empty
+timeout=120
+no=lib9_table_sort: no errors or GTK warnings|panicked|CRITICAL
+no=lib9_cards: no errors or GTK warnings|panicked|CRITICAL
+no=lib9_group_authors: no errors or GTK warnings|panicked|CRITICAL
+no=lib9_details_toggle: no errors or GTK warnings|panicked|CRITICAL
+no=details_panel: no errors|panicked|CRITICAL

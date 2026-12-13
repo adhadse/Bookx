@@ -1,0 +1,7 @@
+# `bookx --edit FILE name --select-text TEXT`: the book opens in the editor on that file with the text selected
+script=wait:2500,edit-file:@S@/cafe/Café ñoño 日本語 ☕ book.epub|c1.xhtml|ZEBRAFOOT,wait:2500,editor:cur,editor:tabs,quit
+lib=empty
+timeout=120
+ok=the named file is open with the text selected|^editor_cur: file=OEBPS/c1.xhtml .*sel="ZEBRAFOOT"
+ok=the file has its tab|^editor_tabs: n=1 selected=OEBPS/c1.xhtml
+no=no errors|panicked|CRITICAL

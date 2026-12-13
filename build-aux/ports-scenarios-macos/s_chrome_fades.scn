@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:9000,reader:dump,quit
+lib=empty
+timeout=120
+ok=chrome_fades: bars fade after a few idle seconds|^idle: true

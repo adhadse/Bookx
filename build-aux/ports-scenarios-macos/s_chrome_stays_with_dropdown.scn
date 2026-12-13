@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,wait:5000,reader:search,wait:6000,reader:dump,quit
+lib=empty
+timeout=120
+ok=chrome_stays_with_dropdown: bars stay while the search dropdown is open|^idle: false

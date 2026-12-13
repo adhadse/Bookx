@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,app:win-size=900x600,wait:800,library:opds=open,wait:2500,a11y-audit:,library:nav=home,wait:600,library:citations=open,wait:2500,a11y-audit:,dialog:ctrlw,wait:600,library:audiobooks=open,wait:2500,a11y-audit:,dialog:ctrlw,wait:600,library:trackers=open,wait:2500,a11y-audit:,dialog:ctrlw,wait:600,vocab:show-words,wait:2500,a11y-audit:,dialog:ctrlw,wait:600,quit
+lib=empty
+timeout=120
+ok=win9_scale_dialogs: the Online Catalogues page has named controls at 1.5 times larger text|^a11y: controls=[0-9]+ problems=0
+no=win9_scale_dialogs: no errors or GTK warnings|panicked|CRITICAL

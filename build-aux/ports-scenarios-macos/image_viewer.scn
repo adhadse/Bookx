@@ -1,0 +1,15 @@
+# a click on a picture opens the image viewer: zoom, pan, actual size, pinch, fit, copy, save, close
+script=wait:1500,library:import=@S@/picture,wait:3000,read:1,wait:3500,reader:image-click,wait:1200,reader:image-viewer=dump,reader:image-viewer=in,reader:image-viewer=in,wait:500,reader:image-viewer=pan=40+20,wait:400,reader:image-viewer=dump,reader:image-viewer=actual,reader:image-viewer=pinch=2,reader:image-viewer=fit,reader:image-viewer=toggle,reader:image-viewer=save=@W@/saved.png,reader:image-viewer=close,wait:600,reader:image-viewer=dump,quit
+lib=empty
+timeout=120
+ok=a click on a picture is seen as a click on that picture|^reader_image: click OEBPS/fig.png
+ok=the viewer opens on the picture at its real size, fitted|^image_viewer: dump percent=[0-9]+ .*fit=true .*image=640x400
+ok=zooming in leaves the fit|^image_viewer: in percent=[0-9]+ .*fit=false
+ok=dragging pans the zoomed picture|^image_viewer: pan percent=[0-9]+ .*scroll=[1-9][0-9]*,[1-9]
+ok=actual size is 100 percent|^image_viewer: actual percent=100 size=640x400
+ok=a pinch of 2x doubles the size|^image_viewer: pinch percent=200 size=1280x800
+ok=Fit shows the whole picture again|^image_viewer: fit percent=[0-9]+ .*fit=true
+ok=a double click toggles between fit and 100 percent|^image_viewer: toggle percent=100
+ok=the picture can be saved|^image_viewer: save true
+ok=the viewer closes|^image_viewer: closed
+no=no errors|panicked|CRITICAL

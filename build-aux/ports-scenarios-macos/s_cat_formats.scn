@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:formats=retype=2:azw3,wait:300,library:formats=dump,library:formats=merge-preview=1|2,wait:700,library:formats=merge=1|2,wait:600,library:formats=dump,library:formats=rows=1,library:search=format:azw3,wait:500,library:undo=1,wait:500,library:formats=dump,quit
+lib=empty
+timeout=120
+ok=cat_formats: the preview says what is not carried over|^formats: preview .*Highlights, bookmarks and the reading position of the merged copies stay in the Trash record
+ok=cat_formats: the merge ran|^formats: merged 1
+ok=cat_formats: the details list shows the AZW3 file as a further format that opens outside Bookx|^formats: row book=1 format=azw3 main=false exists=true in_bookx=false
+ok=cat_formats: and the EPUB as the main file|^formats: row book=1 format=epub main=true exists=true in_bookx=true

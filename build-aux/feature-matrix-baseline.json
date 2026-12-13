@@ -2,11 +2,11 @@
   "untested": {
     "linux": 0,
     "windows": 15,
-    "macos": 15
+    "macos": 0
   },
   "unit_only": {
     "linux": 3,
     "windows": 80,
-    "macos": 79
+    "macos": 3
   }
 }

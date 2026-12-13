@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:selectall,wait:500,library:bulkedit=tag:+Fiction.Fantasy|tag:+Fiction.Crime,wait:700,library:tagtree=rows,library:tagtree=on,wait:500,library:tagtree=rows,library:tagtree=off,wait:300,library:tagtree=rows,quit
+lib=empty
+timeout=120
+ok=c_lib12_tag_tree: the hook reports bulkedit|^bulkedit: 
+ok=c_lib12_tag_tree: the hook reports tagtree|^tagtree: 
+no=c_lib12_tag_tree: no errors|panicked|CRITICAL

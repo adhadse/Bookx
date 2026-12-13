@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:ui-dblclick,wait:700,reader:handles,reader:handle-drag=end:70:0,wait:600,reader:handles,reader:handle-drag=start:25:0,wait:600,reader:handles,reader:handle-drag=start:400:0,wait:600,reader:handles,reader:handle-clear,wait:300,reader:handles,quit
+lib=empty
+timeout=120
+ok=selection_handles: the handle was picked up|^handle_drag: true
+no=selection_handles: no errors or GTK warnings|panicked|CRITICAL

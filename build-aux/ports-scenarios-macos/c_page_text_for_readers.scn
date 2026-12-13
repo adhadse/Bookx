@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:page-text,reader:next,wait:800,reader:page-text,reader:next,wait:800,reader:page-text,quit
+lib=empty
+timeout=120
+ok=c_page_text_for_readers: the hook reports page_text|^page_text: 
+ok=c_page_text_for_readers: the hook reports book_rtl|^book_rtl: 
+no=c_page_text_for_readers: no errors|panicked|CRITICAL

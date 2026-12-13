@@ -1,0 +1,13 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:shelf=create=Favourites,library:shelf=create=To Read,library:shelf=create=favourites,library:shelf=create=  ,library:shelf=drop=Favourites|1+2,library:shelf=drop=Favourites|1,library:shelf=drop=Favourites|junk,library:shelf=add=To Read|2,library:shelf=dump,library:shelf=open=Favourites,wait:700,library:visible,library:shelf=open=To Read,wait:700,library:visible,library:search=shelf:Favourites -shelf:"To Read",wait:700,library:visible,library:search=shelf:Nope,wait:700,library:visible,library:search=,library:shelf=bookup=Favourites|2,library:shelf=bookup=Favourites|1,library:shelf=open=Favourites,wait:700,library:visible,library:shelf=rename=To Read|Later,library:shelf=up=Later,library:shelf=dump,library:shelf=remove=Favourites|2,library:shelf=menu,library:shelf=delete=Later,library:shelf=dump,library:selectall,wait:600,library:shelf=addsel=Favourites,library:shelf=dump,quit
+lib=empty
+timeout=120
+ok=shelves: the drop adds both books|^shelves: drop handled=true said=Added 2 books to .Favourites
+ok=shelves: dropping them again says they are already there|^shelves: drop handled=true said=Already on .Favourites
+ok=shelves: a drop that is not a book list is refused|^shelves: drop handled=false
+ok=shelves: shelves list their books and counts|^shelves: list Favourites=2:1\+2 ; To Read=1:2
+ok=shelves: shelves can be moved, and renaming keeps the books|^shelves: list .*Later=1:2 ; Favourites
+ok=shelves: a book can be taken off a shelf|^shelves: Removed 1 book from .Favourites
+ok=shelves: the book menu lists the shelves and offers a new one|^shelves: menu Later\|Favourites\|New Shelf
+ok=shelves: deleting a shelf keeps the other shelf and the books|^shelves: list Favourites=1:1$
+ok=shelves: the selected books can be put on a shelf|^shelves: Added 1 book to .Favourites.* already there|^shelves: Added 1 book to .Favourites
+no=shelves: no errors or GTK warnings|panicked|CRITICAL

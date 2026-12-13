@@ -1,0 +1,10 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:menus,action:report-problem,wait:900,report:dump,report:preview,dialog:close,wait:400,palette:open,wait:700,palette:type=report a prob,wait:300,palette:dump,palette:pick,wait:900,report:dump,quit
+lib=empty
+timeout=120
+ok=report_menu_palette: the main menu lists Report a Problem between Help and About|^mainmenu: .*Help \[app.help\] \| Report a Problem \[app.report-problem\] \| About Bookx
+ok=report_menu_palette: the palette finds the command|^palette: query="report a prob" selected=0 results=.*Report a Problem
+ok=report_menu_palette: the What happened entry has the focus when the dialog opens|^report_dump: .*focus_on_entry=true
+ok=report_menu_palette: the preview starts with the version|^report_preview: <!-- Bookx problem report.*### Bookx⏎⏎- Version: 
+ok=report_menu_palette: the preview names the install, the system and the toolkit versions|^report_preview: .*- Installed as: .*### System.*- OS: .*- GTK [0-9.]+, libadwaita [0-9.]+
+ok=report_menu_palette: the preview ends with an empty What happened section|^report_preview: .*### What happened⏎⏎$
+no=report_menu_palette: no errors or GTK warnings|panicked|CRITICAL

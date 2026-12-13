@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,wait:500,library:selectall,wait:300,library:delete,wait:1200,library:healthbadge,library:health=open,wait:800,library:health=dump,quit
+lib=empty
+timeout=120
+ok=health_attention_none: nothing to attend to|^health_attention: total=0 
+ok=health_attention_none: the sidebar badge is hidden|^healthbadge: visible=false
+ok=health_attention_none: the Health page says so|^health_attention_rows: attention-none=Nothing needs attention
+ok=health_attention_none: no section has a badge|^health_badges: health=- duplicates=- editions=- attention=- backups=- history=-
+no=health_attention_none: no errors|panicked|CRITICAL

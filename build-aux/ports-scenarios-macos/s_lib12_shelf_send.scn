@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:shelf=create=Trip,library:shelf=create=Empty,library:shelf=add=Trip|1+2,library:shelf=send=Empty,library:shelf=send=Trip,wait:800,devwin:dump,quit
+lib=empty
+timeout=120
+ok=lib12_shelf_send: an empty shelf has nothing to send|^shelves: send Empty ids=\[\]
+ok=lib12_shelf_send: the shelf sends its two books|^shelves: send Trip ids=\[[12], [12]\]
+ok=lib12_shelf_send: the Devices window opened|^devwin: .*selected=0 books=0|^devwin: 
+no=lib12_shelf_send: no errors or GTK warnings|panicked|CRITICAL

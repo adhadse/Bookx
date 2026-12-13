@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:footer,wait:300,prefs:,wait:900,prefs:footer-toggle=left_chapter,wait:300,reader:footer,wait:300,prefs:footer-align=spread,wait:300,reader:footer,wait:300,prefs:footer-align=centered,prefs:footer-preset=everything,wait:300,reader:footer,wait:300,prefs:footer-size=130,wait:300,reader:footer,wait:300,reader:footer-own=on,wait:200,prefs:footer-preset=minimal,wait:300,reader:footer,wait:300,prefs:icons,quit
+lib=empty
+timeout=120
+ok=footer_live: every section of the Preferences sidebar (Reading included) has an icon that exists in the theme|^prefs_icons: checked=[0-9]+ .*missing=\[\]
+no=footer_live: no errors or GTK warnings|panicked|CRITICAL

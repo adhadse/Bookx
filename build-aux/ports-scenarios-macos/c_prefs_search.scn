@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:800,palette:open,wait:600,palette:type=sync,wait:300,palette:dump,palette:type=mail,wait:300,palette:dump,palette:type=plugin,wait:300,palette:dump,quit
+lib=empty
+timeout=120
+ok=c_prefs_search: the hook reports palette|^palette: 
+no=c_prefs_search: no errors|panicked|CRITICAL

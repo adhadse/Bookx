@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:select,wait:1200,reader:ui-dict,wait:900,reader:dump,quit
+lib=empty
+timeout=120
+ok=dictionary_missing: without a dictionary for the language of the book the popover offers to download one (item 30)|^dict_prompt: state=offer lang=en 
+no=dictionary_missing: instead of only saying that none is installed|^dict: [a-z]+ \| No dictionaries installed

@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:400,library:sidebar-layout,library:sidebar-config=open,wait:1500,library:sidebar-config=dump,library:sidebar-config=up=catalogues,wait:300,library:sidebar,library:sidebar-layout,library:sidebar-config=hide=notes,wait:300,library:sidebar,library:sidebar-config=hide=health,wait:300,library:sidebar-layout,library:sidebar-config=dump,library:browse=tags,wait:400,quit
+lib=empty
+timeout=120
+ok=lib10_sidebar_customize: Preferences, Library, Sidebar lists every entry with Library Health last|^sidebar_config: rows=home,recent,favourites,notes,catalogues,.*,status,health hidden=$
+no=lib10_sidebar_customize: no errors or GTK warnings (the Browse Tags dialog of the palette opens)|panicked|CRITICAL

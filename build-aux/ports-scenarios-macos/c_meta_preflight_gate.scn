@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:search=Broken,wait:700,library:select1,wait:500,library:emailsel,wait:2500,library:preflight=dump,quit
+lib=empty
+timeout=120
+ok=c_meta_preflight_gate: the hook reports preflight|^preflight: 
+no=c_meta_preflight_gate: no errors|panicked|CRITICAL

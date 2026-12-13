@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/vertical,wait:2500,read:1,wait:3500,reader:ui-vertical,reader:ui-shot:@W@/shot.png,reader:page-text,reader:ui-vsel:5:60,reader:next,wait:300,reader:ui-vertical,reader:ui-shot:@W@/shot2.png,reader:dump,quit
+lib=empty
+timeout=120
+ok=the book is laid out in vertical-rl with ruby and tate-chu-yoko|^vertical: mode=vertical-rl pages=[0-9]+ lines=[0-9]+ ruby=[1-9][0-9]* combine=[1-9][0-9]* kinsoku=0
+ok=a hit test finds a character|^vertical: .* hit=true 
+ok=the Japanese columns hold the text|^vlines: 縦書きのテスト
+no=no errors|panicked|CRITICAL

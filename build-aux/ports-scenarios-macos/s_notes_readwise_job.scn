@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:annotate,library:annotate-more,library:notes,wait:800,library:notes:token=rw-secret-token,library:notes:readwise,wait:300,jobs:dump,wait:1500,jobs:dump,library:dialog,quit
+lib=empty
+timeout=120
+ok=notes_readwise_job: no progress dialog|^dialog: none

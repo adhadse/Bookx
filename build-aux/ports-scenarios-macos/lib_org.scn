@@ -1,0 +1,38 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:saved=add=Mine|author:test,library:saved=add=Others|author:other,library:saved=add=Both|search:Mine OR search:Others,library:saved=add=Loop|search:Loop,library:saved=dump,library:search=search:Mine,wait:700,library:visible,library:search=search:Both,wait:700,library:visible,library:search=-search:Mine,wait:700,library:visible,library:search=,library:saved=vl=Others,wait:700,library:visible,library:saved=dump,library:saved=vl-off,wait:600,library:visible,library:saved=vl=Others,library:saved=delete=Others,wait:300,library:saved=dump,library:saved=open,wait:600,library:shelf=create=Favourites,library:shelf=create=To Read,library:shelf=create=favourites,library:shelf=create=  ,library:shelf=drop=Favourites|1+2,library:shelf=drop=Favourites|1,library:shelf=drop=Favourites|junk,library:shelf=add=To Read|2,library:shelf=dump,library:shelf=open=Favourites,wait:700,library:visible,library:shelf=open=To Read,wait:700,library:visible,library:search=shelf:Favourites -shelf:"To Read",wait:700,library:visible,library:search=shelf:Nope,wait:700,library:visible,library:search=,library:shelf=bookup=Favourites|2,library:shelf=bookup=Favourites|1,library:shelf=open=Favourites,wait:700,library:visible,library:shelf=rename=To Read|Later,library:shelf=up=Later,library:shelf=dump,library:shelf=remove=Favourites|2,library:shelf=menu,library:shelf=delete=Later,library:shelf=dump,library:selectall,wait:600,library:shelf=addsel=Favourites,library:shelf=dump,library:wide,wait:500,library:shelf-empty,library:shelf-empty-click,wait:400,library:dialog,library:dialog-close,library:shelf=create=Alpha,library:shelf=add=Alpha|1,wait:300,library:shelf=delete-undo=Alpha,wait:300,library:shelf=dump,library:undo-last,wait:500,library:shelf=dump,library:shelf-empty,library:libs=dump,library:libs=folder=@W@/lib2,wait:3500,library:dump,library:libs=dump,library:libs=rename=lib2|Second,library:libs=rename=lib|Second,library:libs=dump,library:libs=switch=lib,wait:3500,library:dump,library:libs=remove=Second,library:libs=remove=lib,library:libs=dump,library:libs=new=Fresh|@W@/newparent,wait:3500,library:dump,library:libs=dump,library:libs=add=Ghost|@W@/ghost,library:libs=switch=Ghost,library:libs=new=Fresh|@W@/newparent,jobs:dump,jobs:start=convert|Convert Book|cancel,jobs:start=send|Send Other|no,jobs:progress=2|0.4|2 of 5,jobs:log=2|first line,jobs:cancel=3,jobs:cancel=2,jobs:dump,jobs:finish=2|ok,jobs:finish=3|boom,jobs:start=news|Still going|cancel,jobs:progress=4|0.5|half,jobs:open,wait:600,jobs:rows,jobs:close,jobs:dump,jobs:clear,jobs:dump,library:wide,wait:300,library:record=empty|Ghost Book|Zed Author,library:record=isbn|0441013597,library:record=isbn|0441013598,wait:500,library:visible,library:replace=title|Ghost|Phantom,wait:400,library:search=phantom,wait:400,library:visible,library:search=ISBN,wait:400,library:visible,library:search=,library:marked=1,wait:300,library:search=marked:true,wait:400,library:visible,library:clearmarks,wait:300,library:search=marked:true,wait:400,library:visible,library:wide,wait:300,library:customcol=add|Pages|integer,library:customcol=add|Mood|enumeration|Calm/Tense,library:customcol=set|1|pages|412,library:customcol=set|2|pages|30,library:customcol=set|1|pages|lots,library:customcol=set|2|mood|tense,library:customcol=set|2|mood|sleepy,library:search=#pages:>100,wait:500,library:visible,library:search=#mood:tense,wait:500,library:visible,library:search=,wait:300,library:table,wait:500,library:customtable=pages:on,wait:500,library:customcols,library:customsort=pages:desc,wait:400,library:customcols,library:customcol=undo,library:customcol=remove|pages,wait:300,library:customcols,library:wide,wait:300,library:selectall,wait:500,library:bulkedit=tag:+Fiction.Fantasy|tag:+Fiction.Crime,wait:700,library:tagtree=rows,library:tagtree=on,wait:500,library:tagtree=rows,library:tagtree=off,wait:300,library:tagtree=rows,quit
+lib=empty
+timeout=120
+ok=saved_searches: a search that refers to itself is refused|^saved_error: .*circle
+ok=saved_searches: the window shows which virtual library is active|1 of 2 books · Others
+ok=saved_searches: the virtual library is remembered in the settings|^saved_vl: Others
+ok=shelves: the drop adds both books|^shelves: drop handled=true said=Added 2 books to .Favourites
+ok=shelves: dropping them again says they are already there|^shelves: drop handled=true said=Already on .Favourites
+ok=shelves: a drop that is not a book list is refused|^shelves: drop handled=false
+ok=shelves: shelves list their books and counts|^shelves: list Favourites=2:1\+2 ; To Read=1:2
+ok=shelves: shelves can be moved, and renaming keeps the books|^shelves: list .*Later=1:2 ; Favourites
+ok=shelves: a book can be taken off a shelf|^shelves: Removed 1 book from .Favourites
+ok=shelves: the book menu lists the shelves and offers a new one|^shelves: menu Later\|Favourites\|New Shelf
+ok=shelves: deleting a shelf keeps the other shelf and the books|^shelves: list Favourites=1:1$
+ok=shelves: the selected books can be put on a shelf|^shelves: Added 1 book to .Favourites.* already there|^shelves: Added 1 book to .Favourites
+ok=lib9_shelves: a toast with Undo says so|^toast: Shelf “Alpha” deleted \[undo\]
+ok=library_switcher: the library in use cannot be removed from the list|^libs: The library in use stays in the list
+ok=library_switcher: a new library is made in a folder of its own|^libs: created Fresh
+ok=library_switcher: a library whose folder is gone says so instead of failing|^libs: The folder of .Ghost. is not available
+ok=library_switcher: a new library cannot take a name in use|^libs: error There is already a library called .Fresh
+ok=jobs_panel: a job that cannot be stopped refuses to be cancelled|^jobs: cancel 3 accepted=false
+ok=jobs_panel: a job that can be stopped accepts|^jobs: cancel 2 accepted=true
+ok=jobs_panel: a cancel request shows while the job winds down, with progress and its log|^jobs: running=2 .*2\|Conversion\|Cancelling\|0.40\|Convert Book\|cancellable=true\|log=2
+ok=jobs_panel: a cancelled job ends as Cancelled|^jobs: running=1 .*2\|Conversion\|Cancelled\|0.40
+ok=jobs_panel: a failed job shows the reason|^jobs: running=1 .*3\|Send\|Failed: boom
+ok=jobs_panel: the open panel lists the running job with its step|^jobs: rows .*Still going / Downloading news · half
+ok=jobs_panel: and the failed one|^jobs: rows .*Send Other / Failed: boom
+ok=jobs_panel: clearing keeps what is still running|^jobs: running=1 4\|News\|Running\|0.50\|Still going
+ok=lib12_records_replace_marks: search and replace changed the title of one book|replace: changed=1 skipped=0
+ok=lib12_custom_columns: the table is sorted by it|customsort: first=\[
+ok=lib12_custom_columns: the last edit is one undo step|customcol: undone
+no=shelves: no errors or GTK warnings|panicked|CRITICAL
+no=lib9_shelves: no errors or GTK warnings|panicked|CRITICAL
+no=library_switcher: no errors or GTK warnings|panicked|CRITICAL
+no=jobs_panel: no errors or GTK warnings|panicked|CRITICAL
+no=lib12_records_replace_marks: no errors or GTK warnings|panicked|CRITICAL
+no=lib12_custom_columns: no errors or GTK warnings|panicked|CRITICAL
+no=lib12_tag_tree: no errors or GTK warnings|panicked|CRITICAL

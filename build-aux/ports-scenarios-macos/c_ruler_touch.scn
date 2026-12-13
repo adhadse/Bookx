@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:ruler=toggle,wait:1200,reader:ruler=place:300,reader:ruler=drag:300:120,reader:ruler=drag:30:200,reader:ruler=place:5000,quit
+lib=empty
+timeout=120
+ok=c_ruler_touch: the hook reports ruler|^ruler: 
+no=c_ruler_touch: no errors|panicked|CRITICAL

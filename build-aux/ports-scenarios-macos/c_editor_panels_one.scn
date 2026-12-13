@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:check,wait:1500,editor:check:panel,editor:find,wait:700,editor:check:panel,editor:check,wait:1500,editor:check:panel,quit
+lib=empty
+timeout=120
+ok=c_editor_panels_one: the hook reports check_panel|^check_panel: 
+no=c_editor_panels_one: no errors|panicked|CRITICAL

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:select1,wait:500,library:favourite,wait:600,library:favbadges,library:rate=8,wait:900,library:favbadges,library:tags=+Alpha;beta,wait:900,library:favbadges,library:tags=-alpha,wait:900,library:favbadges,library:search=fav:true,wait:500,library:visible,library:search=rating:4,wait:500,library:visible,library:search=tag:beta,wait:500,library:visible,library:search=-tag:beta,wait:500,library:visible,library:search=fav:false,wait:500,library:visible,library:search=rating:0,wait:500,library:visible,library:search=,wait:500,library:togglefav=0,wait:600,library:favbadges,quit
+lib=empty
+timeout=120
+ok=c_favourites_rating_tags: the hook reports favbadges|^favbadges: 
+ok=c_favourites_rating_tags: the hook reports subtitle|^subtitle: 
+no=c_favourites_rating_tags: no errors|panicked|CRITICAL

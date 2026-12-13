@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:ctxmenu,quit
+lib=empty
+timeout=120
+ok=lib9_book_menu: the book menu has at most 12 entries at the first level, single or several books, and no submenu inside a submenu|^ctxmenu_shape: single_top=([0-9]|1[0-2]) multi_top=([0-9]|1[0-2]) depth=1 
+ok=lib9_book_menu: the Send To submenu is short|^ctxmenu_shape: .*Send To=[1-6][, ]
+ok=lib9_book_menu: the book menu has Copy Citation|^ctxmenu: .*Copy Citation
+no=lib9_book_menu: no Readwise body among the annotation formats of the book menu|^ctxmenu: .*Readwise

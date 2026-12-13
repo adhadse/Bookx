@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,keys:dump=reader.bookmark,keys:dump=reader.goto,quit
+lib=empty
+timeout=120
+ok=reader_new_keys: Ctrl+D is a default of the bookmark|^keys: reader.bookmark effective=\[.*<Control>d
+ok=reader_new_keys: Ctrl+L is a default of Go to|^keys: reader.goto effective=\[.*<Control>l
+ok=reader_new_keys: Ctrl+G still goes to a place|^keys: reader.goto effective=\[.*<Control>g

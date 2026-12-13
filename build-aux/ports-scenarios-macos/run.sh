@@ -14,7 +14,9 @@
 # *.scn: lines `key=value`
 #   WAIT_SCALE=N in the environment multiplies every wait (a slow machine, a virtual machine); GSK_RENDERER=cairo too there
 #   script=   BOOKX_DEV_SCRIPT (`@W@` = the scenario's output folder)     lib=none|fresh|persist (a copy of the sample library)
-#   env=      NAME=VALUE (repeatable)                                      timeout=SECONDS (default 60)
+#             `empty` = a new empty library (the script imports `@S@/ui` itself)  `@S@` in a script = the sample folder
+#   pre=      shell run before the launch with $CLI, $S (samples), $LIBDIR and $D (output folder) set (repeatable): seeds the library
+#   env=      NAME=VALUE (repeatable; `@W@`, `@S@` are replaced)           timeout=SECONDS (default 60)
 #   ok=       description|REGEX that must match the app's output           no=  description|REGEX that must not match
 set -u
 APP=${1:?usage: run.sh Bookx.app WORKDIR [--only NAME] [--no-gui] [--no-open]}
@@ -177,12 +179,13 @@ if [ "${NET:-1}" != 0 ]; then
 fi
 
 # ---------------------------------------------------------------- C: the GUI, one launch per .scn
-run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT [ENV...]; output in $W/out/NAME/{err,out}.txt
-    local name=$1 script=$2 lib=$3 limit=$4
-    shift 4
+run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT PRE-COMMANDS-FILE [ENV...]; output in $W/out/NAME/{err,out}.txt
+    local name=$1 script=$2 lib=$3 limit=$4 pre=$5
+    shift 5
     local d=$W/out/$name
     mkdir -p "$d"
     script=${script//@W@/$d}
+    script=${script//@S@/$S}
     # a slow machine (a virtual machine) scales every wait: WAIT_SCALE=2
     [ "${WAIT_SCALE:-1}" != 1 ] && script=$(printf '%s' "$script" | WS=$WAIT_SCALE perl -pe 's/wait:(\d+)/"wait:" . int($1 * $ENV{WS})/ge')
     # the last commands print after a short delay: do not quit on their heels
@@ -192,10 +195,12 @@ run_gui() { # run_gui NAME SCRIPT LIB TIMEOUT [ENV...]; output in $W/out/NAME/{e
     fresh) libdir=$W/lib-$name; rm -rf "$libdir"; cp -R "$PRISTINE" "$libdir" ;;
     persist) libdir=$W/lib-persist; [ -d "$libdir" ] || cp -R "$PRISTINE" "$libdir" ;;
     none) libdir=$W/lib-none; mkdir -p "$libdir" ;;
+    empty) libdir=$W/lib-$name; rm -rf "$libdir"; mkdir -p "$libdir" ;;
     esac
+    if [ -s "$pre" ]; then (export CLI S HERE LIBDIR=$libdir D=$d; . "$pre") >"$d/pre.txt" 2>&1; fi
     : >"$d/err.txt"
     (
-        for e in "$@"; do export "$e"; done
+        for e in "$@"; do e=${e//@W@/$d}; export "${e//@S@/$S}"; done
         export BOOKX_LIBRARY=$libdir BOOKX_SIZE=1100x760 BOOKX_DEV_SCRIPT="$script"
         exec "$B/bookx" >"$d/out.txt" 2>"$d/err.txt"
     ) &
@@ -220,7 +225,7 @@ if [ "$GUI" = 1 ]; then
     for f in "$HERE"/*.scn; do
         name=$(basename "$f" .scn)
         [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && continue
-        script=""; lib=fresh; limit=60; envs=(); oks=(); nos=()
+        script=""; lib=fresh; limit=60; envs=(); oks=(); nos=(); : >"$W/pre-$name.sh"
         while IFS= read -r line; do
             case $line in
             '#'* | '') ;;
@@ -228,11 +233,12 @@ if [ "$GUI" = 1 ]; then
             lib=*) lib=${line#lib=} ;;
             timeout=*) limit=${line#timeout=} ;;
             env=*) envs+=("${line#env=}") ;;
+            pre=*) printf '%s\n' "${line#pre=}" >>"$W/pre-$name.sh" ;;
             ok=*) oks+=("${line#ok=}") ;;
             no=*) nos+=("${line#no=}") ;;
             esac
         done <"$f"
-        run_gui "$name" "$script" "$lib" "$limit" ${envs[@]+"${envs[@]}"}
+        run_gui "$name" "$script" "$lib" "$limit" "$W/pre-$name.sh" ${envs[@]+"${envs[@]}"}
         check "$name: the script ran to its end and the app quit by itself (${LAST_WALL}s)" $TIMED_OUT
         for o in ${oks[@]+"${oks[@]}"}; do
             grep -E -q -- "${o#*|}" "$W/out/$name/err.txt"
@@ -296,6 +302,23 @@ if [ "$GUI" = 1 ]; then
         check "Finder's open document (HANDLES_OPEN): the book with a spaced non-ASCII path arrived in the library" $?
     fi
 fi
+
+# ---------------------------------------------------------------- F: where the app keeps its state
+echo "== F: profile folders and the local log"
+CFGF=$(find "$W/home" "$W/xdg" -name config.json -path '*ookx*' 2>/dev/null | head -1)
+[ -n "$CFGF" ] && [ -s "$CFGF" ]
+check "the settings are written below the redirected home, not in the real ~/Library ($(echo "$CFGF" | sed "s#^$W/##"))" $?
+LOGF=$(find "$W/home" "$W/xdg" -name bookx.log 2>/dev/null | head -1)
+[ -n "$LOGF" ] && [ -s "$LOGF" ]
+check "the local log is written below the redirected home ($(echo "$LOGF" | sed "s#^$W/##"))" $?
+if [ -n "$LOGF" ]; then
+    [ "$(stat -f %Lp "$LOGF" 2>/dev/null || stat -c %a "$LOGF")" = 600 ] && [ "$(stat -f %Lp "$(dirname "$LOGF")" 2>/dev/null || stat -c %a "$(dirname "$LOGF")")" = 700 ]
+    check "the log file is 0600 in a 0700 folder" $?
+    ! grep -q -F "$HOME" "$LOGF"
+    check "the log holds no path below the home folder (scrubbed)" $?
+fi
+find "$W/home" "$W/xdg" -type f -path '*ache*' 2>/dev/null | grep -q .
+check "caches are written below the redirected home" $?
 
 # ---------------------------------------------------------------- leaks
 echo "== files outside the work folder"

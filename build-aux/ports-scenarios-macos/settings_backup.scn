@@ -1,0 +1,9 @@
+# Preferences, export the settings to a file, import them again: preview, apply
+script=wait:2000,settings:get=reading,settings:export=@W@/settings.json,wait:500,settings:import=@W@/settings.json,wait:800,settings:import-apply,wait:600,settings:import=@W@/nonexistent.json,wait:500,quit
+lib=empty
+timeout=90
+ok=the settings are exported to a file|^settings_io: exported bytes=[1-9][0-9]*
+ok=an import shows a preview first|^settings_io: preview changed=
+ok=the import applies|^settings_io: applied
+ok=a missing file is refused with a reason|^settings_io: refused .+
+no=no errors|panicked|CRITICAL

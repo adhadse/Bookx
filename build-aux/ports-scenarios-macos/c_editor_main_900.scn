@@ -1,0 +1,10 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:resize=900x600,wait:1800,editor:find-open,editor:check,wait:1500,editor:header-info,editor:layout,editor:find-info,editor:check:panel,editor:switcher-info,editor:resize=1380x860,wait:1800,editor:layout,editor:header-info,quit
+lib=empty
+timeout=120
+ok=c_editor_main_900: the hook reports editor_header|^editor_header: 
+ok=c_editor_main_900: the hook reports editor_layout|^editor_layout: 
+ok=c_editor_main_900: the hook reports editor_preview_head|^editor_preview_head: 
+ok=c_editor_main_900: the hook reports editor_find|^editor_find: 
+ok=c_editor_main_900: the hook reports check_panel|^check_panel: 
+ok=c_editor_main_900: the hook reports editor_switcher|^editor_switcher: 
+no=c_editor_main_900: no errors|panicked|CRITICAL

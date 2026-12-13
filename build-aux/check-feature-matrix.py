@@ -52,6 +52,7 @@ MAC_PARTS = {
     "@runtime": "ONNX Runtime downloads",
     "@lock": "takes the lock over",
     "@open": "HANDLES_OPEN",
+    "@profile": "== F: profile folders and the local log",
 }
 # checks of build-aux/ports-smoke.sh (run on Windows and macOS by the ports workflow)
 SMOKE = {
