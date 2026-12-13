@@ -324,7 +324,7 @@ if [ "$GUI" = 1 ]; then
 fi
 
 # ---------------------------------------------------------------- F: where the app keeps its state
-if [ "$GUI" = 1 ]; then
+if [ "$GUI" = 1 ] && { [ -z "$ONLY" ] || [ "$ONLY" = profile ]; }; then
     echo "== F: profile folders and the local log"
     CFGF=$(find "$W/home" "$W/xdg" "$W/h" -name config.json -path '*ookx*' 2>/dev/null | head -1)
     [ -n "$CFGF" ] && [ -s "$CFGF" ]
