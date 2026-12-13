@@ -13,6 +13,10 @@ Whenever you add a feature, change behaviour or fix a bug, add or update tests *
   component's `Dev` handler if the scenario needs to drive or inspect a widget (see `reader:ui-note`,
   `reader:dump`), then add a `scenario NAME 'dev script' 'checks'` block.
 - **A bug fix needs a regression test** that fails without the fix.
+- **A new feature gets a row in `build-aux/feature-matrix.toml`** (id, wiki sections, and the test per platform or an honest
+  `na`/`by_hand`); then run `build-aux/gen-feature-matrix.py`. `build-aux/check-feature-matrix.py` (part of
+  `build-aux/lint-checks.sh`) fails on a missing test name, an unmapped wiki section, a stale `docs/port-feature-matrix.md`
+  or more UNTESTED cells than `build-aux/feature-matrix-baseline.json`.
 - Update the README / `_developer/docs.md` if user-visible behaviour or tooling changed, and the mockups
   (`cargo run --example mockups`) if the design changed.
 

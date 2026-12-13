@@ -4,6 +4,7 @@ Status: spike, living | Last run: 2026-12-10, [ports run 48536618388](https://gi
 
 Internal note, not for the wiki. The bundle was also run in a real Windows 11 VM with a 44-scenario feature suite and the bugs it found are fixed: [port-windows-vm.md](port-windows-vm.md). It supersedes the "never compiled" warnings in [windows-port.md](windows-port.md) and
 [macos-port.md](macos-port.md) (those pages keep the packaging plans: winget, Scoop, Homebrew).
+What every feature of Bookx has on each platform, and what is still untested: [port-feature-matrix.md](port-feature-matrix.md).
 
 ## 1. Result in one table
 
