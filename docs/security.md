@@ -709,6 +709,9 @@ scanning (CodeQL) is a possible next step. To switch a setting on by hand: repos
 * What `release.yml` does (publish job, never run yet): `SHA256SUMS` of every file, `actions/attest-build-provenance` over
   `dist/*`, `cosign sign-blob --yes --bundle FILE.sigstore.json FILE` for every file including `SHA256SUMS`, then `cosign verify-blob`
   with the identity regexp above, then the GitHub release. `src/release_consistency.rs` checks that these steps stay in the file.
+* Windows and macOS files (decision R6 to R10 in `docs/port-release-notes.md`): built by `package-desktop.yml` with read-only permissions; Authenticode and
+  Developer ID signing use secrets only in guarded steps that exist only for a version tag (`sign: true`), and never in a dry run; `publish` is the only job
+  with `id-token`, and it signs these files with cosign like all others.
 * User steps: wiki `install.md`, "Verify your download" (`sha256sum -c`, `cosign verify-blob`, `gh attestation verify`).
 * Open: SBOM (`cargo cyclonedx`) next to the tarball; pin third-party actions by commit SHA (Dependabot keeps them current);
   verify the Flatpak build provenance; reproducible binaries; first real run and a check that the verify step passes

@@ -5,11 +5,12 @@
     Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
 
 **Download Bookx from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest).** That is the official and,
-for now, the only way to get Bookx: every release carries ready-made files for Linux that anybody can download, and each
-file is signed so you can check that it is the one the project built ([Verify your download](#verify-your-download)).
+for now, the only way to get Bookx: every release carries ready-made files for Linux, Windows and macOS that anybody can
+download, and each file is signed so you can check that it is the one the project built
+([Verify your download](#verify-your-download)).
 
 Bookx is not on Flathub, Homebrew, winget or Scoop yet. Those may come later, once the project has a longer history of
-releases; nothing is promised and there is no date. There are no macOS or Windows builds yet either.
+releases; nothing is promised and there is no date.
 
 ## Download from GitHub Releases
 
@@ -22,11 +23,32 @@ Open the [latest release](https://github.com/adhadse/Bookx/releases/latest) and 
 | `bookx-0.12.0.x86_64.rpm` | RPM package | Fedora 43 or newer, and other RPM distributions that ship GTK 4.20 and libadwaita 1.8 |
 | `bookx_0.12.0_amd64.deb` | Debian package | Debian, Ubuntu and derivatives that ship GTK 4.20 and libadwaita 1.8 (a recent release; older ones cannot install it) |
 | `bookx-0.12.0-linux-x86_64.tar.gz` | Plain archive with the same files under `usr/` | Arch and everything else; or when you want no package manager involved |
+| `bookx-0.12.0-windows-x64.zip` | Bookx for 64-bit Windows, a folder to unzip (no installer) | Windows 10 or 11, see [Windows](#windows) |
+| `bookx-0.12.0-macos-arm64.dmg` and `.zip` | Bookx.app for Apple silicon Macs, the same app as a disk image and as a zip | Macs with an M1 or newer chip, see [macOS](#macos) |
 | `SHA256SUMS` | Checksums of all the files above | [Verifying](#verify-your-download) |
 | `*.sigstore.json` | The signature of the file with the same name (also for `SHA256SUMS`) | [Verifying](#verify-your-download) |
 
-The file names follow each package type (`bookx-<version>-<architecture>.<extension>`, `bookx_<version>_amd64.deb`); the examples below use 0.12.0, use the version you downloaded. All builds are
-for 64-bit Intel/AMD (x86_64); there is no ARM build yet.
+The file names follow each package type (`bookx-<version>-<architecture>.<extension>`, `bookx_<version>_amd64.deb`); the examples below use 0.12.0, use the version you downloaded. The Linux and Windows builds are
+for 64-bit Intel/AMD (x86_64); there is no Linux ARM build yet, and the Mac build is for Apple silicon only (no Intel Mac build yet).
+
+#### Windows
+
+1. Download `bookx-0.12.0-windows-x64.zip`, right-click it, choose **Properties**, tick **Unblock** if the box is there, and press OK.
+2. Unzip it into a folder you can write to (Documents, or another drive). Do not unzip it into *Program Files*.
+3. Open the folder and double-click `bin\bookx.exe`. Nothing is installed and nothing needs administrator rights; delete the folder to remove Bookx.
+4. Optional: double-click `Register-FileTypes.cmd` to offer Bookx under **Open with** for e-book files (this user only); `Unregister-FileTypes.cmd` undoes it.
+
+Until the project has a code-signing certificate, **Windows SmartScreen** may show "Windows protected your PC" the first
+time. Choose **More info**, then **Run anyway**. That is expected for a program without a certificate; the
+[checks below](#verify-your-download) tell you the file is the one the project built.
+
+#### macOS
+
+1. Download `bookx-0.12.0-macos-arm64.dmg`, open it and drag **Bookx** to **Applications** (or unzip the `.zip` and move `Bookx.app` yourself).
+2. Until the project has an Apple developer certificate, macOS says **"Bookx" Not Opened** the first time because Apple could not check it. Open **System Settings, Privacy & Security**, scroll down to **Security**, choose **Open Anyway** next to Bookx and confirm with your password. Or run `xattr -dr com.apple.quarantine /Applications/Bookx.app` once in Terminal.
+3. You only have to do this the first time; after that Bookx opens like any app.
+
+Needs macOS 14 or newer on a Mac with Apple silicon.
 
 ### Supported distributions
 
@@ -149,7 +171,7 @@ Your library folder (`~/Documents/Bookx Library` by default) holds your books an
 
 ## Verify your download
 
-Every file of a release (tarball, `.deb`, `.rpm`, Flatpak bundle and `SHA256SUMS`) is signed by the release workflow on
+Every file of a release (tarball, `.deb`, `.rpm`, Flatpak bundle, Windows zip, Mac disk image and zip, and `SHA256SUMS`) is signed by the release workflow on
 GitHub, with no key that anyone holds: the signature says "this file was built by the `release.yml` workflow of
 `adhadse/Bookx` for a version tag", and is recorded in the public [Sigstore](https://www.sigstore.dev/) log. Each file has
 a `.sigstore.json` file next to it (download it into the same folder). Release files are also covered by a GitHub build-provenance attestation.
@@ -171,12 +193,28 @@ a `.sigstore.json` file next to it (download it into the same folder). Release f
     ```
 
     Do the same with any single file (replace `SHA256SUMS`). It prints `Verified OK`; anything else means do not install it.
+    This signature is separate from the Windows and macOS certificates described above: it proves where the file was built, whether or not Windows or macOS know the publisher.
 
 3. Or with the GitHub CLI, which checks the build-provenance attestation:
 
     ```bash
     gh attestation verify bookx-0.12.0-linux-x86_64.tar.gz --repo adhadse/Bookx
     ```
+
+On **Windows** (PowerShell), compare the checksum with the line for your file in `SHA256SUMS`:
+
+```powershell
+(Get-FileHash .\bookx-0.12.0-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
+Select-String 'windows-x64.zip' SHA256SUMS
+gh attestation verify .\bookx-0.12.0-windows-x64.zip --repo adhadse/Bookx
+```
+
+On **macOS** (Terminal):
+
+```bash
+shasum -a 256 -c SHA256SUMS --ignore-missing
+gh attestation verify bookx-0.12.0-macos-arm64.dmg --repo adhadse/Bookx
+```
 
 If a check fails, do not install the file and report it as described in the
 [security policy](https://github.com/adhadse/Bookx/blob/main/SECURITY.md). The source you build yourself is the same code
@@ -216,8 +254,10 @@ Text, HTML and Markdown files are not registered; add them from inside Bookx.
 | Plugins and patches | `~/.local/share/bookx/plugins/`, `~/.local/share/bookx/patches/` | `~/.var/app/com.adhadse.Bookx/data/bookx/plugins/`, `.../patches/` |
 
 !!! note "Limitations"
-    - Linux x86_64 only. There is no AppImage, no ARM build, and no Windows or macOS build. Flathub, Homebrew, winget and
-      Scoop are not available (see [Why is Bookx not on Flathub?](#questions-and-answers)).
+    - Linux x86_64, Windows x64 and macOS on Apple silicon. There is no AppImage, no Linux ARM build and no Intel Mac
+      build. Flathub, Homebrew, winget and Scoop are not available (see [Why is Bookx not on Flathub?](#questions-and-answers)).
+    - The Windows and macOS versions have had less testing on real computers than the Linux one, and are not signed with
+      a publisher certificate yet (see [Windows](#windows) and [macOS](#macos) above for the first start).
     - Before every release the `.rpm`, `.deb` and tarball are installed and started on Fedora 43, 44 and 45, Ubuntu
       25.10 and 26.04, Debian testing and Arch (clean containers; no real desktop session). Anything else is not
       tested: if a package does not install on your system, use the Flatpak bundle and
@@ -344,4 +384,6 @@ reverse proxy: [Put Bookx behind a reverse proxy](reverse-proxy.md).
     nobody else's repackaged build is endorsed by the project.
 
 ??? question "Is there a Windows or macOS version?"
-    Not yet. Only Linux builds are made. Read aloud and audiobooks also depend on PulseAudio or PipeWire for sound.
+    Yes, for 64-bit Windows and for Macs with Apple silicon; see [Windows](#windows) and [macOS](#macos) above. There is no
+    Intel Mac build yet. They are newer than the Linux version and are not signed with a publisher certificate yet, so
+    Windows and macOS ask you to confirm the first start.
