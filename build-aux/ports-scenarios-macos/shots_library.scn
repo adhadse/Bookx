@@ -2,7 +2,7 @@
 script=wait:3500,library:grid,wait:1500,shot:@W@/library-grid.png,library:table,wait:1200,shot:@W@/library-table.png,library:grid,prefs:,wait:1500,shot:@W@/preferences.png@1,dialog:close,wait:600,action:about,wait:1500,shot:@W@/about.png@1,dialog:close,wait:600,action:shortcuts,wait:1500,shot:@W@/shortcuts.png@1,quit
 lib=fresh
 env=BOOKX_SHOT_SCALE=2
-ok=the library grid was captured|screenshot saved: .*/library-grid.png \([0-9]+x[0-9]+\)
+ok=the library grid was captured|screenshot saved: .*/library-grid.png \([0-9]+x[0-9]+(, scale [0-9.]+)?\)
 ok=the table was captured|screenshot saved: .*/library-table.png
 ok=Preferences was captured|screenshot saved: .*/preferences.png
 ok=About was captured|screenshot saved: .*/about.png

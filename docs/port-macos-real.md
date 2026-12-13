@@ -306,7 +306,7 @@ macOS ships no Hunspell dictionary, so the spelling scenarios point `BOOKX_HUNSP
 not read: `editor.spelling` stays `manual`); `gdk_surface_thaw_updates` CRITICAL appears now and then (upstream GTK, see section 4):
 `no=` checks ignore exactly that message, nothing else.
 
-### Results on the real Mac (bundle of the `ports` run 49101566733, then the rebuilt one)
+### Results on the real Mac (bundle of the `ports` run 49101566733 for the full passes, the rebuilt one 49141134989 for the final check)
 
 | Part | Result |
 |---|---|
@@ -318,6 +318,13 @@ not read: `editor.spelling` stays `manual`); `gdk_surface_thaw_updates` CRITICAL
 | Copy Diagnostics (`report`) | no `/Users/`, `/private/var`, `/var/folders`, `/Volumes/` anywhere in the preview; version, start breadcrumb and library breadcrumb present |
 | GL renderer on the real GPU (`gpu`) | `GskGLRenderer` for `GdkMacosToplevelSurface` |
 | One brief tone through the real output (`audio-check --device --seconds 1`) | two 1 s tones at system volume 19 %; the code path reports success, **whether it was audible and unclipped is for the owner** |
+
+The **final bundle** (run 49141134989, rebuilt after the last code change) was checked with parts A, B, D, E, F and 40 scenarios
+(`start` with the Retina check, `gpu`, `report`, `shots_*`, the first round's reader, editor, comic, audiobook, read-aloud,
+convert and search scenarios, and one sixth of the ported ones, a different sixth in each of three passes): **180 checks, 0 failures**,
+including the last round's `open -a` (HANDLES_OPEN), the library lock after `kill -9`, no symlink and no absolute path in the bundle,
+`codesign --verify --deep --strict` clean, and no user or machine path in Copy Diagnostics. The full 165-scenario pass was done on the
+previous bundle of the same code (only `src/devtools.rs` changed since).
 
 ### What stays manual (and why)
 
@@ -348,7 +355,7 @@ the pass (README.md there lists them): `library-grid`, `library-table`, `prefere
 could not be recreated this round (no VM): they still have to be taken on a Mac for the wiki. They come from `shots_*.scn`
 (`shot:` commands, painted by GTK itself, no Screen Recording permission); `BOOKX_SHOT_SCALE=2` forces the scale.
 
-## 9. Clean-up
+## 9. Clean-up (first round)
 
 Done on 2026-12-12 after the last run:
 
@@ -363,3 +370,16 @@ Done on 2026-12-12 after the last run:
   the download). If one is wanted: keep `TART_HOME`, delete with `tart delete bookx-vm` and `tart delete ghcr.io/cirruslabs/macos-tahoe-base:latest`.
 * Left behind in Launch Services: the registered copies of `Bookx.app` disappear when the app files are gone; `open -a` of the
   copy registered it once during the pass.
+
+## 11. Clean-up (second round, 2026-12-14)
+
+* The test folder `~/bookx-port-test` (bundle, samples, work folders, 15 MB of logs, a Tart download that never got past 90 MB) was
+  deleted. No VM or image existed (`~/.tart` never created, `TART_HOME` was inside the test folder), so nothing was stopped or deleted for Tart.
+* Found in `~/Library` and removed: `Caches/com.github.cirruslabs.tart` and `HTTPStorages/com.github.cirruslabs.tart` (Tart's own HTTP
+  caches from the failed pull; both created during this round). No `com.adhadse.Bookx.plist` was present this time, no `*bookx*` file in
+  `Preferences`, `Application Support`, `Caches`, `Saved Application State` or `Logs`.
+* Checked with `ls` and `ps`: no test folder, no Bookx, Tart, `fake-webdav` or `bookx-cli` process; free space 79 GB (81 GB at the start).
+* What was seen on the owner's screen: one short-lived Bookx window per GUI launch, about 550 over two days (each 5 to 20 seconds, the
+  reader maximised by design); no dialog from macOS, no permission prompt, no Gatekeeper or Keychain dialog. One sound: two 1 second
+  tones from `audio-check --device --seconds 1` at the system volume of 19 %.
+* One slip: one `pkill -f "sh rerun.sh"` (it matched only the test's own loop, and the two processes it left were then stopped by pid).
