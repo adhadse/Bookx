@@ -2,7 +2,8 @@
 
 `bookx-cli` does the library and conversion work without the GUI. Build it with
 `cargo build --release -p bookx-cli` (see [Install](install.md#command-line-tool)). Run `bookx-cli --help` and
-`bookx-cli <command> --help` for every option.
+`bookx-cli <command> --help` for every option. The Windows zip has it as `bin\bookx-cli.exe` and the Mac app as
+`Bookx.app/Contents/MacOS/bookx-cli` (run it from a terminal; the examples below write `bookx-cli`). Deep Check is Linux-only.
 
 ## Library location
 

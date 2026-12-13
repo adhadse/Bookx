@@ -5,12 +5,23 @@
     Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**.
 
 **Download Bookx from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest).** That is the official and,
-for now, the only way to get Bookx: every release carries ready-made files for Linux, Windows and macOS that anybody can
+for now, the only way to get Bookx: every release carries ready-made files for **Linux, Windows and macOS** that anybody can
 download, and each file is signed so you can check that it is the one the project built
 ([Verify your download](#verify-your-download)).
 
 Bookx is not on Flathub, Homebrew, winget or Scoop yet. Those may come later, once the project has a longer history of
 releases; nothing is promised and there is no date.
+
+## Choose your system
+
+![Diagram: the download for Linux, Windows and macOS](assets/install-platforms-light.png#only-light)
+![Diagram: the download for Linux, Windows and macOS](assets/install-platforms-dark.png#only-dark)
+
+- **Linux**: this page. A Flatpak bundle works on any distribution; `.rpm`, `.deb` and a tarball need a recent one
+  (GTK 4.20 and libadwaita 1.8 or newer).
+- **Windows 10 and 11, 64-bit**: a portable folder, see [Install on Windows](install-windows.md).
+- **macOS 14 or newer, Apple silicon**: an app and a disk image, see [Install on macOS](install-macos.md). No Intel build yet.
+- What differs between the three systems: [Platform support](platform-support.md).
 
 ## Download from GitHub Releases
 
@@ -23,32 +34,17 @@ Open the [latest release](https://github.com/adhadse/Bookx/releases/latest) and 
 | `bookx-0.12.0.x86_64.rpm` | RPM package | Fedora 43 or newer, and other RPM distributions that ship GTK 4.20 and libadwaita 1.8 |
 | `bookx_0.12.0_amd64.deb` | Debian package | Debian, Ubuntu and derivatives that ship GTK 4.20 and libadwaita 1.8 (a recent release; older ones cannot install it) |
 | `bookx-0.12.0-linux-x86_64.tar.gz` | Plain archive with the same files under `usr/` | Arch and everything else; or when you want no package manager involved |
-| `bookx-0.12.0-windows-x64.zip` | Bookx for 64-bit Windows, a folder to unzip (no installer) | Windows 10 or 11, see [Windows](#windows) |
-| `bookx-0.12.0-macos-arm64.dmg` and `.zip` | Bookx.app for Apple silicon Macs, the same app as a disk image and as a zip | Macs with an M1 or newer chip, see [macOS](#macos) |
+| `bookx-0.12.0-windows-x64.zip` | Bookx for 64-bit Windows, a folder to unzip (no installer) | Windows 10 or 11, see [Install on Windows](install-windows.md) |
+| `bookx-0.12.0-macos-arm64.dmg` and `.zip` | Bookx.app for Apple silicon Macs, the same app as a disk image and as a zip | Macs with an M1 or newer chip, see [Install on macOS](install-macos.md) |
 | `SHA256SUMS` | Checksums of all the files above | [Verifying](#verify-your-download) |
 | `*.sigstore.json` | The signature of the file with the same name (also for `SHA256SUMS`) | [Verifying](#verify-your-download) |
 
 The file names follow each package type (`bookx-<version>-<architecture>.<extension>`, `bookx_<version>_amd64.deb`); the examples below use 0.12.0, use the version you downloaded. The Linux and Windows builds are
 for 64-bit Intel/AMD (x86_64); there is no Linux ARM build yet, and the Mac build is for Apple silicon only (no Intel Mac build yet).
 
-#### Windows
-
-1. Download `bookx-0.12.0-windows-x64.zip`, right-click it, choose **Properties**, tick **Unblock** if the box is there, and press OK.
-2. Unzip it into a folder you can write to (Documents, or another drive). Do not unzip it into *Program Files*.
-3. Open the folder and double-click `bin\bookx.exe`. Nothing is installed and nothing needs administrator rights; delete the folder to remove Bookx.
-4. Optional: double-click `Register-FileTypes.cmd` to offer Bookx under **Open with** for e-book files (this user only); `Unregister-FileTypes.cmd` undoes it.
-
-Until the project has a code-signing certificate, **Windows SmartScreen** may show "Windows protected your PC" the first
-time. Choose **More info**, then **Run anyway**. That is expected for a program without a certificate; the
-[checks below](#verify-your-download) tell you the file is the one the project built.
-
-#### macOS
-
-1. Download `bookx-0.12.0-macos-arm64.dmg`, open it and drag **Bookx** to **Applications** (or unzip the `.zip` and move `Bookx.app` yourself).
-2. Until the project has an Apple developer certificate, macOS says **"Bookx" Not Opened** the first time because Apple could not check it. Open **System Settings, Privacy & Security**, scroll down to **Security**, choose **Open Anyway** next to Bookx and confirm with your password. Or run `xattr -dr com.apple.quarantine /Applications/Bookx.app` once in Terminal.
-3. You only have to do this the first time; after that Bookx opens like any app.
-
-Needs macOS 14 or newer on a Mac with Apple silicon.
+The rest of this page is about **Linux**. The steps for the other two systems, with the first-start confirmation
+(Windows SmartScreen, macOS Gatekeeper) that an unsigned program needs, are on their own pages:
+[Install on Windows](install-windows.md) and [Install on macOS](install-macos.md).
 
 ### Supported distributions
 
@@ -155,6 +151,7 @@ same way; your library and settings stay where they are.
 - Flatpak: `flatpak install --user ./bookx-0.12.0-x86_64.flatpak` again replaces the old version.
 - `.rpm` / `.deb`: `sudo dnf install ./new-file.rpm`, `sudo apt install ./new-file.deb` upgrades in place.
 - Tarball: copy the new tree over the old one.
+- Windows: unzip the new zip into a new folder; macOS: replace `Bookx.app`. See [Install on Windows](install-windows.md#install-update-and-remove) and [Install on macOS](install-macos.md#install-update-and-remove).
 
 Bookx has **no automatic update check and never contacts GitHub by itself**: the app makes no network request you did not
 ask for. Watch the releases (on GitHub: *Watch* → *Custom* → *Releases*, or the releases Atom feed
@@ -166,6 +163,7 @@ ask for. Watch the releases (on GitHub: *Watch* → *Custom* → *Releases*, or 
 - Flatpak: `flatpak uninstall --user com.adhadse.Bookx` (add `--delete-data` to remove its settings; your library folder is never deleted).
 - `.rpm`: `sudo dnf remove bookx`; `.deb`: `sudo apt remove bookx`.
 - Tarball: delete the files you copied (`bookx`, `bookx-cli`, the desktop file, icons, metainfo and `share/locale/*/LC_MESSAGES/bookx.mo`).
+- Windows: delete the `Bookx` folder (and run `Unregister-FileTypes.cmd` first if you registered the file types); macOS: drag `Bookx.app` to the Bin. The steps, with the settings folders, are in [Install on Windows](install-windows.md#install-update-and-remove) and [Install on macOS](install-macos.md#install-update-and-remove).
 
 Your library folder (`~/Documents/Bookx Library` by default) holds your books and is **not** removed by any of these.
 
@@ -242,7 +240,9 @@ accessibility bus by itself.
 
 The package registers Bookx for EPUB, KEPUB, MOBI, AZW, AZW3, FB2, FBZ, CBZ, CBR, CBT, PDF, RTF, ODT, DOCX, LRF and CHM
 (as an *Open With* choice; it does not take over PDF) and for `bookx://` [links](troubleshooting.md#bookx-links).
-Text, HTML and Markdown files are not registered; add them from inside Bookx.
+Text, HTML and Markdown files are not registered; add them from inside Bookx. On Windows the entries are added by
+`Register-FileTypes.cmd` ([how](install-windows.md#open-with-and-file-types)); on macOS the app registers itself as an
+alternative for these types ([how](install-macos.md#open-with-and-the-dock)).
 
 ## Where things are stored
 
@@ -253,29 +253,37 @@ Text, HTML and Markdown files are not registered; add them from inside Bookx.
 | Dictionaries | `~/.local/share/bookx/dictionaries/` | `~/.var/app/com.adhadse.Bookx/data/bookx/dictionaries/` |
 | Plugins and patches | `~/.local/share/bookx/plugins/`, `~/.local/share/bookx/patches/` | `~/.var/app/com.adhadse.Bookx/data/bookx/plugins/`, `.../patches/` |
 
+On **Windows** and **macOS** the folders are different, see [where your data is on Windows](install-windows.md#where-your-data-is)
+(`%APPDATA%\adhadse\Bookx`) and [on macOS](install-macos.md#where-your-data-is)
+(`~/Library/Application Support/com.adhadse.Bookx`). The default library folder is *Documents/Bookx Library* on all three.
+
 !!! note "Limitations"
     - Linux x86_64, Windows x64 and macOS on Apple silicon. There is no AppImage, no Linux ARM build and no Intel Mac
       build. Flathub, Homebrew, winget and Scoop are not available (see [Why is Bookx not on Flathub?](#questions-and-answers)).
     - The Windows and macOS versions have had less testing on real computers than the Linux one, and are not signed with
-      a publisher certificate yet (see [Windows](#windows) and [macOS](#macos) above for the first start).
+      a publisher certificate yet (see [Install on Windows](install-windows.md#the-first-start) and
+      [Install on macOS](install-macos.md#the-first-start) for the first start).
     - Before every release the `.rpm`, `.deb` and tarball are installed and started on Fedora 43, 44 and 45, Ubuntu
       25.10 and 26.04, Debian testing and Arch (clean containers; no real desktop session). Anything else is not
       tested: if a package does not install on your system, use the Flatpak bundle and
       [report it](troubleshooting.md#reporting-a-bug).
     - The Flatpak has been built and started on one machine only; devices and the natural voices are not tested inside
       the sandbox. The Flatpak translations are the built-in ones (see [Translating Bookx](translating.md)).
-    - Older GNOME releases (before 49) are not supported when you build from source; the Flatpak needs the GNOME 51
-      runtime (Flatpak downloads it for you).
+    - A desktop older than GNOME 49's libraries (GTK before 4.20, libadwaita before 1.8) cannot build Bookx from source or
+      run the native packages; the Flatpak needs the GNOME 51 runtime (Flatpak downloads it for you).
 
 ## Build from source
 
 Prefer this when you want the newest code, a distribution package that does not exist, or to contribute. Developers: the
-workflow is in the [README](https://github.com/adhadse/Bookx#quick-start) and `_developer/docs.md`.
+workflow is in the [README](https://github.com/adhadse/Bookx#quick-start) and `_developer/docs.md`. This section is for Linux. The Windows
+zip and the Mac app are built by the project's GitHub workflows from the same source (on Windows with MSYS2 and
+`build-aux/windows-bundle.sh`, on macOS with Homebrew's GTK 4 and `build-aux/macos-bundle.sh`; the scripts are in the
+[repository](https://github.com/adhadse/Bookx/tree/main/build-aux)); the normal route is to download the release file.
 
 ### Requirements
 
-- GNOME 49 or newer: **GTK 4.20** and **libadwaita 1.8** or newer, and **GtkSourceView 5.6** or newer (the code view of the
-  [book editor](editing.md)).
+- **GTK 4.20** and **libadwaita 1.8** or newer (GNOME 49 ships them; any desktop does), and **GtkSourceView 5.6** or newer
+  (the code view of the [book editor](editing.md)).
 - A recent stable Rust toolchain.
 - Optional: `espeak-ng` and `pacat`/`pw-cat` (PulseAudio or PipeWire) for natural voices in [read aloud](read-aloud.md);
   system Hunspell dictionaries for [spell checking](editing.md#spelling).
@@ -384,6 +392,6 @@ reverse proxy: [Put Bookx behind a reverse proxy](reverse-proxy.md).
     nobody else's repackaged build is endorsed by the project.
 
 ??? question "Is there a Windows or macOS version?"
-    Yes, for 64-bit Windows and for Macs with Apple silicon; see [Windows](#windows) and [macOS](#macos) above. There is no
-    Intel Mac build yet. They are newer than the Linux version and are not signed with a publisher certificate yet, so
+    Yes, for 64-bit Windows and for Macs with Apple silicon; see [Install on Windows](install-windows.md) and
+    [Install on macOS](install-macos.md). There is no Intel Mac build yet. They are newer than the Linux version and are not signed with a publisher certificate yet, so
     Windows and macOS ask you to confirm the first start.

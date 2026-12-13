@@ -7,7 +7,7 @@
   <summary>E-book library, reader and editor</summary>
   <description>
     <p>
-      Bookx is a native GNOME application for your e-books, written entirely in Rust.
+      Bookx is an application for your e-books, written entirely in Rust with GTK 4. It runs on Linux, Windows and macOS.
       It combines a Calibre-style library, a distraction-free reader and a full EPUB editor.
     </p>
     <ul>

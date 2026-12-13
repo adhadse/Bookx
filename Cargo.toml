@@ -8,7 +8,7 @@ version = "0.12.0"
 authors = ["Anurag Dhadse <hello@adhadse.com>"]
 edition = "2024"
 rust-version = "1.85"
-description = "A modern, pure-Rust e-book library, reader and editor for GNOME"
+description = "A modern, pure-Rust e-book library, reader and editor for Linux, Windows and macOS"
 publish = false
 license = "GPL-3.0-or-later"
 
@@ -92,7 +92,7 @@ license-file = ["LICENSE", "0"]
 section = "gnome"
 priority = "optional"
 extended-description = """\
-Bookx is a native GNOME application for your e-books, written entirely in Rust: a Calibre-style library, a reader and an EPUB editor."""
+Bookx is an application for your e-books, written entirely in Rust with GTK 4: a Calibre-style library, a reader and an EPUB editor."""
 depends = "libc6 (>= 2.42), libgtk-4-1 (>= 4.20), libadwaita-1-0 (>= 1.8), libgtksourceview-5-0"
 recommends = "espeak-ng, pulseaudio-utils | pipewire-bin"
 assets = [
@@ -115,7 +115,7 @@ name = "bookx"
 # (libcrypto.so.4 and so on) and make the package uninstallable on any other release. The needed packages are named below.
 auto-req = "no"
 license = "GPL-3.0-or-later"
-summary = "A modern e-book library, reader and editor for GNOME"
+summary = "A modern e-book library, reader and editor"
 url = "https://bookx.adhadse.com"
 assets = [
     { source = "target/release/bookx", dest = "/usr/bin/bookx", mode = "755" },

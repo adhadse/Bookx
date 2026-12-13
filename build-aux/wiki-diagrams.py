@@ -151,6 +151,106 @@ def deep_check_scope(scheme):
     return c.done()
 
 
+def _flow3(scheme, boxes, note, arrows=("", ""), height=300, accent=1):
+    """Three boxes in a row joined by arrows, a note underneath: the shape most of the platform diagrams have."""
+    c = Canvas(920, height, scheme)
+    c.tag()
+    for i, (title, rows) in enumerate(boxes):
+        c.box(20 + 310 * i, 70, 260, 150, title, rows, accent=(i == accent))
+    if arrows[0]:
+        c.arrow(284, 125, 326, 125, arrows[0])
+        c.arrow(594, 125, 636, 125, arrows[1])
+    for i, line in enumerate(note):
+        c.text(460, 244 + i * 20, line, 14, colour="dim", anchor="ma")
+    return c.done()
+
+
+def install_platforms(scheme):
+    return _flow3(scheme, [
+        ("Linux", ["Flatpak bundle, .rpm, .deb,", "or tarball (x86_64)", "use your package manager"]),
+        ("Windows", ["a .zip (64-bit Windows):", "unzip it, run bin\\bookx.exe", "nothing is installed"]),
+        ("macOS", ["a .dmg or .zip (Apple", "silicon): drag Bookx to", "the Applications folder"]),
+    ], ["Every file is on GitHub Releases, with SHA256SUMS and a signature. Intel Macs: no build yet."])
+
+
+def windows_smartscreen(scheme):
+    return _flow3(scheme, [
+        ("1. The warning", ["a blue box: Windows", "protected your PC", "(do not press Don't run)"]),
+        ("2. More info", ["click the words", "More info in the box", "(under the paragraph)"]),
+        ("3. Run anyway", ["a button Run anyway", "appears: click it", "Bookx starts"]),
+    ], ["This is a drawing of the steps, not a screenshot. It appears only the first time, and only for a program without a publisher",
+        "certificate; the wording can differ a little between Windows 10 and 11."], arrows=("then", "then"), height=310)
+
+
+def windows_file_types(scheme):
+    return _flow3(scheme, [
+        ("Register-FileTypes.cmd", ["in the Bookx folder,", "double-click it", "(no administrator)"]),
+        ("Your user only", ["Bookx is added to the", "per-user registry list of", "Open with programs"]),
+        ("Open with > Bookx", ["right-click an .epub, .fb2,", ".cbz ... and choose", "Open with, Bookx"]),
+    ], ["Unregister-FileTypes.cmd undoes it. Windows keeps your default program for each type: Bookx is offered, not forced."],
+        arrows=("writes", "offers"))
+
+
+def windows_data(scheme):
+    c = Canvas(920, 280, scheme)
+    c.tag()
+    c.box(20, 50, 420, 190, "Settings and data", ["%APPDATA%\\adhadse\\Bookx\\config  (settings)", "%APPDATA%\\adhadse\\Bookx\\data  (voices, dictionaries,", "plugins, patches)", "%LOCALAPPDATA%\\adhadse\\Bookx  (cache, log)"], accent=True)
+    c.box(480, 50, 420, 190, "Your books", ["Documents\\Bookx Library", "(the default; change it in", "Preferences, Library)", "the Bookx folder you unzipped has no data"])
+    return c.done()
+
+
+def macos_gatekeeper(scheme):
+    return _flow3(scheme, [
+        ("1. Open Bookx", ["macOS says Bookx Not", "Opened. Press Done", "(not Move to Trash)"]),
+        ("2. Privacy & Security", ["System Settings > Privacy", "& Security, scroll down to", "Security: Open Anyway"]),
+        ("3. Confirm", ["press Open Anyway again,", "type your password:", "Bookx starts"]),
+    ], ["A drawing of the steps, not a screenshot. Or, once, in Terminal: xattr -dr com.apple.quarantine /Applications/Bookx.app",
+        "Only the first start asks; the wording can differ between macOS versions."], arrows=("then", "then"), height=310)
+
+
+def macos_keys(scheme):
+    c = Canvas(920, 270, scheme)
+    c.tag()
+    c.box(20, 50, 420, 170, "Linux and Windows", ["Ctrl+O  add books", "Ctrl+F  search", "Ctrl+,  preferences", "Ctrl+Q  quit"])
+    c.box(480, 50, 420, 170, "macOS", ["Cmd+O  add books", "Cmd+F  search", "Cmd+,  preferences", "Cmd+Q  quit,  Cmd+M  minimise"], accent=True)
+    c.arrow(444, 135, 476, 135)
+    return c.done()
+
+
+def macos_open_with(scheme):
+    return _flow3(scheme, [
+        ("Finder", ["right-click an e-book,", "Open With, Bookx; or drop", "it on the Dock icon"]),
+        ("Bookx", ["adds the book to the", "library; a running Bookx", "uses its open window"]),
+        ("Your library", ["the book is in the", "library folder; the", "original is not changed"]),
+    ], ["Bookx is offered as an alternative: Books and Preview stay the default program for the types they open."],
+        arrows=("opens", "copies"))
+
+
+def macos_data(scheme):
+    c = Canvas(920, 280, scheme)
+    c.tag()
+    c.box(20, 50, 420, 190, "Settings and data", ["~/Library/Application Support/", "com.adhadse.Bookx  (settings, voices,", "dictionaries, plugins, log)", "~/Library/Caches/com.adhadse.Bookx"], accent=True)
+    c.box(480, 50, 420, 190, "Your books", ["~/Documents/Bookx Library", "(the default; change it in", "Preferences, Library)", "Passwords: the login keychain"])
+    return c.done()
+
+
+def platform_support(scheme):
+    c = Canvas(920, 330, scheme)
+    c.tag()
+    c.box(20, 50, 280, 230, "Linux", ["everything", "devices (USB, MTP), media keys,", "Flatpak, Deep Check,", "firewall hints, GNOME", "online accounts"], accent=True)
+    c.box(320, 50, 280, 230, "Windows (x64)", ["the library, reader, editor,", "conversion, servers, backup,", "read aloud, audiobooks", "not: device detection, media", "keys, Deep Check, Flatpak"])
+    c.box(620, 50, 280, 230, "macOS (Apple silicon)", ["the same as Windows, with", "Cmd shortcuts and the", "Keychain", "not: device detection, media", "keys, Deep Check, Flatpak"])
+    return c.done()
+
+
+def platform_tested(scheme):
+    return _flow3(scheme, [
+        ("Linux", ["packages installed and", "started in clean containers", "(Fedora, Ubuntu, Debian, Arch);", "GNOME Shell session tests"]),
+        ("Windows", ["Windows 11 Evaluation in a", "virtual machine: every", "feature. Windows 10: not tried"]),
+        ("macOS", ["macOS 26 in a virtual machine,", "macOS 27 on a real Mac.", "macOS 14, 15, Intel: not tried"]),
+    ], ["Not tried yet on Windows or macOS: a screen reader (Narrator, NVDA, VoiceOver), a touch screen, Bluetooth audio."], accent=-1)
+
+
 def _proxy(name):
     """A diagram of the reverse-proxy page: the layouts are in build-aux/proxy_diagrams.py, drawn on this Canvas."""
     def draw(scheme):
@@ -162,7 +262,10 @@ def _proxy(name):
     return draw
 
 
-DIAGRAMS = {"abs-overview": abs_overview, "abs-place": abs_place, "abs-linked": abs_linked, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope,
+DIAGRAMS = {"install-platforms": install_platforms, "windows-smartscreen": windows_smartscreen, "windows-file-types": windows_file_types,
+    "windows-data": windows_data, "macos-gatekeeper": macos_gatekeeper, "macos-keys": macos_keys, "macos-open-with": macos_open_with,
+    "macos-data": macos_data, "platform-support": platform_support, "platform-tested": platform_tested,
+    "abs-overview": abs_overview, "abs-place": abs_place, "abs-linked": abs_linked, "abs-limits": abs_limits, "deep-check-flow": deep_check, "deep-check-scope": deep_check_scope,
     "proxy-overview": _proxy("proxy-overview"),
     "proxy-services": _proxy("proxy-services"),
     "proxy-one-address": _proxy("proxy-one-address"),

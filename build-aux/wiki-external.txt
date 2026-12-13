@@ -1,0 +1,73 @@
+# Wiki pictures that are real captures made outside this repository: Windows and macOS windows that a Linux session cannot take.
+# build-aux/wiki-external.py crops, shrinks and frames them into assets/<name>-light.png and -dark.png; the raw captures stay
+# outside git (--src). build-aux/check-wiki-pictures.py checks every block below (see the docstring of wiki-external.py).
+# Every name here must also be listed for its page in build-aux/wiki-pictures.txt, and the page's caption must name the OS.
+# Keys: page (the page or pages, separated by spaces, that show it), os (windows|macos), source (file below --src), crop (x0,y0,x1,y1 in source pixels,
+# optional), width (pixels, default 1000), captured (when, on what: required, plain words).
+
+[win-library]
+page = install-windows.md
+os = windows
+source = windows/library-1x.png
+crop = 105,27,1253,743
+width = 1000
+captured = 2026-12-13, Windows 11 Enterprise Evaluation in a virtual machine, display scale 100 percent, build of the ports workflow
+
+[win-reader]
+page = install-windows.md platform-support.md
+os = windows
+source = windows/reader-light-1x.png
+crop = 0,0,1280,750
+width = 860
+captured = 2026-12-13, Windows 11 Enterprise Evaluation in a virtual machine, display scale 100 percent, task bar cut off
+
+[win-preferences]
+page = install-windows.md
+os = windows
+source = windows/preferences-1x.png
+crop = 105,27,1253,743
+width = 1000
+captured = 2026-12-13, Windows 11 Enterprise Evaluation in a virtual machine, display scale 100 percent
+
+[win-report]
+page = troubleshooting.md
+os = windows
+source = windows/dialog-report-1x.png
+crop = 105,27,1253,743
+width = 1000
+captured = 2026-12-13, Windows 11 Enterprise Evaluation in a virtual machine, display scale 100 percent
+
+[mac-library]
+page = install-macos.md
+os = macos
+source = macos/library-grid.png
+width = 1000
+captured = 2026-12-13, Apple M4 Pro Mac, macOS 27, Retina, system appearance dark, build of the ports workflow
+
+[mac-reader]
+page = install-macos.md
+os = macos
+source = macos/reader-light.png
+width = 860
+captured = 2026-12-13, Apple M4 Pro Mac, macOS 27, Retina, system appearance dark (the reader theme is Light)
+
+[mac-preferences]
+page = install-macos.md
+os = macos
+source = macos/preferences.png
+width = 1000
+captured = 2026-12-13, Apple M4 Pro Mac, macOS 27, Retina, system appearance dark
+
+[mac-about]
+page = troubleshooting.md
+os = macos
+source = macos/about.png
+width = 1000
+captured = 2026-12-13, Apple M4 Pro Mac, macOS 27, Retina, system appearance dark
+
+[mac-editor]
+page = platform-support.md
+os = macos
+source = macos/editor.png
+width = 1000
+captured = 2026-12-13, Apple M4 Pro Mac, macOS 27, Retina, system appearance dark

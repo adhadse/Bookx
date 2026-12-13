@@ -174,7 +174,8 @@ Good to know:
 
 Bookx registers as a media player with the desktop (MPRIS): the **play/pause**, **next** and **previous** keys of your
 keyboard, the GNOME shell media controls and `playerctl` work while the player is open. Next and previous move by
-chapter.
+chapter. This is a Linux feature: on Windows and macOS there are no media keys or system media controls, only the player's
+own buttons and shortcuts.
 
 <figure markdown="1">
 ![The audiobook player](assets/audiobook-player-light.png#only-light)
@@ -229,8 +230,9 @@ few paragraphs or minutes. The two places are not kept in step by themselves: ch
 * The player has been tested with generated audio and a silent output, not yet listened to on a real sound card.
 * No sync of the listening place to other devices or a server (the reading sync of Bookx is for e-books).
 * The sleep timer does not fade the volume out; the sound stops.
-* Sound goes through `pacat` (PulseAudio/PipeWire), `pw-cat` or `aplay`, like read aloud does. If none is installed, the
-  player shows an error when you press play.
+* On Linux, sound goes through `pacat` (PulseAudio/PipeWire), `pw-cat` or `aplay`, like read aloud does. If none is
+  installed, the player shows an error when you press play. On Windows and macOS Bookx plays through the system's own
+  sound output (the default device; there is no device picker) and needs no player program.
 
 ## Questions and answers
 
