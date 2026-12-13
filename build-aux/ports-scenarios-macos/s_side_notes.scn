@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3000,reader:bulk-highlights=500,reader:side-tab=notes,reader:side-open,wait:900,reader:side-state,reader:side-filter=number 33,reader:side-filter=,reader:side-filter=|green||,reader:side-filter=||underline|,reader:side-filter=|||note,reader:side-filter=|yellow||note,reader:side-filter=number 33|blue|,reader:side-filter=zzz,reader:side-filter=,reader:side-act=0:recolor:green,wait:300,reader:side-filter=|green||,reader:side-act=0:note:,wait:300,reader:side-filter=|||note,reader:side-act=1:delete,wait:300,reader:side-state,reader:side-act=0:restyle:underline,wait:300,reader:side-filter=||underline|,quit
+lib=empty
+timeout=120
+ok=side_notes: deleting a highlight from the list removes it|^side: shown=true .* notes=499 
+no=side_notes: no errors or GTK warnings|panicked|CRITICAL

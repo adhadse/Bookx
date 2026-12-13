@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:code:menu,editor:code:rebind=editor.format-bold|<Control><Alt>x,wait:300,editor:code:menu,quit
+lib=empty
+timeout=120
+ok=editor_markup_menu: Bold shows Ctrl+B from the registry|^editor_menu_accel: Bold=<Control>b
+ok=editor_markup_menu: Insert Hyperlink shows its key|^editor_menu_accel: Insert Hyperlink=<Control>k
+ok=editor_markup_menu: Go to Definition shows F12|^editor_menu_accel: Go to Definition=F12
+ok=editor_markup_menu: after rebinding Bold the menu shows the new key|^editor_menu_accel: Bold=<Control><Alt>x
+no=editor_markup_menu: the menu builds without errors or GTK warnings|panicked|CRITICAL

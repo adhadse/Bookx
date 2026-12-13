@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:500,library:shelf-empty,library:shelf-empty-click,wait:400,library:dialog,library:dialog-close,library:shelf=create=Alpha,library:shelf=add=Alpha|1,wait:300,library:shelf=delete-undo=Alpha,wait:300,library:shelf=dump,library:undo-last,wait:500,library:shelf=dump,library:shelf-empty,quit
+lib=empty
+timeout=120
+ok=lib9_shelves: with no shelf the group offers a clickable New Shelf row|^shelf_empty: row=true activatable=true title=Some\("New Shelf"\)
+ok=lib9_shelves: clicking it opens the New Shelf dialog|^dialog: name="[A-Za-z]*" heading="New Shelf"
+ok=lib9_shelves: deleting a shelf needs no confirmation|^shelves: delete-undo shelves 1 -> 0
+ok=lib9_shelves: a toast with Undo says so|^toast: Shelf “Alpha” deleted \[undo\]
+no=lib9_shelves: no errors or GTK warnings|panicked|CRITICAL

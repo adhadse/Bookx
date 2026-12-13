@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:900,prefs:pick=Library,wait:400,prefs:sources-dump,prefs:sources-set=description;openlibrary,prefs:sources-set=series;google,prefs:sources-order=as-written,wait:300,prefs:sources-dump,prefs:sources-set=description;auto,wait:200,prefs:sources-dump,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=sources_priority_ui: every row has a name|^a11y: controls=[0-9]+ problems=0
+no=sources_priority_ui: no errors or GTK warnings|panicked|CRITICAL

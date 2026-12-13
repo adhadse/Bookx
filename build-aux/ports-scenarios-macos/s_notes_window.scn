@@ -1,0 +1,12 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:annotate,library:annotate-more,library:notes,wait:800,library:notes:kind=highlights,library:notes:dump,library:notes:search=pdfquote,library:notes:dump,library:notes:search=,library:notes:group=color,library:notes:dump,library:notes:group=book,library:notes:color=green,library:notes:dump,library:notes:color=,library:notes:hasnote=yes,library:notes:dump,library:notes:hasnote=any,library:notes:book=2,library:notes:dump,library:notes:book=0,library:notes:from=2026-10-05,library:notes:dump,library:notes:from=,library:notes:search=nothing-like-this,library:notes:dump,library:notes:search=,quit
+lib=empty
+timeout=120
+ok=notes_window: the window lists every highlight of every book, grouped by book, newest first|^notes_state: total=5 shown=4 selected=0 sections=\[UI Test Book · Test Author=3;Second Book · Other Author=1\] first=Some\("UI Test Book\|Chapter 1\|devnote remember this"\)
+ok=notes_window: searching finds the PDF highlight and shows its page|^notes_state: total=5 shown=1 selected=0 sections=\[UI Test Book · Test Author=1\] first=Some\("UI Test Book\|page 5\|pdfnote"\)
+ok=notes_window: grouping by colour makes a section per colour|^notes_state: total=5 shown=4 selected=0 sections=\[Yellow=2;Blue=1;Green=1\]
+ok=notes_window: the colour filter keeps the green one (no note, chapter 2)|^notes_state: total=5 shown=1 .*first=Some\("UI Test Book\|Chapter 2\|"\)
+ok=notes_window: the has-a-note filter keeps the three with notes|^notes_state: total=5 shown=3 
+ok=notes_window: the book filter keeps one book|^notes_state: total=5 shown=1 selected=0 sections=\[Second Book
+ok=notes_window: the from-date filter drops the older ones (2 and 3 Oct)|^notes_state: total=5 shown=2 
+ok=notes_window: a search with no match shows nothing|^notes_state: total=5 shown=0 
+no=notes_window: no errors|panicked|CRITICAL

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:cp-new=First,editor:cp-new=Second,editor:cp-dialog,wait:500,editor:cp-controls,a11y-audit:,editor:cp-pin=1,wait:300,editor:cp-controls,editor:cp-delete=2,wait:300,editor:cp-list,editor:cp-controls,editor:toast-info,editor:toast-action,wait:300,editor:cp-list,editor:cp-controls,quit
+lib=empty
+timeout=120
+ok=editor_checkpoint_rows: the toast offers Undo|^editor_toast: text="Checkpoint “Second” deleted" button=Undo
+no=editor_checkpoint_rows: the menu buttons have accessible names|^a11y-problem:
+no=editor_checkpoint_rows: no errors or GTK warnings|panicked|CRITICAL

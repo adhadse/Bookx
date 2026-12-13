@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:menu-dump,reader:ruler-state,reader:ruler=toggle,wait:300,reader:ruler-state,reader:menu-popup,wait:600,a11y-audit:,reader:menu-popdown,quit
+lib=empty
+timeout=120
+ok=reader_menu_structure: every control has an accessible name (menu open)|^a11y: controls=[0-9]+ problems=0
+no=reader_menu_structure: no errors|panicked|CRITICAL

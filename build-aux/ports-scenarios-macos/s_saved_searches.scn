@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:saved=add=Mine|author:test,library:saved=add=Others|author:other,library:saved=add=Both|search:Mine OR search:Others,library:saved=add=Loop|search:Loop,library:saved=dump,library:search=search:Mine,wait:700,library:visible,library:search=search:Both,wait:700,library:visible,library:search=-search:Mine,wait:700,library:visible,library:search=,library:saved=vl=Others,wait:700,library:visible,library:saved=dump,library:saved=vl-off,wait:600,library:visible,library:saved=vl=Others,library:saved=delete=Others,wait:300,library:saved=dump,library:saved=open,wait:600,quit
+lib=empty
+timeout=120
+ok=saved_searches: a search that refers to itself is refused|^saved_error: .*circle
+ok=saved_searches: the window shows which virtual library is active|1 of 2 books · Others
+ok=saved_searches: the virtual library is remembered in the settings|^saved_vl: Others

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:trackers=state,wait:600,library:trackers=window=@W@/goodreads.csv,wait:1500,library:trackers=state,wait:1500,a11y-audit:,library:trackers=press-import,wait:1500,library:trackers=state,wait:1500,quit
+lib=empty
+timeout=120
+ok=win9_trackers_preview: the Import button is in the header and on screen|^dialog_fit: title="Reading Trackers" .* fits=true default_visible=true .*clipped_buttons=0
+ok=win9_trackers_preview: every control of the Trackers window has a name|^a11y: controls=[0-9]+ problems=0
+no=win9_trackers_preview: no errors or GTK warnings|panicked|CRITICAL

@@ -1,0 +1,11 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:dump,reader:ui-tweak:margin=100,reader:ui-tweak:line_height=1.9,reader:ui-tweak:spacing=1.5,wait:800,reader:ui-tweaks-state,reader:ui-tweak:css=p { text-indent: 3em },wait:1500,reader:dump,reader:ui-tweaks-state,reader:use-default,wait:300,reader:ui-tweak:margin=20,wait:800,reader:ui-tweaks-state,reader:reset-look,wait:1500,reader:ui-tweaks-state,reader:ui-tweak:optimal=off,reader:ui-tweak:hyphen=off,wait:800,reader:dump,quit
+lib=empty
+timeout=120
+ok=c_style_tweaks: the hook reports footnote_popup|^footnote_popup: 
+ok=c_style_tweaks: the hook reports wiki|^wiki: 
+ok=c_style_tweaks: the hook reports dict_prompt|^dict_prompt: 
+ok=c_style_tweaks: the hook reports dict_service|^dict_service: 
+ok=c_style_tweaks: the hook reports wiki_image|^wiki_image: 
+ok=c_style_tweaks: the hook reports dict|^dict: 
+ok=c_style_tweaks: the hook reports labels|^labels: 
+no=c_style_tweaks: no errors|panicked|CRITICAL

@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:footer-open,wait:700,a11y-audit:,reader:footer-open,quit
+lib=empty
+timeout=120
+ok=footer_popover: the footer popover was audited|^a11y: controls=
+no=footer_popover: no errors or GTK warnings|panicked|CRITICAL

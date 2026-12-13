@@ -1,0 +1,9 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:annotate,library:annotate-more,library:notes,wait:800,library:notes:export-menu,library:notes:anki-id=apkg:cloze:vocab,library:notes:anki-id=csv:basic,library:notes:anki-id=tsv:basic:vocab,library:notes:anki-id=pdf,library:notes:anki-dialog=apkg,wait:400,library:dialog,library:dialog-close,wait:700,library:notes:toolbar,quit
+lib=empty
+timeout=120
+ok=lib9_notes_menus_900x600: options map to the export id (vocabulary, cloze, package)|^notes_anki: id=Some\("vocab-apkg-cloze"\)
+ok=lib9_notes_menus_900x600: highlights, front/back, CSV|^notes_anki: id=Some\("anki-csv-basic"\)
+ok=lib9_notes_menus_900x600: vocabulary, text file|^notes_anki: id=Some\("vocab-tsv-basic"\)
+ok=lib9_notes_menus_900x600: an unknown file type maps to nothing|^notes_anki: id=None
+ok=lib9_notes_menus_900x600: an Anki entry opens the options dialog|^dialog: name="anki-dialog" heading="Export Anki Flashcards"
+no=lib9_notes_menus_900x600: no errors or GTK warnings|panicked|CRITICAL

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=,reader:ui-vocab-dialog=def=An invented word for things that just work,reader:ui-vocab-dialog=note=my note,reader:ui-vocab-dialog=save,wait:600,vocab:own-dump,reader:vocab-dump,reader:ui-vocab-click,wait:700,reader:ui-vocab-mark=,reader:ui-vocab-mark=remove,wait:500,reader:vocab-dump,vocab:own-dump,quit
+lib=empty
+timeout=120
+ok=vocab_own_term_marked: the term applies to this book by default|^vocab_own_entries: functionality=An invented word for things that just work@Book\("1"\)
+ok=vocab_own_term_marked: clicking a marked term shows your definition in a popover|^vocab_mark: open=true text="An invented word for things that just work"
+no=vocab_own_term_marked: no errors or GTK warnings|panicked|CRITICAL

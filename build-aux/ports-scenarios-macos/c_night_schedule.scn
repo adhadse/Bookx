@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3000,reader:aids:night=off,reader:aids:night=on:00:00:23:59:0.8,reader:aids:night=on:03:00:03:01:0.8,reader:aids:night=off,quit
+lib=empty
+timeout=120
+ok=c_night_schedule: the hook reports night|^night: 
+no=c_night_schedule: no errors|panicked|CRITICAL

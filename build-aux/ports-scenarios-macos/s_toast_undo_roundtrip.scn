@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,app:toast-undo-test,wait:400,app:toast-undo-press,wait:200,app:toast-undo-press,quit
+lib=empty
+timeout=120
+ok=toast_undo_roundtrip: and a second press finds nothing left to undo|^toast_undo: none
+no=toast_undo_roundtrip: no errors or GTK warnings|panicked|CRITICAL

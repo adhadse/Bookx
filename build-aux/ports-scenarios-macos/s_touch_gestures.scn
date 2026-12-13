@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:dump,reader:ui-swipe:-120:5:200,wait:500,reader:dump,reader:ui-swipe:120:0:200,wait:500,reader:dump,reader:ui-swipe:-120:200:200,reader:ui-swipe:-20:0:100,reader:ui-swipe:-200:0:900,wait:400,reader:dump,quit
+lib=empty
+timeout=120
+ok=touch_gestures: a quick left movement is classified as a swipe|^swipe: Some\(Left\)

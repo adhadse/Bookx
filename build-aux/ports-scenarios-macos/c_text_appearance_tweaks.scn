@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:ui-tweaks-state,reader:ui-tweak:weight=600,reader:ui-tweak:word_spacing=0.2,reader:ui-tweak:kerning=off,reader:ui-tweak:widows=3,reader:ui-tweak:book_fonts=off,wait:1200,reader:ui-tweaks-state,reader:ui-tweak:contrast=1,wait:800,reader:ui-tweaks-state,reader:ui-tweak:reset=1,wait:800,reader:ui-tweaks-state,quit
+lib=empty
+timeout=120
+ok=c_text_appearance_tweaks: the hook reports tweaks|^tweaks: 
+ok=c_text_appearance_tweaks: the hook reports tweaked|^tweaked: 
+ok=c_text_appearance_tweaks: the hook reports tweaked2|^tweaked2: 
+no=c_text_appearance_tweaks: no errors|panicked|CRITICAL

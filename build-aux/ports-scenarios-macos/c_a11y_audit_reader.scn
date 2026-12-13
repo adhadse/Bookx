@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,a11y-audit:,reader:toc,wait:500,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_a11y_audit_reader: the hook reports window_fit|^window_fit: 
+ok=c_a11y_audit_reader: the hook reports a11y|^a11y: 
+ok=c_a11y_audit_reader: the hook reports a11y-env|^a11y-env: 
+no=c_a11y_audit_reader: no errors|panicked|CRITICAL

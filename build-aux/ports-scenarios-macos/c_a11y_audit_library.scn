@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,a11y-audit:,wait:300,prefs:,wait:800,a11y-audit:,palette:open,wait:600,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_a11y_audit_library: the hook reports window_fit|^window_fit: 
+ok=c_a11y_audit_library: the hook reports a11y|^a11y: 
+ok=c_a11y_audit_library: the hook reports a11y-env|^a11y-env: 
+ok=c_a11y_audit_library: the hook reports dialog_fit|^dialog_fit: 
+no=c_a11y_audit_library: no errors|panicked|CRITICAL

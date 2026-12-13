@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:sidebar,library:nav=recent,wait:300,library:visible,library:select1,wait:300,library:favourite,wait:300,library:nav=favourites,wait:300,library:visible,library:dump,library:nav=notes,wait:500,library:dump,library:sidebar,library:nav=home,wait:300,library:visible,library:sidebar,quit
+lib=empty
+timeout=120
+ok=sidebar_views: the sidebar lists Home, Recent, Favourites, Notes & Highlights and Online Catalogues with counts|^sidebar: view=home rows=nav-home,nav-recent,nav-favourites,nav-notes,nav-catalogues counts=2,2,0,0,2 panel=true collapsed=false
+ok=sidebar_views: Notes & Highlights opens inside the content area|^view: notes
+ok=sidebar_views: the Favourites count follows|^sidebar: view=home rows=.* counts=2,2,1,0,2 
+no=sidebar_views: no errors|panicked|CRITICAL

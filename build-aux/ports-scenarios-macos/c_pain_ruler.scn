@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:ruler=state,reader:ruler=toggle,wait:1500,reader:ruler=state,reader:ruler=down,reader:ruler=down,reader:ruler=up,reader:ruler=toggle,quit
+lib=empty
+timeout=120
+ok=c_pain_ruler: the hook reports ruler|^ruler: 
+no=c_pain_ruler: no errors|panicked|CRITICAL

@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:900,prefs:pick=MCP,wait:300,prefs:dump,mcp:dump,a11y-audit:,mcp:snippet=claude-code,mcp:snippet=opencode,mcp:snippet=opencode:http,mcp:copied,mcp:port=@MCPPORT@,mcp:enable=on,wait:500,mcp:dump,mcp:snippet=opencode:http,mcp:copied,mcp:ping,wait:200,mcp:dump,mcp:token=regen,wait:500,mcp:ping,mcp:write=on,wait:300,mcp:ping,mcp:dump,mcp:enable=off,wait:300,mcp:ping,mcp:dump,quit
+lib=empty
+timeout=120
+ok=mcp_settings_page: nothing with a token was copied before the server was switched on|^mcp_copied: .*has_token=0
+ok=mcp_settings_page: copying puts the snippet on the clipboard|^mcp_copied: .*has_token=1
+ok=mcp_settings_page: a new token can be made|^mcp_token: changed=1 len=64
+no=mcp_settings_page: every control of the page has an accessible name|^a11y-problem:
+no=mcp_settings_page: the page runs without errors or GTK warnings|panicked|CRITICAL

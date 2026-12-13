@@ -1,0 +1,10 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:a11y-form=suggest,editor:x:a11y-form=preset|text,wait:400,editor:x:a11y-form=read,editor:x:a11y-form=validate,editor:x:a11y-form=set|features=alternativeText:MathML|hazards=none:sound|by=Lab,wait:300,editor:x:a11y-form=set|features=alternativeText|hazards=noSoundHazard|by=Access Lab|cred=Certified|report=https://example.org/r.html|conf=EPUB Accessibility 1.1 - WCAG 2.1 Level AA,wait:400,editor:x:a11y-form=read,editor:x:a11y-form=validate,editor:x:a11y-form=set|features=bogus,editor:dump,editor:cps,quit
+lib=empty
+timeout=120
+ok=editor_struct_a11y: suggestions come from the book (text only, with a reading order)|^editor_x: a11y-form: summary=This publication is text only.*modes=textual .*features=.*readingOrder.*hazards=noSoundHazard
+ok=editor_struct_a11y: the suggestions say what cannot be detected|^editor_notes|^editor_x: a11y-notes: .*cannot be detected
+ok=editor_struct_a11y: a preset is written|^editor_x: a11y-form: summary=This publication is a text-only book.*features=.*tableOfContents
+ok=editor_struct_a11y: the certifier is written and read back|^editor_x: a11y-form: .*by=Access Lab report=https://example.org/r.html
+ok=editor_struct_a11y: a claim the book contradicts is reported|^editor_x: a11y-validate: errors=false .*alternativeText.*no images
+ok=editor_struct_a11y: a value outside the vocabulary is refused|^editor: .*toast=.*accessibilityFeature: .*bogus.* is not
+no=editor_struct_a11y: no errors or GTK warnings|panicked|CRITICAL

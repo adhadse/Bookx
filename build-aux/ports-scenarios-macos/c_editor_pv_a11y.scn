@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:open=OEBPS/chapter-1.xhtml,wait:500,editor:checkpoint,editor:find-in-text=Paragraph 5 of,editor:insert=NEWWORD ,wait:200,editor:css-show,wait:300,a11y-audit:,editor:compare=last,wait:500,a11y-audit:,editor:cmp-close,editor:cp-dialog,wait:500,a11y-audit:,editor:pv-dialog=0|1,wait:500,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_editor_pv_a11y: the hook reports window_fit|^window_fit: 
+ok=c_editor_pv_a11y: the hook reports a11y|^a11y: 
+ok=c_editor_pv_a11y: the hook reports a11y-env|^a11y-env: 
+no=c_editor_pv_a11y: no errors|panicked|CRITICAL

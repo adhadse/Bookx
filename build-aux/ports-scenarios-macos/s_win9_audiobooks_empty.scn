@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:audiobooks=link=@W@/audio,wait:800,library:audiobooks=open,wait:1500,library:audiobooks=state,wait:1500,quit
+lib=empty
+timeout=120
+ok=win9_audiobooks_empty: with nothing to link the window shows No Audiobooks Found|^audiobooks_window: page=empty rows=0 link="Link Selected \(0\)" sensitive=false
+no=win9_audiobooks_empty: no errors or GTK warnings|panicked|CRITICAL

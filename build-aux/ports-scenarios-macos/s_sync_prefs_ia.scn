@@ -1,0 +1,13 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,prefs:,wait:900,prefs:dump,prefs:pick=Devices and Sharing,wait:300,prefs:dump,prefs:sync-req,prefs:sync-dump,prefs:sync-adv,prefs:sync-advanced=open,wait:500,prefs:sync-adv,a11y-audit:,library:icons,prefs:search=Devices and Sharing,wait:400,prefs:dump,prefs:search=privacy,wait:400,prefs:dump,prefs:search=,wait:300,prefs:sync-port=38741,prefs:sync-server=on,wait:600,prefs:sync-dump,prefs:sync-ko,prefs:sync-opds=off,wait:500,prefs:sync-dump,quit
+lib=empty
+timeout=120
+ok=sync_prefs_ia: the page has the four-step setup checklist (server, account, plugin, test) as a stepper, the not-the-Share-password text, the one explanation of Bookx sync (extended KOSync) and no other KOSync label, the requirements as a row that opens a dialog, no /kosync|^prefs_sync_req: rows=0 titles= .*bookx_path=true kosync_text=false koreader_menu=true steps=true account_help=true not_share=true kosync_labels=1 brand=true advanced=true info_rows=0
+ok=sync_prefs_ia: Advanced is collapsed and holds the server address, port and firewall, HTTPS, matching, device name, privacy, reverse proxy and requirements|^prefs_sync_adv: expanded=false server_address=true port=true https=true matching=true device_name=true privacy=true reverse_proxy=true requirements=true firewall=true port_reachable=false
+ok=sync_prefs_ia: opening Advanced reaches the technical fields|^prefs_sync_adv: expanded=true .* port_reachable=true
+ok=sync_prefs_ia: Preferences -> Sync starts with everything off|^prefs_sync: server=false opds=false wifi=off usb=(connected|not-connected) opds=off .* state=off steps=0000 next=[1-4-] primary=setup
+ok=sync_prefs_ia: step 1 turns Bookx sync on (ready, step 1 done)|^prefs_sync: server=true opds=true wifi=on .* state=ready steps=1000
+ok=sync_prefs_ia: the address for the e-reader ends in /bookx|^prefs_share_ko: visible=true address=http://[0-9.]+:38741/bookx$
+ok=sync_prefs_ia: stopping the library server turns Bookx sync off too|^prefs_sync: server=false opds=false wifi=off .* state=off
+ok=sync_prefs_ia: every control of the Sync page has a name|^a11y: controls=[0-9]+ problems=0
+ok=sync_prefs_ia: the icons exist|^icons: checked=[0-9]+ missing=\[\]
+no=sync_prefs_ia: no errors or GTK warnings|panicked|CRITICAL

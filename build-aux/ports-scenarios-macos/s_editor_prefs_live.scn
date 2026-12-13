@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:prefs-dump,editor:prefs-set=tab_width=4,editor:prefs-set=insert_spaces=false,editor:prefs-set=line_numbers=false,editor:prefs-set=right_margin=true,editor:prefs-set=right_margin_column=72,editor:prefs-set=scheme=kate,editor:prefs-set=font=Fira Code 12,wait:400,editor:prefs-dump,editor:open=OEBPS/style.css,wait:300,editor:cursor=0,editor:insert=a { color: #ff0000; background: rgb(0 128 0) }\n,wait:900,editor:prefs-dump,editor:prefs-set=css_colors=false,wait:400,editor:prefs-dump,editor:prefs-set=tab_width=99,wait:300,editor:prefs-dump,editor:prefs-write-scheme=bookx-test,editor:prefs-set=scheme=bookx-test,wait:300,editor:prefs-dump,editor:prefs-open,wait:800,quit
+lib=empty
+timeout=120
+ok=editor_prefs_live: a scheme dropped into the config folder is listed|^editor_scheme: written=true listed=true
+no=editor_prefs_live: no errors or GTK warnings|panicked|CRITICAL

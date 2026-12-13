@@ -107,11 +107,9 @@ fn make_engine(
                     ));
                 }
                 None => {
-                    let Some(release) = pinned_release() else {
-                        return Ok(Err(format!(
-                            "KOReader has no desktop build for this processor ({}).",
-                            std::env::consts::ARCH
-                        )));
+                    let release = match pinned_here() {
+                        Ok(r) => r,
+                        Err(m) => return Ok(Err(m)),
                     };
                     writeln!(
                         err,
@@ -360,6 +358,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_message_for_a_system_without_a_build_names_it() {
+        assert_eq!(
+            no_build_message("macos", "aarch64"),
+            "KOReader has no desktop build for this system (macos, aarch64)."
+        );
+    }
+
     #[cfg(not(unix))]
     #[test]
     fn deep_check_says_it_is_unavailable_without_unix() {
@@ -515,6 +521,15 @@ pub fn engine_cmd(
     engine_cmd_with(cmd, stop, out, err, &HttpFetcher::default())
 }
 
+/// What is said where KOReader has no build to run (`install::pinned_release_for`): macOS, Windows, other processors.
+fn no_build_message(os: &str, arch: &str) -> String {
+    format!("KOReader has no desktop build for this system ({os}, {arch}).")
+}
+
+fn pinned_here() -> Result<Release, String> {
+    pinned_release().ok_or_else(|| no_build_message(std::env::consts::OS, std::env::consts::ARCH))
+}
+
 /// Whether bubblewrap and prlimit are available (the engine runs only on Unix; elsewhere neither is).
 #[cfg(unix)]
 fn engine_isolation() -> (bool, bool) {
@@ -598,12 +613,7 @@ pub fn engine_cmd_with(
             Ok(0)
         }
         EngineCmd::InstallEngine { json } => {
-            let Some(release) = pinned_release() else {
-                bail!(
-                    "KOReader has no desktop build for this processor ({})",
-                    std::env::consts::ARCH
-                );
-            };
+            let release = pinned_here().map_err(|m| anyhow::anyhow!(m))?;
             if let Some(i) = find_installed(&root).filter(|i| i.version == release.version) {
                 writeln!(
                     out,

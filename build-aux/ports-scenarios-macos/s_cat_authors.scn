@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:authors=dump,library:authors=merge=Samuel Clemens|S. Clemens>>Mark Twain,wait:600,library:authors=dump,library:authors=open,wait:700,library:authors=rename-preview=Mark Twain>>Mark Twain Jr,wait:500,library:undo=1,wait:500,library:authors=dump,quit
+lib=empty
+timeout=120
+ok=cat_authors: both old spellings are remembered as aliases|^authors_aliases: 2$

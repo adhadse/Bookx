@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:profile=dump,quit
+lib=empty
+timeout=120
+ok=c_profiles_migrate: the hook reports reader_profile|^reader_profile: 
+no=c_profiles_migrate: no errors|panicked|CRITICAL

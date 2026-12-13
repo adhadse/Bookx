@@ -1,0 +1,9 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:400,library:sidebar,library:key=F9,wait:400,library:sidebar,library:key=F9,wait:400,library:sidebar,library:key=<Control>a,wait:400,library:selection,library:key=Delete,wait:800,library:visible,library:key=<Control>comma,library:key=<Control>question,library:key=F1,library:key=<Shift>F9,quit
+lib=empty
+timeout=120
+ok=lib10_standard_keys: Ctrl+A selects all books|lib_key: <Control>a -> lib.select-all
+ok=lib10_standard_keys: Delete moves the selection to Trash|lib_key: Delete -> book.delete
+ok=lib10_standard_keys: Ctrl+, is Preferences|lib_key: <Control>comma -> app.preferences
+ok=lib10_standard_keys: Ctrl+? is Keyboard Shortcuts|lib_key: <Control>question -> app.shortcuts
+ok=lib10_standard_keys: F1 is Help|lib_key: F1 -> app.help
+no=lib10_standard_keys: no errors or GTK warnings|panicked|CRITICAL

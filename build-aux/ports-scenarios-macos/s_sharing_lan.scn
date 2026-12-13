@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,share:lan:short,share:lan:long-enough-pw,wait:400,share:fetch:/opds,share:stop,quit
+lib=empty
+timeout=120
+ok=sharing_lan: a short password is refused before the network is opened|^share_error: .*password
+ok=sharing_lan: a proper password lets sharing start|^share_started: 
+ok=sharing_lan: other devices without the password get 401|^share_fetch /opds: 401

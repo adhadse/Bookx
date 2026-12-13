@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,safe:dump,plugins:enable=org.bookx.example.trim-whitespace,prefs:eink=on,wait:300,quit
+lib=empty
+timeout=120
+ok=editor_plugin_safe_mode: a plugin cannot be switched on in safe mode|^plugin_enable: Err
+no=editor_plugin_safe_mode: no errors or GTK warnings|panicked|CRITICAL

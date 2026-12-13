@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:note=set|author|Test Author|Met at the fair,library:note=get|author|test author,library:note=set|series|S|x,library:note=set|book|x|y,library:select1,wait:400,library:quickview,wait:600,library:dialog,library:note=set|author|Test Author|,library:note=get|author|Test Author,quit
+lib=empty
+timeout=120
+ok=c_lib12_quickview_notes: the hook reports note|^note: 
+ok=c_lib12_quickview_notes: the hook reports dialog|^dialog: 
+no=c_lib12_quickview_notes: no errors|panicked|CRITICAL
