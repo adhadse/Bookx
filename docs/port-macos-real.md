@@ -373,7 +373,7 @@ Done on 2026-12-12 after the last run:
 
 ## 11. Clean-up (second round, 2026-12-14)
 
-* The test folder `~/bookx-port-test` (bundle, samples, work folders, 15 MB of logs, a Tart download that never got past 90 MB) was
+* The test folder `~/bookx-port-test` (bundle, samples, work folders, logs, a Tart download that never got past 90 MB) was
   deleted. No VM or image existed (`~/.tart` never created, `TART_HOME` was inside the test folder), so nothing was stopped or deleted for Tart.
 * Found in `~/Library` and removed: `Caches/com.github.cirruslabs.tart` and `HTTPStorages/com.github.cirruslabs.tart` (Tart's own HTTP
   caches from the failed pull; both created during this round). No `com.adhadse.Bookx.plist` was present this time, no `*bookx*` file in
