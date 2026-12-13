@@ -91,6 +91,11 @@ class DesktopPackageCheck(unittest.TestCase):
             r = subprocess.run([SCRIPT, "windows", f.name], capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
 
+    def test_a_long_listing_still_passes(self):
+        # grep -q under pipefail used to fail with "Broken pipe" on a real package (thousands of entries)
+        r = check("windows", WINDOWS + [f"Bookx/share/icons/Adwaita/{i}.png" for i in range(20000)])
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_an_unknown_kind_is_a_usage_error(self):
         r = check("beos", WINDOWS)
         self.assertEqual(r.returncode, 2)

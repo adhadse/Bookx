@@ -4,6 +4,7 @@
 #   build-aux/desktop-package-check.sh windows bookx-0.12.0-windows-x64.zip
 #   build-aux/desktop-package-check.sh macos   bookx-0.12.0-macos-arm64.zip
 #
+# (A listing is searched with here-strings, not `printf | grep -q`: with pipefail the early exit of grep -q breaks the pipe on a long listing.)
 # Needs `unzip` only (the runners have it; the unit tests in build-aux/tests/test_desktop_package_check.py use it too).
 # Checks: the files the app cannot start without are there, every name is relative and has no `..` or backslash, and
 # nothing that must never ship is in it: the KOReader engine (Deep Check downloads it on demand, docs/releasing.md),
@@ -46,13 +47,13 @@ listing=$(unzip -Z1 "$zip") || { echo "desktop-package-check: $zip is not a read
 fail=0
 
 for r in "${required[@]}"; do
-    printf '%s\n' "$listing" | grep -qxF -- "$r" || { echo "desktop-package-check: missing $r" >&2; fail=1; }
+    grep -qxF -- "$r" <<<"$listing" || { echo "desktop-package-check: missing $r" >&2; fail=1; }
 done
 
-bad_name=$(printf '%s\n' "$listing" | grep -E '^/|(^|/)\.\.(/|$)|\\' || true)
+bad_name=$(grep -E '^/|(^|/)\.\.(/|$)|\\' <<<"$listing" || true)
 [ -z "$bad_name" ] || { echo "desktop-package-check: unsafe or non-portable names:" >&2; printf '%s\n' "$bad_name" | head -5 >&2; fail=1; }
 
-forbidden=$(printf '%s\n' "$listing" | grep -i -E 'koreader|luajit|\.pdb$|\.sigstore\.json$|(^|/)\.git(/|$)|(^|/)target/' || true)
+forbidden=$(grep -i -E 'koreader|luajit|\.pdb$|\.sigstore\.json$|(^|/)\.git(/|$)|(^|/)target/' <<<"$listing" || true)
 [ -z "$forbidden" ] || { echo "desktop-package-check: files that must not ship:" >&2; printf '%s\n' "$forbidden" | head -5 >&2; fail=1; }
 
 [ "$fail" = 0 ] || exit 1

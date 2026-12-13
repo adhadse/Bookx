@@ -333,7 +333,7 @@ jobs:
           dmg=$(ls dist/Bookx-*-macos-"$ARCH".dmg)
           mnt="$RUNNER_TEMP/dmg"
           mkdir -p "$mnt"
-          for attempt in 1 2 3; do hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" && break; sleep 5; done
+          for _ in 1 2 3; do hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" && break; sleep 5; done
           ls -la "$mnt"
           [ -d "$mnt/Bookx.app" ] || { echo "no Bookx.app in the dmg" >&2; hdiutil detach "$mnt" || true; exit 1; }
           rm -rf "$RUNNER_TEMP/dmg-app" && mkdir "$RUNNER_TEMP/dmg-app"
