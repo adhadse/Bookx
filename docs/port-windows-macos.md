@@ -24,7 +24,9 @@ does **not** prove anything about interaction, input, IME, accessibility or a GP
 `GSK_RENDERER=cairo`, because the runners have no GPU.
 
 The workflow is `.github/workflows/ports.yml`: manual and on pull requests that touch its own files, **not** part of the
-`required` gate, not part of `release.yml`, publishes nothing (artifacts last 7 days). The steps live in scripts so they
+`required` gate, publishes nothing (artifacts last 7 days). The build, bundle, package check and smoke test live in the reusable
+`.github/workflows/package-desktop.yml`, which `release.yml` calls too (decisions: [port-release-notes.md](port-release-notes.md); procedure:
+[releasing.md](releasing.md#windows-and-macos-packages)). The steps live in scripts so they
 also run by hand: `build-aux/ports-steps.sh audit|test`, `build-aux/windows-bundle.sh`, `build-aux/macos-bundle.sh`
 (`SKIP_DMG=1`), `build-aux/ports-smoke.sh BOOKX CLI OUTDIR`.
 
@@ -132,7 +134,7 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
   entitlements (the bundled GTK libraries are third party dylibs: `codesign --deep` ordering is already handled
   inside-out in `macos-bundle.sh`; library validation may need `com.apple.security.cs.disable-library-validation`),
   `notarytool` submission and stapling, a `.dmg`. The scaffolding for this exists in `macos-bundle.sh` and
-  `package-native.yml` (secrets `APPLE_*`), untested. Universal binary: today it is two separate builds (arm64, x86_64);
+  `package-native.yml` and now `package-desktop.yml` (secrets `APPLE_*`, used by the release only when they exist), untested with a real certificate. Universal binary: today it is two separate builds (arm64, x86_64);
   `lipo` over the two bundles is possible but the Homebrew dylibs differ per arch, so keep two downloads.
 * **Windows**: unsigned zip triggers SmartScreen; a code-signing certificate (EV or Azure Trusted Signing) is needed for a
   quiet install. The zip is what winget (portable) and Scoop consume (see [windows-port.md](windows-port.md)); an

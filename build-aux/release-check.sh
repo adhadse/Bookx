@@ -104,6 +104,40 @@ ok "deb/rpm asset sources exist (data files and docs)"
 [ -f data/icons/hicolor/scalable/apps/$APP_ID.svg ] && [ -f data/icons/hicolor/scalable/apps/$APP_ID-symbolic.svg ] \
     && ok "scalable and symbolic icons" || bad "app icons missing"
 
+echo "==> Windows and macOS packages (docs/releasing.md)"
+for f in .github/workflows/package-desktop.yml build-aux/windows-zip.sh build-aux/windows-bundle.sh build-aux/macos-bundle.sh \
+         build-aux/macos-entitlements.plist build-aux/desktop-package-check.sh build-aux/release-body.sh build-aux/ports-smoke.sh; do
+    [ -f "$f" ] || bad "missing $f"
+done
+grep -q 'package-desktop.yml' .github/workflows/release.yml && grep -q 'package-desktop.yml' .github/workflows/ports.yml \
+    && ok "release.yml and ports.yml build the packages through the same reusable workflow" \
+    || bad "release.yml and ports.yml must both call package-desktop.yml"
+# the workflows that build or publish files must pin every third-party action by commit SHA, and never use pull_request_target
+unpinned=$(grep -hE '^\s*(-\s+)?uses:\s+[^./ ]' .github/workflows/release.yml .github/workflows/package-desktop.yml .github/workflows/ports.yml \
+    | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
+[ -z "$unpinned" ] && ok "actions of release.yml, package-desktop.yml and ports.yml are pinned by SHA" || bad "an action is not pinned by commit SHA: $unpinned"
+grep -q 'pull_request_target' .github/workflows/release.yml .github/workflows/package-desktop.yml .github/workflows/ports.yml \
+    && bad "pull_request_target in a release workflow" || ok "no pull_request_target"
+if python3 -c 'import yaml' 2>/dev/null; then
+    if python3 - <<'PY'
+import yaml
+r = yaml.safe_load(open(".github/workflows/release.yml"))["jobs"]
+p = r["publish"]
+assert "dry_run" in p["if"] and "refs/tags/v" in p["if"], "publish must be skipped in a dry run and outside a tag"
+assert r["assemble"]["needs"] and set(r["assemble"]["needs"]) >= {"tarball", "distros", "flatpak", "desktop"}, "assemble waits for every build"
+assert p["needs"] == "assemble", "publish waits for assemble"
+for name, job in r.items():
+    if name != "publish":
+        perms = job.get("permissions", {})
+        assert "id-token" not in perms or name == "wiki", f"{name} must not have id-token (only publish signs; wiki deploys Pages)"
+        assert perms.get("contents") != "write", f"{name} must not write contents"
+d = yaml.safe_load(open(".github/workflows/package-desktop.yml"))
+assert "id-token" not in str(d.get("permissions", {})), "package-desktop has no id-token"
+PY
+    then ok "publish is the only job that can write, sign or attest, and it never runs in a dry run"
+    else bad "release.yml publish/permission structure"; fi
+fi
+
 echo "==> workflows"
 if python3 -c 'import yaml' 2>/dev/null; then
     if python3 - <<'PY'
