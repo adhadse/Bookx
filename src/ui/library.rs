@@ -1917,6 +1917,12 @@ impl LibraryView {
 
     /// The books or the notes view in the content area.
     fn show_content(&self) {
+        // a remembered Notes or Catalogues view is shown at start-up, before anything has built its page
+        match self.view {
+            View::Notes => self.ensure_notes(),
+            View::Catalogues => self.ensure_catalogues(),
+            _ => {}
+        }
         self.w.content.set_visible_child_name(match self.view {
             View::Notes => "notes",
             View::Catalogues => "catalogues",
@@ -7778,8 +7784,7 @@ impl SimpleComponent for LibraryView {
                     }
                     // `convertto=<target>:<path>` converts the selected (or first) book without dialogs
                     other if other.starts_with("convertto=") => {
-                        // the first colon: a Windows destination has a drive letter (`mobi:C:/out/t.mobi`)
-                        if let Some((id, dest)) = other[10..].split_once(':') {
+                        if let Some((id, dest)) = crate::export::split_target_dest(&other[10..]) {
                             let book =
                                 self.selected.first().copied().or_else(|| {
                                     self.shared.lib.borrow().books.first().map(|b| b.id)

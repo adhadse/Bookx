@@ -13,6 +13,10 @@ python3 build-aux/ports-scenarios/run.py --exe PATH/bookx --cli PATH/bookx-cli -
 #   --no-net               skip the scenarios that need the internet (also NET=0 style CI)
 #   --audio                the machine has an audio output (a virtual one is fine)
 #   --user                 the account has a non-ASCII name (scenario `user_profile`)
+#   --ordered              the priority order of order.txt (core reading and library first)
+#   --watch                a visible run (implies --ordered): a pause after each GUI step (--pause S, default 1.5),
+#                          every wait stretched (--slow F), the scenario name on screen and a screenshot every four
+#                          seconds into OUT/watch (Windows: build-aux/winvm/watch.ps1); `vm.sh watch` starts it
 #   --wipe-profile         delete the per-user app folders before every scenario (disposable machines only: the
 #                          `directories` crate ignores XDG_* on Windows and macOS, so scenarios are serial there)
 ```
@@ -42,6 +46,12 @@ Step kinds: `gui` (the app with a dev script; optional `args`, `env`, `timeout`)
 program as an argv list), `open_with = [ProgID, file]` + `gui` (Windows: the registered "open" command line of a ProgID with
 `%1` replaced, what a double click starts), `mkdir`, `copy = [src, dst]`, `write = [file, text]`, `sleep`, and checks
 only (`http = [[url, regex], [url, regex, "POST", body]]`, `files`, `files_absent`, `file_contains = [[file, regex]]`).
+`fullshot = FILE` (Windows) takes a screenshot of the whole screen: the real window with its frame
+(`build-aux/winvm/screenshot.ps1`; the `screens` scenario uses it for the wiki pictures; `{tag}` is `$PORTS_TAG`, the
+display scale of the run). `env = {NAME = "@unset"}` removes a variable the runner sets by default; every scenario starts
+with `BOOKX_NO_FORWARD=1` so a second instance on purpose does not hand its work to the first (Windows single instance,
+`src/single_instance.rs`); `file_rejects = [[file, regex]]` fails when the file matches. `watch = false` in a scenario
+file keeps `--watch` from adding pauses to its dev scripts.
 `background = "name"` starts a program and goes on (`settle` seconds); a later step `kill = "name"` ends it hard
 (`taskkill /F` on Windows, SIGKILL elsewhere) or `wait = "name"` waits for it; `expect` on those steps is matched
 against the background program's output.

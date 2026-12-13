@@ -5106,6 +5106,20 @@ fn segments(
     ]
 }
 
+/// Whether the font of the page has its own glyph for the hyphen of a hyphenated line break.
+fn font_has_ghost_hyphen(ctx: &pango::Context, fd: &pango::FontDescription) -> bool {
+    let lang = ctx
+        .language()
+        .unwrap_or_else(|| pango::Language::from_string("en"));
+    ctx.load_font(fd)
+        .is_none_or(|f| hyphen_usable(f.coverage(&lang).get(paragraph::GHOST_HYPHEN as i32)))
+}
+
+/// A font that has no glyph for the hyphen at all does not get the optimal layout.
+fn hyphen_usable(level: pango::CoverageLevel) -> bool {
+    level != pango::CoverageLevel::None
+}
+
 /// Knuth-Plass: the text is measured on one line, the breaks are planned by
 /// [`paragraph::plan`], forced into the text, and the spaces of every line are stretched with
 /// letter spacing. `None` (keep Pango's breaking) when the plan does not come out the way it was
@@ -5117,6 +5131,11 @@ fn optimal_segments(
     ctx: &pango::Context,
     shape: &Shape,
 ) -> Option<Vec<Seg>> {
+    // the hyphen of a broken word is drawn as U+2010: a font without it (Georgia, the Windows serif) borrows the
+    // glyph of another font, which shows as a gap before the hyphen ("func -"), so Pango breaks those paragraphs
+    if !font_has_ghost_hyphen(ctx, fd) {
+        return None;
+    }
     let probe = make(&p.parts, -1.0, false, 0.0, false);
     if probe.text() != p.text {
         return None;
@@ -6133,6 +6152,24 @@ mod break_tests {
 
     const LB: char = paragraph::LINE_BREAK;
     const GH: char = paragraph::GHOST_HYPHEN;
+
+    #[test]
+    fn a_font_without_the_hyphen_glyph_keeps_pangos_own_breaking() {
+        assert!(!hyphen_usable(pango::CoverageLevel::None));
+        assert!(hyphen_usable(pango::CoverageLevel::Exact));
+        assert!(hyphen_usable(pango::CoverageLevel::Fallback));
+    }
+
+    #[test]
+    fn a_font_is_asked_for_the_ghost_hyphen_and_an_unknown_one_is_not_refused() {
+        let ctx = pangocairo::FontMap::default().create_context();
+        // a family that does not exist falls back to a font of the system: the answer is a plain yes or no, and
+        // a context without any font loads nothing and keeps the optimal layout
+        let fd = pango::FontDescription::from_string("Serif 12");
+        let _ = font_has_ghost_hyphen(&ctx, &fd);
+        let none = pango::FontDescription::from_string("No Such Family Anywhere 12");
+        let _ = font_has_ghost_hyphen(&ctx, &none);
+    }
 
     #[test]
     fn ghost_characters_do_not_count_as_book_text() {

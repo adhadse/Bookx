@@ -807,10 +807,11 @@ impl SimpleComponent for Editor {
 
     fn init_root() -> Self::Root {
         // An application window: its `app.` actions (Preferences, Keyboard Shortcuts, About) resolve and are enabled
+        let (w, h) = crate::app::fitted_to_screen(1380, 860);
         adw::Window::builder()
             .application(&relm4::main_adw_application())
-            .default_width(1380)
-            .default_height(860)
+            .default_width(w)
+            .default_height(h)
             .build()
     }
 

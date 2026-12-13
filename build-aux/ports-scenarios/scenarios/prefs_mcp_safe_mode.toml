@@ -1,0 +1,15 @@
+title = "The AI assistants (MCP) settings page, safe mode, patches and extensions, the update behaviour of the build"
+
+[[step]]
+gui = "prefs:,wait:900,prefs:pick=MCP,wait:300,prefs:dump,mcp:dump,a11y-audit:,mcp:snippet=claude-code,mcp:snippet=opencode:http,mcp:copied,mcp:enable=on,wait:500,mcp:dump,mcp:ping,wait:200,mcp:token=regen,wait:500,mcp:write=on,wait:300,mcp:ping,mcp:enable=off,wait:300,mcp:dump,prefs:pick=Extensions,wait:300,prefs:dump,patches:dump,quit"
+expect = ["^prefs: query=.*selected=MCP", "^mcp: running=0 ", "^mcp_ping: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING", "leaked=1"]
+exit = 0
+
+[[step]]
+label = "safe mode"
+args = ["--safe-mode"]
+gui = "wait:1500,diag:,quit"
+expect = ["Safe mode: on|safe mode true", "^diag: Bookx \\d"]
+reject = ["panicked", "CRITICAL"]
+exit = 0

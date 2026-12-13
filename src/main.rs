@@ -169,6 +169,7 @@ mod sharing;
 mod shelves;
 mod shortcuts;
 mod side_notes;
+mod single_instance;
 mod source_priority;
 mod sync_activity;
 mod sync_bus;
@@ -200,6 +201,14 @@ pub use bookx_core as core;
 use relm4::RelmApp;
 
 fn main() {
+    if let Some(v) = windows_a11y_backend(
+        cfg!(windows),
+        std::env::var("GTK_A11Y").ok().as_deref(),
+        std::env::var("BOOKX_WIN_A11Y").ok().as_deref(),
+    ) {
+        ui::gtk_env::set_before_gtk("GTK_A11Y", v);
+    }
+
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .with_ansi(false)
@@ -212,6 +221,8 @@ fn main() {
     let app = RelmApp::new(config::APP_ID).with_args(vec![]);
     if single_instance_forwarding() {
         forward_links_to_running_instance();
+    } else if windows_forwarding() {
+        forward_over_loopback();
     }
     #[cfg(target_os = "macos")]
     handle_open_document();
@@ -266,6 +277,100 @@ fn single_instance_forwarding() -> bool {
     !cfg!(windows)
 }
 
+/// The GTK accessibility backend on Windows. GTK 4.24's UI Automation backend calls into the page widget's text
+/// interface and crashes the process (a call through a null function pointer, found by the Windows VM scenarios:
+/// keyboard selection, saving a vocabulary word; docs/bugs.md). Until that is fixed the backend is switched off there
+/// (`GTK_A11Y=none`); `BOOKX_WIN_A11Y=1` or a `GTK_A11Y` of the user's own keeps it. Nothing changes elsewhere.
+fn windows_a11y_backend(
+    windows: bool,
+    gtk_a11y: Option<&str>,
+    opt_in: Option<&str>,
+) -> Option<&'static str> {
+    let opted_in = opt_in.is_some_and(|v| !v.is_empty() && v != "0");
+    (windows && gtk_a11y.is_none() && !opted_in).then_some("none")
+}
+
+/// Windows: the running Bookx listens on a loopback socket (`single_instance.rs`) and a second start hands it the
+/// request. Not when `BOOKX_NO_FORWARD` is set (scenarios that run two instances on purpose).
+fn windows_forwarding() -> bool {
+    cfg!(windows) && !single_instance::disabled()
+}
+
+/// Windows: forward this start to the running Bookx and leave, or become the one that listens. Any failure means
+/// "start normally" (the library lock keeps a second window read-only).
+fn forward_over_loopback() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let req = launch::parse(&args);
+    if req.edit || req.safe_mode {
+        return;
+    }
+    let Some(file) = single_instance::instance_file() else {
+        return;
+    };
+    let wire = single_instance::Wire {
+        links: req.links.clone(),
+        files: req.files.iter().map(|p| p.display().to_string()).collect(),
+        docs: req.docs.iter().map(|p| p.display().to_string()).collect(),
+    };
+    if single_instance::forward(&file, &wire) {
+        tracing::info!(
+            "single-instance: handed {} file(s), {} link(s), {} document(s) to the running Bookx",
+            wire.files.len(),
+            wire.links.len(),
+            wire.docs.len()
+        );
+        std::process::exit(0);
+    }
+    match single_instance::serve(&file, |w| {
+        relm4::gtk::glib::MainContext::default().invoke(move || deliver_forwarded(&w));
+    }) {
+        Ok(port) => tracing::info!("single-instance: listening on 127.0.0.1:{port}"),
+        Err(e) => tracing::warn!("single-instance: not listening: {e}"),
+    }
+}
+
+/// A request from a second start arrives on the main thread: the same actions the D-Bus path uses, then the window
+/// is brought forward. The actions exist only once the window is built, so a start-up in progress is waited for.
+fn deliver_forwarded(w: &single_instance::Wire) {
+    use relm4::gtk::glib;
+    use relm4::gtk::prelude::*;
+    tracing::info!(
+        "single-instance: request: {} file(s), {} link(s), {} document(s)",
+        w.files.len(),
+        w.links.len(),
+        w.docs.len()
+    );
+    let w = w.clone();
+    let mut tries = 0;
+    glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+        let app = relm4::main_adw_application();
+        tries += 1;
+        if !app.has_action("open-files") {
+            return if tries > 150 {
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            };
+        }
+        for l in &w.links {
+            app.activate_action("open-uri", Some(&l.to_variant()));
+        }
+        if !w.files.is_empty() {
+            app.activate_action("open-files", Some(&w.files.to_variant()));
+        }
+        for d in &w.docs {
+            app.activate_action("open-doc", Some(&d.to_variant()));
+        }
+        let win = app
+            .active_window()
+            .or_else(|| app.windows().into_iter().next());
+        if let Some(win) = win {
+            win.present();
+        }
+        glib::ControlFlow::Break
+    });
+}
+
 /// A second `bookx` while Bookx runs (`bookx bookx://open?id=3`, Open With, `bookx --doc book.epub`): hands what
 /// it was asked to the running process through application actions and leaves.
 fn forward_links_to_running_instance() {
@@ -295,6 +400,20 @@ fn forward_links_to_running_instance() {
 
 #[cfg(test)]
 mod main_tests {
+    #[test]
+    fn the_windows_accessibility_backend_is_off_unless_asked_for() {
+        use super::windows_a11y_backend as f;
+        assert_eq!(f(true, None, None), Some("none"));
+        assert_eq!(f(true, None, Some("0")), Some("none"));
+        assert_eq!(f(true, None, Some("1")), None, "opted in");
+        assert_eq!(
+            f(true, Some("uia"), None),
+            None,
+            "the user's own choice stays"
+        );
+        assert_eq!(f(false, None, None), None, "other systems are untouched");
+    }
+
     #[test]
     fn forwarding_to_a_running_instance_needs_a_session_bus() {
         assert_eq!(super::single_instance_forwarding(), !cfg!(windows));

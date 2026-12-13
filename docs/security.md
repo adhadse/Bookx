@@ -286,6 +286,21 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-12-13: Windows single instance over a loopback socket (docs/bugs.md #46)
+
+Windows has no session bus, so a second `bookx.exe book.epub` opened a second read-only window. The running Bookx now listens on `127.0.0.1:<port chosen by the system>` and publishes the port and a random secret in `instance.json` in the per-user local data folder (`src/single_instance.rs`). Checklist (section 8):
+
+- **Untrusted bytes?** One line of at most 256 KiB, read within 2 s, JSON with at most 1000 entries; anything else gets `no` and nothing runs. Bad-input tests: `garbage_and_unfinished_lines_are_refused`, `too_many_entries_are_refused`.
+- **Path from a file or the network?** The paths in a request are what the user's own second process was started with, and go through the same `app.open-files` / `open-doc` actions as Open With on Linux (import, never executed). A request is only honoured when it is signed with the secret, so another local account (which can reach the loopback port) cannot make Bookx import anything: `a_request_signed_with_another_secret_is_refused_and_nothing_runs`.
+- **Executes something?** No.
+- **Listener?** Loopback only, an owner-only file (`0600` on Unix, the account's ACL on `%LOCALAPPDATA%` on Windows), a SHA-256 over secret, nonce and body, compared in constant time; the secret never goes over the wire, so a stale file whose port another program now uses learns nothing (`the_secret_never_goes_over_the_wire_and_the_comparison_is_exact`). Replay of a captured request needs a local process that can read loopback traffic of the same machine; it can only repeat an import of a path the user once chose.
+- **New dependency / secret?** No new dependency (`sha2`, `uuid` through `bookx_mcp::generate_token` are already there). The secret lives only in that file and in memory; it is not a configuration field.
+- **Fail-safe:** no file, nobody listening, no answer in 2 s or a wrong answer means "start normally"; the library lock stays the source of truth.
+- **Scenario on the real bundle:** `open_while_running` in the Windows VM.
+
+Also in this change: `src/ui/gtk_env.rs` is a one-line `unsafe` (`glib::setenv` before GTK and any thread start) to set `GTK_A11Y=none` on Windows, because GTK 4.24's UI Automation backend crashes the process through the page text widget (docs/port-windows-vm.md section 3).
+
+
 ### 2026-12-02: OPDS serves books linked from a Calibre library outside the library folder (issue #73)
 
 Linked books keep absolute paths in the catalogue and were refused as "outside the library root". This is a deliberate widening of what the content server reads, so the rule is narrow:
@@ -709,6 +724,9 @@ scanning (CodeQL) is a possible next step. To switch a setting on by hand: repos
 * What `release.yml` does (publish job, never run yet): `SHA256SUMS` of every file, `actions/attest-build-provenance` over
   `dist/*`, `cosign sign-blob --yes --bundle FILE.sigstore.json FILE` for every file including `SHA256SUMS`, then `cosign verify-blob`
   with the identity regexp above, then the GitHub release. `src/release_consistency.rs` checks that these steps stay in the file.
+* Windows and macOS files (decision R6 to R10 in `docs/port-release-notes.md`): built by `package-desktop.yml` with read-only permissions; Authenticode and
+  Developer ID signing use secrets only in guarded steps that exist only for a version tag (`sign: true`), and never in a dry run; `publish` is the only job
+  with `id-token`, and it signs these files with cosign like all others.
 * User steps: wiki `install.md`, "Verify your download" (`sha256sum -c`, `cosign verify-blob`, `gh attestation verify`).
 * Open: SBOM (`cargo cyclonedx`) next to the tarball; pin third-party actions by commit SHA (Dependabot keeps them current);
   verify the Flatpak build provenance; reproducible binaries; first real run and a check that the verify step passes

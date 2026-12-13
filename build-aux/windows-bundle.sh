@@ -2,14 +2,15 @@
 # Collects Bookx and everything it loads into a folder and a zip, from an MSYS2 UCRT64 shell.
 #
 #   cargo build --release -p bookx -p bookx-cli
-#   build-aux/windows-bundle.sh              # -> dist/Bookx/ and dist/Bookx-<version>-windows-x64.zip
+#   build-aux/windows-bundle.sh              # -> dist/Bookx/ and dist/Bookx-<version>-windows-x64.zip (windows-zip.sh)
 #
 # Layout (GLib finds `share` and `lib` relative to the executables, so keep it):
 #   Bookx/bin/bookx.exe, bookx-cli.exe, espeak-ng.exe, *.dll
 #   Bookx/share/{glib-2.0/schemas,icons,gtksourceview-5,espeak-ng-data,...}
 #   Bookx/lib/gdk-pixbuf-2.0/...
 #
-# STATUS: built and smoke-tested in CI only (ports workflow, docs/port-windows-macos.md), never on a real PC. No code signing: SmartScreen will warn on first start of an unsigned exe.
+# STATUS: built and smoke-tested in CI only (ports workflow, docs/port-windows-macos.md), never on a real PC. The release workflow signs bookx.exe and bookx-cli.exe (Authenticode) between this script and
+# windows-zip.sh when the owner has added a certificate (docs/releasing.md); without one SmartScreen warns on first start.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -94,10 +95,4 @@ for mode in Register Unregister; do
 done
 
 echo "==> zip"
-ZIP="$OUT/Bookx-$VERSION-windows-x64.zip"
-rm -f "$ZIP"
-(cd "$OUT" && powershell -NoProfile -Command "Compress-Archive -Path Bookx -DestinationPath '$(basename "$ZIP")'" 2>/dev/null \
-    || zip -qr "$(basename "$ZIP")" Bookx)
-(cd "$OUT" && sha256sum "$(basename "$ZIP")" | tee "$(basename "$ZIP").sha256")
-du -sh "$DIR"
-echo "built $ZIP"
+build-aux/windows-zip.sh

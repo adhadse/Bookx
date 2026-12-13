@@ -2,14 +2,15 @@
 # Builds Bookx.app and a .dmg from a release build, on macOS with Homebrew's GTK 4 stack.
 #
 #   cargo build --release -p bookx -p bookx-cli
-#   build-aux/macos-bundle.sh                # -> dist/Bookx.app and dist/Bookx-<version>-<arch>.dmg
+#   build-aux/macos-bundle.sh                # -> dist/Bookx.app, dist/Bookx-<version>-macos-<arch>.zip and .dmg
 #
 # Environment (all optional):
 #   CODESIGN_IDENTITY   "Developer ID Application: Name (TEAMID)"; without it the app is signed ad hoc ("-"),
 #                       which runs on the machine that built it and needs right-click > Open elsewhere
-#   NOTARY_PROFILE      a `xcrun notarytool store-credentials` profile; with it the dmg is notarized and stapled
+#   NOTARY_PROFILE      a `xcrun notarytool store-credentials` profile; with it the app and the dmg are notarized and stapled
+#                       (the app first, so the zip carries a ticket that works offline; needs CODESIGN_IDENTITY)
 #   TARGET_DIR          where cargo put the binaries (default target/release)
-#   SKIP_DMG=1          only build the .app
+#   SKIP_DMG=1          build the .app and the zip, no .dmg
 #
 # STATUS: builds in CI (ports workflow, docs/port-windows-macos.md) and was run on a real Mac (docs/port-macos-real.md).
 # Needs: brew install gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
@@ -144,20 +145,47 @@ PLIST
 echo "==> signing"
 ID="${CODESIGN_IDENTITY:--}"
 OPTS=(--force --timestamp)
-[ "$ID" = "-" ] || OPTS+=(--options runtime)
+EXEC_OPTS=("${OPTS[@]}")
+# A Developer ID build gets the hardened runtime (notarization requires it). The entitlement lets the program load the
+# ONNX Runtime library that read aloud downloads at run time (signed by Microsoft, not by us).
+[ "$ID" = "-" ] || { OPTS+=(--options runtime); EXEC_OPTS=("${OPTS[@]}" --entitlements build-aux/macos-entitlements.plist); }
 # inside out: libraries first, then the executables, then the bundle
 find "$C/Frameworks" "$C/Resources/lib" -type f \( -name '*.dylib' -o -name '*.so' \) -exec codesign "${OPTS[@]}" -s "$ID" {} \;
-for b in espeak-ng bookx-cli bookx-bin bookx; do codesign "${OPTS[@]}" -s "$ID" "$C/MacOS/$b"; done
-codesign "${OPTS[@]}" -s "$ID" "$APP"
+for b in espeak-ng bookx-cli bookx-bin bookx; do codesign "${EXEC_OPTS[@]}" -s "$ID" "$C/MacOS/$b"; done
+codesign "${EXEC_OPTS[@]}" -s "$ID" "$APP"
 codesign --verify --deep --strict "$APP" && echo "signature verifies"
 
-if [ "${SKIP_DMG:-0}" = 1 ]; then echo "built $APP"; exit 0; fi
+if [ -n "${NOTARY_PROFILE:-}" ] && [ "$ID" != "-" ]; then
+    echo "==> notarize and staple the app"
+    NZIP="$(mktemp -d)/Bookx-notarize.zip"
+    ditto -c -k --keepParent "$APP" "$NZIP"
+    xcrun notarytool submit "$NZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$APP"
+    rm -f "$NZIP"
+fi
+
+echo "==> zip (ditto keeps the signature, the symlinks and the extended attributes)"
+ZIP="$OUT/Bookx-$VERSION-macos-$ARCH.zip"
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+(cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" | tee "$(basename "$ZIP").sha256")
+
+if [ "${SKIP_DMG:-0}" = 1 ]; then echo "built $APP and $ZIP"; exit 0; fi
 
 echo "==> dmg"
-DMG="$OUT/Bookx-$VERSION-$ARCH.dmg"
+DMG="$OUT/Bookx-$VERSION-macos-$ARCH.dmg"
 rm -f "$DMG"
-create-dmg --volname "Bookx $VERSION" --window-size 560 340 --icon-size 96 \
-    --icon Bookx.app 150 160 --app-drop-link 410 160 "$DMG" "$APP"
+# create-dmg lays the window out through Finder (AppleScript), which a CI runner has no session for: --skip-jenkins
+# leaves the layout out there. A second try covers the occasional "Resource busy" of hdiutil.
+DMG_OPTS=()
+[ -z "${CI:-}" ] || DMG_OPTS+=(--skip-jenkins)
+for attempt in 1 2 3; do
+    rm -f "$DMG"
+    create-dmg ${DMG_OPTS[@]+"${DMG_OPTS[@]}"} --volname "Bookx $VERSION" --window-size 560 340 --icon-size 96 \
+        --icon Bookx.app 150 160 --app-drop-link 410 160 "$DMG" "$APP" && break
+    [ "$attempt" -lt 3 ] || { echo "create-dmg failed three times" >&2; exit 1; }
+    sleep 5
+done
 [ "$ID" = "-" ] || codesign --force --timestamp -s "$ID" "$DMG"
 if [ -n "${NOTARY_PROFILE:-}" ] && [ "$ID" != "-" ]; then
     xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait

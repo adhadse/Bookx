@@ -1,0 +1,13 @@
+title = "A library of 3000 books stays responsive: Calibre import, the grid and table views, select all, search"
+
+[[step]]
+run = ["{py}", "{ports}/make_scale_calibre.py", "{work}/scalecal", "3000"]
+exit = 0
+timeout = 300
+
+[[step]]
+gui = "wait:1500,library:calibre-import={work}/scalecal,wait:300,jobs:dump,wait:12000,jobs:dump,library:visible,library:grid,wait:3000,library:fillstate,library:stalls,wait:8000,library:selectall,wait:4000,library:selcount,library:requery-time,library:search=tal,wait:4000,library:selcount,library:search=,wait:4000,library:table,wait:5000,library:fillstate,quit"
+timeout = 240
+expect = ["^calibre_import: imported=3000", "^stalls: sort=\\d+ search=\\d+", "^requery_time: ", "^selcount: model=3000"]
+reject = ["panicked", "CRITICAL"]
+exit = 0

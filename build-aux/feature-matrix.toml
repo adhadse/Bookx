@@ -175,6 +175,7 @@ ui = ["sidebar_views", "sidebar_filter_search", "lib10_sidebar_customize", "lib1
 session = ["library_sidebar"]
 cargo = ["bookx/library_nav"]
 mac = ["s_sidebar_views", "s_lib10_sidebar_customize", "lib_nav"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.views"
@@ -186,7 +187,7 @@ ui = ["lib9_table_sort", "lib9_table_columns_900x600", "lib9_cards", "lib9_group
 session = ["library_tiles_reflow", "library_hero_light"]
 cargo = ["bookx/grid_columns", "bookx/grid_fill"]
 mac = ["s_details_narrow", "s_lib9_grid_empty_click", "lib_views"]
-win = ["cover_display"]
+win = ["cover_display", "library_selection_menus"]
 
 [[feature]]
 id = "library.selection"
@@ -197,6 +198,7 @@ wiki = ["library.md#selecting-books"]
 mac = ["s_lib12_shelf_send", "lib_nav"]
 ui = ["selection_clicks", "lib8_selection_header", "lib12_shelf_send"]
 session = ["library_selection_clicks"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.book-menu"
@@ -207,6 +209,7 @@ wiki = ["library.md#the-book-menu"]
 mac = ["s_lib9_book_menu", "s_lib8_menus", "lib_nav"]
 ui = ["lib9_book_menu", "lib8_menus", "lib9_citation"]
 session = ["library_context_menu"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.main-menu"
@@ -217,6 +220,7 @@ wiki = ["library.md#the-main-menu"]
 mac = ["s_lib8_menus", "s_lib10_standard_keys", "lib_nav"]
 ui = ["lib8_menus", "lib10_standard_keys"]
 session = ["header_menus", "library_standard_keys"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.health"
@@ -226,6 +230,7 @@ src = "src/ui/health.rs, src/library_health.rs"
 wiki = ["library.md#library-health", "library.md#library-health_1", "library.md#library-files-and-layout"]
 ui = ["health_check", "health_tabs", "health_trash", "health_undo_empty", "health_tidy", "health_provenance", "health_auto_snapshots", "health_auto_off", "health_buttons", "health_layout", "health_layout_template", "health_layout_linked", "health_inbox", "health_sync_warning", "lib9_trash_undo"]
 cargo = ["bookx-store/health", "bookx/library_health", "bookx-cli/library_health"]
+win = ["library_health_attention"]
 mac = ["@cli"]
 
 [[feature]]
@@ -248,6 +253,7 @@ wiki = ["library.md#file-integrity"]
 cargo = ["bookx-core/fixity", "bookx-cli/library_health"]
 mac = ["s_health_check"]
 ui = ["health_check"]
+win = ["library_health_attention"]
 
 [[feature]]
 id = "library.attention"
@@ -258,6 +264,7 @@ wiki = ["library.md#needs-attention"]
 ui = ["health_attention", "health_attention_none", "health_attention_dups", "lib11_attention_select", "meta_attention", "meta_weak_filter"]
 cargo = ["bookx/needs_attention", "bookx/health_attention"]
 mac = ["s_health_attention_none"]
+win = ["library_health_attention"]
 
 [[feature]]
 id = "library.favourites"
@@ -269,6 +276,7 @@ ui = ["favourites_rating_tags"]
 session = ["library_favourites_light"]
 cargo = ["bookx/tags"]
 mac = ["c_favourites_rating_tags", "lib_nav"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.search"
@@ -292,6 +300,7 @@ ui = ["lib12_custom_columns"]
 session = ["custom_columns_dialog"]
 cargo = ["bookx-core/custom_columns", "bookx-store/custom_columns", "bookx/library_custom"]
 mac = ["s_lib12_custom_columns", "lib_org"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.replace-fields"
@@ -302,6 +311,7 @@ wiki = ["library.md#search-and-replace"]
 ui = ["lib12_records_replace_marks"]
 cargo = ["bookx-core/replace", "bookx-cli/more"]
 mac = ["s_lib12_records_replace_marks", "lib_org"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.marks"
@@ -311,6 +321,7 @@ src = "src/ui/library.rs"
 wiki = ["library.md#marking-books"]
 mac = ["s_lib12_records_replace_marks", "lib_org"]
 ui = ["lib12_records_replace_marks"]
+win = ["library_selection_menus"]
 
 [[feature]]
 id = "library.related"
@@ -321,6 +332,7 @@ wiki = ["library.md#related-books-and-notes"]
 ui = ["lib12_quickview_notes"]
 cargo = ["bookx/library_related"]
 mac = ["c_lib12_quickview_notes", "lib_notes"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.tag-tree"
@@ -331,6 +343,7 @@ wiki = ["library.md#tags-as-a-tree"]
 ui = ["lib12_tag_tree"]
 cargo = ["bookx/library_tagtree"]
 mac = ["c_lib12_tag_tree", "lib_org"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.series"
@@ -341,6 +354,7 @@ wiki = ["library.md#series"]
 ui = ["meta_series", "meta_series_number"]
 cargo = ["bookx/series_view"]
 mac = ["c_meta_series_number"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.works"
@@ -352,6 +366,7 @@ ui = ["works_*", "meta_works", "cat_formats", "cat_formats_remove", "works_row_a
 session = ["works_editions_light_wide"]
 cargo = ["bookx/works", "bookx/work_groups", "bookx/book_formats", "bookx-store/formats_aliases", "bookx-core/formats_merge"]
 mac = ["s_works_popover", "s_cat_formats"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.authors"
@@ -362,6 +377,7 @@ wiki = ["library.md#authors"]
 ui = ["cat_authors"]
 cargo = ["bookx/authors_view", "bookx-sources/library_tools"]
 mac = ["s_cat_authors"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.drm"
@@ -371,6 +387,7 @@ src = "crates/bookx-core/src/drm.rs"
 wiki = ["library.md#copy-protection"]
 ui = ["cat_drm"]
 cargo = ["bookx-core/drm"]
+win = ["reader_formats_rtl_vertical"]
 
 [[feature]]
 id = "library.trackers"
@@ -381,6 +398,7 @@ wiki = ["library.md#reading-trackers"]
 ui = ["cat_trackers", "win9_trackers_preview"]
 cargo = ["bookx/tracker_sync", "bookx/hardcover_sync", "bookx-sources/hardcover"]
 mac = ["s_win9_trackers_preview"]
+win = ["library_trackers_preflight"]
 
 [[feature]]
 id = "library.audiobooks-view"
@@ -390,6 +408,7 @@ src = "src/ui/audiobooks.rs"
 wiki = ["library.md#audiobooks"]
 mac = ["s_win9_audiobooks_rows", "s_win9_audiobooks_empty"]
 ui = ["cat_audiobooks", "win9_audiobooks_rows", "win9_audiobooks_empty", "audio_badge_corner", "audio_badge_corner_rtl"]
+win = ["audiobook_library_mini"]
 
 [[feature]]
 id = "library.saved-searches"
@@ -400,6 +419,7 @@ wiki = ["library.md#saved-searches-and-virtual-libraries"]
 ui = ["saved_searches", "lib9_saved_and_tips", "win8_saved_undo"]
 cargo = ["bookx/saved_searches"]
 mac = ["s_saved_searches", "lib_org"]
+win = ["library_shelves_saved"]
 
 [[feature]]
 id = "library.shelves"
@@ -410,6 +430,7 @@ wiki = ["library.md#shelves-collections-and-tags"]
 ui = ["shelves", "lib9_shelves", "lib12_shelf_send"]
 cargo = ["bookx/shelves", "bookx-store/store"]
 mac = ["s_shelves", "s_lib9_shelves", "s_lib12_shelf_send", "lib_org"]
+win = ["library_shelves_saved"]
 
 [[feature]]
 id = "library.multi-library"
@@ -420,6 +441,7 @@ wiki = ["library.md#several-libraries"]
 ui = ["library_switcher"]
 cargo = ["bookx/libraries", "bookx-store/store"]
 mac = ["s_library_switcher", "lib_org"]
+win = ["library_shelves_saved"]
 
 [[feature]]
 id = "library.jobs"
@@ -431,6 +453,7 @@ ui = ["jobs_panel", "jobs_layout", "lib9_jobs", "lib9_jobs_button_idle", "device
 session = ["library_jobs_light"]
 cargo = ["bookx/jobs"]
 mac = ["s_jobs_panel", "s_lib9_jobs", "lib_org"]
+win = ["library_shelves_saved"]
 
 [[feature]]
 id = "library.citations"
@@ -441,6 +464,7 @@ wiki = ["library.md#export-citations"]
 ui = ["win8_citations_window", "pain_citations", "copy_with_citation", "lib9_citation"]
 cargo = ["bookx-sources/citation"]
 mac = ["s_win8_citations_window", "s_pain_citations"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.duplicates"
@@ -451,6 +475,7 @@ wiki = ["library.md#duplicates"]
 ui = ["duplicates", "health_attention_dups"]
 cargo = ["bookx/duplicates", "bookx-sources/dedup"]
 mac = ["s_duplicates"]
+win = ["library_health_attention"]
 
 [[feature]]
 id = "library.watched-folder"
@@ -515,6 +540,7 @@ wiki = ["library.md#the-book-menu"]
 ui = ["toast_undo_roundtrip", "lib10_catalogue_remove_undo", "health_trash"]
 cargo = ["bookx/remove_undo"]
 mac = ["s_toast_undo_roundtrip", "s_health_trash"]
+win = ["library_health_attention"]
 
 [[feature]]
 id = "library.covers"
@@ -538,6 +564,7 @@ ui = ["scale_grid_20k", "scale_library_100k", "grid_stalls_2000"]
 session = ["library_scroll_20k", "library_stalls_2000"]
 cargo = ["bookx-store/perf_budgets"]
 mac = ["scale_library"]
+win = ["library_scale"]
 
 [[feature]]
 id = "library.notes-view"
@@ -551,6 +578,7 @@ cargo = ["bookx/notes_view", "bookx-lookup/notes_query"]
 mac = ["s_notes_window", "s_lib9_notes_menus_900x600", "lib_notes"]
 
 # ---------------------------------------------------------------------------------------------------- reader
+win = ["annotations_notes_export"]
 
 [[feature]]
 id = "reader.open-turn"
@@ -586,6 +614,7 @@ wiki = ["reading.md#the-reader-menu"]
 mac = ["s_reader_menu_structure", "c_text_appearance_tweaks", "s_reader_new_keys"]
 ui = ["reader_menu_structure", "reader_text_popover", "text_appearance_tweaks", "reader_new_keys"]
 session = ["header_menus"]
+win = ["reader_menu_typography"]
 
 [[feature]]
 id = "reader.sidebar"
@@ -609,6 +638,7 @@ ui = ["book_map", "win9_book_map", "map_thumb_faithful", "map_thumb_perf"]
 session = ["book_map_wheel_drag", "book_map_look"]
 cargo = ["bookx-lookup/bookmap", "bookx-lookup/mapview", "bookx-lookup/thumbs", "bookx/map_thumb_disk"]
 mac = ["book_map"]
+win = ["reader_select_notes_map"]
 
 [[feature]]
 id = "reader.themes"
@@ -644,6 +674,7 @@ ui = ["footer_config", "footer_popover", "footer_live", "footer_dialog", "ltr_fo
 session = ["reader_footer_popover"]
 cargo = ["bookx/footer_stats"]
 mac = ["c_footer_config", "s_footer_popover", "s_footer_live"]
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "reader.selection"
@@ -655,6 +686,7 @@ ui = ["selection_handles", "selection_handles_columns", "selection_handles_verti
 session = ["reader_selection_handles", "reader_selection_popover_under_dialog"]
 cargo = ["bookx/selection_handles"]
 mac = ["s_selection_handles", "s_keyboard_selection"]
+win = ["reader_select_notes_map"]
 by_hand = { macos = "semi: mouse drag selects text, toolbar shows (docs/port-macos-real.md §6)" }
 
 [[feature]]
@@ -666,6 +698,7 @@ wiki = ["reading.md#typography"]
 ui = ["hyphenation", "optimal_breaks", "style_tweaks"]
 cargo = ["bookx-text/typography", "bookx/tweaks"]
 mac = ["c_hyphenation", "c_optimal_breaks", "c_style_tweaks"]
+win = ["reader_menu_typography"]
 
 [[feature]]
 id = "reader.footnotes"
@@ -700,6 +733,7 @@ ui = ["speed_reading", "speed_reading_page", "speed_reading_keys", "speed_readin
 session = ["speed_reading_real"]
 cargo = ["bookx-lookup/rsvp", "bookx/rsvp_view"]
 mac = ["c_speed_reading", "c_speed_reading_page", "c_speed_reading_keys"]
+win = ["reader_select_notes_map"]
 
 [[feature]]
 id = "reader.ruler"
@@ -711,6 +745,7 @@ ui = ["pain_ruler", "ruler_touch"]
 session = ["reading_ruler_keys"]
 cargo = ["bookx/reading_ruler"]
 mac = ["c_pain_ruler", "c_ruler_touch"]
+win = ["reader_menu_typography"]
 
 [[feature]]
 id = "reader.profiles"
@@ -721,6 +756,7 @@ wiki = ["reading.md#the-sidebar"]
 ui = ["book_looks", "profiles_migrate"]
 cargo = ["bookx/reading_profiles", "bookx/look_sync", "bookx-serve/look_repair"]
 mac = ["c_book_looks", "c_profiles_migrate"]
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "reader.position"
@@ -742,6 +778,7 @@ wiki = ["reading.md#the-sidebar"]
 ui = ["reader_jump_buttons", "reader_goto"]
 cargo = ["bookx/jump_history"]
 mac = ["s_reader_jump_buttons"]
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "reader.big-books"
@@ -763,6 +800,7 @@ wiki = ["troubleshooting.md#a-book-did-not-import"]
 ui = ["reader_open_error", "audio_unplayable"]
 cargo = ["bookx-core/evil_epub", "bookx-formats/evil_inputs"]
 mac = ["c_reader_open_error"]
+win = ["reader_formats_rtl_vertical"]
 
 [[feature]]
 id = "reader.links-images"
@@ -786,6 +824,7 @@ ui = ["fixed_layout", "rtl_text", "rtl_book", "rtl_footer", "ltr_book_tap"]
 session = ["a11y_rtl_keys"]
 
 # ---------------------------------------------------------------------------------------------------- annotations
+win = ["reader_formats_rtl_vertical"]
 
 [[feature]]
 id = "annotations.highlights"
@@ -810,6 +849,7 @@ ui = ["hl_anchor", "hl_repair", "hl_colors"]
 session = ["highlight_import_anchor", "highlight_colors_painted"]
 cargo = ["bookx-core/anchor", "bookx-core/anchor_text", "bookx/highlight_repair"]
 mac = ["s_hl_anchor"]
+win = ["annotations_notes_export"]
 
 [[feature]]
 id = "annotations.history"
@@ -819,6 +859,7 @@ src = "src/annotation_history.rs, src/ui/annotation_history.rs"
 wiki = ["annotations.md#history", "privacy.md#annotation-history"]
 ui = ["annotation_history_restore_after_device_delete"]
 cargo = ["bookx-store/annotation_history", "bookx-store/annotation_history_migration", "bookx/annotation_history"]
+win = ["annotations_notes_export"]
 kind = "logic"
 
 [[feature]]
@@ -840,6 +881,7 @@ wiki = ["annotations.md#import-highlights"]
 ui = ["annotations_import", "annotations_import_devices"]
 cargo = ["bookx/annotation_import"]
 mac = ["s_annotations_import"]
+win = ["annotations_notes_export"]
 
 [[feature]]
 id = "annotations.export"
@@ -850,6 +892,7 @@ wiki = ["annotations.md#export-annotations", "converting.md#exporting-annotation
 ui = ["annotations_export", "notes_readwise_job", "send_with_notes"]
 cargo = ["bookx/annotation_export", "bookx-lookup/export", "bookx-lookup/anki", "bookx/send_notes", "bookx/readwise_sync"]
 mac = ["s_notes_readwise_job", "s_send_with_notes"]
+win = ["annotations_notes_export"]
 
 [[feature]]
 id = "annotations.side-notes"
@@ -862,6 +905,7 @@ cargo = ["bookx/side_notes"]
 mac = ["s_side_notes"]
 
 # ---------------------------------------------------------------------------------------------------- lookup
+win = ["reader_select_notes_map"]
 
 [[feature]]
 id = "lookup.dictionaries"
@@ -873,6 +917,7 @@ ui = ["dictionary", "dictionary_button", "dictionary_missing", "dict_*"]
 session = ["lookup_dictionary", "lookup_dictionary_download"]
 cargo = ["bookx/dict_install", "bookx/dictionaries", "bookx/dict_auto", "bookx/dict_catalog", "bookx-lookup/evil_stardict", "bookx-lookup/dictset"]
 mac = ["s_dictionary_missing"]
+win = ["lookup_dict_vocab"]
 by_hand = { macos = "semi: dictionary button in the selection toolbar (docs/port-macos-real.md §6)" }
 
 [[feature]]
@@ -885,6 +930,7 @@ ui = ["wiki_image", "wiki_image_cached", "wiki_image_offline", "wiki_image_missi
 session = ["lookup_wikipedia", "lookup_translate", "lookup_wikipedia_image", "lookup_wikipedia_image_net"]
 cargo = ["bookx-sources/wikipedia", "bookx/lookup_prefs"]
 mac = ["s_wiki_image", "s_wiki_image_offline", "s_sources_priority_ui"]
+win = ["lookup_dict_vocab"]
 
 [[feature]]
 id = "lookup.vocabulary"
@@ -896,6 +942,7 @@ ui = ["vocabulary", "vocab_*", "win8_vocab_placeholders", "win9_vocab_remove_und
 session = ["vocab_words_page"]
 cargo = ["bookx-lookup/vocab", "bookx/vocabulary", "bookx/vocab_marks"]
 mac = ["s_vocab_own_term_marked", "s_vocab_own_phrase_and_validation", "c_vocab_a11y"]
+win = ["lookup_dict_vocab"]
 
 [[feature]]
 id = "lookup.own-terms"
@@ -907,6 +954,7 @@ ui = ["vocab_own_*"]
 session = ["vocab_own_light_wide", "vocab_own_in_lookup", "vocab_own_keyboard"]
 cargo = ["bookx-lookup/own"]
 mac = ["s_vocab_own_term_marked", "s_vocab_own_phrase_and_validation"]
+win = ["lookup_dict_vocab"]
 
 [[feature]]
 id = "lookup.statistics"
@@ -919,6 +967,7 @@ cargo = ["bookx-lookup/stats", "bookx-store/stats_migration", "bookx/reading_sta
 mac = ["s_reading_stats", "s_win8_stats_empty"]
 
 # ---------------------------------------------------------------------------------------------------- formats-read
+win = ["reader_select_notes_map"]
 
 [[feature]]
 id = "formats-read.pdf"
@@ -930,6 +979,7 @@ ui = ["pdf_*", "pdf_menu_narrow"]
 session = ["pdf_reading"]
 cargo = ["bookx-pdf", "bookx-formats/pdf"]
 mac = ["pdf"]
+win = ["pdf_reader"]
 
 [[feature]]
 id = "formats-read.comics"
@@ -953,6 +1003,7 @@ ui = ["vertical_*"]
 session = ["vertical_reading", "vertical_aozora"]
 cargo = ["bookx-text/pipeline"]
 mac = ["vertical_layout", "vertical_chapters"]
+win = ["reader_formats_rtl_vertical"]
 
 [[feature]]
 id = "formats-read.fb2"
@@ -1000,6 +1051,7 @@ wiki = ["audiobooks.md#the-player"]
 ui = ["audio_mini_*"]
 cargo = ["bookx/mini_player"]
 mac = ["mini_player"]
+win = ["audiobook_library_mini"]
 
 [[feature]]
 id = "audiobooks.media-keys"
@@ -1099,6 +1151,7 @@ src = "src/tts_export.rs, crates/bookx-tts/src/export.rs"
 wiki = ["read-aloud.md#save-as-audio"]
 ui = ["tts_save_audio"]
 cargo = ["bookx/tts_export", "bookx-tts/export"]
+win = ["read_aloud_settings_save"]
 mac = ["readaloud"]
 
 [[feature]]
@@ -1109,6 +1162,7 @@ src = "src/narration.rs, src/overlay_play.rs, crates/bookx-editing/src/media_ove
 wiki = ["read-aloud.md#narrating-a-book-media-overlays"]
 ui = ["editor_narration", "reader_narration", "editor_narration_background"]
 cargo = ["bookx-editing/media_overlay", "bookx-editing/media_overlay_narrate", "bookx/narration", "bookx/overlay_play"]
+win = ["editor_links_narration_settings"]
 
 [[feature]]
 id = "readaloud.settings"
@@ -1121,6 +1175,7 @@ cargo = ["bookx-tts/offline"]
 mac = ["c_tts_settings_page"]
 
 # ---------------------------------------------------------------------------------------------------- editor
+win = ["read_aloud_settings_save"]
 
 [[feature]]
 id = "editor.open-save"
@@ -1144,7 +1199,8 @@ ui = ["editor_code_*", "editor_syntax_normal_file", "editor_live_marks", "editor
 session = ["editor_code_ctrl_click", "editor_code_context_menu", "editor_code_format_keys", "editor_code_marks_visual", "editor_code_tag_keys", "editor_ctrl_hover", "editor_alt_x"]
 cargo = ["bookx-editing/code_format", "bookx-editing/code_marks", "bookx-editing/code_nav", "bookx-editing/code_style", "bookx/editor_marks"]
 mac = ["editor"]
-by_hand = { macos = "semi: syntax highlighting needs the GtkSourceView data (docs/port-macos-real.md §2)", windows = "manual: Japanese IME composition (scenario ime_input)" }
+by_hand = { macos = "semi: syntax highlighting needs the GtkSourceView data (docs/port-macos-real.md §2)" }
+win = ["editor_code_spelling_fonts"]
 
 [[feature]]
 id = "editor.completion-snippets"
@@ -1156,6 +1212,7 @@ ui = ["editor_code_complete", "editor_completion_debounce", "editor_snippet_engi
 session = ["editor_code_complete_keys", "editor_snippet_tab", "editor_completion_vulkan"]
 cargo = ["bookx/editor_complete", "bookx/editor_snippets"]
 mac = ["s_editor_completion_debounce", "s_editor_snippet_form"]
+win = ["editor_window_prefs_palette", "editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.preferences"
@@ -1167,6 +1224,7 @@ ui = ["editor_prefs_live", "editor_prefs_persist", "editor_keys_registry", "edit
 session = ["editor_prefs_page", "editor_rebind_real_keys"]
 cargo = ["bookx/editor_prefs", "bookx/editor_keymap"]
 mac = ["s_editor_prefs_live", "s_editor10_sidebar_key_and_prefs"]
+win = ["editor_window_prefs_palette"]
 
 [[feature]]
 id = "editor.files"
@@ -1178,6 +1236,7 @@ ui = ["editor_rename_refs", "editor_x_files", "editor_struct_merge_drag", "edito
 session = ["editor_file_drag_merge", "editor_file_drag_reorder", "editor_palette_keys"]
 cargo = ["bookx-editing/files", "bookx-editing/fonts_images_integration"]
 mac = ["s_editor_struct_merge_drag", "s_editor_palette"]
+win = ["editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.search"
@@ -1189,6 +1248,7 @@ ui = ["editor_search_context", "editor_search_bar", "editor_search_markup_tag", 
 session = ["editor_search_bar_session"]
 cargo = ["bookx/editor_search", "bookx/editor_search_modes", "bookx/editor_search_fn", "bookx/editor_search_fuzzy", "bookx/editor_search_saved", "bookx-editing/tag_search", "bookx-editing/fuzzy"]
 mac = ["s_editor_saved_searches", "s_editor_function_mode"]
+win = ["editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.tags"
@@ -1200,6 +1260,7 @@ ui = ["editor_tags", "editor_x_links", "editor_code_insert", "editor_markup_menu
 session = ["editor_markup_menu_fits_1280", "editor_code_insert_dialogs"]
 cargo = ["bookx-editing/markup", "bookx-editing/links_property"]
 mac = ["s_editor_markup_menu"]
+win = ["editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.check"
@@ -1210,6 +1271,7 @@ wiki = ["editing.md#checking-the-book"]
 ui = ["editor_check", "editor_problems", "editor_problems_compact"]
 session = ["editor_problems_open"]
 cargo = ["bookx-editing/validate_integration", "bookx-editing/epubveri_oracle", "bookx-editing/robustness"]
+win = ["editor_check_reports_history"]
 mac = ["editor"]
 
 [[feature]]
@@ -1221,6 +1283,7 @@ wiki = ["editing.md#table-of-contents"]
 ui = ["editor_toc", "editor_struct_toc"]
 session = ["editor_toc_drag"]
 cargo = ["bookx-editing/toc_gen", "bookx-editing/toc_ops"]
+win = ["editor_edit_search_tags"]
 mac = ["editor"]
 
 [[feature]]
@@ -1231,7 +1294,8 @@ src = "crates/bookx-editing/src/spell.rs, src/editor_spell.rs, src/editor_spell_
 wiki = ["editing.md#spelling", "editing.md#the-code-view"]
 ui = ["editor_spelling", "editor_live_spell", "editor_live_spellpanel", "editor_live_spellpanel_scope", "editor_live_spelldicts", "editor_spell_undo"]
 cargo = ["bookx-editing/spell_integration", "bookx/editor_spell", "bookx/editor_spell_dicts", "bookx-editing/spell_user", "bookx/os_paths"]
-by_hand = { windows = "manual: a dictionary dropped into share/hunspell (docs/port-os-integration.md §6)", macos = "manual: Hunspell dictionary in ~/Library/Spelling (docs/port-os-integration.md §6)" }
+by_hand = { macos = "manual: Hunspell dictionary in ~/Library/Spelling (docs/port-os-integration.md §6)" }
+win = ["editor_code_spelling_fonts", "editor_check_reports_history"]
 
 [[feature]]
 id = "editor.reports"
@@ -1243,6 +1307,7 @@ ui = ["editor_reports"]
 session = ["editor_reports_double_click"]
 cargo = ["bookx-editing/reports", "bookx-editing/css_compare_reports"]
 mac = ["c_editor_reports"]
+win = ["editor_check_reports_history"]
 
 [[feature]]
 id = "editor.special-chars"
@@ -1253,6 +1318,7 @@ wiki = ["editing.md#special-characters"]
 ui = ["editor_chars", "editor_chars_narrow"]
 cargo = ["bookx/editor_chars", "bookx-editing/charinfo"]
 mac = ["s_editor_chars"]
+win = ["editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.preview"
@@ -1264,6 +1330,7 @@ ui = ["editor_pv_*", "editor_scroll_sync", "editor_scroll_sync_old", "editor11_p
 session = ["editor_preview_click", "editor_scroll_sync_wheel"]
 cargo = ["bookx-editing/preview_map", "bookx-editing/scroll_sync"]
 mac = ["s_editor_pv_sync", "s_editor_pv_pick", "c_editor_pv_a11y"]
+win = ["editor_preview_css"]
 
 [[feature]]
 id = "editor.split-merge"
@@ -1275,6 +1342,7 @@ ui = ["editor_split_merge", "editor_split_cursor", "editor_split_pick", "editor_
 session = ["editor_split_at_cursor"]
 cargo = ["bookx-editing/split_merge_integration"]
 mac = ["s_editor_split_pick", "s_editor_split_dialog"]
+win = ["editor_edit_search_tags"]
 
 [[feature]]
 id = "editor.checkpoints-compare"
@@ -1285,6 +1353,7 @@ wiki = ["editing.md#compare-and-checkpoints"]
 ui = ["editor_checkpoints", "editor_checkpoint_rows", "editor_checkpoints_dialog", "editor_compare", "editor_revert_buttons", "editor_revert_enabled"]
 cargo = ["bookx-editing/checkpoints", "bookx-editing/compare"]
 mac = ["s_editor_checkpoint_rows"]
+win = ["editor_check_reports_history"]
 
 [[feature]]
 id = "editor.live-css"
@@ -1295,6 +1364,7 @@ wiki = ["editing.md#live-css"]
 ui = ["editor_live_css"]
 cargo = ["bookx-editing/live_css"]
 mac = ["s_editor_live_css"]
+win = ["editor_preview_css"]
 
 [[feature]]
 id = "editor.tools.fix-clean"
@@ -1306,6 +1376,7 @@ ui = ["editor_tools", "editor_x_text", "editor_x_dialogs", "editor_delete_rules"
 session = ["editor_tools_smoke_1280", "editor_tools_smoke_900"]
 cargo = ["bookx-editing/fixes", "bookx-editing/upgrade", "bookx-editing/pipeline", "bookx/editor_tools", "bookx-cli/more"]
 mac = ["s_editor_delete_rules", "c_editor_header_menus"]
+win = ["editor_check_reports_history"]
 
 [[feature]]
 id = "editor.tools.styles"
@@ -1316,6 +1387,7 @@ wiki = ["editing.md#tools-menu"]
 ui = ["editor_x_styles"]
 cargo = ["bookx-editing/transform_css", "bookx-editing/transform_html", "bookx-editing/filter_styles"]
 mac = ["s_editor_x_styles"]
+win = ["editor_check_reports_history"]
 
 [[feature]]
 id = "editor.tools.media-fonts"
@@ -1325,7 +1397,8 @@ src = "crates/bookx-editing/src/fonts_manage.rs, images.rs, cover.rs, src/ui/edi
 wiki = ["editing.md#tools-menu"]
 ui = ["editor_x_media", "editor_x_embed_dialog", "editor_struct_fonts", "editor_struct_cover", "editor_fonts_empty", "editor_cover_dialog"]
 cargo = ["bookx-editing/fonts_images_integration", "bookx-editing/fonts_manage", "bookx-editing/cover", "bookx-editing/images", "bookx-editing/font_layout"]
-by_hand = { windows = "manual: embedding system fonts (font discovery differs per OS)", macos = "manual: embedding system fonts" }
+by_hand = { macos = "manual: embedding system fonts" }
+win = ["editor_code_spelling_fonts"]
 
 [[feature]]
 id = "editor.tools.structure-access"
@@ -1337,6 +1410,7 @@ ui = ["editor_x_access", "editor_struct_a11y", "editor_struct_jacket", "editor_s
 session = ["editor_struct_dialogs_1280", "editor_struct_dialogs_900"]
 cargo = ["bookx-editing/accessibility", "bookx-editing/jacket", "bookx-editing/a11y_meta", "bookx-editing/inline_toc", "bookx-editing/semantics"]
 mac = ["s_editor_struct_a11y"]
+win = ["editor_check_reports_history"]
 
 [[feature]]
 id = "editor.tools.links"
@@ -1346,6 +1420,7 @@ src = "crates/bookx-editing/src/links.rs"
 wiki = ["editing.md#tools-menu"]
 ui = ["editor_x_links", "editor_links_progress"]
 cargo = ["bookx-editing/links_property"]
+win = ["editor_links_narration_settings"]
 
 [[feature]]
 id = "editor.tools.plugins"
@@ -1357,6 +1432,7 @@ ui = ["editor_plugin_trim", "editor_plugin_off", "editor_plugin_trust_sheet", "e
 session = ["plugin_trust_sheet"]
 cargo = ["bookx-plugin/editor_plugin"]
 mac = ["s_editor_plugin_safe_mode"]
+win = ["editor_plugin_trim"]
 
 [[feature]]
 id = "editor.book-menu"
@@ -1367,6 +1443,7 @@ wiki = ["editing.md#book-menu"]
 ui = ["editor_book_menu_enabled", "editor_x_window", "editor_header_menus", "editor_toast_undo"]
 cargo = ["bookx/editor_structure"]
 mac = ["c_editor_book_menu_enabled", "c_editor_header_menus", "c_editor_toast_undo"]
+win = ["editor_window_prefs_palette"]
 
 [[feature]]
 id = "editor.window"
@@ -1379,6 +1456,7 @@ ui = ["editor_main_900", "editor_panels_one", "editor_sidebar_names", "editor_di
 session = ["editor_code_dialogs_small", "big_book_editor_session", "dialog_close_keys"]
 
 # ---------------------------------------------------------------------------------------------------- metadata
+win = ["editor_window_prefs_palette", "editor_fits_screen"]
 
 [[feature]]
 id = "metadata.edit"
@@ -1411,6 +1489,7 @@ wiki = ["preferences.md#what-is-on-each-page"]
 ui = ["sources_priority_ui"]
 cargo = ["bookx/source_priority", "bookx-sources/aliases"]
 mac = ["s_sources_priority_ui"]
+win = ["prefs_window_search_shortcuts"]
 
 [[feature]]
 id = "metadata.preflight"
@@ -1421,6 +1500,7 @@ wiki = ["converting.md#check-before-sending-or-converting"]
 ui = ["meta_preflight", "meta_preflight_gate", "meta_preflight_device"]
 cargo = ["bookx/preflight"]
 mac = ["c_meta_preflight", "c_meta_preflight_gate"]
+win = ["library_trackers_preflight"]
 
 [[feature]]
 id = "metadata.provenance"
@@ -1868,6 +1948,7 @@ src = "src/mcp_host.rs, src/ui/mcp_settings.rs"
 wiki = ["ai-assistants.md#setting-up-from-preferences"]
 mac = ["s_mcp_settings_page"]
 ui = ["mcp_settings_page"]
+win = ["prefs_mcp_safe_mode"]
 kind = "gui"
 
 # ---------------------------------------------------------------------------------------------------- cli
@@ -1973,6 +2054,7 @@ src = "crates/bookx-cli/src/lib.rs"
 wiki = ["command-line.md#edit"]
 mac = ["cli_edit"]
 ui = ["editor_x_edit_cli"]
+win = ["editor_links_narration_settings"]
 
 [[feature]]
 id = "cli.mcp"
@@ -2034,6 +2116,7 @@ wiki = ["preferences.md#what-is-on-each-page", "preferences.md#section-by-sectio
 mac = ["s_sync_prefs_ia"]
 ui = ["prefs_sidebar", "sync_prefs_ia"]
 session = ["editor_prefs_page", "secrets_prompt_from_preferences"]
+win = ["prefs_window_search_shortcuts"]
 by_hand = { macos = "semi: Cmd+, opens Preferences (docs/port-macos-real.md §6)" }
 
 [[feature]]
@@ -2045,6 +2128,7 @@ wiki = ["preferences.md#searching", "accessibility.md#search-in-preferences"]
 mac = ["c_prefs_search"]
 ui = ["prefs_search"]
 session = ["a11y_prefs_search"]
+win = ["prefs_window_search_shortcuts"]
 
 [[feature]]
 id = "prefs.shortcuts"
@@ -2056,6 +2140,7 @@ ui = ["shortcuts_rebind", "shortcuts_files", "shortcuts_loaded", "lib10_standard
 session = ["shortcuts_real_keys", "editor_rebind_real_keys", "library_standard_keys"]
 cargo = ["bookx/shortcuts", "bookx/editor_keymap"]
 mac = ["s_shortcuts_rebind", "s_lib10_standard_keys"]
+win = ["prefs_window_search_shortcuts"]
 by_hand = { macos = "semi: Cmd replaces Ctrl: Cmd+Q, Cmd+, Cmd+F, Cmd+O, Cmd+M (docs/port-macos-real.md §6)" }
 
 [[feature]]
@@ -2068,6 +2153,7 @@ ui = ["palette_library", "palette_reader", "vocab_palette_and_prefs", "editor_pa
 session = ["a11y_palette_keys", "editor_palette_keys"]
 cargo = ["bookx/palette"]
 mac = ["s_palette_reader", "s_editor_palette", "s_report_menu_palette"]
+win = ["prefs_window_search_shortcuts"]
 
 [[feature]]
 id = "prefs.language"
@@ -2078,6 +2164,7 @@ wiki = ["preferences.md#language", "translating.md#status", "translating.md#how-
 ui = ["i18n_french_hindi", "i18n_plurals_de_es", "library_subtitle_translated", "language"]
 cargo = ["bookx/i18n"]
 mac = ["s_i18n_french_hindi", "s_language"]
+win = ["prefs_window_search_shortcuts"]
 
 [[feature]]
 id = "prefs.settings-backup"
@@ -2088,6 +2175,7 @@ wiki = ["preferences.md#what-is-on-each-page"]
 session = ["settings_backup_dialogs"]
 cargo = ["bookx/settings_io"]
 mac = ["settings_backup"]
+win = ["editor_links_narration_settings"]
 
 [[feature]]
 id = "prefs.profile-folders"
@@ -2131,6 +2219,7 @@ wiki = ["accessibility.md#reading-and-selecting-with-the-keyboard-only"]
 mac = ["s_keyboard_selection"]
 ui = ["keyboard_selection", "reader_esc_order", "win8_ctrl_w"]
 session = ["a11y_keyboard_only", "dialog_close_keys"]
+win = ["reader_select_notes_map"]
 
 [[feature]]
 id = "access.scale-motion"
@@ -2140,7 +2229,7 @@ src = "src/style.css"
 wiki = ["accessibility.md#contrast-motion-and-size"]
 mac = ["s_win9_scale_dialogs"]
 ui = ["win11_scale_library", "win11_scale_reader", "win11_scale_editor", "win9_scale_dialogs", "audio_mini_scale_900x600"]
-win = ["display_theme"]
+win = ["display_theme", "display_scale"]
 by_hand = { macos = "semi: Retina scale 2 reported and drawn (docs/port-macos-real.md §2)" }
 
 [[feature]]
@@ -2163,6 +2252,7 @@ mac = ["c_night_schedule"]
 ui = ["night_schedule"]
 
 # ---------------------------------------------------------------------------------------------------- platform
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "platform.install-linux"
@@ -2249,6 +2339,7 @@ session = ["safe_mode_start"]
 ui = ["editor_plugin_safe_mode"]
 cargo = ["bookx/safe_mode"]
 mac = ["s_editor_plugin_safe_mode"]
+win = ["prefs_mcp_safe_mode"]
 
 [[feature]]
 id = "platform.privacy-offline"
@@ -2291,6 +2382,7 @@ wiki = ["troubleshooting.md#a-book-did-not-import", "troubleshooting.md#the-libr
 ui = ["health_check", "health_undo_empty"]
 cargo = ["bookx-cli/library_health"]
 mac = ["s_health_check", "s_health_undo_empty"]
+win = ["library_health_attention"]
 
 [[feature]]
 id = "platform.window"
@@ -2300,7 +2392,8 @@ src = "src/ui/library.rs, src/shortcuts.rs"
 wiki = ["preferences.md#keyboard-and-small-windows"]
 ui = ["win11_scale_library", "reader_narrow_600x600"]
 mac = ["start"]
-by_hand = { macos = "semi: green button = full screen, yellow = minimise (docs/port-macos-real.md §6)", windows = "semi: display_theme screenshot" }
+win = ["display_theme", "screens"]
+by_hand = { macos = "semi: green button = full screen, yellow = minimise (docs/port-macos-real.md §6)" }
 
 [[feature]]
 id = "platform.gpu-rendering"
@@ -2344,6 +2437,7 @@ wiki = []
 ui = ["lib9_import_dialog", "cat_import_format"]
 cargo = ["bookx-core/empty", "bookx-cli/more"]
 mac = ["s_lib9_import_dialog"]
+win = ["library_catalogue_tools"]
 
 [[feature]]
 id = "library.archive-import"
@@ -2363,6 +2457,7 @@ wiki = []
 ui = ["reader_goto", "footer_config"]
 cargo = ["bookx/page_list", "bookx-text/pages"]
 mac = ["c_footer_config"]
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "reader.theme-editor"
@@ -2373,6 +2468,7 @@ wiki = []
 ui = ["reader_themes"]
 cargo = ["bookx/reader_themes"]
 mac = ["s_reader_themes"]
+win = ["reader_looks_footer_goto"]
 
 [[feature]]
 id = "access.dyslexia-fonts"
@@ -2383,6 +2479,7 @@ wiki = []
 ui = ["text_appearance_tweaks", "style_tweaks"]
 cargo = ["bookx/aids_prefs", "bookx-text/typography"]
 mac = ["c_text_appearance_tweaks", "c_style_tweaks"]
+win = ["reader_menu_typography"]
 
 [[feature]]
 id = "serve.accounts"
@@ -2451,6 +2548,7 @@ wiki = []
 ui = ["style_tweaks", "book_styles", "book_looks"]
 cargo = ["bookx/tweaks"]
 mac = ["c_style_tweaks", "c_book_looks"]
+win = ["reader_menu_typography"]
 
 [[feature]]
 id = "formats-read.comic-settings"
@@ -2461,6 +2559,7 @@ wiki = []
 ui = ["comic_prefs", "comic_look", "comic_memory", "comic_fit", "comic_ignore_info_and_library_direction"]
 cargo = ["bookx-comic"]
 mac = ["comic_settings"]
+win = ["comic_settings"]
 
 [[feature]]
 id = "audiobooks.formats"

@@ -1,0 +1,378 @@
+name: Package desktop (reusable)
+
+# Builds, signs (when it can), checks and smoke-tests the Windows and macOS packages. ONE definition, two callers:
+#   ports.yml     pull requests that touch the ports, manual runs: nothing is signed, artifacts last 7 days
+#   release.yml   a version tag: signs when the owner has added the certificates, then the files join the release
+# so a release contains exactly what the pull request builds were. docs/releasing.md ("Windows and macOS packages") has the
+# decisions; docs/port-release-notes.md the reasons.
+#
+# Files (the release job renames them with build-aux/release-names.sh):
+#   Windows   dist/Bookx-<version>-windows-x64.zip        (the portable folder; no installer, see docs/port-release-notes.md)
+#   macOS     dist/Bookx-<version>-macos-<arch>.dmg and .zip   (arm64 is released, Intel only builds on request)
+#
+# Signing is OFF unless the caller passes `sign: true` AND the secrets below exist; a caller that cannot see them (a pull
+# request from a fork, ports.yml) never reaches a signing step. No secret is used outside the guarded steps, each step gets
+# only the secrets it needs in its own `env`, and nothing here has `id-token` or write permission.
+#   Windows (Authenticode), either one:
+#     WINDOWS_CERT_PFX_BASE64 + WINDOWS_CERT_PASSWORD        a code-signing certificate as .pfx (base64) and its password
+#     AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT, AZURE_SIGNING_PROFILE
+#                                                            Azure Trusted Signing (cloud signing, no certificate file)
+#   macOS (Developer ID + notarization), all five:
+#     APPLE_CERT_P12_BASE64, APPLE_CERT_PASSWORD, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   (the names package-native.yml uses)
+# Without them: Windows stays unsigned, macOS is signed ad hoc. Actions are pinned by commit SHA (the comment is the tag).
+
+on:
+  workflow_call:
+    inputs:
+      sign:
+        description: "Use the signing secrets when they exist (release tags only)"
+        type: boolean
+        default: false
+      with_tests:
+        description: "Also run the audit and the unit tests of the ports (non-blocking, what ports.yml shows)"
+        type: boolean
+        default: false
+      intel:
+        description: "Also build macOS Intel (slow, deferred: never part of a release)"
+        type: boolean
+        default: false
+    outputs:
+      windows_signed:
+        description: "true when the Windows executables were Authenticode signed"
+        value: ${{ jobs.windows.outputs.signed }}
+      macos_notarized:
+        description: "true when the macOS app is Developer ID signed, notarized and stapled"
+        value: ${{ jobs.macos.outputs.notarized }}
+    secrets:
+      WINDOWS_CERT_PFX_BASE64:
+        required: false
+      WINDOWS_CERT_PASSWORD:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_CLIENT_SECRET:
+        required: false
+      AZURE_SIGNING_ENDPOINT:
+        required: false
+      AZURE_SIGNING_ACCOUNT:
+        required: false
+      AZURE_SIGNING_PROFILE:
+        required: false
+      APPLE_CERT_P12_BASE64:
+        required: false
+      APPLE_CERT_PASSWORD:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      APPLE_APP_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "5"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  windows:
+    name: Windows x64 (MSYS2 UCRT64)
+    runs-on: windows-latest
+    timeout-minutes: 150
+    outputs:
+      signed: ${{ steps.state.outputs.signed }}
+    env:
+      # only "true" or "false" here, never the secret itself
+      HAS_PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
+      HAS_AZURE: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' && secrets.AZURE_SIGNING_ENDPOINT != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_SIGNING_PROFILE != '' }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            zip
+            unzip
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-gtksourceview5
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-espeak-ng
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target
+          key: ports-windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ports-windows-
+      - name: Versions
+        run: |
+          rustc -vV; cargo -V
+          pkg-config --modversion gtk4 libadwaita-1 gtksourceview-5
+      - name: Audit (cargo check of every GTK-free crate, all errors)
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        run: build-aux/ports-steps.sh audit "windows-x64"
+      - name: Unit tests of the GTK-free crates (one by one)
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        run: build-aux/ports-steps.sh test "windows-x64"
+      - name: Integration tests, doctests and app unit tests
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        timeout-minutes: 60
+        run: build-aux/ports-steps.sh extra "windows-x64"
+      - name: Build bookx and bookx-cli (release)
+        run: cargo build --release --locked -p bookx -p bookx-cli
+      - name: Bundle
+        run: build-aux/windows-bundle.sh
+      - name: Sign bookx.exe and bookx-cli.exe (Authenticode, certificate file)
+        id: sign_pfx
+        if: ${{ inputs.sign && env.HAS_PFX == 'true' }}
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+              Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw 'signtool.exe not found on this runner' }
+            & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:PFX_PASSWORD `
+              dist\Bookx\bin\bookx.exe dist\Bookx\bin\bookx-cli.exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+          }
+      - name: Sign bookx.exe and bookx-cli.exe (Authenticode, Azure Trusted Signing)
+        id: sign_azure
+        if: ${{ inputs.sign && env.HAS_AZURE == 'true' && env.HAS_PFX != 'true' }}
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\Bookx\bin\bookx.exe,${{ github.workspace }}\dist\Bookx\bin\bookx-cli.exe
+          file-digest: SHA256
+          timestamp-digest: SHA256
+      - name: Signature check and zip again (the zip must hold the signed files)
+        if: ${{ steps.sign_pfx.conclusion == 'success' || steps.sign_azure.conclusion == 'success' }}
+        shell: pwsh
+        run: |
+          foreach ($f in 'dist\Bookx\bin\bookx.exe', 'dist\Bookx\bin\bookx-cli.exe') {
+            $s = Get-AuthenticodeSignature $f
+            if ($s.Status -ne 'Valid') { throw "$f: signature is $($s.Status)" }
+            "$f signed by $($s.SignerCertificate.Subject)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Zip the signed folder
+        if: ${{ steps.sign_pfx.conclusion == 'success' || steps.sign_azure.conclusion == 'success' }}
+        run: build-aux/windows-zip.sh
+      - name: What the user will see
+        id: state
+        shell: bash
+        env:
+          SIGNED: ${{ steps.sign_pfx.conclusion == 'success' || steps.sign_azure.conclusion == 'success' }}
+        run: |
+          echo "signed=$SIGNED" >> "$GITHUB_OUTPUT"
+          if [ "$SIGNED" = true ]; then echo "Windows: the executables are Authenticode signed." >> "$GITHUB_STEP_SUMMARY"
+          else echo "Windows: **unsigned** (no certificate was used): SmartScreen asks the user for More info, Run anyway." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: The zip holds what it should (and nothing else)
+        run: |
+          zip=$(ls dist/Bookx-*-windows-x64.zip)
+          build-aux/desktop-package-check.sh windows "$zip"
+      - name: Smoke test of the zip as a user gets it (unzipped into a new folder)
+        env:
+          GSK_RENDERER: cairo
+        run: |
+          zip=$(ls dist/Bookx-*-windows-x64.zip)
+          rm -rf unpacked && mkdir unpacked
+          unzip -q "$zip" -d unpacked
+          build-aux/ports-smoke.sh unpacked/Bookx/bin/bookx.exe unpacked/Bookx/bin/bookx-cli.exe smoke-out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-release-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: desktop-smoke-windows-x64
+          path: |
+            smoke-out
+            !smoke-out/work/lib/**
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && inputs.with_tests }}
+        with:
+          name: desktop-logs-windows-x64
+          path: ports-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      # macOS Intel is deferred: only built on request and never part of a release (docs/port-release-notes.md)
+      # macos-14 is refused by GitHub for this repository (docs/macos-port.md); macos-15 is Apple silicon
+      matrix: ${{ fromJSON(inputs.intel && '{"include":[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]}' || '{"include":[{"arch":"arm64","runner":"macos-15"}]}') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    outputs:
+      notarized: ${{ steps.state.outputs.notarized }}
+    env:
+      HAS_APPLE: ${{ secrets.APPLE_CERT_P12_BASE64 != '' && secrets.APPLE_CERT_PASSWORD != '' && secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Homebrew dependencies
+        # the Intel image has been slow here (bottles missing, so formulae build from source): fail with a log, not at 150 min
+        timeout-minutes: 45
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install --verbose pkgconf gtk4 libadwaita gtksourceview5 adwaita-icon-theme librsvg dylibbundler create-dmg espeak-ng
+          pkg-config --modversion gtk4 libadwaita-1 gtksourceview-5
+      - name: Rust
+        run: |
+          rustup toolchain install 1.93.1 --profile minimal
+          rustup default 1.93.1
+          rustc -vV
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ports-macos-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ports-macos-${{ matrix.arch }}-
+      - name: Audit (cargo check of every GTK-free crate, all errors)
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        run: build-aux/ports-steps.sh audit "macos-$ARCH"
+      - name: Unit tests of the GTK-free crates (one by one)
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        run: build-aux/ports-steps.sh test "macos-$ARCH"
+      - name: Integration tests, doctests and app unit tests
+        if: ${{ inputs.with_tests }}
+        continue-on-error: true
+        timeout-minutes: 60
+        run: build-aux/ports-steps.sh extra "macos-$ARCH"
+      - name: Build bookx and bookx-cli (release)
+        run: cargo build --release --locked -p bookx -p bookx-cli
+      - name: Import the Developer ID certificate and the notarization login
+        if: ${{ inputs.sign && env.HAS_APPLE == 'true' }}
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/build.keychain"
+          kpw=$(uuidgen)
+          echo "::add-mask::$kpw"
+          security create-keychain -p "$kpw" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kpw" "$keychain"
+          echo "$APPLE_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kpw" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain
+          rm -f "$RUNNER_TEMP/cert.p12"
+          xcrun notarytool store-credentials bookx-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$keychain"
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)".*/\1/p' | head -1)"
+          [ -n "$identity" ] || { echo "no Developer ID Application identity in the certificate" >&2; exit 1; }
+          echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "NOTARY_PROFILE=bookx-notary" >> "$GITHUB_ENV"
+      - name: Bundle (.app, signature, zip, dmg)
+        run: build-aux/macos-bundle.sh
+      - name: The zip holds what it should, and its signature verifies
+        run: |
+          zip=$(ls dist/Bookx-*-macos-"$ARCH".zip)
+          build-aux/desktop-package-check.sh macos "$zip"
+          rm -rf "$RUNNER_TEMP/zip-unpacked" && mkdir "$RUNNER_TEMP/zip-unpacked"
+          ditto -x -k "$zip" "$RUNNER_TEMP/zip-unpacked"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/zip-unpacked/Bookx.app"
+          if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+            spctl --assess --type execute --verbose=4 "$RUNNER_TEMP/zip-unpacked/Bookx.app"
+            xcrun stapler validate "$RUNNER_TEMP/zip-unpacked/Bookx.app"
+          fi
+      - name: Smoke test of the app as a user gets it (copied out of the mounted dmg)
+        env:
+          GSK_RENDERER: cairo
+        run: |
+          dmg=$(ls dist/Bookx-*-macos-"$ARCH".dmg)
+          mnt="$RUNNER_TEMP/dmg"
+          mkdir -p "$mnt"
+          for _ in 1 2 3; do hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" && break; sleep 5; done
+          ls -la "$mnt"
+          [ -d "$mnt/Bookx.app" ] || { echo "no Bookx.app in the dmg" >&2; hdiutil detach "$mnt" || true; exit 1; }
+          rm -rf "$RUNNER_TEMP/dmg-app" && mkdir "$RUNNER_TEMP/dmg-app"
+          ditto "$mnt/Bookx.app" "$RUNNER_TEMP/dmg-app/Bookx.app"
+          hdiutil detach "$mnt"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/dmg-app/Bookx.app"
+          app="$RUNNER_TEMP/dmg-app/Bookx.app/Contents/MacOS"
+          build-aux/ports-smoke.sh "$app/bookx" "$app/bookx-cli" smoke-out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: What the user will see
+        id: state
+        run: |
+          if [ -n "${CODESIGN_IDENTITY:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then echo "notarized=true" >> "$GITHUB_OUTPUT"; else echo "notarized=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "${CODESIGN_IDENTITY:-}" ]; then echo "macOS $ARCH: Developer ID signed, notarized and stapled." >> "$GITHUB_STEP_SUMMARY"
+          else echo "macOS $ARCH: signed **ad hoc** (no Developer ID): Gatekeeper blocks the download until the user chooses Open Anyway." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Remove the signing keychain
+        if: ${{ always() && inputs.sign && env.HAS_APPLE == 'true' }}
+        run: security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-release-macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: desktop-smoke-macos-${{ matrix.arch }}
+          path: |
+            smoke-out
+            !smoke-out/work/lib/**
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && inputs.with_tests }}
+        with:
+          name: desktop-logs-macos-${{ matrix.arch }}
+          path: ports-logs
+          retention-days: 7
+          if-no-files-found: ignore

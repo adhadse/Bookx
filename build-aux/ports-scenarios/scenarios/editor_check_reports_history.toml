@@ -1,0 +1,11 @@
+title = "Checking the book (problems list), reports, checkpoints, compare, revert, fix and clean, styles tools, accessibility, spelling"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:addfile=stray.css,editor:open=OEBPS/c1.xhtml,wait:300,editor:find-in-text=Paragraph 2 of,editor:insert=<p style=\"colour: red\">odd</p>,wait:300,editor:check,wait:600,editor:check:dump,editor:check:select-id=OPF-003,editor:check:help,editor:check:fix,wait:900,editor:check:dump,editor:dump,editor:checkpoint,editor:find-in-text=Paragraph 5 of,editor:insert=NEWWORD ,wait:200,editor:compare=last,wait:500,editor:cmp-dump,editor:cmp-close,wait:300,editor:cps,editor:restore=last,wait:600,editor:reports:open,wait:1500,editor:reports:dump,editor:reports:tab=words,wait:500,editor:reports:dump,editor:reports:csv={work}/files.csv,editor:reports:close,editor:tool=fix,wait:800,editor:dump,editor:tool=arrange,wait:800,editor:x:styles=change|color|red|green;;scale|2,wait:500,editor:x:unused-css,wait:500,editor:cat=OEBPS/style.css,editor:x:access=lang:de;summary:Tagged;mode:textual,wait:500,editor:x:access-dump,editor:spell:open,wait:800,editor:spell:dump,editor:spell:close,editor:save,wait:800,quit"
+expect = [
+  "^check: ",
+  "^editor: ",
+  "^editor_cmp: visible=true",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

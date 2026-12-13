@@ -1,0 +1,7 @@
+title = "Reading trackers (Goodreads export preview and import) and the checks before sending or converting a book with no title or author"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/second,wait:2500,library:trackers=state,wait:600,library:trackers=window={fix}/csv/goodreads.csv,wait:1500,library:trackers=state,wait:1500,a11y-audit:,library:trackers=press-import,wait:1500,library:trackers=state,wait:1500,library:trackers=plan={fix}/csv/goodreads.csv,library:record=empty|Broken Record|,wait:500,library:search=Broken,wait:700,library:select1,wait:500,library:preflight,wait:2500,library:preflight=dump,library:preflight=fix,wait:2500,library:preflight=dump,quit"
+expect = ["^trackers_window: ", "^preflight: |^preflight_"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

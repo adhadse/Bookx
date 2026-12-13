@@ -72,6 +72,26 @@ pub fn fit_window_size(w: i32, h: i32, monitor: (i32, i32)) -> (i32, i32) {
     (w.min(mw * 9 / 10).max(360), h.min(mh * 9 / 10).max(360))
 }
 
+/// [`fit_window_size`] for the monitor of this display, on Windows and macOS only: they do not keep a new window on the
+/// screen (1280 px wide is wider than a 1366 px laptop at 150 % scale, 911 logical px, and the window buttons ended up
+/// off screen; the editor's 1380x860 does not fit a 1280x800 screen either: Windows VM).
+pub fn fitted_to_screen(w: i32, h: i32) -> (i32, i32) {
+    use relm4::gtk::prelude::*;
+    if !cfg!(any(windows, target_os = "macos")) {
+        return (w, h);
+    }
+    match gtk::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_downcast::<gtk::gdk::Monitor>()
+    {
+        Some(m) => {
+            let g = m.geometry();
+            fit_window_size(w, h, (g.width(), g.height()))
+        }
+        None => (w, h),
+    }
+}
+
 pub fn open_error_texts(pdf: bool, error: &str) -> (String, String) {
     let title = if pdf {
         tr("Could not open the PDF")
@@ -355,17 +375,7 @@ impl SimpleComponent for App {
         }) {
             (win_w, win_h) = (w, h);
         }
-        if cfg!(any(windows, target_os = "macos")) {
-            // Windows and macOS do not keep a new window on the screen: 1280 px wide is wider than a 1366 px laptop
-            // at 150 % scale (911 logical px), and the window buttons ended up off screen (Windows VM, scale 150 %)
-            if let Some(m) = gtk::gdk::Display::default()
-                .and_then(|d| d.monitors().item(0))
-                .and_downcast::<gtk::gdk::Monitor>()
-            {
-                let g = m.geometry();
-                (win_w, win_h) = fit_window_size(win_w, win_h, (g.width(), g.height()));
-            }
-        }
+        (win_w, win_h) = fitted_to_screen(win_w, win_h);
         root.set_default_size(win_w, win_h);
         if cfg.maximized {
             root.maximize();
@@ -1300,11 +1310,16 @@ impl SimpleComponent for App {
                             }
                         }
                         "win-dump" => eprintln!(
-                            "window: {}x{} maximized={} scale={}",
+                            "window: {}x{} maximized={} scale={} surface_scale={:.2} xft_dpi={} gtk={}.{}.{}",
                             self.window.width(),
                             self.window.height(),
                             self.window.is_maximized(),
-                            self.window.scale_factor()
+                            self.window.scale_factor(),
+                            self.window.surface().map_or(0.0, |s| s.scale()),
+                            gtk::Settings::default().map_or(0, |s| s.gtk_xft_dpi() / 1024),
+                            gtk::major_version(),
+                            gtk::minor_version(),
+                            gtk::micro_version()
                         ),
                         "open-error" => {
                             let found = self.nav.visible_page().and_then(|p| {
@@ -2659,6 +2674,8 @@ mod window_fit_tests {
         assert_eq!(fit_window_size(1280, 800, (911, 512)), (819, 460));
         // a big screen leaves the saved size alone
         assert_eq!(fit_window_size(1280, 800, (2560, 1440)), (1280, 800));
+        // the editor's own size on a 1280x800 screen
+        assert_eq!(fit_window_size(1380, 860, (1280, 800)), (1152, 720));
         // no monitor information: unchanged; a tiny one still leaves a usable window
         assert_eq!(fit_window_size(1280, 800, (0, 0)), (1280, 800));
         assert_eq!(fit_window_size(1280, 800, (300, 200)), (360, 360));

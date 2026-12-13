@@ -8,6 +8,8 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Added
 
+- Releases now carry a Windows zip (`bookx-<version>-windows-x64.zip`) and a Mac app for Apple silicon (`bookx-<version>-macos-arm64.dmg` and `.zip`) next to the Linux files, with the same checksums and signatures. They are not signed with a Windows or Apple publisher certificate yet, so Windows SmartScreen and macOS Gatekeeper ask you to confirm the first start; the install page says how.
+
 - `bookx-cli audio-check` plays a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for your speakers) and says what reached the output, or that there is no sound device.
 
 ## [0.12.0] - 2026-12-05
