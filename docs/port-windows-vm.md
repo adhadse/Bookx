@@ -97,13 +97,13 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 `book-own-style`, `editor`, `editor-check`, `preferences`, `preferences-reading`, `about`, `dialog-shortcuts`, `dialog-statistics`,
 `dialog-report`, each as `NAME-1x.png` and `NAME-200.png`). They are not in git (size); the wiki will need to crop and frame them.
 
-### 2b. Results (bundle of ports run 49114034039, account `Jürgen Ünal`, 100 % scale)
+### 2b. Results (bundle of ports run 49129367072, account `Jürgen Ünal`, 100 % scale)
 
 | Scenario | Result | What it checks |
 |---|---|---|
 | `start_quit` | semi (5 checks, 3 s) | The app starts, shows its window and quits by itself |
 | `library_selection_menus` | pass (16 checks, 11 s) | Library window: selecting books, the selection header, the main and book menus, marks, favourites and the sidebar |
-| `cover_display` | semi (4 checks, 9 s) | The library grid shows the cover of a book (screenshot for a person to look at) |
+| `cover_display` | semi (4 checks, 8 s) | The library grid shows the cover of a book (screenshot for a person to look at) |
 | `import_formats` | pass (12 checks, 12 s) | Import EPUB, FB2, CBZ and a book with a cover; titles, authors and covers reach the catalogue |
 | `reader_open_turn` | pass (9 checks, 13 s) | Open a book, lay out a page, turn pages, go to a chapter, change theme |
 | `reader_menu_typography` | pass (9 checks, 16 s) | Reader menu and Appearance popover, text options, hyphenation and optimal breaks, style tweaks, the reading ruler |
@@ -114,7 +114,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | `reader_looks_footer_goto` | pass (9 checks, 17 s) | Per-book looks and profiles, your own themes, the night schedule, the footer, Go to, jump history and printed page labels |
 | `reader_select_notes_map` | pass (10 checks, 20 s) | Selecting text (handles, keyboard), highlights and notes in the sidebar, the book map, speed reading, vocabulary and reading statistics |
 | `annotations_persist` | pass (6 checks, 19 s) | Highlights, a note and a bookmark are kept across a restart |
-| `annotations_notes_export` | pass (18 checks, 30 s) | Annotations: import Kindle clippings, highlights stay anchored, export (Markdown, Readwise, Kindle), the notes window and the history |
+| `annotations_notes_export` | pass (18 checks, 32 s) | Annotations: import Kindle clippings, highlights stay anchored, export (Markdown, Readwise, Kindle), the notes window and the history |
 | `lookup_dict_vocab` | pass (8 checks, 15 s) | Look-up (dictionary offer, Wikipedia offline), saved words, own definitions and the vocabulary window |
 | `reader_formats_rtl_vertical` | pass (29 checks, 40 s) | Fixed-layout and right-to-left books, vertical Japanese text, a book that cannot be opened and a copy-protected book |
 | `pdf_reader` | pass (9 checks, 28 s) | PDF: open, navigate, outline, select and highlight with a note, search, crop and invert, bookmarks, reflow, narrow menu |
@@ -131,17 +131,18 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | `file_types` | pass (9 checks, 7 s) | Register-FileTypes.cmd writes the per-user keys; the registered open command starts Bookx on a file in a folder with spaces, a drive letter and Unicode; Unregister removes it |
 | `editor_open_save` | pass (5 checks, 10 s) | The editor opens a book, a text edit is saved into the EPUB |
 | `editor_window_prefs_palette` | pass (9 checks, 19 s) | The editor: window layout at 900 px, the Book menu, the command palette, editor preferences, view and colour schemes |
+| `editor_fits_screen` | pass (6 checks, 7 s) | The editor window is not wider than the screen (1380x860 does not fit a 1280x800 screen; the buttons on the right were off screen) |
 | `editor_edit_search_tags` | pass (14 checks, 17 s) | Editing: find and replace in several modes, tag actions, the table of contents, splitting and merging, snippets, special characters, files |
-| `editor_check_reports_history` | pass (8 checks, 18 s) | Checking the book (problems list), reports, checkpoints, compare, revert, fix and clean, styles tools, accessibility, spelling |
-| `editor_preview_css` | pass (6 checks, 12 s) | Preview and Live CSS in the editor: synchronised scrolling, click to select the source, reload, the style of a paragraph |
+| `editor_check_reports_history` | pass (8 checks, 17 s) | Checking the book (problems list), reports, checkpoints, compare, revert, fix and clean, styles tools, accessibility, spelling |
+| `editor_preview_css` | pass (6 checks, 11 s) | Preview and Live CSS in the editor: synchronised scrolling, click to select the source, reload, the style of a paragraph |
 | `editor_code_spelling_fonts` | pass (20 checks, 26 s) | Editor code view (syntax, marks, pairs, hidden characters, format, insert, auto close), spelling with a dictionary and a personal one, fonts and the cover |
-| `editor_plugin_trim` | pass (15 checks, 16 s) | A WebAssembly plugin in the editor (Tools, Plugins): the example plugin trims trailing white space, one checkpoint, and a plugin that is not switched on offers nothing |
-| `editor_links_narration_settings` | pass (28 checks, 37 s) | Editor: external links check and download, repair, narration into the EPUB and its playback, open from the command line; Settings Backup |
+| `editor_plugin_trim` | pass (15 checks, 15 s) | A WebAssembly plugin in the editor (Tools, Plugins): the example plugin trims trailing white space, one checkpoint, and a plugin that is not switched on offers nothing |
+| `editor_links_narration_settings` | pass (28 checks, 36 s) | Editor: external links check and download, repair, narration into the EPUB and its playback, open from the command line; Settings Backup |
 | `prefs_window_search_shortcuts` | pass (11 checks, 12 s) | Preferences: the pages, search, keyboard shortcuts (rebind, conflict, export, import), the command palette, language, settings backup, sources priority |
 | `prefs_mcp_safe_mode` | pass (15 checks, 7 s) | The AI assistants (MCP) settings page, safe mode, patches and extensions, the update behaviour of the build |
 | `display_theme` | semi (5 checks, 8 s) | The window size, scale factor and colour scheme the system reports (dark mode, high contrast) and a screenshot of the library and the reader |
 | `display_scale` | semi (6 checks, 8 s) | The display scale: what GTK reports for the window (scale factor, surface scale, text DPI, GTK version) and that the first window fits the screen; run at 100, 125, 150, 175 and 200 % with vm.sh dpi |
-| `screens` | semi (32 checks, 244 s) | Screenshots of the real GTK UI of this platform for the wiki: library, reader (light, dark, sepia), the book's own style, editor, preferences, About and dialogs (whole screen, taken in the desktop session) |
+| `screens` | semi (32 checks, 245 s) | Screenshots of the real GTK UI of this platform for the wiki: library, reader (light, dark, sepia), the book's own style, editor, preferences, About and dialogs (whole screen, taken in the desktop session) |
 | `audiobook_player` | pass (8 checks, 8 s) | The audiobook player plays a folder of WAV files through the system audio output (position advances, chapters, resume) |
 | `audiobook_library_mini` | pass (9 checks, 11 s) | Audiobooks in the library (badges, the Audiobooks window, empty state), the mini player bar, listening statistics |
 | `read_aloud_mock` | pass (4 checks, 10 s) | Read aloud: the player card, play, pause, speed and stop with the silent mock voice (the sink and the card are real) |
@@ -152,7 +153,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | `metadata_offline` | pass (9 checks, 11 s) | Edit metadata (CLI and dialog); Fetch Metadata with the network off fails politely |
 | `serve_content` | pass (7 checks, 4 s) | The content server (bookx-cli serve): web page, OPDS feed, a download, the KOSync info and the Audiobookshelf-compatible login and library calls, from inside the machine |
 | `serve_opds_open` | pass (6 checks, 4 s) | An open (no password) server lists the book in OPDS and the web page and serves the file |
-| `opds_client_local` | pass (7 checks, 20 s) | The OPDS catalogue window browses and downloads from a Bookx server running on the same machine (loopback HTTP, a real socket on Windows) |
+| `opds_client_local` | pass (7 checks, 18 s) | The OPDS catalogue window browses and downloads from a Bookx server running on the same machine (loopback HTTP, a real socket on Windows) |
 | `backup_restore` | pass (9 checks, 15 s) | Incremental backup to a folder, list, verify, restore into a new folder; the catalogue backup of the library window |
 | `webdav_backup` | pass (8 checks, 3 s) | Incremental backup to a WebDAV address (a local test server with basic authentication), list, deep verify and restore |
 | `diagnostics` | pass (13 checks, 6 s) | Copy Diagnostics and the problem report name the Windows system, the file system and free space of the library disk, and no personal data |
@@ -165,7 +166,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | `library_scale` | pass (9 checks, 43 s) | A library of 3000 books stays responsive: Calibre import, the grid and table views, select all, search |
 | `startup_time` | semi (4 checks, 2 s) | Cold start to a drawn library window, measured by the app's own log (milliseconds) |
 | `memory_footprint` | pass (3 checks, 12 s) | Memory of the app with a book open (working set, MB) stays under a generous budget |
-| `runtime_download` | pass (2 checks, 1 s) | The ONNX Runtime for the voices downloads from its pinned URL, matches its hash and loads (needs the internet) |
+| `runtime_download` | pass (2 checks, 2 s) | The ONNX Runtime for the voices downloads from its pinned URL, matches its hash and loads (needs the internet) |
 | `gpu_rendering` | manual | GTK's GPU renderers (ngl / Vulkan) on a real GPU, page-turn smoothness, fractional scaling on several monitors |
 | `ime_input` | manual | Japanese IME composition in the search box (Microsoft IME, TSF) |
 | `installer_defender` | manual | SmartScreen and Defender on the downloaded zip, installing under Program Files, OneDrive-redirected Documents, per-user vs all-users install |
@@ -173,7 +174,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | `touch_print_hardware` | manual | Touch input and gestures, pen, printing, real speakers and headphones (device changes while playing), real file dialogs from Explorer drag and drop |
 | `usb_reader` | manual | Send to a USB mass-storage e-reader (drive letters, safe removal, FAT32 names) |
 
-**Totals: 58 pass, 7 semi, 0 fail, 6 manual-only** (71 files; 65 are run; one scenario, `opds_client_local`, needed `BOOKX_OFFLINE` unset because localhost OPDS now follows Offline mode, fixed in the scenario and re-run green). `semi` = the checks pass and a screenshot is left for a person (or a number is only recorded).
+**Totals: 59 pass, 7 semi, 0 fail, 6 manual-only** (72 files, 66 are run; `opds_client_local` needed `BOOKX_OFFLINE` unset because localhost OPDS follows Offline mode, fixed in the scenario). The visible run (`vm.sh watch`, pauses of 1.5 s, the same scenarios in priority order) on the previous bundle gave 58 pass, 7 semi, 0 fail, 6 manual-only in about an hour. `semi` = the checks pass and a screenshot is left for a person (or a number is only recorded).
 
 ## 3. Bugs found, and what was done
 
@@ -192,8 +193,8 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | 11 | `reader_select_notes_map` | Reading Statistics: `<1 min` read as markup (all systems) | escaped (bug 47) | `a_duration_under_a_minute_is_safe_in_markup` |
 | 12 | `annotations_notes_export` | A remembered Notes view at start-up: GTK warning, wrong page (all systems) | page built first (bug 48) | Broadway scenario `notes_view_restored` |
 | 13 | the first screenshots | `func -` gap in justified text: Georgia has no U+2010 | Pango's own breaking for such fonts (bug 50) | `a_font_without_the_hyphen_glyph_keeps_pangos_own_breaking` |
-| 15 | the visible run | The editor window (1380x860) was wider than a 1280x800 screen: buttons and preview off screen | `app::fitted_to_screen` for the editor too (bug 53) | `a_window_is_never_wider_than_the_monitor`, scenario `editor_fits_screen` |
 | 14 | `diagnostics` | `unknown` memory, CPU time and file system on Windows | sysinfo (already in), and a Windows path match for the file system (bug 51) | `a_windows_drive_holds_its_folders_whatever_the_spelling`, scenario `diagnostics` |
+| 15 | the visible run | The editor window (1380x860) was wider than a 1280x800 screen: buttons and preview off screen | `app::fitted_to_screen` for the editor too (bug 53) | `a_window_is_never_wider_than_the_monitor`, scenario `editor_fits_screen` |
 
 Environment and test bugs found on the way (not product bugs): the directory cache of an SMB share made the first job
 transport stall for minutes (replaced by HTTP); Windows PowerShell 5 reads a script without a byte order mark as ANSI and
@@ -240,7 +241,7 @@ One VM (8 vCPU of a Ryzen 9 9950X under KVM, software rendering), so these are t
 | Cold start to "library opened" (own log) | about 0.35 s after the process starts; the window is drawn about 1 s later |
 | Import of one generated EPUB (dev script) | under 1 s (`import/job ... took_ms=44`) |
 | Memory: working set with a book open | 98 MB (`memory_footprint`, limit 700 MB) |
-| One scenario | 3 to 20 s; the whole set, 71 files, about 25 minutes (a visible run takes longer) |
+| One scenario | 3 to 20 s; the whole set, 72 files, about 25 minutes (a visible run takes longer) |
 | VM | 13 GB RSS of the container (12 GB guest RAM), `data.img` about 19 GB used of 64 GB, ISO 8 GB, about 44 GB under `~/.cache/winvm` with the Rust target directory |
 | Bundle | 90 MB zip, `bookx.exe` plus about 150 DLLs, no installer |
 
