@@ -1300,11 +1300,16 @@ impl SimpleComponent for App {
                             }
                         }
                         "win-dump" => eprintln!(
-                            "window: {}x{} maximized={} scale={}",
+                            "window: {}x{} maximized={} scale={} surface_scale={:.2} xft_dpi={} gtk={}.{}.{}",
                             self.window.width(),
                             self.window.height(),
                             self.window.is_maximized(),
-                            self.window.scale_factor()
+                            self.window.scale_factor(),
+                            self.window.surface().map_or(0.0, |s| s.scale()),
+                            gtk::Settings::default().map_or(0, |s| s.gtk_xft_dpi() / 1024),
+                            gtk::major_version(),
+                            gtk::minor_version(),
+                            gtk::micro_version()
                         ),
                         "open-error" => {
                             let found = self.nav.visible_page().and_then(|p| {

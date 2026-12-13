@@ -169,6 +169,7 @@ mod sharing;
 mod shelves;
 mod shortcuts;
 mod side_notes;
+mod single_instance;
 mod source_priority;
 mod sync_activity;
 mod sync_bus;
@@ -212,6 +213,8 @@ fn main() {
     let app = RelmApp::new(config::APP_ID).with_args(vec![]);
     if single_instance_forwarding() {
         forward_links_to_running_instance();
+    } else if windows_forwarding() {
+        forward_over_loopback();
     }
     #[cfg(target_os = "macos")]
     handle_open_document();
@@ -264,6 +267,87 @@ fn handle_open_document() {
 /// itself.
 fn single_instance_forwarding() -> bool {
     !cfg!(windows)
+}
+
+/// Windows: the running Bookx listens on a loopback socket (`single_instance.rs`) and a second start hands it the
+/// request. Not when `BOOKX_NO_FORWARD` is set (scenarios that run two instances on purpose).
+fn windows_forwarding() -> bool {
+    cfg!(windows) && !single_instance::disabled()
+}
+
+/// Windows: forward this start to the running Bookx and leave, or become the one that listens. Any failure means
+/// "start normally" (the library lock keeps a second window read-only).
+fn forward_over_loopback() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let req = launch::parse(&args);
+    if req.edit || req.safe_mode {
+        return;
+    }
+    let Some(file) = single_instance::instance_file() else {
+        return;
+    };
+    let wire = single_instance::Wire {
+        links: req.links.clone(),
+        files: req.files.iter().map(|p| p.display().to_string()).collect(),
+        docs: req.docs.iter().map(|p| p.display().to_string()).collect(),
+    };
+    if single_instance::forward(&file, &wire) {
+        tracing::info!(
+            "single-instance: handed {} file(s), {} link(s), {} document(s) to the running Bookx",
+            wire.files.len(),
+            wire.links.len(),
+            wire.docs.len()
+        );
+        std::process::exit(0);
+    }
+    match single_instance::serve(&file, |w| {
+        relm4::gtk::glib::MainContext::default().invoke(move || deliver_forwarded(&w));
+    }) {
+        Ok(port) => tracing::info!("single-instance: listening on 127.0.0.1:{port}"),
+        Err(e) => tracing::warn!("single-instance: not listening: {e}"),
+    }
+}
+
+/// A request from a second start arrives on the main thread: the same actions the D-Bus path uses, then the window
+/// is brought forward. The actions exist only once the window is built, so a start-up in progress is waited for.
+fn deliver_forwarded(w: &single_instance::Wire) {
+    use relm4::gtk::glib;
+    use relm4::gtk::prelude::*;
+    tracing::info!(
+        "single-instance: request: {} file(s), {} link(s), {} document(s)",
+        w.files.len(),
+        w.links.len(),
+        w.docs.len()
+    );
+    let w = w.clone();
+    let mut tries = 0;
+    glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+        let app = relm4::main_adw_application();
+        tries += 1;
+        if !app.has_action("open-files") {
+            return if tries > 150 {
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            };
+        }
+        for l in &w.links {
+            app.activate_action("open-uri", Some(&l.to_variant()));
+        }
+        if !w.files.is_empty() {
+            app.activate_action("open-files", Some(&w.files.to_variant()));
+        }
+        for d in &w.docs {
+            app.activate_action("open-doc", Some(&d.to_variant()));
+        }
+        let win = app
+            .active_window()
+            .or_else(|| app.windows().into_iter().next());
+        if let Some(win) = win {
+            win.present();
+        }
+        glib::ControlFlow::Break
+    });
 }
 
 /// A second `bookx` while Bookx runs (`bookx bookx://open?id=3`, Open With, `bookx --doc book.epub`): hands what
