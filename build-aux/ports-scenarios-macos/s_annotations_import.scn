@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:import-highlights=@W@/imp/My Clippings.txt;@W@/imp/koreader.json,wait:3500,library:import-confirm,wait:1500,library:import-highlights=@W@/imp/My Clippings.txt;@W@/imp/koreader.json,wait:3500,library:import-confirm,wait:800,quit
+lib=empty
+timeout=120
+ok=annotations_import: the review promises that nothing is duplicated or deleted|^import_summary: .*no quote is added twice
+no=annotations_import: no errors|panicked|CRITICAL

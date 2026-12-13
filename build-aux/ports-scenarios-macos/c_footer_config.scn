@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:footer,reader:footer-preset=minimal,reader:footer,reader:footer-preset=everything,reader:footer-tick,reader:footer,reader:footer-toggle=author,reader:footer-toggle=title,reader:footer-move=0:3,reader:footer,reader:footer-own=on,reader:footer-preset=standard,reader:footer,reader:footer-own=off,reader:footer,reader:footer-align=spread,reader:footer,quit
+lib=empty
+timeout=120
+ok=c_footer_config: the hook reports footer|^footer: 
+no=c_footer_config: no errors|panicked|CRITICAL

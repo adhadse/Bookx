@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:narrow,wait:400,library:select1,wait:800,library:dump,library:details-open,wait:400,library:dump,library:sidebar,quit
+lib=empty
+timeout=120
+ok=details_narrow: a single selected book shows the bar with the Details button in a narrow window|^selection_bar: true
+ok=details_narrow: the sidebar is an overlay, closed, in a narrow window|^sidebar: .*panel=false collapsed=true
+no=details_narrow: no errors|panicked|CRITICAL

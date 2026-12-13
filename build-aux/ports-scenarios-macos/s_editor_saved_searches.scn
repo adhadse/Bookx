@@ -1,0 +1,13 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:open=OEBPS/chapter-1.xhtml,wait:500,editor:search:find=functionality,editor:search:replace=utility,editor:search:scope=text,editor:search:save=Utility,editor:search:find=Paragraph,editor:search:replace=Para,editor:search:save=Para,editor:search:saved,editor:search:saved-export=@W@/export.json,editor:search:saved-run=0|count,wait:500,editor:search:fn-report,editor:search:saved-run=0 1|count,wait:500,editor:search:fn-report,editor:search:saved-run=0|replace,wait:800,editor:search:fn-report,editor:search:has=OEBPS/chapter-2.xhtml|utility,editor:search:has=OEBPS/chapter-2.xhtml|functionality,editor:dump,editor:search:saved-run=1|replace,wait:800,editor:search:has=OEBPS/chapter-3.xhtml|Para 25 of,editor:search:saved-move=0|1,editor:search:saved,editor:search:saved-delete=0,editor:search:saved,editor:search:saved-import=@W@/export.json,editor:search:saved,editor:search:saved-load=2,editor:search:status,editor:search:saved-open,wait:600,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=editor_saved_searches: a search is saved with its name, mode, texts and scope (CE-084)|^editor_saved: 0 | Utility | Text · functionality → utility · Text files
+ok=editor_saved_searches: a second search is saved after the first|^editor_saved: 1 | Para | 
+ok=editor_saved_searches: two searches are in the list|^editor_saved: count=2
+ok=editor_saved_searches: the other chapters were changed too|^editor_search_has: OEBPS/chapter-2.xhtml "utility" = 25
+ok=editor_saved_searches: nothing is left of the old word|^editor_search_has: OEBPS/chapter-2.xhtml "functionality" = 0
+ok=editor_saved_searches: replacing from the list takes a checkpoint first|checkpoints=1
+ok=editor_saved_searches: the second search replaced too|^editor_search_has: OEBPS/chapter-3.xhtml "Para 25 of" = 1
+ok=editor_saved_searches: importing adds the searches again (renamed when the name is taken)|^editor_saved: count=3
+no=editor_saved_searches: the Saved Searches dialog has accessible names|^a11y-problem:
+no=editor_saved_searches: saved searches run without errors|panicked|CRITICAL

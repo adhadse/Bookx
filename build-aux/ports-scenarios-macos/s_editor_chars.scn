@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:open=OEBPS/chapter-1.xhtml,wait:500,editor:find-in-text=Paragraph 2 of,editor:chars:open,wait:500,editor:chars:dump,editor:chars:category=Currency Symbols,wait:300,editor:chars:dump,editor:chars:search=acute,wait:600,editor:chars:dump,editor:chars:insert=€,wait:300,editor:has=€,editor:chars:dump,editor:chars:open,editor:chars:insert=é|keep,wait:300,editor:chars:dump,editor:chars:fav=€,editor:chars:move=€|-99,editor:chars:dump,editor:chars:close,editor:chars:focus-find,editor:chars:open,editor:chars:insert=ß,wait:300,editor:chars:field,editor:open=OEBPS/chapter-1.xhtml,editor:insert=x00e9,editor:chars:altx,editor:has=xé,editor:insert=a&nbsp,editor:chars:semicolon,editor:chars:entities=on,editor:insert=b&eacute,editor:chars:semicolon,editor:insert=&amp,editor:chars:semicolon,editor:has=bé,editor:has=a&nbsp;,editor:has=&amp;,editor:chars:dump,quit
+lib=empty
+timeout=120
+ok=editor_chars: a click inserts the character at the caret|^editor_has: € = 1
+ok=editor_chars: with the find field focused the character goes into the field|editor_chars_field: .*ß
+ok=editor_chars: Alt+X converts the typed hex code (CE-301)|^editor_has: xé = 1

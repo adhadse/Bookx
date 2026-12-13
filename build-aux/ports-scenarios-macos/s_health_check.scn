@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:health=open,wait:800,library:health=check,wait:1500,library:health=dump,library:health=fix1,wait:1000,library:health=check,wait:1500,library:health=dump,quit
+lib=empty
+timeout=120
+ok=health_check: a second check is clean|^health: check books=[0-9]+ findings=0

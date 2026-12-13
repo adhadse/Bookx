@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:language=es,library:menus-tr,library:opds=open,wait:500,library:opds=dump,library:language=xx,library:language=de,library:menus-tr,quit
+lib=empty
+timeout=120
+ok=language: Spanish is chosen|^language: es \| es
+ok=language: the main menu entries are translated|^mainmenu_tr: .*Catálogos en línea
+ok=language: a window opened after the change uses the language|^opds_view: title=Catálogos en línea
+ok=language: an unknown language falls back to English|^language: xx \| en
+ok=language: German too|^mainmenu_tr: .*Online-Kataloge

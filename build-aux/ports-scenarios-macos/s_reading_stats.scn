@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:next,wait:500,reader:next,wait:500,stats:skew:60,reader:next,wait:500,close:,wait:1500,stats:dump,stats:show,wait:800,stats:dump,quit
+lib=empty
+timeout=120
+ok=reading_stats: a reading session is recorded when the book is closed|^stats_sessions: 1
+ok=reading_stats: a reading streak of one day|^stats_streak: 1
+ok=reading_stats: the statistics window lists today|^stats_line: Today = 
+ok=reading_stats: the statistics window shows the reading speed|^stats_line: Reading speed = 

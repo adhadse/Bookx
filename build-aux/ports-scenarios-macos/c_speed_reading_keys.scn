@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3000,reader:rsvp,wait:400,reader:rsvp-key:space,wait:700,reader:rsvp-key:up,reader:rsvp-key:space,reader:rsvp-key:right,reader:rsvp-key:escape,reader:rsvp-dump,quit
+lib=empty
+timeout=120
+ok=c_speed_reading_keys: the hook reports rsvp|^rsvp: 
+no=c_speed_reading_keys: no errors|panicked|CRITICAL

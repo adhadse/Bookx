@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:works=on,wait:600,library:works=show:1,wait:600,a11y-audit:,library:icons,quit
+lib=empty
+timeout=120
+ok=works_popover: every control of the list has a name|^a11y: controls=[0-9]+ problems=0
+ok=works_popover: the icons exist|^icons: checked=[0-9]+ missing=\[\]
+no=works_popover: no errors or GTK warnings|panicked|CRITICAL

@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:put=OEBPS/chapter-1.xhtml|<html><body></body></html>,editor:open=OEBPS/chapter-1.xhtml,wait:400,editor:find-in-text=</body>,editor:code:commit=<p>x</,wait:400,editor:code:dump,editor:code:commit=/,wait:400,editor:code:dump,quit
+lib=empty
+timeout=120
+ok=c_editor_code_im_commit: the hook reports editor_code|^editor_code: 
+no=c_editor_code_im_commit: no errors|panicked|CRITICAL

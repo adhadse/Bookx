@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:cmdpalette,wait:600,palette:type=split,wait:300,palette:dump,palette:type=save,wait:300,palette:dump,palette:type=chapter-2,wait:300,palette:dump,palette:pick,wait:700,editor:tabs,editor:cmdpalette,wait:500,palette:type=check spell,wait:300,palette:dump,palette:pick,wait:900,editor:cmdpalette,wait:400,palette:type=zzqq,wait:300,palette:dump,palette:close,quit
+lib=empty
+timeout=120
+ok=editor_palette: choosing a file picks it|^palette: picked chapter-2.xhtml -> File
+ok=editor_palette: choosing a menu item runs its action|^palette: picked Check Spelling -> Action
+no=editor_palette: no GTK warnings|panicked|CRITICAL

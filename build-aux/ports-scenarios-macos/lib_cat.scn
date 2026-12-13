@@ -1,0 +1,11 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:authors=dump,library:authors=merge=Samuel Clemens|S. Clemens>>Mark Twain,wait:600,library:authors=dump,library:authors=open,wait:700,library:authors=rename-preview=Mark Twain>>Mark Twain Jr,wait:500,library:undo=1,wait:500,library:authors=dump,library:import=@W@/drm,wait:3000,library:formats=drm,library:formats=retype=2:azw3,wait:300,library:formats=dump,library:formats=merge-preview=1|2,wait:700,library:formats=merge=1|2,wait:600,library:formats=dump,library:formats=rows=1,library:search=format:azw3,wait:500,library:undo=1,wait:500,library:formats=dump,library:audiobooks=find=@W@/audio,library:audiobooks=link=@W@/audio,wait:500,library:audiobooks=dump,library:audiobooks=open=@W@/audio,wait:600,library:search=audiobook:,wait:400,library:undo=1,wait:400,library:audiobooks=dump,library:trackers=plan=@W@/goodreads.csv,library:trackers=import=@W@/goodreads.csv,wait:500,library:trackers=export=goodreads:@W@/out-gr.csv,library:trackers=export=storygraph:@W@/out-sg.csv,library:undo=1,wait:400,app:toast-undo-test,wait:400,app:toast-undo-press,wait:200,app:toast-undo-press,library:citations=open,wait:3000,library:citations=state,wait:300,a11y-audit:,dialog:ctrlw,wait:400,library:wide,wait:400,library:select1,wait:400,library:copy-citation,wait:300,library:health=open,wait:800,library:health=check,wait:1500,library:health=dump,library:health=fix1,wait:1000,library:health=check,wait:1500,library:health=dump,quit
+lib=empty
+timeout=120
+ok=cat_authors: both old spellings are remembered as aliases|^authors_aliases: 2$
+ok=toast_undo_roundtrip: and a second press finds nothing left to undo|^toast_undo: none
+ok=lib9_citation: and says so|^toast|^citation:
+ok=health_check: a second check is clean|^health: check books=[0-9]+ findings=0
+no=cat_drm: unprotected books carry no badge|formats: protected book=[0-9]+ title="Second Book"
+no=cat_audiobooks: an unrelated audio file is not paired|audiobook: book=.*Nothing Like A Book
+no=toast_undo_roundtrip: no errors or GTK warnings|panicked|CRITICAL
+no=win8_citations_window: no errors or GTK warnings|panicked|CRITICAL

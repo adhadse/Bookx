@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:addfile=stray.css,editor:delete-ask=OEBPS/chapter-1.xhtml,wait:300,editor:delete-ask=OEBPS/chapter-1.xhtml|OEBPS/chapter-2.xhtml,wait:300,editor:delete-ask=OEBPS/stray.css,wait:600,editor:toast-info,editor:toast-action,wait:600,editor:dump,quit
+lib=empty
+timeout=120
+ok=editor_delete_rules: with an Undo toast|^editor_toast: text="Deleted 1 file.*button=Undo
+no=editor_delete_rules: no errors or GTK warnings|panicked|CRITICAL

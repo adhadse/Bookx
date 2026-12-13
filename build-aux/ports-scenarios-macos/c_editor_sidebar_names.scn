@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:addfile=archive_scan_of_the_old_book_one.css,editor:addfile=archive_scan_of_the_old_book_two.css,editor:file-labels,quit
+lib=empty
+timeout=120
+ok=c_editor_sidebar_names: the hook reports editor_file_labels|^editor_file_labels: 
+no=c_editor_sidebar_names: no errors|panicked|CRITICAL

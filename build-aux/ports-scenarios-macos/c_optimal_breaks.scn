@@ -1,0 +1,11 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3500,reader:dump,reader:select,wait:300,reader:dump,reader:ui-optimal-off,wait:800,reader:dump,reader:ui-optimal-on,wait:800,reader:dump,quit
+lib=empty
+timeout=120
+ok=c_optimal_breaks: the hook reports footnote_popup|^footnote_popup: 
+ok=c_optimal_breaks: the hook reports wiki|^wiki: 
+ok=c_optimal_breaks: the hook reports dict_prompt|^dict_prompt: 
+ok=c_optimal_breaks: the hook reports dict_service|^dict_service: 
+ok=c_optimal_breaks: the hook reports wiki_image|^wiki_image: 
+ok=c_optimal_breaks: the hook reports dict|^dict: 
+ok=c_optimal_breaks: the hook reports labels|^labels: 
+no=c_optimal_breaks: no errors|panicked|CRITICAL

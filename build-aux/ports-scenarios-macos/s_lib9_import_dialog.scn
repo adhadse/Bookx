@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:400,library:import-dialog,wait:300,library:dialog-close,quit
+lib=empty
+timeout=120
+ok=lib9_import_dialog: a one-sentence intro that says a folder may be an e-reader|^import_dialog: body="Choose files, or a folder or e-reader, with notes
+ok=lib9_import_dialog: the responses are Choose Files and Choose Folder|files="Choose Files" folder="Choose Folder" default=Some\("files"\)

@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:import-highlights=@W@/imp/My Clippings.txt,wait:3500,library:import-confirm,wait:1500,read:1,wait:3500,reader:hl-paint,quit
+lib=empty
+timeout=120
+ok=hl_anchor: the page numbers the chapter text as Doc::reader_text does|^hl_text_numbering: same=true
+no=hl_anchor: no errors or GTK warnings|panicked|CRITICAL

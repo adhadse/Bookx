@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:sidebar-state,editor:key=F9,wait:400,editor:sidebar-state,editor:key=F9,wait:400,editor:sidebar-state,editor:prefs-open,wait:1200,prefs:dump,quit
+lib=empty
+timeout=120
+ok=editor10_sidebar_key_and_prefs: Editor Preferences opens the Bookx Preferences on the Editor page|^prefs: .*selected=Editor 
+ok=editor10_sidebar_key_and_prefs: with the other pages and the search (one Preferences window for everything)|^prefs: .*sections=General
+no=editor10_sidebar_key_and_prefs: no errors or GTK warnings|panicked|CRITICAL

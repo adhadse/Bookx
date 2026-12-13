@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/pagemarks,wait:2500,read:1,wait:3500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,quit
+lib=empty
+timeout=120
+ok=the page was probed with the book's styles on and off|^probe-colors: 
+ok=the lines of the page are readable|^probe-lines: Page Marks
+no=no errors|panicked|CRITICAL

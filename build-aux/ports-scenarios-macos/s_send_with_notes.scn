@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:annotate,library:sendnotes=KOBO,library:sendnotes=Kindle,quit
+lib=empty
+timeout=120
+ok=send_with_notes: the first book is given a highlight, a note and a bookmark|^annotate: done

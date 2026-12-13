@@ -1,0 +1,12 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,jobs:dump,jobs:start=convert|Convert Book|cancel,jobs:start=send|Send Other|no,jobs:progress=2|0.4|2 of 5,jobs:log=2|first line,jobs:cancel=3,jobs:cancel=2,jobs:dump,jobs:finish=2|ok,jobs:finish=3|boom,jobs:start=news|Still going|cancel,jobs:progress=4|0.5|half,jobs:open,wait:600,jobs:rows,jobs:close,jobs:dump,jobs:clear,jobs:dump,quit
+lib=empty
+timeout=120
+ok=jobs_panel: a job that cannot be stopped refuses to be cancelled|^jobs: cancel 3 accepted=false
+ok=jobs_panel: a job that can be stopped accepts|^jobs: cancel 2 accepted=true
+ok=jobs_panel: a cancel request shows while the job winds down, with progress and its log|^jobs: running=2 .*2\|Conversion\|Cancelling\|0.40\|Convert Book\|cancellable=true\|log=2
+ok=jobs_panel: a cancelled job ends as Cancelled|^jobs: running=1 .*2\|Conversion\|Cancelled\|0.40
+ok=jobs_panel: a failed job shows the reason|^jobs: running=1 .*3\|Send\|Failed: boom
+ok=jobs_panel: the open panel lists the running job with its step|^jobs: rows .*Still going / Downloading news · half
+ok=jobs_panel: and the failed one|^jobs: rows .*Send Other / Failed: boom
+ok=jobs_panel: clearing keeps what is still running|^jobs: running=1 4\|News\|Running\|0.50\|Still going
+no=jobs_panel: no errors or GTK warnings|panicked|CRITICAL

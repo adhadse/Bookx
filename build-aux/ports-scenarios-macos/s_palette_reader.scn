@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:dump,palette:open,wait:600,palette:type=next page,wait:300,palette:dump,palette:pick,wait:900,reader:dump,palette:open,wait:600,palette:type=theme dark,wait:300,palette:pick,wait:1200,reader:dump,palette:registry,palette:open,wait:600,palette:type=hyphen,wait:300,palette:pick,wait:1800,quit
+lib=empty
+timeout=120
+ok=palette_reader: in the reader the palette offers the reader commands (Next Page first)|^palette: query="next page" selected=0 results=Command\|Next Page
+ok=palette_reader: every command of the registry has its action in the library, the reader and the application|^palette: library_missing=\[\] reader_missing=\[\]
+ok=palette_reader: choosing a setting opens Preferences on its page and focuses its row|^prefs_focus: page=Reading row=Hyphenate words focused=true

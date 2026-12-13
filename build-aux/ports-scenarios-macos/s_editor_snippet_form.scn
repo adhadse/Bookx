@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:snippets-form=Foot|bad trigger!|<i>x</i>,wait:400,editor:snippets-form=Foot|ft|<i>x</i>,wait:300,editor:dialog-buttons,quit
+lib=empty
+timeout=120
+ok=editor_snippet_form: the form is a dialog with Cancel and Save|^editor_dialog_buttons: Cancel|Save
+no=editor_snippet_form: no errors or GTK warnings|panicked|CRITICAL

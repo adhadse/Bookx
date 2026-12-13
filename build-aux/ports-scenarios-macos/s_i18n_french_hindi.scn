@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:language=fr,wait:400,library:menus-tr,ntr:1,ntr:3,library:language=hi,wait:400,library:menus-tr,ntr:1,ntr:3,library:language=xx,wait:400,ntr:2,quit
+lib=empty
+timeout=120
+ok=i18n_french_hindi: the French main menu is translated|^mainmenu_tr: .*Ouvrir le dossier de la bibliothèque
+ok=i18n_french_hindi: the Help entry is in the menu and translated|^mainmenu_tr: .*Aide
+ok=i18n_french_hindi: the Hindi main menu is translated|^mainmenu_tr: .*लाइब्रेरी फ़ोल्डर खोलें
+no=i18n_french_hindi: no errors or GTK warnings|panicked|CRITICAL

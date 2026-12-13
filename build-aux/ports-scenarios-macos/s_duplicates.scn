@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:dups,library:dupsshow,wait:1000,library:mergedups,wait:800,library:dups,library:dump,quit
+lib=empty
+timeout=120
+ok=duplicates: the header shows two books|^title: Home \| 2 books
+no=duplicates: the duplicates window opens without errors|panicked|CRITICAL

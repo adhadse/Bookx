@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:citations=write=bibtex|UI Test|@W@/refs.bib,library:citations=write=ris||@W@/refs.ris,library:citations=write=csl-json||@W@/refs.json,library:citations=write=apa|nothing-matches-this|@W@/refs.txt,library:citations=write=mla||@W@/none.txt,library:citations=open,wait:800,quit
+lib=empty
+timeout=120
+ok=pain_citations: the search narrows the bibliography to the books it finds|^citations: wrote 1 BibTeX
+ok=pain_citations: a search that finds nothing writes an empty bibliography|^citations: wrote 0 APA
+ok=pain_citations: an unknown style is refused|^citations: unknown style mla
+no=pain_citations: the window opens without errors or GTK warnings|panicked|CRITICAL

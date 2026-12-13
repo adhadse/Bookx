@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:ui-dblclick,wait:800,reader:ui-wiki-btn,wait:1500,reader:dump,quit
+lib=empty
+timeout=120
+ok=wiki_image_offline: and the picture frame is gone, no broken placeholder|^wiki_image: frame=false 

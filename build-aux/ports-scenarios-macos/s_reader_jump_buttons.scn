@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:3000,reader:header-dump,quit
+lib=empty
+timeout=120
+ok=reader_jump_buttons: the jump button says Previous Position, not Back|^reader_header: .*back=Previous Position
+no=reader_jump_buttons: no errors or GTK warnings|panicked|CRITICAL

@@ -1,0 +1,11 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,vocab:own=functionality|a made up word,read:1,wait:2500,reader:select-text=functionality,wait:500,reader:ui-dict,wait:800,a11y-audit:,reader:ui-vocab-def-btn,wait:800,a11y-audit:,reader:ui-vocab-dialog=save,wait:500,reader:ui-vocab-click,wait:600,a11y-audit:,vocab:show-words,wait:700,a11y-audit:,vocab:list=paste-open,wait:600,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_vocab_a11y: the hook reports vocab_own|^vocab_own: 
+ok=c_vocab_a11y: the hook reports select_text|^select_text: 
+ok=c_vocab_a11y: the hook reports window_fit|^window_fit: 
+ok=c_vocab_a11y: the hook reports a11y|^a11y: 
+ok=c_vocab_a11y: the hook reports a11y-env|^a11y-env: 
+ok=c_vocab_a11y: the hook reports dialog_fit|^dialog_fit: 
+ok=c_vocab_a11y: the hook reports vocab_dialog|^vocab_dialog: 
+no=c_vocab_a11y: no errors|panicked|CRITICAL

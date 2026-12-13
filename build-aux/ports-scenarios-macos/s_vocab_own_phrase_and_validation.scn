@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:select-text=readers and the world,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=,reader:ui-vocab-dialog=save,reader:ui-vocab-dialog=term=,reader:ui-vocab-dialog=save,reader:ui-vocab-dialog=term=readers and the world,reader:ui-vocab-dialog=def=A phrase kept whole,reader:ui-vocab-dialog=scope=all,reader:ui-vocab-dialog=save,wait:600,vocab:own-dump,reader:vocab-dump,quit
+lib=empty
+timeout=120
+ok=vocab_own_phrase_and_validation: a phrase of several words is saved whole, for all books|^vocab_own_entries: readers and the world=A phrase kept whole@All
+no=vocab_own_phrase_and_validation: no errors or GTK warnings|panicked|CRITICAL

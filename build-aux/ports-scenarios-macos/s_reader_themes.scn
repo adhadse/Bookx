@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:theme-row,reader:profile=theme-save=Paper|#222222/#f5f0e6,reader:profile=theme-save=Ink Night|#dddddd/#101010,reader:profile=theme-save=Bad|red/#000000,wait:300,reader:theme-row,reader:profile=theme-apply=Ink Night,wait:500,reader:theme-row,reader:profile=dump,reader:profile=theme-export=@W@/themes.json,reader:theme-edit=Paper,wait:800,reader:profile=theme-delete=Paper,reader:profile=theme-delete=Ink Night,wait:300,reader:theme-row,reader:profile=theme-import=@W@/themes.json,wait:300,reader:theme-row,reader:profile=theme-apply=Paper,wait:400,reader:theme-row,quit
+lib=empty
+timeout=120
+ok=reader_themes: a colour theme can be saved|^reader_profile: theme saved Paper
+ok=reader_themes: a colour that is not a colour is refused|^reader_profile: error Colours are written like
+ok=reader_themes: the exported file imports again|^reader_profile: theme imported Ok\(2\)
+no=reader_themes: no errors or GTK warnings|panicked|CRITICAL

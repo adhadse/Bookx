@@ -1,0 +1,9 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:menus,quit
+lib=empty
+timeout=120
+ok=lib8_menus: the main menu has the nine entries (Saved Searches live in the sidebar) in the decided order, Help and Report a Problem before About|^mainmenu: Open Library Folder \[lib.open-folder\] \| Sync \[app.sync\] \| Devices \[app.devices\] \| Library Health \[lib.health\] \| Preferences \[app.preferences\] \| Keyboard Shortcuts \[app.shortcuts\] \| Help \[app.help\] \| Report a Problem \[app.report-problem\] \| About Bookx \[app.about\]$
+ok=lib8_menus: main menu 9 entries, Library menu 8, + menu 8 (all within 3-12)|^menu_counts: main=9 library=8 add=8 
+ok=lib8_menus: the Library menu holds the destinations and the library-wide exports|^librarymenu: Reading Statistics \[app.stats\] \| Vocabulary \[app.vocab\] \| Reading Trackers \[lib.trackers\] \| Audiobooks \[lib.audiobooks\] \| Online Catalogues \[lib.opds\] \| Subscribe to News \[lib.news\] \| Export as Calibre Library \[lib.export-calibre\] \| Export Citations \[lib.citations\]
+ok=lib8_menus: the menu is built as a gio::Menu with access keys|^menu_counts: .*main_keys=_Open Library Folder\|
+no=lib8_menus: diagnostics, imports and annotation export left the main menu|^mainmenu: .*(Copy Diagnostics|Import Calibre|Import Highlights|Export All Annotations)
+no=lib8_menus: no errors or GTK warnings|panicked|CRITICAL

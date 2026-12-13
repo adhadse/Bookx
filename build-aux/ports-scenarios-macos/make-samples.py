@@ -96,3 +96,86 @@ for n in (1, 2):
     w.setframerate(22050)
     w.writeframes(b"".join(struct.pack("<h", int(3000 * math.sin(2 * math.pi * (300 + 100 * n) * i / 22050))) for i in range(22050 * 3)))
     w.close()
+
+# the two Markdown books the Linux UI scenarios start from (ui-tests.sh): the scenarios that begin with `@S@/ui` import this folder
+ui = os.path.join(out, "ui")
+os.makedirs(ui, exist_ok=True)
+for fn, title, author in (("book.md", "UI Test Book", "Test Author"), ("second.md", "Second Book", "Other Author")):
+    with open(os.path.join(ui, fn), "w", encoding="utf-8") as f:
+        f.write(f'---\ntitle: "{title}"\nauthor: "{author}"\nlanguage: en\n---\n')
+        for c in (1, 2, 3):
+            f.write(f"# Chapter {c}\n\n")
+            for p in range(1, 26):
+                f.write(f"Paragraph {p} of chapter {c} talks about functionality, readers and the world around them in plain words.\n\n")
+
+# a small text PDF (hand written objects, Helvetica, 4 pages with a title and an author) for the PDF reader scenarios
+pdfdir = os.path.join(out, "pdf")
+os.makedirs(pdfdir, exist_ok=True)
+
+
+def make_pdf(path, pages):
+    objs = []
+
+    def add(b):
+        objs.append(b)
+        return len(objs)
+
+    add(b"")  # catalog placeholder (1)
+    add(b"")  # pages placeholder (2)
+    font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    info = add(b"<< /Title (The Fox Papers) /Author (Ada Reader) >>")
+    kids = []
+    for i, lines in enumerate(pages):
+        txt = "BT /F1 18 Tf 72 720 Td 22 TL " + " ".join(f"({ln}) Tj T*" for ln in lines) + " ET"
+        c = add(f"<< /Length {len(txt)} >>\nstream\n{txt}\nendstream".encode())
+        p = add(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {c} 0 R /Resources << /Font << /F1 {font} 0 R >> >> >>".encode())
+        kids.append(p)
+    objs[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    objs[1] = f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode()
+    data = b"%PDF-1.4\n"
+    offs = []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(data))
+        data += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(data)
+    data += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{o:010d} 00000 n \n".encode() for o in offs)
+    data += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info {info} 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    open(path, "wb").write(data)
+
+
+make_pdf(os.path.join(pdfdir, "story.pdf"), [[f"Page {n}: the quick brown fox jumps over the lazy dog", "Foxes are quick and the dog is lazy"] for n in range(1, 5)])
+
+# generated books of the repository's own makers (standard library only): a vertical Japanese book, the page-marks book
+import subprocess
+
+_b = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+for _dir, _script, _args, _name in (("vertical", "make-vertical-epubs.py", ["synthetic"], "vertical.epub"), ("pagemarks", "make-pagemarks-epub.py", [], "pagemarks.epub")):
+    os.makedirs(os.path.join(out, _dir), exist_ok=True)
+    subprocess.run([sys.executable, os.path.join(_b, _script)] + _args + [os.path.join(out, _dir, _name)], check=False)
+
+# one-book folders (the library import takes folders): the Unicode book, the comic
+import shutil
+
+for _d, _f in (("cafe", "Café ñoño 日本語 ☕ book.epub"), ("comic", "Comic Ünï.cbz")):
+    os.makedirs(os.path.join(out, _d), exist_ok=True)
+    shutil.copy(os.path.join(out, _f), os.path.join(out, _d, _f))
+
+# a book whose first page is a picture (640 x 400), for the image viewer
+os.makedirs(os.path.join(out, "picture"), exist_ok=True)
+epub(os.path.join(out, "picture", "Picture Book.epub"), "Picture Book", "Pia Cture",
+     [("c1.xhtml", '<h1>The Picture</h1><p><img src="fig.png" alt="a blue figure"/></p><p>Words under the picture.</p>')],
+     extra=[("fig.png", png((30, 60, 200), (640, 400))), ("s.css", "")],
+     manifest_extra='<item id="fig" href="fig.png" media-type="image/png"/>')
+
+# a big book (about 2000 contents entries) for the sidebar and the opening page
+os.makedirs(os.path.join(out, "bigbook"), exist_ok=True)
+subprocess.run([sys.executable, os.path.join(_b, "make-big-epub.py"), os.path.join(out, "bigbook", "big.epub"), "2000"], check=False)
+
+# a tiny en_US Hunspell dictionary that knows the words of the generated test books (the editor's spelling scenarios point BOOKX_HUNSPELL at it)
+hun = os.path.join(out, "hunspell")
+os.makedirs(hun, exist_ok=True)
+_words = "Paragraph of chapter Chapter talks about functionality readers and the world around them in plain words quick brown fox Contents".split()
+with open(os.path.join(hun, "en_US.aff"), "w") as f:
+    f.write("SET UTF-8\n")
+with open(os.path.join(hun, "en_US.dic"), "w") as f:
+    f.write(f"{len(_words)}\n" + "\n".join(_words) + "\n")

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:book-menu-state,wait:900,editor:book-menu-activate=Preferences,wait:1500,editor:book-menu-activate=Keyboard Shortcuts,wait:1500,editor:book-menu-activate=About Bookx,wait:1500,editor:book-menu-activate=Command Palette,wait:1500,quit
+lib=empty
+timeout=120
+ok=c_editor_book_menu_enabled: the hook reports editor_book_menu|^editor_book_menu: 
+ok=c_editor_book_menu_enabled: the hook reports editor_book_menu_activate|^editor_book_menu_activate: 
+no=c_editor_book_menu_enabled: no errors|panicked|CRITICAL

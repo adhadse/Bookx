@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,vocab:own=Zed|the last letter,vocab:show-words,wait:900,a11y-audit:,wait:300,dialog:ctrlw,wait:400,quit
+lib=empty
+timeout=120
+ok=win9_vocab_header: the Vocabulary window fits|^dialog_fit: title="Vocabulary" .* fits=true
+ok=win9_vocab_header: Add Term and More in the header have names|^a11y: controls=[0-9]+ problems=0
+no=win9_vocab_header: no errors or GTK warnings|panicked|CRITICAL

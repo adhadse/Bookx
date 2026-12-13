@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:search=Saga 3,wait:600,library:select1,wait:600,library:editmeta,wait:2500,library:seriesdump,library:seriestext=Book Two,wait:300,library:seriesdump,library:seriestext=IV,wait:300,library:seriesdump,library:seriestext=soon,wait:300,library:seriesdump,library:seriestext=Book Two,wait:300,library:metasave,wait:2500,quit
+lib=empty
+timeout=120
+ok=c_meta_series_number: the hook reports seriesdump|^seriesdump: 
+ok=c_meta_series_number: the hook reports seriestext|^seriestext: 
+ok=c_meta_series_number: the hook reports metasave|^metasave: 
+no=c_meta_series_number: no errors|panicked|CRITICAL

@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:libs=dump,library:libs=folder=@W@/lib2,wait:3500,library:dump,library:libs=dump,library:libs=rename=lib2|Second,library:libs=rename=lib|Second,library:libs=dump,library:libs=switch=lib,wait:3500,library:dump,library:libs=remove=Second,library:libs=remove=lib,library:libs=dump,library:libs=new=Fresh|@W@/newparent,wait:3500,library:dump,library:libs=dump,library:libs=add=Ghost|@W@/ghost,library:libs=switch=Ghost,library:libs=new=Fresh|@W@/newparent,quit
+lib=empty
+timeout=120
+ok=library_switcher: the library in use cannot be removed from the list|^libs: The library in use stays in the list
+no=library_switcher: no errors or GTK warnings|panicked|CRITICAL

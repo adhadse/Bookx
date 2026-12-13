@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:addfile=stray.css,editor:check,wait:600,editor:check:select-id=OPF-003,wait:300,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_a11y_audit_editor_problems: the hook reports window_fit|^window_fit: 
+ok=c_a11y_audit_editor_problems: the hook reports a11y|^a11y: 
+ok=c_a11y_audit_editor_problems: the hook reports a11y-env|^a11y-env: 
+no=c_a11y_audit_editor_problems: no errors|panicked|CRITICAL
