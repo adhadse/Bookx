@@ -29,7 +29,15 @@ pub struct Release {
 
 /// The release this Bookx was tested with, for this machine; `None` when KOReader has no desktop build for it.
 pub fn pinned_release() -> Option<Release> {
-    let (arch, sha, size) = match std::env::consts::ARCH {
+    pinned_release_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+/// Only KOReader's Linux build is pinned: it is an ELF program, so on macOS (or anywhere else) there is nothing to run.
+pub fn pinned_release_for(os: &str, arch: &str) -> Option<Release> {
+    if os != "linux" {
+        return None;
+    }
+    let (arch, sha, size) = match arch {
         "x86_64" => (
             "x86_64",
             "299aadb28147a25e9432ced1214ea444a4184393b5ae97cf42402c8a61b1a1b0",
@@ -424,6 +432,15 @@ mod tests {
             ("lib/koreader/frontend/a.lua", b"x", 0o644),
             ("README.md", b"ignored: outside lib/koreader", 0o644),
         ])
+    }
+
+    #[test]
+    fn only_linux_has_a_pinned_release() {
+        assert!(pinned_release_for("linux", "x86_64").is_some());
+        assert!(pinned_release_for("linux", "aarch64").is_some());
+        assert!(pinned_release_for("linux", "riscv64").is_none());
+        assert!(pinned_release_for("macos", "aarch64").is_none());
+        assert!(pinned_release_for("windows", "x86_64").is_none());
     }
 
     #[test]

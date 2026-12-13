@@ -12,6 +12,11 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 - `bookx-cli audio-check` plays a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for your speakers) and says what reached the output, or that there is no sound device.
 
+### Fixed
+
+- On a Mac the Keyboard Shortcuts window now shows the Command key (⌘) instead of Control (^), like the menus.
+- On a Mac, Deep Check now says KOReader has no build for this system instead of downloading KOReader's Linux program that cannot run there.
+
 ## [0.12.0] - 2026-12-05
 
 The first release without the beta label. Books with their own style render much closer to other readers.

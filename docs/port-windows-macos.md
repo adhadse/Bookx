@@ -50,7 +50,7 @@ as Unix-only dependencies, the `windows_subsystem` attribute). What the first Wi
 | `bookx-formats/src/helper.rs` | `OpenOptionsExt::mode(0o600)` for the helper's temp file | mode only on Unix; Windows temp dir is per user already |
 | `bookx-tts/src/download.rs` | `FileExt::read_exact_at`/`write_all_at` | small shim on Windows over `seek_read`/`seek_write` |
 | root `Cargo.toml`, `src/diag_system.rs`, `bookx-serve/src/devfs.rs` | `rustix` (does not compile on Windows) for free disk space | `rustix` is a Unix target dependency; Windows uses `fs4::statvfs` (safe crate), so the free-space line and the low-disk checks work there too ([port-os-integration.md](port-os-integration.md) §3) |
-| `bookx-cli/src/deep.rs` | `bookx_probe::runner` (Unix-only, bubblewrap/prlimit) | isolation facts are `(false, false)` off Unix (Deep Check engine is Linux/macOS only, as `bookx-probe` already is) |
+| `bookx-cli/src/deep.rs` | `bookx_probe::runner` (Unix-only, bubblewrap/prlimit) | isolation facts are `(false, false)` off Unix; **Deep Check is Linux only** (see "Deep Check on macOS") |
 | `bookx-plugin/src/adapters.rs` | listing helper returned `a\b\c.epub` on Windows | the plugin ABI says `/` on every platform: normalised (a real Windows bug, a no-op on Unix) |
 | `build-aux/macos-bundle.sh` | `dylibbundler -od` on every call **wiped** `Frameworks/` of the earlier calls, so the app died at start with `Library not loaded: libpangocairo` | `-of` after the first call, plus a check that every `@executable_path` reference resolves (found by the smoke test) |
 | `build-aux/windows-bundle.sh` | `set -e` + `grep` with no match, and a glob with no DLLs yet, aborted the DLL collection | fixed, loader DLLs are scanned too |
@@ -165,3 +165,17 @@ image with a desktop session, macOS 15 images). The Intel macOS bundle was smoke
 ## macOS Intel: deferred
 
 The Intel job (`macos-15-intel`) is not part of the default `ports.yml` run any more: Homebrew compiles several formulae from source on that image and the step often exceeds its 45-minute limit (it failed in most runs, passed in some). It still builds and passes the tests when it gets through, so nothing is known to be broken. Run it by hand with `gh workflow run ports.yml --ref BRANCH -f intel=true`. Revisit it when someone needs an Intel build (options: a cached Homebrew prefix, a prebuilt GTK bundle, or cross-building from arm64).
+
+## Deep Check on macOS and Windows (finding, 2026-12-14)
+
+- `bookx-probe` compiles on macOS (Unix process groups) but the only engine is KOReader's **Linux** build
+  (`koreader-linux-<arch>` tarball, an ELF program, `install::pinned_release`). It cannot run on a Mac, and the Linux
+  isolation tools (`bwrap`, `prlimit`) do not exist there, so `engine status` reports no isolation tools.
+- Before this change macOS would have downloaded the 30 MB Linux tarball and failed when starting it. Now
+  `pinned_release_for` returns nothing off Linux and `check --deep` / `deep-check install-engine` answer "KOReader has no
+  desktop build for this system (macos, aarch64)". Windows answers "not available on this system" (no Unix code).
+- The ports workflow does not run `bookx-probe` (`ports-steps.sh` skips it); the macOS cells only exercised the mock engine of
+  `bookx-cli/deep_check`, never a real check. The feature matrix now says `n/a` for macOS.
+- A future macOS Deep Check needs KOReader's macOS build (an `.app`, not shipped as a tarball in the pin) and an isolation
+  replacement (`sandbox-exec` profile, deprecated but working, plus `setrlimit`), or the process-group-only fallback of the
+  design (§5 of `docs/deep-check-design.md`). Not implemented; no decision taken.

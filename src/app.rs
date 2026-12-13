@@ -2527,16 +2527,24 @@ pub(crate) const EDITOR_SHORTCUTS: &[(&str, &str)] = &[
     (N_("Redo"), "<Control><Shift>z"),
 ];
 
+/// The key text handed to the Keyboard Shortcuts window: "@action" takes the keys the user has set for that action,
+/// and on a Mac the Control of the defaults is shown as Command (GTK 4 draws `<Control>` as ^ there).
+fn shortcut_keys(spec: &str, mac: bool, effective: impl Fn(&str) -> String) -> String {
+    let keys = match spec.strip_prefix('@') {
+        Some(action) => effective(action),
+        None => spec.to_string(),
+    };
+    crate::shortcuts::native_for(&keys, mac)
+}
+
 fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
     let dialog = adw::ShortcutsDialog::new();
     let section = |title: &str, items: &[(&str, &str)]| {
         let s = adw::ShortcutsSection::new(Some(&tr(title)));
         for (t, a) in items {
-            // "@action" takes the keys the user has set for that action
-            let keys = match a.strip_prefix('@') {
-                Some(action) => crate::shortcuts::current().effective(action).join(" "),
-                None => a.to_string(),
-            };
+            let keys = shortcut_keys(a, cfg!(target_os = "macos"), |action| {
+                crate::shortcuts::current().effective(action).join(" ")
+            });
             if !keys.is_empty() {
                 s.add(adw::ShortcutsItem::new(&tr(t), &keys));
             }
@@ -2596,7 +2604,23 @@ fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
 
 #[cfg(test)]
 mod shortcut_list_tests {
-    use super::{EDITOR_SHORTCUTS, LIBRARY_SHORTCUTS};
+    use super::{EDITOR_SHORTCUTS, LIBRARY_SHORTCUTS, shortcut_keys};
+
+    /// Bug 54: on macOS the window showed ^ (Control) while Cmd is what works.
+    #[test]
+    fn the_shortcuts_window_shows_command_on_a_mac_only() {
+        let eff = |a: &str| format!("<Control>{a}");
+        assert_eq!(shortcut_keys("<Control>c", true, eff), "<Meta>c");
+        assert_eq!(shortcut_keys("h n <Control>c", true, eff), "h n <Meta>c");
+        assert_eq!(shortcut_keys("@x", true, eff), "<Meta>x");
+        assert_eq!(
+            shortcut_keys("<Control><Shift>v", true, eff),
+            "<Meta><Shift>v"
+        );
+        assert_eq!(shortcut_keys("F9", true, eff), "F9");
+        assert_eq!(shortcut_keys("<Control>c", false, eff), "<Control>c");
+        assert_eq!(shortcut_keys("@x", false, eff), "<Control>x");
+    }
 
     fn resolved(list: &[(&str, &str)], title: &str) -> String {
         let (_, a) = list.iter().find(|(t, _)| *t == title).expect(title);
