@@ -772,7 +772,15 @@ mod tests {
     #[test]
     fn an_action_with_two_defaults_gets_one_after_rebinding() {
         let mut c = s();
-        assert_eq!(c.display("app.palette"), "Ctrl+Shift+P, Ctrl+K");
+        let host = if cfg!(target_os = "macos") {
+            "Cmd"
+        } else {
+            "Ctrl"
+        };
+        assert_eq!(
+            c.display("app.palette"),
+            format!("{host}+Shift+P, {host}+K")
+        );
         c.bind("app.palette", "F10").unwrap();
         assert_eq!(c.effective("app.palette"), vec!["F10"]);
     }
@@ -927,8 +935,13 @@ mod tests {
 
     #[test]
     fn display_falls_back_to_the_given_default() {
-        assert_eq!(display("unknown.thing", "<Control>x"), "Ctrl+X");
-        assert_eq!(display("app.quit", ""), "Ctrl+Q");
+        let host = if cfg!(target_os = "macos") {
+            "Cmd"
+        } else {
+            "Ctrl"
+        };
+        assert_eq!(display("unknown.thing", "<Control>x"), format!("{host}+X"));
+        assert_eq!(display("app.quit", ""), format!("{host}+Q"));
     }
 
     fn keys_of(action: &str) -> Vec<String> {

@@ -272,7 +272,8 @@ mod tests {
     #[test]
     fn espeak_is_looked_for_beside_the_program_then_path_then_the_platform_places() {
         let exe = Path::new("/app/bin");
-        let path = OsString::from("/usr/bin:/bin");
+        // the host's own separator (`;` on Windows), as PATH is split by the host
+        let path = std::env::join_paths(["/usr/bin", "/bin"]).unwrap();
         let d = espeak_search_dirs(Some(exe), Some(&path), "linux");
         assert_eq!(d, [exe, Path::new("/usr/bin"), Path::new("/bin")]);
         let d = espeak_search_dirs(Some(exe), Some(&path), "macos");

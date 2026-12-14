@@ -350,10 +350,13 @@ pub fn set_scrub(rules: Scrub) {
 
 /// The scrubber in use now (home folder and user at least).
 pub fn scrubber() -> Arc<Scrubber> {
-    let g = match SCRUBBER.try_lock() {
-        Ok(g) => g.clone(),
-        Err(_) => None,
-    };
+    current_scrubber(&SCRUBBER)
+}
+
+/// The scrubber held in `slot`. The lock is waited for: it is only ever held to swap or clone an `Arc`, and giving up
+/// when another thread has it would write one line with the default rules, without the user's secrets and titles.
+fn current_scrubber(slot: &Mutex<Option<Arc<Scrubber>>>) -> Arc<Scrubber> {
+    let g = slot.lock().unwrap_or_else(|e| e.into_inner()).clone();
     g.unwrap_or_else(|| {
         Arc::new(Scrubber::new(Scrub {
             home: home_dir_text(),
@@ -727,6 +730,34 @@ mod tests {
         assert!(t.contains("WARN") && !t.contains("chatty") && !t.contains("carol"));
         assert!(state_dir().is_some() || home_dir_text().is_empty());
         let _ = std::fs::remove_dir_all(&f.dir);
+    }
+
+    #[test]
+    fn a_busy_scrubber_lock_is_waited_for_not_skipped() {
+        let slot = Arc::new(Mutex::new(Some(Arc::new(Scrubber::new(Scrub {
+            user: "dave".into(),
+            ..Scrub::default()
+        })))));
+        let (held, release) = std::sync::mpsc::channel::<()>();
+        let (go, started) = std::sync::mpsc::channel::<()>();
+        let holder = {
+            let slot = slot.clone();
+            std::thread::spawn(move || {
+                let _g = slot.lock().unwrap();
+                go.send(()).unwrap();
+                release.recv().unwrap();
+            })
+        };
+        started.recv().unwrap();
+        // released shortly after the call has found the lock taken
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            held.send(()).unwrap();
+        });
+        let s = current_scrubber(&slot);
+        assert!(!s.apply("dave failed").contains("dave"));
+        holder.join().unwrap();
+        releaser.join().unwrap();
     }
 
     #[test]

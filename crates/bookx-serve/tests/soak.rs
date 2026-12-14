@@ -75,18 +75,26 @@ fn two_thousand_requests_do_not_leak_threads_or_descriptors() {
         srv.open_connections()
     );
     let (fd_mid, th_mid) = mid.unwrap();
-    let fd_end = fd_count().unwrap();
-    let th_end = thread_count().unwrap();
-    // nothing accumulates between request 1000 and 2000 (tolerance for the harness)
-    assert!(fd_end <= fd_mid + 2, "fds grew: mid {fd_mid}, end {fd_end}");
+    // nothing accumulates between request 1000 and 2000 (tolerance for the harness). Threads and descriptors of closed
+    // connections go away a moment after the server counts them closed, and on a loaded machine that moment is long:
+    // a leak never settles, so wait for the counts to come down instead of sampling them once
+    let settled = |limit_fd: usize, limit_th: usize| {
+        eventually(Duration::from_secs(10), || {
+            fd_count().unwrap() <= limit_fd && thread_count().unwrap() <= limit_th
+        })
+    };
     assert!(
-        th_end <= th_mid + 1,
-        "threads grew: mid {th_mid}, end {th_end}"
+        settled(fd_mid + 2, th_mid + 1),
+        "leak: fds mid {fd_mid}, end {}; threads mid {th_mid}, end {}",
+        fd_count().unwrap(),
+        thread_count().unwrap()
     );
 
     srv.shutdown();
-    let fd1 = fd_count().unwrap();
-    let th1 = thread_count().unwrap();
-    assert!(fd1 <= fd0 + 1, "fds before {fd0}, after shutdown {fd1}");
-    assert!(th1 <= th0 + 1, "threads before {th0}, after shutdown {th1}");
+    assert!(
+        settled(fd0 + 1, th0 + 1),
+        "before: fds {fd0}, threads {th0}; after shutdown: fds {}, threads {}",
+        fd_count().unwrap(),
+        thread_count().unwrap()
+    );
 }

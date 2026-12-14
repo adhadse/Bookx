@@ -159,7 +159,11 @@ requests and manual runs, so a release attaches what the ports run already built
 | Content check | `build-aux/desktop-package-check.sh windows ZIP`: required files present, relative portable names, no KOReader engine, no `.pdb` | same with `macos ZIP`, and `codesign --verify --deep --strict` of the unpacked app |
 | Smoke test | `build-aux/ports-smoke.sh` on the **unzipped** zip (CLI, library, audio check, file types, GUI opens a book and renders a page) | the same on the app **copied out of the mounted dmg** |
 
-A failed content check or smoke test fails the job. The release job renames the files (`release-names.sh`, `RELEASE_KINDS="linux windows macos"`),
+A failed content check or smoke test fails the job. So does a failing test: before the build, `desktop` runs the unit tests
+of the GTK-free crates, their integration tests and doctests and the app's unit tests on each platform
+(`build-aux/ports-steps.sh test|extra`), and a test that is not in `build-aux/ports-known-failures.txt` turns the job red, so
+`assemble` never runs (details and the rules for that list in `docs/port-tests.md`). It adds roughly 20 to 40 minutes to the
+desktop job. The release job renames the files (`release-names.sh`, `RELEASE_KINDS="linux windows macos"`),
 adds them to `SHA256SUMS`, and `publish` signs and attests them with everything else: **every file gets a cosign keyless bundle, a build
 provenance attestation and a `SHA256SUMS` line, signed or not by Microsoft or Apple.** Those are two different things: the Sigstore signature says where
 the file was built; the Authenticode or Developer ID signature is what Windows and macOS themselves look at.

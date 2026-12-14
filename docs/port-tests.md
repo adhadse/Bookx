@@ -2,13 +2,35 @@
 
 Internal notes for the `ports` workflow (`.github/workflows/ports.yml`, overview in [port-windows-macos.md](port-windows-macos.md)).
 Goal: the lib tests of every crate pass on Windows x64 (MSYS2 UCRT64, GNU target), macOS arm64 and macOS x86_64, without
-weakening any Linux test. The workflow is non-blocking; it does not run on ordinary Rust pull requests.
+weakening any Linux test. The workflow is not part of the `required` gate and does not run on ordinary Rust pull requests, but **its test steps are
+honest**: see "A red test is a red step".
+
+## A red test is a red step
+
+The two test steps (*Unit tests of the GTK-free crates*, *Integration tests, doctests and app unit tests*) used to be
+`continue-on-error`, so a failing test never turned the job red and five Windows failures sat unnoticed for several runs.
+Now:
+
+* every crate still runs after a failure, so one run lists every failing test (the tables and the "Failing tests" block);
+* each failed test is recorded in `ports-logs/failures-LABEL.tsv` (`group`, `crate`, `test`; a crate that does not build or
+  times out is recorded as `*`);
+* at the end of the step `build-aux/ports-verdict.sh` compares the record with `build-aux/ports-known-failures.txt` and the step
+  **fails** when a test failed that is not in the list, and **also** when a listed test no longer fails (delete the line: the
+  list only shrinks);
+* the steps are not `continue-on-error` in `package-desktop.yml`, which both `ports.yml` and `release.yml` call (the release
+  passes `with_tests: true`), so a release never publishes a package of a platform whose tests fail. The audit step
+  (`cargo check`) stays informational: the release build that follows fails on a real compile error;
+* the list is empty today and should stay empty. A line is `label | group | crate | test | reason | owner | date`, with an
+  issue or `docs/bugs.md` row in the reason; the file explains the fields. A flaky test must not be listed (it would turn the
+  step red whenever it happens to pass): fix it;
+* the logic is tested by `build-aux/tests/test_ports_verdict.py` (the verdict, and `ports-steps.sh` with a fake `cargo`) and
+  `build-aux/tests/test_release_workflows.py` (no `continue-on-error` on the test steps, the release runs them).
 
 ## How to run
 
 * In CI: the `ports` workflow, steps *Unit tests of the GTK-free crates* (`build-aux/ports-steps.sh test LABEL`) and
   *Integration tests, doctests and app unit tests* (`ports-steps.sh extra LABEL`). Every crate runs even when an earlier one
-  failed; the job summary has one table per group and a "Failing tests" block listing every failed test with the first
+  failed (the step fails at the end); the job summary has one table per group and a "Failing tests" block listing every failed test with the first
   line of its panic message. The raw logs are the `bookx-<os>-logs` artifacts (`ports-logs/`).
 * Locally on a Mac or in an MSYS2 UCRT64 shell: `build-aux/ports-steps.sh test mac-local` (output to stdout when
   `GITHUB_STEP_SUMMARY` is unset). On a Mac run `build-aux/ports-steps.sh loopback` once first (see below).
@@ -78,6 +100,24 @@ read after the drain (the drain no longer reads into it).
 `bookx-sources` `cache::tests::entries_expire_by_source...` (Windows, intermittent): the test folder was named from `Instant::now()`,
 whose ticks are coarse on Windows, so two parallel tests shared a folder. **Test**: a counter. (Rule 1 below.)
 
+Windows failures that sat behind `continue-on-error` until the steps were made honest (found in the logs of the security
+run 49218835777; all were tests that assumed Linux, none a code bug):
+
+| Test (crate) | OS | Cause | Fix |
+|---|---|---|---|
+| `phonemize::tests::espeak_is_looked_for_beside_the_program_then_path_then_the_platform_places` (`bookx-tts`) | Windows | **Test**: `PATH` was written `"/usr/bin:/bin"`, which the host splits with its own separator (`;` on Windows) | the test builds the value with `std::env::join_paths`. The rules F9 (program folder, then the two eSpeak NG folders, no `PATH` on Windows) hold and have their own tests |
+| `items::tests::an_installed_item_says_so_and_has_nothing_to_download`, `factory::tests::an_installed_kokoro_is_found_whatever_model_the_settings_name` (`bookx-tts`) | Windows | **Test**: it installed a fake runtime as `libonnxruntime.so`; Windows looks for `onnxruntime.dll` | the file is named `models::RUNTIME_LIB` (per platform) |
+| `download::origin_tests::the_catalogue_lists_nuget_first_and_github_behind_it` (`bookx-tts`) | Windows | **Test**: the runtime pack of the host has a single origin (NuGet) on Windows and macOS arm64 by design | it checks the Linux pack (`runtime_pack_for("linux", "x86_64")`); the new `windows_and_macos_arm64_have_nuget_only_and_intel_macos_github_only` checks the others, on every OS |
+| `deep::tests::the_engine_commands_report_install_and_remove` (`bookx-cli`) | Windows | **Test**: it expected `install-engine` to try a download and say "offline"; Deep Check is Unix only and KOReader has no Windows build, so the command says so | the download half is `#[cfg(unix)]`; the other half asserts the "no desktop build" answer (and that nothing is downloaded) |
+
+The same logs show macOS arm64 failing the tts tests above, and four more tests that assumed Linux:
+
+| Test | OS | Cause | Fix |
+|---|---|---|---|
+| `deep::tests::engines_and_their_failures`, `the_engine_commands_report_install_and_remove` (`bookx-cli`) | macOS | **Test**: macOS is Unix but KOReader's only build is for Linux, so "download" says "no desktop build" | the download halves now check `target_os = "linux"`; the other systems assert the "no desktop build" answer |
+| `devices::tests::real_mode_only_lists_removable_mounts_and_never_reads_inside_them` (`bookx-serve`) | macOS | **Test**: the real driver reads `/proc/mounts` on Linux only; on a Mac it lists `/Volumes` (the runner's own disk) | `#[cfg(target_os = "linux")]` (gated list below) |
+| `palette::tests::accelerators_are_shown_for_people`, `editor_palette_finds_commands...`, `shortcuts::tests::an_action_with_two_defaults...`, `display_falls_back_to_the_given_default` (app) | macOS | **Test**: Mac shows `Cmd+O`, the tests expected `Ctrl+O` for the host-native label | the expected modifier follows `cfg!(target_os = "macos")` (the explicit `accel_label_for(.., true/false)` asserts are unchanged) |
+
 Known infrastructure problem: the macOS x86_64 job's *Homebrew dependencies* step can time out (45 min, bottles missing so
 formulae compile from source, run 48751332613); its tests then do not run. Re-run the job.
 
@@ -113,6 +153,7 @@ formulae compile from source, run 48751332613); its tests then do not run. Re-ru
 | Test | Gated for | Reason |
 |---|---|---|
 | `bookx-backup places::a_gvfs_folder_lists_only_the_mounts_that_hold_files` | not Unix | GVfs is a Linux desktop service |
+| `bookx-serve devices::real_mode_only_lists_removable_mounts_...` | not Linux | reads `/proc/mounts` and sysfs; a Mac lists `/Volumes` |
 | `bookx-serve mtp::*` | not Unix | GVfs MTP mount names contain `:` |
 | `bookx-cli deep::engines_and_their_failures` | not Unix | Deep Check needs KOReader's Linux build; the unavailable message has its own test |
 | `bookx-serve identity::a_sysfs_root_that_is_a_symlink_...`, `devices::the_path_a_send_returns_...` | not Unix | need `symlink` |

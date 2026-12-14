@@ -411,8 +411,14 @@ mod tests {
             .unwrap()
             .err()
             .unwrap();
-        assert!(m.contains("offline"), "{m}");
-        assert!(String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        if cfg!(target_os = "linux") {
+            assert!(m.contains("offline"), "{m}");
+            assert!(String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        } else {
+            // KOReader's only build is for Linux: elsewhere there is nothing to download
+            assert!(m.contains("no desktop build"), "{m}");
+            assert!(!String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        }
         // a hand-unpacked folder is used without any download
         let ko = d.join("ko").join("lib").join("koreader");
         std::fs::create_dir_all(&ko).unwrap();
@@ -458,22 +464,35 @@ mod tests {
         let (_, json, _) = run(EngineCmd::Status { json: true }, &off);
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["installed"], false);
-        // the download is a step of its own and says what went wrong when offline
-        let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
-        assert!(r.is_err_and(|e| e.to_string().contains("offline")));
-        assert!(err.contains("Downloading KOReader"), "{err}");
-        // a cancelled download stops at once and leaves nothing
-        stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        let some = CannedFetcher {
-            bytes: vec![1; 100_000],
-            ..Default::default()
-        };
-        assert!(
-            run(EngineCmd::InstallEngine { json: false }, &some)
-                .0
-                .is_err()
-        );
-        assert_eq!(bookx_probe::install::installed_size(&d), 0);
+        // KOReader's only build is for Linux; elsewhere the install says so at once
+        #[cfg(not(target_os = "linux"))]
+        {
+            let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
+            assert!(
+                r.is_err_and(|e| e.to_string().contains("no desktop build")),
+                "install-engine on a system without a build"
+            );
+            assert!(!err.contains("Downloading KOReader"), "{err}");
+        }
+        #[cfg(target_os = "linux")]
+        {
+            // the download is a step of its own and says what went wrong when offline
+            let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
+            assert!(r.is_err_and(|e| e.to_string().contains("offline")));
+            assert!(err.contains("Downloading KOReader"), "{err}");
+            // a cancelled download stops at once and leaves nothing
+            stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            let some = CannedFetcher {
+                bytes: vec![1; 100_000],
+                ..Default::default()
+            };
+            assert!(
+                run(EngineCmd::InstallEngine { json: false }, &some)
+                    .0
+                    .is_err()
+            );
+            assert_eq!(bookx_probe::install::installed_size(&d), 0);
+        }
         // uninstall of nothing is fine
         let (r, out, _) = run(EngineCmd::Uninstall, &off);
         assert_eq!(r.unwrap(), 0);
