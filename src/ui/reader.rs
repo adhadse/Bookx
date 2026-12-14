@@ -6608,6 +6608,7 @@ impl SimpleComponent for Reader {
                 }
             }
             Input::Dev(c) => {
+                let c = crate::devtools::take_counted(&c).to_string();
                 let mut p = self.shared.cfg.borrow().reader.clone();
                 match c.as_str() {
                     "two" => p.layout = LayoutMode::TwoColumns,

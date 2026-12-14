@@ -1159,6 +1159,15 @@ scenario optimal_breaks 'read:1,wait:3500,reader:dump,reader:select,wait:300,rea
     grep "^selected: Some" <<<"$OUT" | head -1 | grep -q "Chapter 1"; check "selecting text on an optimally broken page works" $?
     ! grep "^selected:" <<<"$OUT" | grep -q -P "\\x{2028}|\\x{2010}"; check "copied text never contains the break markers" $?'
 
+# no sleeps: wait for the page, queue the reader commands and quit right behind them; `quit` must wait until the
+# reader has handled them all (the flake of the ports smoke test: the app exited with `reader:columns` still queued)
+scenario script_quit_drains 'read:1,until:page-ready:60000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:@D@/reader.png,quit' '
+    grep -q "^until: page-ready ok" <<<"$OUT"; check "until:page-ready waits for the laid out page" $?
+    grep -q "^columns: layout=" <<<"$OUT"; check "reader:columns, queued right before quit, still ran" $?
+    grep -q "^page_text: .*Paragraph 1" <<<"$OUT"; check "reader:page-text still ran and shows the page" $?
+    grep -q "^shot: true" <<<"$OUT"; check "reader:ui-shot still ran" $?
+    [ -s "$d/reader.png" ]; check "and wrote its picture" $?'
+
 scenario reader_budget 'read:1,wait:3500,reader:ui-bench,quit' '
     B=$(grep "^bench:" <<<"$OUT")
     L=$(sed -E "s/.*layout_ms=([0-9]+).*/\\1/" <<<"$B"); T=$(sed -E "s/.*turns_ms=([0-9]+).*/\\1/" <<<"$B")
