@@ -497,7 +497,7 @@ mod tests {
             "no runtime yet"
         );
         std::fs::create_dir_all(d.join("onnxruntime")).unwrap();
-        std::fs::write(d.join("onnxruntime/libonnxruntime.so"), b"x").unwrap();
+        std::fs::write(d.join("onnxruntime").join(crate::models::RUNTIME_LIB), b"x").unwrap();
         let a = Availability::detect(&store, &prefs);
         assert!(
             a.kokoro,

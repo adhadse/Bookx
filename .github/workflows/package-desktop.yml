@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       with_tests:
-        description: "Also run the audit and the unit tests of the ports (non-blocking, what ports.yml shows)"
+        description: "Also run the audit and the tests of the ports; a failing test that is not in build-aux/ports-known-failures.txt fails the job"
         type: boolean
         default: false
       intel:
@@ -133,11 +133,9 @@ jobs:
         run: build-aux/ports-steps.sh audit "windows-x64"
       - name: Unit tests of the GTK-free crates (one by one)
         if: ${{ inputs.with_tests }}
-        continue-on-error: true
         run: build-aux/ports-steps.sh test "windows-x64"
       - name: Integration tests, doctests and app unit tests
         if: ${{ inputs.with_tests }}
-        continue-on-error: true
         timeout-minutes: 60
         run: build-aux/ports-steps.sh extra "windows-x64"
       - name: Build bookx and bookx-cli (release)
@@ -285,11 +283,9 @@ jobs:
         run: build-aux/ports-steps.sh audit "macos-$ARCH"
       - name: Unit tests of the GTK-free crates (one by one)
         if: ${{ inputs.with_tests }}
-        continue-on-error: true
         run: build-aux/ports-steps.sh test "macos-$ARCH"
       - name: Integration tests, doctests and app unit tests
         if: ${{ inputs.with_tests }}
-        continue-on-error: true
         timeout-minutes: 60
         run: build-aux/ports-steps.sh extra "macos-$ARCH"
       - name: Build bookx and bookx-cli (release)

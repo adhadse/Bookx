@@ -1150,12 +1150,17 @@ mod tests {
 
     #[test]
     fn accelerators_are_shown_for_people() {
-        assert_eq!(accel_label("<Control>o"), "Ctrl+O");
+        let host = if cfg!(target_os = "macos") {
+            "Cmd"
+        } else {
+            "Ctrl"
+        };
+        assert_eq!(accel_label("<Control>o"), format!("{host}+O"));
         assert_eq!(accel_label_for("<Control>o", true), "Cmd+O");
         assert_eq!(accel_label_for("<Control><Shift>p", true), "Cmd+Shift+P");
         assert_eq!(accel_label_for("<Control>o", false), "Ctrl+O");
-        assert_eq!(accel_label("<Control><Shift>p"), "Ctrl+Shift+P");
-        assert_eq!(accel_label("<Control>comma"), "Ctrl+,");
+        assert_eq!(accel_label("<Control><Shift>p"), format!("{host}+Shift+P"));
+        assert_eq!(accel_label("<Control>comma"), format!("{host}+,"));
         assert_eq!(accel_label("F11"), "F11");
         assert_eq!(accel_label("Right"), "Right");
         assert_eq!(accel_label(""), "");
@@ -1199,7 +1204,12 @@ mod tests {
             Target::ActionWith("tools.run".into(), "fix".into())
         );
         assert_eq!(e[rank(&e, "chapter1", 3)[0]].kind, Kind::File);
-        assert_eq!(e[rank(&e, "save", 3)[0]].shortcut, "Ctrl+S");
+        let host = if cfg!(target_os = "macos") {
+            "Cmd"
+        } else {
+            "Ctrl"
+        };
+        assert_eq!(e[rank(&e, "save", 3)[0]].shortcut, format!("{host}+S"));
     }
 
     #[test]

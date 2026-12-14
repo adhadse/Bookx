@@ -227,7 +227,7 @@ mod tests {
         store.mark_installed(p).unwrap();
         let rt = all.iter().find(|p| p.id == "onnxruntime").unwrap();
         std::fs::create_dir_all(store.dir_of(rt)).unwrap();
-        std::fs::File::create(store.dir_of(rt).join("libonnxruntime.so"))
+        std::fs::File::create(store.dir_of(rt).join(crate::models::RUNTIME_LIB))
             .unwrap()
             .set_len(rt.files[0].installed_size())
             .unwrap();

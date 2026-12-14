@@ -7,19 +7,33 @@
 #   build-aux/ports-steps.sh loopback      # macOS: add the 127.0.0.N aliases some network tests bind (needs sudo; no-op elsewhere)
 #   build-aux/ports-steps.sh extra LABEL   # integration tests and doctests of those crates, then the `bookx` app's unit tests
 #
-# Logs go to ports-logs/, a Markdown table to $GITHUB_STEP_SUMMARY (stdout when unset). The exit code is non-zero when
-# anything failed; the workflow keeps going anyway (the step is non-blocking) so the table is always produced.
+# Logs go to ports-logs/, a Markdown table to $GITHUB_STEP_SUMMARY (stdout when unset).
 # Every crate is run even when an earlier one failed, and each failing test is listed with its panic message
-# (a "Failing tests" block per crate) so one run shows the whole picture.
+# (a "Failing tests" block per crate) so one run shows the whole picture. The failed tests are recorded in
+# ports-logs/failures-LABEL.tsv and, at the end of `test` and `extra`, judged by ports-verdict.sh against
+# build-aux/ports-known-failures.txt: the exit code is non-zero when a test failed that is not listed, or when a listed
+# test passes again. The workflow steps are NOT continue-on-error (docs/port-tests.md).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 MODE=${1:?audit|test|extra}
 LABEL=${2:-local}
 TEST_ARGS=
-LOGS=ports-logs
+LOGS=${PORTS_LOGS:-ports-logs}
 mkdir -p "$LOGS"
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/stdout}
-CRATES=$(ls crates)
+CRATES=${PORTS_CRATES:-$(ls crates)}
+FAILURES="$LOGS/failures-$LABEL.tsv"
+KNOWN=${PORTS_KNOWN:-build-aux/ports-known-failures.txt}
+
+# verdict GROUPS: the step fails on a failure that is not in the known list, and on a listed one that passes again
+verdict() {
+    local out rc
+    out=$(build-aux/ports-verdict.sh "$LABEL" "$1" "$FAILURES" "$KNOWN")
+    rc=$?
+    printf '%s\n' "$out" >>"$SUMMARY"
+    [ "$rc" -eq 0 ] || echo "ports-verdict: $LABEL ($1) has failures, see the summary above" >&2
+    return "$rc"
+}
 
 # failing_tests LOG: one bullet per failed test with the first line of its panic message
 failing_tests() {
@@ -53,6 +67,11 @@ run_group() {
             echo "| $c | pass | ${passed:-0} passed |" >>"$SUMMARY"
         else
             bad=$((bad + 1))
+            local names
+            names=$(tr -d '\r' <"$log" | sed -nE 's/^test (.+) \.\.\. FAILED$/\1/p')
+            # a crate that failed without a failing test (build error, timeout) is recorded as `*`
+            [ -n "$names" ] || names='*'
+            printf '%s\n' "$names" | awk -v g="$tag" -v c="$c" '{ printf "%s\t%s\t%s\n", g, c, $0 }' >>"$FAILURES"
             local why
             why=$(grep -E "^(error|test .* FAILED)" "$log" | head -1 | cut -c1-160 | sed 's/|/\\|/g')
             echo "| $c | **FAIL** | ${passed:-0} passed, $(grep -c '^test .* FAILED' "$log") failed; \`$why\` |" >>"$SUMMARY"
@@ -119,12 +138,15 @@ audit)
     ;;
 test)
     loopback_aliases
+    : >"$FAILURES"
     run_group "$LABEL" "Unit tests: \`cargo test --lib\` per crate" test --lib
+    verdict test
     exit $?
     ;;
 extra)
     loopback_aliases
     bad=0
+    : >"$FAILURES"
     TEST_ARGS="--skip budget --skip perf"
     run_group "$LABEL" "Integration tests per crate (\`--tests\`, perf budgets skipped)" integ --tests || bad=$((bad + $?))
     TEST_ARGS=
@@ -140,6 +162,9 @@ extra)
     echo "$(grep -E '^test result:' "$log" | tail -1) (exit $rc)" >>"$SUMMARY"
     if [ "$rc" -ne 0 ]; then
         bad=$((bad + 1))
+        names=$(tr -d '\r' <"$log" | sed -nE 's/^test (.+) \.\.\. FAILED$/\1/p')
+        [ -n "$names" ] || names='*'
+        printf '%s\n' "$names" | awk '{ printf "app\tbookx\t%s\n", $0 }' >>"$FAILURES"
         {
             echo
             echo "<details open><summary>Failing tests (app, $LABEL)</summary>"
@@ -149,7 +174,8 @@ extra)
             echo "</details>"
         } >>"$SUMMARY"
     fi
-    exit "$bad"
+    verdict integ,doc,app
+    exit $?
     ;;
 *)
     echo "usage: $0 audit|test|extra LABEL" >&2

@@ -149,6 +149,15 @@ class DesktopWorkflow(unittest.TestCase):
             self.assertLess(smoke[0], upload[0], jobname)
             self.assertNotIn("continue-on-error", steps[smoke[0]], "a failed smoke test must stop the release")
 
+    def test_a_red_port_test_is_a_red_job_and_a_release_runs_the_tests(self):
+        for jobname in ("windows", "macos"):
+            steps = self.wf["jobs"][jobname]["steps"]
+            ported = [s for s in steps if "ports-steps.sh test" in str(s) or "ports-steps.sh extra" in str(s)]
+            self.assertEqual(len(ported), 2, jobname)
+            for st in ported:
+                self.assertNotIn("continue-on-error", st, f"{jobname}: {st['name']} must fail the job")
+        self.assertIs(load("release.yml")["jobs"]["desktop"]["with"]["with_tests"], True)
+
     def test_intel_is_never_part_of_a_release_call(self):
         self.assertNotIn("intel", str(load("release.yml")["jobs"]["desktop"]))
 

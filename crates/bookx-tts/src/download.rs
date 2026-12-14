@@ -2825,8 +2825,27 @@ mod origin_tests {
     }
 
     #[test]
+    fn windows_and_macos_arm64_have_nuget_only_and_intel_macos_github_only() {
+        for (os, arch, lib) in [
+            ("windows", "x86_64", "onnxruntime.dll"),
+            ("macos", "aarch64", "libonnxruntime.dylib"),
+        ] {
+            let p = crate::models::runtime_pack_for(os, arch).unwrap();
+            let o = p.files[0].origins();
+            assert_eq!(o.len(), 1, "{os}");
+            assert!(o[0].url.contains("nuget"), "{os}: {}", o[0].url);
+            assert_eq!(p.files[0].rel, lib);
+        }
+        let p = crate::models::runtime_pack_for("macos", "x86_64").unwrap();
+        let o = p.files[0].origins();
+        assert_eq!(o.len(), 1);
+        assert!(o[0].url.contains("github.com"), "{}", o[0].url);
+    }
+
+    #[test]
     fn the_catalogue_lists_nuget_first_and_github_behind_it() {
-        let rt = crate::models::find_pack("onnxruntime").unwrap();
+        // the Linux pack, whatever the host: Windows and macOS arm64 have NuGet only (next test)
+        let rt = crate::models::runtime_pack_for("linux", "x86_64").unwrap();
         let f = &rt.files[0];
         let o = f.origins();
         assert_eq!(o.len(), 2);

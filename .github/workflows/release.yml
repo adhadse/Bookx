@@ -189,6 +189,8 @@ jobs:
     with:
       # only a real tag push may use the signing secrets: a manual or dry run is never signed
       sign: ${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}
+      # a package is only released when the unit, integration and app tests of its platform pass (docs/port-tests.md)
+      with_tests: true
     secrets:
       WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
       WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}

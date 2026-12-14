@@ -1,7 +1,8 @@
 name: ports
 
-# Windows and macOS port spike (docs/port-windows-macos.md). NON-BLOCKING: this workflow is not part of the `required`
-# gate in ci.yml; nothing is published, only workflow artifacts (7 days). It answers "does Bookx still build and start with
+# Windows and macOS port spike (docs/port-windows-macos.md). This workflow is not part of the `required` gate in ci.yml and
+# nothing is published, only workflow artifacts (7 days), but a failing test turns it red (docs/port-tests.md, "A red test is
+# a red step"; the only exceptions are listed in build-aux/ports-known-failures.txt). It answers "does Bookx still build and start with
 # GTK 4 on Windows and macOS" and keeps the answer honest as the code moves.
 # Since the release work (docs/releasing.md, "Windows and macOS packages") the build itself is the reusable
 # package-desktop.yml, which release.yml calls too: what this run builds and tests is what a release attaches (here
@@ -34,6 +35,8 @@ on:
       - build-aux/desktop-package-check.sh
       - build-aux/ports-smoke.sh
       - build-aux/ports-steps.sh
+      - build-aux/ports-verdict.sh
+      - build-aux/ports-known-failures.txt
 
 permissions:
   contents: read

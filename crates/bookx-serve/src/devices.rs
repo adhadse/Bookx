@@ -2055,7 +2055,8 @@ garbage
         assert!(d.scan().others.is_empty() || d.scan().others[0].why == NotIdentified::Unreadable);
     }
 
-    #[cfg(unix)]
+    // `/proc/mounts` and sysfs are Linux: elsewhere the real driver lists the machine's own volumes (a Mac has /Volumes)
+    #[cfg(target_os = "linux")]
     #[test]
     fn real_mode_only_lists_removable_mounts_and_never_reads_inside_them() {
         let t = Tmp::new();
