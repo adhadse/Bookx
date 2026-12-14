@@ -93,4 +93,7 @@ a UI Automation provider in GTK.
 
 ## 7. Full scenario run with accessibility on
 
-See the result at the end of the pull request description (run on the rebuilt bundle with `SCEN_ENV='BOOKX_WIN_A11Y=1'`).
+Bundle of ports run 49214939820 (this branch), `SCEN_ENV='BOOKX_WIN_A11Y=1' vm.sh scenarios --audio --user`, all scenarios with
+GTK's test backend on: 59 pass, 7 semi, 0 fail (after the new scenario's own expectation on `vocab_marks` was dropped: its
+hook printed nothing there, the app had not crashed; the corrected scenario passes), 6 manual-only. Before the fix the two
+scenarios `reader_select_notes_map` and `lookup_dict_vocab` died with 0xC0000005 in the same setting.
