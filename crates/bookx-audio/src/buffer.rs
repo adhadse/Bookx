@@ -34,6 +34,10 @@ pub struct Ring {
     frames_played: AtomicU64,
 }
 
+/// Most samples the ring ever holds (64 MiB of `f32`), whatever format a device reports: a device is trusted
+/// less than it looks (virtual devices, drivers), and 192 kHz x 8 channels x 0.4 s is 0.6 million.
+pub const MAX_CAPACITY: usize = 1 << 24;
+
 /// How long the producer waits for the device to take any data before it calls the device dead.
 pub const STALL: Duration = Duration::from_secs(5);
 
@@ -68,8 +72,9 @@ impl Ring {
         let mut g = self.lock();
         g.rate = rate.max(1);
         g.channels = channels.max(1);
-        g.capacity =
-            ((g.rate as f64 * g.channels as f64 * seconds) as usize).max(g.channels as usize);
+        g.capacity = ((g.rate as f64 * g.channels as f64 * seconds) as usize)
+            .max(g.channels as usize)
+            .min(MAX_CAPACITY);
     }
 
     pub fn rate(&self) -> u32 {
@@ -200,6 +205,14 @@ impl Ring {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_ring_never_grows_past_its_cap_whatever_the_device_reports() {
+        let r = Ring::new(u32::MAX, u16::MAX, 10.0);
+        assert_eq!(r.lock().capacity, MAX_CAPACITY);
+        let r = Ring::new(48_000, 2, 0.4);
+        assert_eq!(r.lock().capacity, 38_400);
+    }
+
     use super::*;
     use std::sync::Arc;
 

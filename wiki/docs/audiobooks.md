@@ -227,6 +227,8 @@ few paragraphs or minutes. The two places are not kept in step by themselves: ch
 * *Send to device* and *Export* of an audiobook use the small generated page that stands for it in the library, not the
   audio; copy the audio files yourself.
 * No Opus playback yet.
+* Files whose header claims a sample rate below 4 kHz or above 768 kHz, or more than 32 channels, are not played (no
+  real recording has them, and a damaged or hostile header could otherwise make the player use gigabytes of memory).
 * The player has been tested with generated audio and a silent output, not yet listened to on a real sound card.
 * No sync of the listening place to other devices or a server (the reading sync of Bookx is for e-books).
 * The sleep timer does not fade the volume out; the sound stops.

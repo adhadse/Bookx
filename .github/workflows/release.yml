@@ -176,6 +176,8 @@ jobs:
     uses: ./.github/workflows/_flatpak.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      # the bundle is attested: it is built without a restored build cache (security review F8)
+      cache: false
 
   desktop:
     # One job for both systems: its result is red when either the Windows or the macOS build, check or smoke test failed,

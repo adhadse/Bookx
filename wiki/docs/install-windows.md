@@ -98,7 +98,8 @@ An unzipped folder cannot register itself, so Bookx does not appear in *Open wit
 - Right-click an e-book (`.epub`, `.kepub`, `.mobi`, `.azw3`, `.fb2`, `.cbz` and the other formats Bookx reads), choose
   **Open with** and pick **Bookx**. It is also listed in *Settings, Apps, Default apps*, where you can make it the
   default for a type. Bookx never takes over a default by itself: Windows lets only you choose that.
-- `bookx://` links open the library entry in Bookx.
+- `bookx://` links open the library entry in Bookx. A link only ever opens a library entry: whatever else is written
+  into it is ignored.
 - **`Unregister-FileTypes.cmd`** removes all of it. Explorer may need a sign-out before the list updates.
 - If you move the `Bookx` folder, the registered path is wrong: run *Unregister* (from the old place) and *Register*
   (from the new place) again.

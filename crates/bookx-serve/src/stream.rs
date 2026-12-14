@@ -204,19 +204,21 @@ fn open_plain(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-/// Windows: open the final component itself (`FILE_FLAG_OPEN_REPARSE_POINT`) and refuse a reparse point
-/// (symlink or junction); the path was canonicalised just before, so a link only appears here when it was
-/// swapped in after the check, which is the case `O_NOFOLLOW` covers on Unix. No FIFOs exist on Windows.
+/// Windows: open the final component itself (`FILE_FLAG_OPEN_REPARSE_POINT`) and refuse a symlink or junction
+/// (a reparse point whose tag is a name surrogate: what `FileType::is_symlink` reads from the handle); the path
+/// was canonicalised just before, so a link only appears here when it was swapped in after the check, which is
+/// the case `O_NOFOLLOW` covers on Unix. Other reparse points are not links: OneDrive and Dropbox "files on
+/// demand" placeholders (`IO_REPARSE_TAG_CLOUD_*`) are regular files that Windows fills in on first read, and
+/// refusing every reparse point refused the default `Documents` folder of many accounts. No FIFOs exist on Windows.
 #[cfg(windows)]
 fn open_plain(path: &Path) -> io::Result<File> {
-    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::windows::fs::OpenOptionsExt;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
     let file = std::fs::OpenOptions::new()
         .read(true)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)?;
-    if file.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+    if file.metadata()?.file_type().is_symlink() {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             "a link is not served",
@@ -282,14 +284,11 @@ const COVER_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp", "bmp"];
 
 /// True when `name` is an acceptable linked file name: not a dotfile and with an extension of the
 /// kind's list (case-insensitive).
-fn linked_name_ok(path: &Path, kind: Registered) -> bool {
-    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-        return false;
-    };
+fn linked_name_ok(name: &str, kind: Registered) -> bool {
     if name.starts_with('.') {
         return false;
     }
-    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+    let Some(ext) = Path::new(name).extension().and_then(|e| e.to_str()) else {
         return false;
     };
     let ext = ext.to_ascii_lowercase();
@@ -298,6 +297,30 @@ fn linked_name_ok(path: &Path, kind: Registered) -> bool {
         Registered::Cover => COVER_EXTENSIONS,
     };
     list.contains(&ext.as_str())
+}
+
+/// Whether an absolute path from the catalogue may be served as a linked file. `windows` selects the rules of
+/// that system, so both are tested on any host.
+///
+/// * Everywhere: no `..`, not a dotfile, an extension of the kind's list.
+/// * Windows, in addition: a local drive path only ([`bookx_core::util::windows_local_path_ok`]). A UNC,
+///   `\\?\UNC\`, device (`\\.\`) or drive-less path makes Windows connect to a host (SMB, WebDAV: NTLM
+///   credentials) or open a device before the file is looked at; reserved device names and `:` (alternate data
+///   streams) are refused too. A linked Calibre library on a network share is not served, only shown by the
+///   app that the user pointed at it.
+///
+/// Unix is the rule of before: the path text is not otherwise restricted.
+pub fn linked_path_ok(path: &str, kind: Registered, windows: bool) -> bool {
+    if windows {
+        let name = path.rsplit(['\\', '/']).next().unwrap_or("");
+        return bookx_core::util::windows_local_path_ok(path) && linked_name_ok(name, kind);
+    }
+    let p = Path::new(path);
+    !p.components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+        && p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| linked_name_ok(n, kind))
 }
 
 /// Opens the file the catalogue registers for a book: a path below `root` (relative, contained
@@ -314,15 +337,10 @@ pub fn open_registered(root: &Path, rel: &str, kind: Registered) -> Option<File>
     if !Path::new(rel).is_absolute() {
         return open_contained(root, rel);
     }
-    let path = Path::new(rel);
-    if path
-        .components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-        || !linked_name_ok(path, kind)
-    {
+    if !linked_path_ok(rel, kind, cfg!(windows)) {
         return None;
     }
-    let file = open_plain(path).ok()?;
+    let file = open_plain(Path::new(rel)).ok()?;
     file.metadata().ok()?.is_file().then_some(file)
 }
 
@@ -421,6 +439,88 @@ pub fn respond(req: &Request, file: File, mime: &str, disposition: Option<&str>)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unc_device_and_stream_paths_are_not_linked_files_on_windows() {
+        for p in [
+            r"\\evil\share\a.epub",
+            r"\\?\UNC\evil\share\a.epub",
+            r"\\.\pipe\a.epub",
+            r"C:\x\CON.epub",
+            r"C:\x\a.epub:stream.epub",
+            r"\\?\GLOBALROOT\Device\x\a.epub",
+            r"\\evil@80\x\y.epub",
+            "//evil/share/a.epub",
+            r"C:\x\..\a.epub",
+            r"C:\x\.hidden.epub",
+            r"C:\x\a.txt",
+            r"C:\x\a.epub::$DATA",
+            r"C:a.epub",
+        ] {
+            assert!(!linked_path_ok(p, Registered::Book, true), "{p}");
+        }
+        for p in [
+            r"C:\Users\me\Books\a.epub",
+            r"\\?\C:\Users\me\Books\a.EPUB",
+            "D:/Calibre/Author/Title (1)/Title - Author.epub",
+        ] {
+            assert!(linked_path_ok(p, Registered::Book, true), "{p}");
+        }
+        assert!(linked_path_ok(r"C:\x\cover.jpg", Registered::Cover, true));
+        assert!(!linked_path_ok(r"C:\x\cover.epub", Registered::Cover, true));
+        assert!(!linked_path_ok(
+            r"\\evil\s\cover.jpg",
+            Registered::Cover,
+            true
+        ));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_plain_file_opens_and_a_symlink_to_it_does_not_on_windows() {
+        let d = dir();
+        let f = d.join("a.epub");
+        std::fs::write(&f, b"x").unwrap();
+        assert!(open_contained(&d, "a.epub").is_some());
+        let l = d.join("l.epub");
+        // creating a symlink needs a privilege or developer mode: without it there is nothing to refuse
+        if std::os::windows::fs::symlink_file(&f, &l).is_ok() {
+            assert!(open_plain(&l).is_err(), "a symlink is not served");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn open_registered_refuses_network_and_device_paths_on_windows() {
+        let root = std::env::temp_dir();
+        for p in [
+            r"\\?\UNC\localhost\c$\Windows\a.epub",
+            r"\\localhost\c$\a.epub",
+            r"\\.\NUL",
+            r"C:\CON.epub",
+            r"C:\a.epub:stream",
+        ] {
+            assert!(open_registered(&root, p, Registered::Book).is_none(), "{p}");
+        }
+    }
+
+    #[test]
+    fn the_unix_rule_is_unchanged() {
+        for (p, ok) in [
+            ("/home/me/Books/a.epub", true),
+            ("/home/me/Books/A.EPUB", true),
+            ("/mnt/x/a:b.epub", true),
+            ("/mnt/CON/CON.epub", true),
+            (r"/mnt/x/\\evil\a.epub", true),
+            ("/home/me/../you/a.epub", false),
+            ("/home/me/.a.epub", false),
+            ("/home/me/a.txt", false),
+            ("/home/me/a", false),
+            ("/", false),
+        ] {
+            assert_eq!(linked_path_ok(p, Registered::Book, false), ok, "{p}");
+        }
+    }
 
     fn dir() -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("bookx-stream-unit-{}", uuid::Uuid::new_v4()));

@@ -16,9 +16,13 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, Result, anyhow, bail};
 
 /// Where espeak-ng is looked for, in order: next to the running program (the Windows zip and the macOS
-/// app carry their own), then `PATH`, then the places a Windows or macOS install puts it that a program
-/// started from the desktop (without a shell's `PATH`) would not find: Homebrew, the official Windows
-/// installer, MSYS2.
+/// app carry their own and it always wins), then `PATH` (Linux and macOS only), then the places a macOS or
+/// Windows install puts it that a program started from the desktop (without a shell's `PATH`) would not find:
+/// Homebrew, the official Windows installer (a folder only an administrator can write to).
+///
+/// Not on Windows: `PATH` (a folder in it that the user or another account can write to would let a planted
+/// `espeak-ng.exe` run) and `C:\msys64\ucrt64\bin` (a folder made directly under `C:\` is writable by every
+/// signed-in account by default). `BOOKX_ESPEAK` names a program explicitly.
 pub fn espeak_search_dirs(
     exe_dir: Option<&Path>,
     path_var: Option<&OsStr>,
@@ -26,7 +30,7 @@ pub fn espeak_search_dirs(
 ) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     dirs.extend(exe_dir.map(Path::to_path_buf));
-    if let Some(p) = path_var {
+    if let (Some(p), false) = (path_var, os == "windows") {
         dirs.extend(std::env::split_paths(p));
     }
     let fixed: &[&str] = match os {
@@ -34,7 +38,6 @@ pub fn espeak_search_dirs(
         "windows" => &[
             "C:\\Program Files\\eSpeak NG",
             "C:\\Program Files (x86)\\eSpeak NG",
-            "C:\\msys64\\ucrt64\\bin",
         ],
         _ => &[],
     };
@@ -278,8 +281,28 @@ mod tests {
         let d = espeak_search_dirs(None, None, "windows");
         let text: Vec<String> = d.iter().map(|p| p.display().to_string()).collect();
         assert!(text.iter().any(|p| p.ends_with("eSpeak NG")), "{text:?}");
-        assert!(text.iter().any(|p| p.contains("msys64")), "{text:?}");
+        assert!(!text.iter().any(|p| p.contains("msys64")), "{text:?}");
         assert!(espeak_search_dirs(None, None, "linux").is_empty());
+    }
+
+    #[test]
+    fn on_windows_neither_path_nor_a_user_writable_folder_is_searched() {
+        let exe = Path::new(r"C:\Bookx\bin");
+        let path = OsString::from(r"C:\Users\me\bin;C:\msys64\ucrt64\bin;C:\Windows");
+        let d = espeak_search_dirs(Some(exe), Some(&path), "windows");
+        assert_eq!(d[0], exe, "the bundled copy comes first");
+        let text: Vec<String> = d.iter().map(|p| p.display().to_string()).collect();
+        assert!(
+            !text
+                .iter()
+                .any(|p| p.contains("msys64") || p.contains("Users") || p.contains("Windows")),
+            "{text:?}"
+        );
+        assert!(
+            text.iter()
+                .all(|p| p.starts_with(r"C:\Program Files") || p == r"C:\Bookx\bin"),
+            "{text:?}"
+        );
     }
 
     #[test]

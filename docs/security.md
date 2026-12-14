@@ -104,7 +104,7 @@ each network listener, and every `Command::new`. Bookx has no setuid component a
 | Archive limits | `read_zip_limited` caps entries, per-entry and total size, and skips `..` entries (`crates/bookx-formats/src/common.rs:575-610`), with a traversal regression test. TTS model archives refuse unsafe paths and verify hashes (`crates/bookx-tts/src/download.rs:823`). |
 | XML without entity expansion | `roxmltree` (no external/internal entity expansion); DTDs are parsed, never fetched. |
 | Server hardening | Loopback bind by default, optional basic auth with constant-time compare, per-peer failed-auth throttle, request/body/connection limits, range parsing (`crates/bookx-serve/src/server.rs`, `net.rs`). MCP adds a ≥16-char bearer token, origin allowlist and throttling (`crates/bookx-mcp/src/http.rs`). |
-| Secrets at rest | Secret Service via `oo7` (Keychain / Credential Manager on macOS / Windows), else Bookx's encrypted `secrets.vault` (Argon2id + ChaCha20-Poly1305, master password never stored), else memory only; **no secret is ever written in clear text**, plaintext of older versions is scrubbed on load (`bookx-secrets`, `src/secrets.rs`, `src/config.rs`). The sync server stores a salted Argon2id hash of the account key. SMTP refuses to send a password in clear text (`crates/bookx-serve/src/mail.rs:365`). |
+| Secrets at rest | Secret Service via `oo7` on Linux, the Keychain / Credential Manager through `keyring` on macOS / Windows, else Bookx's encrypted `secrets.vault` (Argon2id + ChaCha20-Poly1305, master password never stored), else memory only; **no secret is ever written in clear text**, plaintext of older versions is scrubbed on load (`bookx-secrets`, `src/secrets.rs`, `src/config.rs`). The sync server stores a salted Argon2id hash of the account key. SMTP refuses to send a password in clear text (`crates/bookx-serve/src/mail.rs:365`). |
 | Deep Check engine (`bookx-probe`) | A third-party program (KOReader's `luajit`, downloaded once, SHA-256 pinned) opens a *copy* of a book under a watchdog: own process group killed on deadline/cancel/exit, bubblewrap namespaces when usable (no network, `/home` hidden, read-only file system, only the probe folder writable, `--die-with-parent`), `prlimit` address-space/CPU/files/file-size limits, scrubbed environment, no shell, absolute paths, output capped (`crates/bookx-probe/src/runner.rs`, `install.rs`). Without bubblewrap (Flatpak) only the process group and the limits remain; the report says so. |
 | Plugin sandbox | `wasmi` interpreter with fuel, memory pages and wall-clock timeout; capabilities limited to `network:<host>` and, for `editor-action` plugins (ABI v2), `editor.read` / `editor.write` on the open book only (path rules, protected `mimetype`/`META-INF`, call and size limits, copy of the book, checkpoint; `crates/bookx-plugin/src/editor.rs`), no filesystem (`crates/bookx-plugin/src/runtime.rs`, `manifest.rs`). |
 | Device safety | Library guard refuses removable/network mount points for the catalogue (`bookx-store/src/guard.rs`). |
@@ -120,7 +120,7 @@ Status as of 2026-11-21. "Done" rows stay for the record.
 | G2 | No threat model. | **Done.** This document. |
 | G3 | No dependency audit in CI. | **Mostly done.** `deny.toml`, `cargo deny` job in `ci.yml`, `.github/dependabot.yml`; Dependabot alerts and security updates enabled on GitHub 2026-11-21. Open: SBOM, scheduled run (workflows have never run on GitHub). |
 | G4 | No fuzzing, no hostile-input corpus. | **Done (first version), 2026-11-21.** `fuzz/` (13 targets, section 12) and `crates/*/tests/evil_*.rs` (hostile inputs in normal `cargo test`). Open: nightly fuzz job, hours of real fuzzing, a shared `Limits` type (P1.3). |
-| G5 | The GTK crate cannot `forbid(unsafe_code)`; its `unsafe` uses had no `// SAFETY:` comment (9 uses, all commented, 2026-11-22). | **Done (wave 11).** Every one of the 9 `unsafe` uses has a `// SAFETY:` comment (`src/ui/page_area.rs`, `audit.rs`, `editor/row_data.rs`); all are gtk-rs `set_data`/`data` calls and the accessibility vtable; none touches untrusted input. The crate still cannot `forbid(unsafe_code)`. |
+| G5 | The GTK crate cannot `forbid(unsafe_code)`; its `unsafe` uses had no `// SAFETY:` comment (9 uses, all commented, 2026-11-22; 10 since the Windows port: one more `glib::setenv` in `src/ui/gtk_env.rs`, with its `// SAFETY:`). | **Done (wave 11).** Every one of the 9 `unsafe` uses has a `// SAFETY:` comment (`src/ui/page_area.rs`, `audit.rs`, `editor/row_data.rs`); all are gtk-rs `set_data`/`data` calls and the accessibility vtable; none touches untrusted input. The crate still cannot `forbid(unsafe_code)`. |
 | G6 | `is_external` accepts `ftp://` and `data:`. | **Done 2026-11-21.** `is_external` is kept as a classification (converters need `data:` images to count as "not a book file"); every place that *opens* a link goes through `bookx_core::util::safe_external_url` (http, https, mailto only; control characters, spaces, backslash, bidi and zero-width characters, non-ASCII scheme, `mailto:?attach=` refused). Reader, PDF reader, editor help links and `ui::open_uri` use it. |
 | G7 | `BOOKX_TTS_PLAYER` runs through `sh -c`. | **Done 2026-11-21**, and the same pattern in `BOOKX_AUDIO_PLAYER`: words are split with quoting only, the program must be an absolute path, `{rate}` is replaced per argument after splitting; built-in players are found only in `/usr/bin`, `/bin`, `/usr/local/bin`, `/app/bin`, never through `PATH`. |
 | G8 | No SSRF guard. | **Done 2026-11-21** for everything that fetches through `bookx_sources::fetch::UreqFetcher` (metadata, covers, Add from the Web, news and read-later, online catalogues, link checks, plugin `http_get`, MCP fetch): a resolver plugged into ureq (`netguard.rs`) drops loopback, private, link-local (169.254.169.254), 100.64/10, fc00::/7, IPv4-in-IPv6, 6to4, NAT64, Teredo, documentation, multicast and reserved addresses on every hop; max 5 redirects; http and https only; body and time caps as before. The host of an OPDS catalogue you added, or of an address you typed in Add from the Web, is trusted (`trust_host`). WebDAV, KOSync, SMTP and the TTS voice server are addresses you configure and use their own clients (no redirects followed). Not covered: a configured HTTP(S) proxy (its own DNS), Add-from-the-Web typed host rebinding (user typed it, accepted). |
@@ -257,6 +257,42 @@ plugin may do before installing it.
   and an audit-log view for MCP writes (the log already exists in `bookx-mcp`).
 - Treat every remote peer as A4 even on loopback: a browser on the same machine is a remote peer.
 
+### P5 — Future work from the review of the Windows and macOS ports (2026-12-14)
+
+From `docs/security-review-ports-2026-12.md`; the findings fixed before the first release are in the change record of
+2026-12-14. Open:
+
+- **F4, rest.** `open_contained` has no containment re-check after the open on Windows and macOS (Linux compares
+  `/proc/self/fd`). Fix: `fcntl(F_GETPATH)` on macOS, `same_file::Handle` of the opened file against the path and a new
+  `canonicalize` + `starts_with(root)` on Windows; 8.3 short names are covered by the same check. Needs someone who
+  can write inside the library folder at the same time (a synced or hostile removable library).
+- **F3, the app side.** The same absolute catalogue path (UNC) is opened by the app itself (reader, import, health
+  check) through `Library::book_path`, not only by the content server. Refuse UNC unless the library root the user
+  chose is that share, and show "this book is on a network share" instead of connecting.
+- **F7.** macOS: `com.apple.security.cs.disable-library-validation` is applied to every executable
+  (`build-aux/macos-bundle.sh`, `EXEC_OPTS`), but only the process that loads the downloaded ONNX Runtime needs it.
+  Not changed before the release because the signed path cannot be exercised in a pull request (the checks sign ad
+  hoc, without the hardened runtime), and a wrong entitlement would break read aloud only in the release. Plan, best
+  first: (1) run the ONNX inference in a helper executable signed with the entitlement while `bookx-bin` keeps
+  library validation (the app parses hostile books, the helper only model files); (2) drop the entitlement from
+  `espeak-ng` and the launcher; (3) ship the ONNX Runtime inside the app, signed by us. Residual risk: code running
+  as the same user can plant a library for any of our processes (S3/S4). The downloaded runtime is hash-checked at
+  download, not at load: hash it right before `ort::init_from` and ignore `ORT_DYLIB_PATH` outside debug builds.
+- **F8, rest.** The MSYS2 and Homebrew packages that decide the bundled libraries are unpinned (the signature says
+  who built, not from what); `cargo install --locked cargo-deb cargo-generate-rpm` has no version.
+- **F10.** The diagnostics scrubber (`diagnostics::redact`, `debug_log::scrub`) misses lower-cased Windows paths, a
+  foreign profile name with a space and UNC host names.
+- **F11.** Dev hooks (`BOOKX_DEV_SCRIPT`, `convertto=`, `win-dump`) exist in release builds on every system: gate them
+  behind a debug build or `BOOKX_DEV=1`.
+- **F12.** No owner-only mode on Windows for secret-bearing files in a folder the user chose (`.bookx-abs-secret`,
+  the `serve` key and state of the CLI); keep real secrets out of the library folder.
+- **F13.** No explicit DLL search hardening on Windows (`SetDefaultDllDirectories`, or `DEPENDENTLOADFLAG` for MSVC
+  builds); the default search starts in the application folder, which is fine for the zip as long as the DLL
+  closure is complete.
+- **Single instance, the rest.** The instance file is not removed on a clean exit (now harmless: the next start
+  overwrites it and a squatter learns nothing).
+- Fuzz targets for the audio converter (rate and channel extremes) and for `launch::parse`.
+
 ## 8. Per-change security checklist
 
 Paste into the PR description for any change that touches untrusted input, a path, a network, a
@@ -286,6 +322,37 @@ process, a secret or a dependency.
 
 ## 10. Change records
 
+### 2026-12-14: fixes from the review of the Windows and macOS ports (F1, F2, F3, F4 in part, F5, F6, F8, F9)
+
+An independent review of `port-spike` (`docs/security-review-ports-2026-12.md`, no critical or high finding) listed three
+findings to fix before the first Windows and macOS release and several cheap ones. They are fixed in one change; each
+has a regression test that failed before. Nobody ran a released version with these defects (found before the first
+Windows and macOS release); the Linux builds are touched by F2 (audio, `native` feature), F3 (the pure rule is shared,
+its Unix branch is unchanged) and F6 (Windows only).
+
+| | Finding | Fix | Test that failed before |
+|---|---|---|---|
+| F1 [S1] | `bookx://` shared the file-open command line: `bookx://x" --doc "\\evil\share\a.epub` became `--doc` | A start that carries a link is link-only (`launch::effective_args`, used by every reader of the command line: requests, `--edit`, `--safe-mode`, forwarding); the protocol command is `"bookx.exe" --link "%1"` and `--link` consumes exactly one argument that must be a link; `Register-FileTypes.cmd` runs with delayed expansion off | `launch::tests::a_link_with_smuggled_arguments_is_only_a_link`, `the_link_option_takes_one_link_or_nothing`, `crafted_urls_split_by_the_shell_stay_one_link`; `integrate::tests::the_registration_has_every_extension_the_command_and_no_machine_wide_key` (the protocol command) |
+| F2 [S2] | a 1 Hz WAV made one 8192-frame chunk 3.1 GB at a 48 kHz device | the decoder refuses rates outside 4 kHz to 768 kHz and channel counts outside 1 to 32 (`decode::check_format`, at open, in `stream_info` and on every packet); the converter clamps the source rate to 1 kHz to 1 MHz, works in pieces of at most 2^20 output samples and its caller writes in such pieces; the ring is capped at 2^24 samples | `hostile_format::a_one_hertz_wav_is_refused_instead_of_played`, `absurd_rates_and_channel_counts_are_refused_with_an_error` (10 MHz, `u32::MAX`, 65535 channels), `resample::tests::a_tiny_source_rate_cannot_make_the_converter_allocate_gigabytes` (786 432 008 samples before), `buffer::tests::the_ring_never_grows_past_its_cap_whatever_the_device_reports` |
+| F3 [S1/S2] | UNC, `\\?\UNC\`, `\\.\` device, `CON.epub`, `a.epub:stream` paths were opened as linked files (outbound SMB/WebDAV with the user's NTLM credentials) | `stream::linked_path_ok(path, kind, windows)` on top of `bookx_core::util::windows_local_path_ok`: a local drive (`C:\` or `\\?\C:\`) and plain components only; pure and OS-parameterised, so the Windows cases run on Linux and on the Windows runner (ports.yml) | `stream::tests::unc_device_and_stream_paths_are_not_linked_files_on_windows`, `util::tests::windows_paths_that_leave_the_local_drives_are_not_local`; the Unix rule is pinned by `the_unix_rule_is_unchanged` |
+| F4 [S2], part | OneDrive/Dropbox placeholders were refused as links (availability) | `FileType::is_symlink()` instead of the raw reparse attribute (a cloud placeholder is not a name surrogate); the 404 text names the cause | Windows only: `a_plain_file_opens_and_a_symlink_to_it_does_not_on_windows` (ports.yml). The post-open containment re-check is future work (P5) |
+| F5 [S2/S3] | the single-instance listener was serial with per-read timeouts (one idle or dripping client blocked forwarding, reproduced); the server was not authenticated; replay; prefix hash | per-connection thread with one 2 s deadline for the whole conversation, at most 8 connections, HMAC-SHA256, mutual challenge-response with a fresh nonce per side and direction label: the client sends nothing but a nonce until the server proved the secret; no replay by construction | `single_instance::tests::an_idle_connection_does_not_block_a_legitimate_second_start`, `a_client_that_drips_bytes_is_cut_off_at_the_deadline_and_blocks_nobody`, `a_program_that_only_owns_the_port_never_sees_the_request`, `a_recorded_conversation_cannot_be_replayed` |
+| F6 [S2/S3] | Calibre `safe_rel` accepted Windows device names and `:` | on Windows every component must pass `windows_component_ok` (also no wildcard or other reserved characters, no trailing dot or space); other systems unchanged | `calibre::tests::windows_device_names_and_streams_are_not_book_paths` |
+| F8 [S4] | release jobs restored `target` and the cargo registry from `actions/cache` (prefix `restore-keys`) | cache steps of the Windows and macOS packages are skipped when `inputs.sign` is set; the release's Flatpak job passes `cache: false`; unsigned runs (ports, nightly) keep the caches | workflow lint (`actionlint`); no unit test possible |
+| F9 [S3] | espeak-ng searched `PATH` and `C:\msys64\ucrt64\bin` on Windows | Windows: the program's own folder (the zip's copy always wins), then the two `eSpeak NG` folders under Program Files; no `PATH`, no msys64. `BOOKX_ESPEAK` still names a program explicitly | `phonemize::tests::on_windows_neither_path_nor_a_user_writable_folder_is_searched` |
+
+Checklist (section 8), per finding:
+
+- **Untrusted bytes?** F2: an audio header is untrusted; budgets are the ranges above and `MAX_PIECE_SAMPLES`; bad-input tests in `crates/bookx-audio/tests/hostile_format.rs`; no fuzz target yet (P5). F1: the text of a link is untrusted; `launch::effective_args` is pure and tested with quotes, spaces, `--doc`, `--edit`, `--safe-mode` and UNC paths. F5: lines of at most 256 KiB, 2 s, 1000 entries as before.
+- **Path from a file or the network?** F3 and F6: a path from the catalogue or from `metadata.db` is classified by a pure function before any open (nothing is opened for a UNC or device path); the Unix rule is unchanged. F4: still opened with the reparse point flag and refused when it is a symlink or junction.
+- **Executes something?** F9 removes two places where a planted `espeak-ng.exe` would run. F1: the argument list of a link start is one element; no shell is involved (the registry command is `exe --link "%1"`; the `%1` of a URL protocol is not escaped by Windows, which is why the receiving side ignores everything but the link). `Register-FileTypes.cmd` quotes every path and now disables delayed expansion, so `!` in a folder name stays inert.
+- **Listener?** F5: loopback only as before; now an idle or slow client costs one thread for 2 s at most, never the listener; more than 8 simultaneous connections are closed at once.
+- **New dependency / secret?** `hmac` 0.12 was already in `Cargo.lock` (`bookx-secrets`, `bookx-backup`); it is now also a direct dependency of `bookx` (no new crate version; `cargo deny check` unchanged). No new secret.
+- **Widens a capability?** No: every change narrows what is accepted, except F4 (placeholders of cloud providers are now read as regular files; they are the user's own files that Windows fills in on first read).
+- **Regression test?** Failing output before the fix was recorded for every row except F8 and the Windows-only F4 test (not run on Linux).
+
+Residual risk and what was not run: nothing in this change was executed on Windows or macOS by the author (the Windows VM was in use); Windows-only tests and the pure Windows rules run on the `ports.yml` Windows job. F4's cloud placeholder read through a handle opened with `FILE_FLAG_OPEN_REPARSE_POINT` is reasoned from the Win32 documentation, not observed. F7 is documented, not changed (see P5). F10 to F13 are future work (P5).
+
 ### 2026-12-13: Windows single instance over a loopback socket (docs/bugs.md #46)
 
 Windows has no session bus, so a second `bookx.exe book.epub` opened a second read-only window. The running Bookx now listens on `127.0.0.1:<port chosen by the system>` and publishes the port and a random secret in `instance.json` in the per-user local data folder (`src/single_instance.rs`). Checklist (section 8):
@@ -293,7 +360,7 @@ Windows has no session bus, so a second `bookx.exe book.epub` opened a second re
 - **Untrusted bytes?** One line of at most 256 KiB, read within 2 s, JSON with at most 1000 entries; anything else gets `no` and nothing runs. Bad-input tests: `garbage_and_unfinished_lines_are_refused`, `too_many_entries_are_refused`.
 - **Path from a file or the network?** The paths in a request are what the user's own second process was started with, and go through the same `app.open-files` / `open-doc` actions as Open With on Linux (import, never executed). A request is only honoured when it is signed with the secret, so another local account (which can reach the loopback port) cannot make Bookx import anything: `a_request_signed_with_another_secret_is_refused_and_nothing_runs`.
 - **Executes something?** No.
-- **Listener?** Loopback only, an owner-only file (`0600` on Unix, the account's ACL on `%LOCALAPPDATA%` on Windows), a SHA-256 over secret, nonce and body, compared in constant time; the secret never goes over the wire, so a stale file whose port another program now uses learns nothing (`the_secret_never_goes_over_the_wire_and_the_comparison_is_exact`). Replay of a captured request needs a local process that can read loopback traffic of the same machine; it can only repeat an import of a path the user once chose.
+- **Listener?** Loopback only, an owner-only file (`0600` on Unix, the account's ACL on `%LOCALAPPDATA%` on Windows), HMAC-SHA256 with the secret as key, compared in constant time, and the secret never goes over the wire. The first version sent the request before the server proved anything and accepted a replay; that was corrected on 2026-12-14 (see that record): now the server proves the secret first, so a stale file whose port another program now uses sees only a random nonce.
 - **New dependency / secret?** No new dependency (`sha2`, `uuid` through `bookx_mcp::generate_token` are already there). The secret lives only in that file and in memory; it is not a configuration field.
 - **Fail-safe:** no file, nobody listening, no answer in 2 s or a wrong answer means "start normally"; the library lock stays the source of truth.
 - **Scenario on the real bundle:** `open_while_running` in the Windows VM.

@@ -367,7 +367,9 @@ network; Bookx **Preferences → Sync** has an *OPDS server* group with the same
   *Allow other devices on the network*, the library password, the **port** (allow it in your firewall) and **HTTPS**.
 - Books **linked** from a Calibre library (imported without copying, for example from a USB stick) are served too:
   covers and downloads are read from where the files are. If the drive is unplugged, those books answer "not found"
-  until it is connected again.
+  until it is connected again. On Windows only files on a local drive (`C:\...`) are served this way, not files on a
+  network share (`\\server\share\...`): Windows would contact that server with your account's credentials. A OneDrive or Dropbox
+  file has to be kept on this computer (not "online only") to be served.
 - **Bookx sync** shares the server: the setup checklist turns on network access for you and makes the library password
   if there is none. See [Bookx sync (extended KOSync)](progress-sync.md).
 - **HTTPS**: use your own certificate and key (PEM files) or let Bookx make a self-signed one. Clients must trust a

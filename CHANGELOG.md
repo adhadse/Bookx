@@ -14,6 +14,19 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 - `bookx-cli audio-check` plays a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for your speakers) and says what reached the output, or that there is no sound device.
 
+### Security
+
+These were found in an independent review of the Windows and macOS builds before the first Windows and macOS release, so
+they affect nobody who runs a released version; the Linux builds are only touched where noted.
+
+- **Windows: a crafted `bookx://` link could start Bookx with extra instructions.** A link such as `bookx://x" --doc "\\server\share\a.epub`, opened from a mail, a chat or a `.url` file, could make Bookx import and open a file of the attacker's choosing (and contact that server). A start that carries a `bookx://` link now only opens that link and ignores everything else, and the registered link command is `bookx.exe --link "%1"`. If you ran `Register-FileTypes.cmd` of a test build, run it again.
+- **A damaged or hostile audio file could use gigabytes of memory.** A 4 KB WAV file that says its sample rate is 1 Hz made the player allocate 3 GB for a single piece of sound on Windows and macOS. Audio files whose header claims a sample rate outside 4 kHz to 768 kHz or more than 32 channels are refused with an error, the converter works in small pieces, and the playback buffer has a fixed upper size.
+- **Windows: a hostile library catalogue could make your PC contact another computer.** A restored backup, a shared library or an imported Calibre database that listed a book at `\\server\share\x.epub` (or a device such as `CON.epub`, or a hidden stream `a.epub:x`) made Bookx's built-in server open it, so Windows sent your sign-in details to that server. Such paths are refused now; only files on a local drive are served as linked files. The Calibre import also refuses device names and `:` in file names on Windows.
+- **Windows: another account on the same PC could stop a second Bookx from reaching the open one.** The hand-over between two Bookx programs now has a deadline per connection and serves several connections at a time, uses HMAC-SHA256, and the open Bookx has to prove it knows the shared secret before a request is sent (so a stale file whose port another program now uses sees nothing), and a recorded request cannot be replayed.
+- **Windows: read aloud no longer searches `PATH` or `C:\msys64` for `espeak-ng.exe`**, only the copy that comes with Bookx and the official installer folders.
+- **Windows: OneDrive and Dropbox "files on demand" books are served** by the built-in server (they were refused as if they were links); the error message now says to keep the file on the computer.
+- **Releases:** the Windows, macOS and Flatpak builds that are signed or attested are built without a restored build cache.
+
 ### Fixed
 
 - On a Mac the Keyboard Shortcuts window now shows the Command key (⌘) instead of Control (^), like the menus.

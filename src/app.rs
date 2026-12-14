@@ -556,15 +556,14 @@ impl SimpleComponent for App {
         }
 
         // `bookx --edit file.epub [name …] [--select-text TEXT]` opens the book in the editor.
-        let edit_request =
-            crate::editor_state::parse_edit_args(&std::env::args().skip(1).collect::<Vec<_>>());
+        let edit_request = crate::editor_state::parse_edit_args(&crate::launch::command_line());
         if let Some(req) = edit_request.clone() {
             let tx = sender.input_sender().clone();
             glib::idle_add_local_once(move || tx.emit(Msg::EditFile(req)));
         }
         // `bookx bookx://open?id=3` (the scheme handler), `bookx file.epub …` (and "Open With" from the file
         // manager) and `bookx --doc file.epub` (import if needed, then read).
-        let launch = crate::launch::parse(&std::env::args().skip(1).collect::<Vec<_>>());
+        let launch = crate::launch::parse(&crate::launch::command_line());
         for uri in launch.links {
             let tx = sender.input_sender().clone();
             glib::idle_add_local_once(move || tx.emit(Msg::OpenUri(uri)));
