@@ -44,8 +44,8 @@ Linux desktops (udisks, GVfs, GNOME Online Accounts); the media keys use MPRIS, 
 ![Bookx on Windows 11: the reader with two columns of text](assets/win-reader-light.png#only-light)
 ![Bookx on Windows 11: the reader with two columns of text](assets/win-reader-dark.png#only-dark)
 
-- **Screen readers do not work by default.** GTK 4's Windows accessibility backend crashed Bookx, so it is off. See
-  [what to try](install-windows.md#what-is-different-on-windows).
+- **Screen readers do not work yet.** The GTK 4 in the download has no UI Automation support, so Narrator and NVDA see an
+  empty window. See [the details](install-windows.md#what-is-different-on-windows).
 - **Display scale 125 to 175 %:** the text follows your setting, the icons and bars do not. `GDK_WIN32_DISABLE_HIDPI=1`
   gives a proportional (a little softer) window.
 - **Windows 11 only was tried**, in a virtual machine: no real graphics card, touch screen, pen, printer, USB e-reader,

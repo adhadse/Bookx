@@ -160,10 +160,9 @@ connect while a book is read is used from the next start of reading.
 Everything else in this wiki applies. These are the differences and limits. The whole list across systems is on
 [Platform support](platform-support.md).
 
-- **Screen readers are off by default.** GTK 4's Windows accessibility backend crashed Bookx when text was selected
-  with the keyboard, so Bookx starts without it. Narrator and NVDA will not read the window. To try it anyway, set the
-  environment variable `BOOKX_WIN_A11Y=1` before starting, in PowerShell:
-  `$env:BOOKX_WIN_A11Y = "1"; .\bin\bookx.exe`. Expect crashes while selecting text.
+- **Screen readers do not work yet.** The graphics toolkit in the Windows download (GTK 4 from MSYS2) was built without
+  its UI Automation support, so Narrator and NVDA see an empty window and read only its title. Bookx itself is fully
+  usable with the keyboard. There is no setting that turns screen reader support on.
 - **Display scale of 125 %, 150 % and 175 %.** GTK 4 on Windows scales the interface in whole steps only: at 100 to
   199 % the icons, spacing and bars are drawn at 100 % while the **text** follows your setting, so the window can look
   small and the text large. At 200 % everything is scaled. If you want one proportional size, start Bookx with the

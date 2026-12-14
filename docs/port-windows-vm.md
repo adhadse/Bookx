@@ -189,7 +189,7 @@ evaluation watermark) with `screenshot.ps1`. The curated set is copied under des
 | 7 | `convert_dialog` | Test hook `library:convertto=FORMAT:PATH` split at the last colon, so no Windows destination (`C:/...`) worked | splits at the first colon | covered by the scenario (a hook, not product code) |
 | 8 | `display_theme` | `app:win-dump` did not say the scale factor | prints `scale=` | the scenario |
 | 9 | `open_while_running` (the gap of section 4 of the first run) | A second `bookx.exe book.epub` while Bookx runs started a second read-only window | Single instance over a loopback socket with a signed request (`src/single_instance.rs`, bug 46 in [bugs.md](bugs.md), record in [security.md](security.md)) | 7 unit tests, the scenario on the real bundle |
-| 10 | `reader_select_notes_map`, `lookup_dict_vocab` | **The process dies with an access violation** (call through a null pointer) on keyboard selection in the reader and on saving a vocabulary word: GTK 4.24's UI Automation backend and the page widget | `GTK_A11Y=none` on Windows unless opted in (bug 49) | `the_windows_accessibility_backend_is_off_unless_asked_for` and the two scenarios |
+| 10 | `reader_select_notes_map`, `lookup_dict_vocab` | **The process dies with an access violation** (call through a null pointer) on keyboard selection in the reader and on saving a vocabulary word: `gtk_accessible_announce` on GTK's test backend, which has no `announce` function (found with gdb in the VM, [port-windows-a11y.md](port-windows-a11y.md)) | `PageArea::say` announces only through backends that can (bug 49); the backend stays off on Windows (`GTK_A11Y=none`) because MSYS2's GTK has no UI Automation backend | `a11y::only_contexts_that_implement_announce_are_asked_to`, scenario `a11y_backend_selection_vocab` |
 | 11 | `reader_select_notes_map` | Reading Statistics: `<1 min` read as markup (all systems) | escaped (bug 47) | `a_duration_under_a_minute_is_safe_in_markup` |
 | 12 | `annotations_notes_export` | A remembered Notes view at start-up: GTK warning, wrong page (all systems) | page built first (bug 48) | Broadway scenario `notes_view_restored` |
 | 13 | the first screenshots | `func -` gap in justified text: Georgia has no U+2010 | Pango's own breaking for such fonts (bug 50) | `a_font_without_the_hyphen_glyph_keeps_pangos_own_breaking` |
@@ -221,7 +221,7 @@ per-user folders (`--wipe-profile`) and runs scenarios one at a time.
   at every scale (90 % of the monitor, bug 5). A fix inside Bookx would mean scaling every metric of the CSS by hand. The one switch that
   gives proportional UI today is GTK's own `GDK_WIN32_DISABLE_HIDPI=1` (Windows then stretches the window as for an old program: right
   size, softer text); screenshots of both ways are in `$WINVM/shots/dpi150-*.png`. Nobody has judged it on a real laptop.
-- **Accessibility is off on Windows** (bug 49): `GTK_A11Y=none` unless `BOOKX_WIN_A11Y=1`. The screen reader scenario stays manual.
+- **No screen reader support on Windows** (bug 49, [port-windows-a11y.md](port-windows-a11y.md)): the GTK of the bundle (MSYS2) is built without AccessKit, GTK's only UI Automation bridge, and falls back to its test backend; the UI Automation tree of the Bookx window is empty (0 descendants, `build-aux/winvm/uia-dump.ps1`). The crash that this backend caused (announcing through it) is fixed; the backend stays off (`GTK_A11Y=none`, `BOOKX_WIN_A11Y=1` switches it on). The screen reader scenario stays manual until a GTK with AccessKit is bundled.
 - **Fonts.** The reader's default serif is Georgia (oldstyle numerals); fine at a glance, real typography needs a person.
 - **Dark mode and high contrast** follow the system (`a11y-env`); in high contrast the buttons get outlines. Nobody has judged the colours.
 - Library-path text in the problem report is shown as is when the library is outside the user folder
@@ -257,7 +257,7 @@ scenario on Windows (the one exception is listed in section 4). A short list for
 - [ ] Sound: listen to the two tones of `bookx-cli audio-check --device`, read aloud with a real voice (Kokoro download),
       unplug headphones while playing.
 - [ ] Japanese IME in the search box and in a note: composition underline, candidate window next to the caret.
-- [ ] Narrator or NVDA on the library and the reader, with `BOOKX_WIN_A11Y=1` (bug 49: it crashed before the backend was switched off).
+- [ ] Narrator or NVDA on the library and the reader: only once the bundle has a GTK with AccessKit (nothing to read today, [port-windows-a11y.md](port-windows-a11y.md)).
 - [ ] Touch screen and pen: tap, swipe to turn, selection handles, on-screen keyboard.
 - [ ] Printing (if offered), native file dialogs, drag and drop of a book from Explorer onto the window.
 - [ ] A USB e-reader (Kobo, Kindle, Boox): detected by drive letter, send, eject.

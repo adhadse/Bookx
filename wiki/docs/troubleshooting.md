@@ -208,7 +208,7 @@ which makes Windows stretch the window: the size is right and the picture is a l
 
 #### A screen reader reads nothing
 
-Screen reader support is switched off on Windows because it crashed the app; see
+Screen readers do not work on Windows yet: the toolkit in the download has no UI Automation support; see
 [what is different on Windows](install-windows.md#what-is-different-on-windows).
 
 #### Where are the logs, the settings and my books?
