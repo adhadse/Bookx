@@ -8,6 +8,19 @@
 //! Linear interpolation is cheap and fine for speech and for up-conversion (22.05, 24, 44.1 kHz to
 //! 44.1 or 48 kHz); converting down from a much higher rate (96 kHz files) aliases a little.
 
+/// Source rates the converter accepts; a file's claim is clamped into it (the decoder refuses a file outside
+/// `decode::MIN_RATE..=decode::MAX_RATE` long before: this is the second line). Without it a header saying 1 Hz
+/// turned one 8192-frame chunk into 3 GB at a 48 kHz device.
+pub const MIN_SRC_RATE: u32 = 1_000;
+pub const MAX_SRC_RATE: u32 = 1_000_000;
+/// Output samples one piece of input may produce (4 MiB of `f32`): the temporary buffers stay this size
+/// however odd the rate ratio or the device's channel count is.
+pub const MAX_PIECE_SAMPLES: usize = 1 << 20;
+
+fn clamp_rate(rate: u32) -> u32 {
+    rate.clamp(MIN_SRC_RATE, MAX_SRC_RATE)
+}
+
 pub struct Converter {
     src_rate: u32,
     src_channels: u8,
@@ -24,11 +37,11 @@ pub struct Converter {
 impl Converter {
     pub fn new(src_rate: u32, src_channels: u8, dst_rate: u32, dst_channels: u16) -> Converter {
         Converter {
-            src_rate: src_rate.max(1),
+            src_rate: clamp_rate(src_rate),
             src_channels: src_channels.max(1),
             dst_rate: dst_rate.max(1),
             dst_channels: dst_channels.max(1),
-            step: src_rate.max(1) as f64 / dst_rate.max(1) as f64,
+            step: clamp_rate(src_rate) as f64 / dst_rate.max(1) as f64,
             pos: 0.0,
             prev: None,
         }
@@ -36,7 +49,7 @@ impl Converter {
 
     /// Is this converter for that source format?
     pub fn matches(&self, rate: u32, channels: u8) -> bool {
-        self.src_rate == rate.max(1) && self.src_channels == channels.max(1)
+        self.src_rate == clamp_rate(rate) && self.src_channels == channels.max(1)
     }
 
     /// Starts a new stream (after a flush): no carried position.
@@ -48,6 +61,15 @@ impl Converter {
     /// Output samples for `n` input frames (an estimate for reserving).
     pub fn estimate(&self, frames: usize) -> usize {
         ((frames as f64 / self.step).ceil() as usize + 2) * self.dst_channels as usize
+    }
+
+    /// Source frames that make at most [`MAX_PIECE_SAMPLES`] output samples (and as many mapped input samples).
+    /// Callers that queue the output write their input in pieces of this size.
+    pub fn max_input_frames(&self) -> usize {
+        let dc = self.dst_channels as usize;
+        let out_frames = (MAX_PIECE_SAMPLES / dc).max(1);
+        let by_rate = ((out_frames as f64 * self.step) as usize).max(1);
+        by_rate.min(out_frames)
     }
 
     fn map_frame(&self, src: &[i16], out: &mut Vec<f32>) {
@@ -68,6 +90,14 @@ impl Converter {
 
     /// Converts interleaved `samples` (a partial trailing frame is ignored) and appends to `out`.
     pub fn process(&mut self, samples: &[i16], out: &mut Vec<f32>) {
+        let sc = self.src_channels as usize;
+        let piece = self.max_input_frames() * sc;
+        for part in samples.chunks(piece) {
+            self.process_piece(part, out);
+        }
+    }
+
+    fn process_piece(&mut self, samples: &[i16], out: &mut Vec<f32>) {
         let sc = self.src_channels as usize;
         let dc = self.dst_channels as usize;
         let frames = samples.len() / sc;
@@ -223,6 +253,41 @@ mod tests {
         c.reset();
         let o = run(&mut c, &[0, 0]);
         assert!(o.iter().all(|&x| x == 0.0), "{o:?}");
+    }
+
+    #[test]
+    fn a_tiny_source_rate_cannot_make_the_converter_allocate_gigabytes() {
+        // a WAV header that says 1 Hz made 786 432 008 samples (3 GB) out of one 8192-frame chunk
+        let mut c = Converter::new(1, 1, 48_000, 2);
+        let mut out = Vec::new();
+        c.process(&vec![0i16; 8192], &mut out);
+        assert!(out.len() < 4_000_000, "{} samples", out.len());
+        assert!(
+            c.matches(1, 1) && c.matches(500, 1),
+            "the clamped rate is the same stream"
+        );
+    }
+
+    #[test]
+    fn pieces_keep_the_output_of_one_push_small_for_any_ratio_and_channel_count() {
+        for (src, dst, dc) in [
+            (1, 768_000, 2),
+            (1_000, 768_000, 255),
+            (48_000, 8_000, 65_535),
+        ] {
+            let c = Converter::new(src, 1, dst, dc);
+            let n = c.max_input_frames();
+            assert!(n >= 1);
+            assert!(
+                c.estimate(n) <= 2 * MAX_PIECE_SAMPLES + 4 * dc as usize,
+                "{src} {dst} {dc}"
+            );
+            // a huge device channel count does not make the mapped input bigger than one piece either
+            let mut c = Converter::new(src, 1, dst, dc);
+            let mut out = Vec::new();
+            c.process(&vec![1i16; n.min(64)], &mut out);
+            assert!(out.len() <= 3 * MAX_PIECE_SAMPLES, "{}", out.len());
+        }
     }
 
     #[test]

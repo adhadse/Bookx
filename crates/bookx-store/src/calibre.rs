@@ -203,12 +203,20 @@ pub fn import_calibre_into(
 
 /// A path from `metadata.db` that stays inside the library: relative, no `..`, no backslash, no NUL.
 fn safe_rel(p: &str) -> bool {
+    safe_rel_for(p, cfg!(windows))
+}
+
+/// [`safe_rel`] with the rules of a system chosen by the caller (so Windows is tested on any host). On Windows
+/// every component must also be a plain name: a device name (`CON`, `NUL.epub`, `COM1`) would open a device
+/// instead of a file, and `:` makes an alternate data stream. Elsewhere those names are legal and stay so.
+fn safe_rel_for(p: &str, windows: bool) -> bool {
     let drive = p.len() >= 2 && p.as_bytes()[1] == b':';
     !(p.is_empty()
         || p.starts_with('/')
         || p.contains(['\\', '\0'])
         || p.split('/').any(|c| c == ".." || c.is_empty())
-        || drive)
+        || drive
+        || (windows && !p.split('/').all(bookx_core::util::windows_component_ok)))
 }
 
 impl SqliteStore {
@@ -492,6 +500,36 @@ impl SqliteStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_device_names_and_streams_are_not_book_paths() {
+        for bad in [
+            "A/CON",
+            "Author/Book/nul",
+            "Author/com1.epub",
+            "A/b:c",
+            "A/b.epub:s",
+            "A/x?y",
+            "A/a|b",
+            "A/b ",
+        ] {
+            assert!(!super::safe_rel_for(bad, true), "{bad}");
+        }
+        for ok in ["Author/Title (1)", "A. Author/Konsole", "日本/本"] {
+            assert!(super::safe_rel_for(ok, true), "{ok}");
+        }
+        // the rule that was always there holds for both
+        for bad in ["", "/a", "a//b", "../a", "a/../b", "C:/a", "a\\b"] {
+            assert!(
+                !super::safe_rel_for(bad, true) && !super::safe_rel_for(bad, false),
+                "{bad}"
+            );
+        }
+        // other systems keep what they allowed
+        for p in ["A/CON", "A/b:c", "A/com1.epub"] {
+            assert!(super::safe_rel_for(p, false), "{p}");
+        }
+    }
+
     #[test]
     fn calibre_files_are_joined_by_component_so_verbatim_windows_paths_work() {
         let root = std::path::PathBuf::from(if cfg!(windows) { r"\\?\C:\cal" } else { "/cal" });

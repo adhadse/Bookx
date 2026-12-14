@@ -618,9 +618,98 @@ pub fn is_windows_device_name(name: &str) -> bool {
             .is_some_and(|c| c.is_ascii_digit() || matches!(c, '¹' | '²' | '³')))
 }
 
+/// Whether one file or folder name is plain on Windows: not empty, not a device name (`CON`, `NUL.epub`), no
+/// separator, no `:` (drive letters and alternate data streams: `a.epub:x`), no wildcard or other character
+/// Windows reserves, no control character, and no trailing dot or space (Windows drops them, so the name
+/// that was checked is not the name that is opened).
+pub fn windows_component_ok(c: &str) -> bool {
+    !c.is_empty()
+        && !c.ends_with(['.', ' '])
+        && !c.chars().any(|ch| {
+            ch.is_control() || matches!(ch, ':' | '*' | '?' | '<' | '>' | '|' | '"' | '/' | '\\')
+        })
+        && !is_windows_device_name(c)
+}
+
+/// Whether a path that comes from untrusted data (a catalogue, a restored backup) names something on a *local
+/// drive* on Windows: `C:\dir\file` or its verbatim form `\\?\C:\dir\file` (what [`windows_verbatim`] makes
+/// for long paths), with plain components only (see [`windows_component_ok`]) and no `.` or `..`.
+///
+/// Refused: UNC (`\\host\share`, `\\?\UNC\...`, `//host/share`), device namespace (`\\.\pipe\x`,
+/// `\\?\GLOBALROOT\...`, `\\?\Volume{...}`), drive-relative (`C:x`), rooted without a drive (`\x`) and relative
+/// paths. Opening a UNC path makes Windows contact that host (SMB or WebDAV) and send the user's NTLM
+/// credentials before the file is even looked at. A pure function of the text, so it is tested on every system.
+pub fn windows_local_path_ok(path: &str) -> bool {
+    let rest = path.strip_prefix(r"\\?\").unwrap_or(path);
+    let b = rest.as_bytes();
+    if b.len() < 4 || !b[0].is_ascii_alphabetic() || b[1] != b':' || !matches!(b[2], b'\\' | b'/') {
+        return false;
+    }
+    rest[3..]
+        .split(['\\', '/'])
+        .all(|c| c != "." && c != ".." && windows_component_ok(c))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_paths_that_leave_the_local_drives_are_not_local() {
+        for ok in [
+            r"C:\Users\me\Books\a.epub",
+            "C:/Users/me/Books/a b.epub",
+            r"\\?\C:\Users\me\Books\a.epub",
+            r"d:\Büchér\日本\x (1).epub",
+        ] {
+            assert!(windows_local_path_ok(ok), "{ok}");
+        }
+        for bad in [
+            r"\\evil\share\a.epub",
+            "//evil/share/a.epub",
+            r"\\?\UNC\evil\share\a.epub",
+            r"\\?\unc\evil\share\a.epub",
+            r"\\.\pipe\a.epub",
+            r"\\.\C:\a.epub",
+            r"\\?\GLOBALROOT\Device\x\a.epub",
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\a.epub",
+            r"\\evil@80\x\y.epub",
+            r"C:\x\CON.epub",
+            r"C:\x\nul",
+            r"C:\x\com1.txt.epub",
+            r"C:\x\a.epub:stream.epub",
+            r"C:\x\a.epub::$DATA",
+            r"C:a.epub",
+            r"\x\a.epub",
+            r"a\b.epub",
+            "a.epub",
+            "",
+            r"C:\",
+            r"C:\x\..\a.epub",
+            r"C:\x\.\a.epub",
+            r"C:\x\\a.epub",
+            r"C:\x\a.epub.",
+            r"C:\x \a.epub",
+            r"C:\x\a*.epub",
+            "C:\\x\\a\u{1}.epub",
+        ] {
+            assert!(!windows_local_path_ok(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn windows_components_are_plain_names() {
+        for ok in [
+            "Author", "a b", "Book (1)", "日本", "a.b.c", "COM10", "CONSOLE",
+        ] {
+            assert!(windows_component_ok(ok), "{ok}");
+        }
+        for bad in [
+            "", "CON", "con.txt", "NUL ", "a:b", "x?", "a|b", "a.", "b ", "a\\b", "a/b",
+        ] {
+            assert!(!windows_component_ok(bad), "{bad:?}");
+        }
+    }
 
     #[test]
     fn long_windows_paths_get_the_verbatim_prefix() {

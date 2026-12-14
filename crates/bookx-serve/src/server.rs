@@ -328,7 +328,7 @@ fn route_download(req: &Request, snap: &LibrarySnapshot, file: &str) -> Response
     let Some(file) = open_registered(&snap.root, &book.file, Registered::Book) else {
         return error(
             404,
-            "The book file is missing or cannot be read (is its drive connected?)",
+            "The book file is missing or cannot be read (is its drive connected? A OneDrive or Dropbox file must be kept on this computer)",
         );
     };
     let author = book
@@ -362,7 +362,7 @@ fn route_cover(req: &Request, snap: &LibrarySnapshot, segs: &[&str]) -> Response
     let Some(file) = open_registered(&snap.root, cover, Registered::Cover) else {
         return error(
             404,
-            "The cover file is missing or cannot be read (is its drive connected?)",
+            "The cover file is missing or cannot be read (is its drive connected? A OneDrive or Dropbox file must be kept on this computer)",
         );
     };
     let ext = Path::new(cover)

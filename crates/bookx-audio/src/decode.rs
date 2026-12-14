@@ -14,6 +14,24 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use symphonia::core::units::Time;
 
+/// Sample rates of real recordings (telephone speech to high resolution music). A header outside this range is
+/// a damaged or hostile file: refusing it keeps the rate from steering buffer sizes downstream.
+pub const MIN_RATE: u32 = 4_000;
+pub const MAX_RATE: u32 = 768_000;
+/// Most channels Symphonia reports (a 32 bit mask).
+pub const MAX_CHANNELS: u8 = 32;
+
+/// Whether a format that a file claims is one this player handles.
+pub fn check_format(rate: u32, channels: usize) -> Result<()> {
+    if !(MIN_RATE..=MAX_RATE).contains(&rate) {
+        bail!("unsupported sample rate: {rate} Hz");
+    }
+    if channels == 0 || channels > MAX_CHANNELS as usize {
+        bail!("unsupported number of channels: {channels}");
+    }
+    Ok(())
+}
+
 /// Stream parameters read from the container.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StreamInfo {
@@ -53,11 +71,9 @@ pub fn stream_info(path: &Path) -> Option<StreamInfo> {
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?
         .clone();
     let rate = track.codec_params.sample_rate?;
-    let channels = track
-        .codec_params
-        .channels
-        .map(|c| c.count() as u8)
-        .unwrap_or(2);
+    let channels = track.codec_params.channels.map_or(2, |c| c.count());
+    check_format(rate, channels).ok()?;
+    let channels = channels as u8;
     let mut frames = track.codec_params.n_frames;
     if frames.is_none() {
         let mut n = 0u64;
@@ -114,11 +130,9 @@ impl Decoder {
             .make(&track.codec_params, &DecoderOptions::default())
             .map_err(|e| anyhow!("cannot decode {}: {e}", path.display()))?;
         let rate = track.codec_params.sample_rate.unwrap_or(44_100);
-        let channels = track
-            .codec_params
-            .channels
-            .map(|c| c.count() as u8)
-            .unwrap_or(2);
+        let channels = track.codec_params.channels.map_or(2, |c| c.count());
+        check_format(rate, channels).with_context(|| path.display().to_string())?;
+        let channels = channels as u8;
         let time_base_is_rate = track
             .codec_params
             .time_base
@@ -179,6 +193,7 @@ impl Decoder {
             match self.decoder.decode(&packet) {
                 Ok(audio) => {
                     let spec = *audio.spec();
+                    check_format(spec.rate, spec.channels.count())?;
                     self.rate = spec.rate;
                     self.channels = spec.channels.count().max(1) as u8;
                     let need = audio.capacity() as u64;

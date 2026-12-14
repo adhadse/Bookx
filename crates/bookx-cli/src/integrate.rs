@@ -183,6 +183,12 @@ fn command_value(exe: &str) -> String {
     format!("\"{exe}\" \"%1\"")
 }
 
+/// The command of the `bookx://` protocol: `--link` takes exactly the one argument that follows, so text that a
+/// link smuggles into the command line (`x" --doc "\\host\share\a.epub`) is never read as options or files.
+fn link_command_value(exe: &str) -> String {
+    format!("\"{exe}\" --link \"%1\"")
+}
+
 fn exe_name(exe: &str) -> &str {
     exe.rsplit(['\\', '/']).next().unwrap_or(exe)
 }
@@ -263,7 +269,7 @@ pub fn windows_reg(exe: &str, register: bool) -> String {
         key(&mut s, &format!(r"{CLASSES}\bookx\DefaultIcon"));
         s.push_str(&format!("@=\"{}\"\n", reg_str(&icon_value(exe))));
         key(&mut s, &format!(r"{CLASSES}\bookx\shell\open\command"));
-        s.push_str(&format!("@=\"{}\"\n", reg_str(&command_value(exe))));
+        s.push_str(&format!("@=\"{}\"\n", reg_str(&link_command_value(exe))));
     } else {
         for ext in &exts {
             key(&mut s, &format!(r"{CLASSES}\{ext}\OpenWithProgids"));
@@ -435,6 +441,11 @@ mod tests {
             r"[HKEY_CURRENT_USER\Software\Classes\Applications\bookx.exe\shell\open\command]"
         ));
         assert!(r.contains("\"URL Protocol\"=\"\""));
+        // the link handler takes one argument after --link; the file handlers take the plain path
+        let link = r#"[HKEY_CURRENT_USER\Software\Classes\bookx\shell\open\command]
+@="\"C:\\Users\\Anna Müller\\Bookx\\bin\\bookx.exe\" --link \"%1\"""#;
+        assert!(r.contains(link), "{r}");
+        assert_eq!(r.matches("--link").count(), 1, "only the protocol");
         assert!(r.contains(r#""Bookx"="Software\\Bookx\\Capabilities""#));
         // per user only, and nothing is made the default
         assert!(!r.contains("HKEY_LOCAL_MACHINE") && !r.contains("HKEY_CLASSES_ROOT"));

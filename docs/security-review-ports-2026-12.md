@@ -7,6 +7,10 @@ at `4902f1e`, focused review per `docs/security.md` (model, severity rubric S0-S
 (no VM, no Mac, no Wine); every Windows/macOS statement is from reading the code and the Rust standard library source, and is marked
 *(reasoned)* where no test shows it.
 
+**Status (2026-12-14):** F1, F2, F3, F6, F9 and the cheap parts of F4, F5 and F8 are fixed, with tests; F7 and F10-F13 and the
+rest of F4/F8 are future work. The record, the tests and the residual risk are in `docs/security.md` section 10
+(2026-12-14) and section 7 (P5). The text below is the review as delivered.
+
 Severity: the repository rubric S0-S4 (docs/security.md section 6) with the audit label in brackets (critical/high/medium/low/info).
 
 ## Summary

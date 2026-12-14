@@ -97,7 +97,8 @@ impl Output {
         {
             self.conv = Some(Converter::new(rate, channels, dr, dc));
         }
-        let per_chunk = CHUNK_FRAMES * channels.max(1) as usize;
+        let frames = CHUNK_FRAMES.min(self.conv.as_ref().expect("converter").max_input_frames());
+        let per_chunk = frames * channels.max(1) as usize;
         for chunk in samples.chunks(per_chunk) {
             self.scratch.clear();
             let conv = self.conv.as_mut().expect("converter");

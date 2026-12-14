@@ -300,7 +300,7 @@ fn windows_forwarding() -> bool {
 /// Windows: forward this start to the running Bookx and leave, or become the one that listens. Any failure means
 /// "start normally" (the library lock keeps a second window read-only).
 fn forward_over_loopback() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = launch::command_line();
     let req = launch::parse(&args);
     if req.edit || req.safe_mode {
         return;
@@ -376,7 +376,7 @@ fn deliver_forwarded(w: &single_instance::Wire) {
 /// it was asked to the running process through application actions and leaves.
 fn forward_links_to_running_instance() {
     use relm4::gtk::prelude::*;
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = launch::command_line();
     let req = launch::parse(&args);
     if !req.is_forwardable() {
         return;

@@ -77,7 +77,7 @@ for mode in Register Unregister; do
     flag=""; [ "$mode" = Unregister ] && flag=" --unregister"
     {
         say '@echo off'
-        say 'setlocal'
+        say 'setlocal DisableDelayedExpansion'
         say 'set "REGFILE=%TEMP%\bookx-filetypes.reg"'
         say "\"%~dp0bin\\bookx-cli.exe\" integrate windows-reg --exe \"%~dp0bin\\bookx.exe\"$flag --out \"%REGFILE%\" || goto :fail"
         say 'reg import "%REGFILE%" || goto :fail'

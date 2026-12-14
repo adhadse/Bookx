@@ -87,6 +87,7 @@ fn percent_decode(s: &str) -> Option<String> {
 /// Reads the arguments (without the program name). `exists` tells whether a plain argument names a file
 /// (kept out of the pure part so tests need no files).
 pub fn parse_with(args: &[String], cwd: &Path, exists: &dyn Fn(&Path) -> bool) -> Request {
+    let args = &effective_args(args);
     let mut r = Request::default();
     let mut i = 0;
     while i < args.len() {
@@ -117,6 +118,35 @@ pub fn parse_with(args: &[String], cwd: &Path, exists: &dyn Fn(&Path) -> bool) -
     r
 }
 
+/// The arguments that count. A start that carries a `bookx://` link is a link and nothing else: the text of a
+/// link is chosen by whoever made it, and Windows puts it into the command line unescaped (`bookx://x" --doc
+/// "\\host\share\a.epub`), so everything around it is dropped (`--doc`, `--edit`, `--safe-mode`, files).
+/// The registered protocol command is `bookx.exe --link "%1"`: `--link` takes exactly the next argument, and it
+/// is used only when it is a link.
+pub fn effective_args(args: &[String]) -> Vec<String> {
+    let Some(i) = args
+        .iter()
+        .position(|a| a == "--link" || crate::links::is_link(a))
+    else {
+        return args.to_vec();
+    };
+    let link = if args[i] == "--link" {
+        args.get(i + 1)
+    } else {
+        args.get(i)
+    };
+    link.filter(|l| crate::links::is_link(l))
+        .cloned()
+        .into_iter()
+        .collect()
+}
+
+/// The command line of this process (without the program name) after [`effective_args`]: what every part of
+/// the start-up (requests, editor, safe mode, forwarding) reads instead of `std::env::args`.
+pub fn command_line() -> Vec<String> {
+    effective_args(&std::env::args().skip(1).collect::<Vec<_>>())
+}
+
 /// [`parse_with`] for this process.
 pub fn parse(args: &[String]) -> Request {
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -141,20 +171,75 @@ mod tests {
 
     #[test]
     fn plain_files_links_and_docs_are_told_apart() {
-        let r = p(&[
-            "a.epub",
-            "/abs/b.epub",
-            "bookx://open?id=3",
-            "--doc",
-            "c.epub",
-        ]);
+        let r = p(&["a.epub", "/abs/b.epub", "--doc", "c.epub"]);
         assert_eq!(
             r.files,
             vec![PathBuf::from("/work/a.epub"), PathBuf::from("/abs/b.epub")]
         );
-        assert_eq!(r.links, vec!["bookx://open?id=3"]);
+        assert!(r.links.is_empty());
         assert_eq!(r.docs, vec![PathBuf::from("/work/c.epub")]);
         assert!(r.is_forwardable() && !r.edit && !r.safe_mode);
+        // a link is a request of its own: nothing else on the command line is read with it
+        let r = p(&["bookx://open?id=3"]);
+        assert_eq!(r.links, vec!["bookx://open?id=3"]);
+        assert!(r.is_forwardable() && r.files.is_empty() && r.docs.is_empty());
+    }
+
+    #[test]
+    fn a_link_with_smuggled_arguments_is_only_a_link() {
+        let unc = r"\\evil\share\a.epub";
+        for argv in [
+            vec!["bookx://x", "--doc", unc, "--safe-mode"],
+            vec!["--link", "bookx://x", "--doc", unc, "--safe-mode"],
+            vec!["bookx://x", "--edit", unc],
+            vec!["bookx://x", "C:\\Users\\me\\a.epub", "--doc=/etc/x.epub"],
+            vec!["bookx://x", "bookx://y"],
+        ] {
+            let r = p(&argv);
+            assert_eq!(r.links, ["bookx://x"], "{argv:?}");
+            assert!(
+                r.files.is_empty() && r.docs.is_empty() && !r.safe_mode && !r.edit,
+                "{argv:?}"
+            );
+            assert_eq!(effective_args(&a(&argv)), ["bookx://x"], "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn the_link_option_takes_one_link_or_nothing() {
+        let unc = r"\\evil\share\a.epub";
+        for argv in [
+            vec!["--link", unc],
+            vec!["--link", "--doc", unc],
+            vec!["--link"],
+            vec!["--link", "https://example.org/x.epub", "--doc", unc],
+            vec!["--link", "--link", "bookx://x"],
+        ] {
+            let r = p(&argv);
+            assert!(!r.is_forwardable() && !r.edit && !r.safe_mode, "{argv:?}");
+            assert!(effective_args(&a(&argv)).len() <= 1);
+        }
+    }
+
+    #[test]
+    fn crafted_urls_split_by_the_shell_stay_one_link() {
+        // what CommandLineToArgvW makes of: bookx.exe --link "bookx://x" --doc "C:\a b\c.epub" "<rest>"
+        for url in [
+            r#"bookx://x" --doc "\\evil\share\a.epub"#,
+            "bookx://open?id=1 --doc \\\\evil\\s\\a.epub",
+            "bookx://open?id=1\" --edit \"x.epub",
+        ] {
+            let argv = a(&["--link", url, "--doc", "x.epub"]);
+            let eff = effective_args(&argv);
+            assert_eq!(eff, [url], "{url}");
+            let r = parse_with(&argv, Path::new(CWD), &all);
+            assert!(r.files.is_empty() && r.docs.is_empty() && !r.edit);
+        }
+        assert_eq!(
+            effective_args(&a(&["--doc", "x.epub"])),
+            ["--doc", "x.epub"]
+        );
+        assert!(effective_args(&[]).is_empty());
     }
 
     #[test]
