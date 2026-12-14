@@ -309,6 +309,9 @@ Do the steps in this order. Everything before step 7 is reversible; the tag is n
   artifact is now named per attempt) and once with "Ensure GITHUB_TOKEN has permission id-token: write", which is the
   generic text printed when the OIDC token request times out. A fresh manual run is a new run with a clean artifact list
   and a new token, and it is what finally deployed v0.12.0.
+  v0.13.0: the first attempt failed with "Found 0 artifact(s)" for `github-pages-1`: the artifact was in the run but GitHub
+  listed it a few seconds late, and `deploy-pages` looks it up once. A manual run hit the same race. `wiki-deploy.yml` now
+  waits (up to 5 minutes, needs `actions: read`, granted in `release.yml` too) until the artifact is listed before it deploys.
 - Open a new `[Unreleased]` section in `CHANGELOG.md`; bump `main` to the next version when the next work
   starts, not before.
 - Triage reports (GitHub issue forms; the in-app Report a Problem button fills them).
