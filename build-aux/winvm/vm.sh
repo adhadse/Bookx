@@ -107,7 +107,8 @@ scenarios)
     (cd "$WINVM/tmp/repo" && python3 -c "import shutil; shutil.make_archive('$WINVM/shared/repo','zip','.')")
     q=""
     for a in "$@"; do q+="'$a',"; done
-    { echo "\$env:PORTS_TAG = '${PORTS_TAG:-1x}'"; echo "\$RUNNER_ARGS = @(${q%,})"; cat "$HERE/scenarios.ps1"; } >"$WINVM/tmp/scen-job.ps1"
+    # SCEN_ENV='NAME=VALUE NAME2=VALUE2': variables the scenarios run with (e.g. BOOKX_WIN_A11Y=1)
+    { echo "\$env:PORTS_TAG = '${PORTS_TAG:-1x}'"; for kv in ${SCEN_ENV:-}; do echo "\$env:${kv%%=*} = '${kv#*=}'"; done; echo "\$RUNNER_ARGS = @(${q%,})"; cat "$HERE/scenarios.ps1"; } >"$WINVM/tmp/scen-job.ps1"
     rc=0
     "$0" run "$WINVM/tmp/scen-job.ps1" "${SCEN_TIMEOUT:-3600}" || rc=$?
     OUT=${OUT:-$WINVM/out}

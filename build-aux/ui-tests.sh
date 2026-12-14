@@ -1043,6 +1043,9 @@ PY
             [[ "$name" == wiki_image_cached || "$name" == wiki_image_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == dict_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == *safe_mode* ]] && export BOOKX_SAFE_MODE=1
+            # GTK's test accessibility backend is what Windows and macOS run on (no announce vfunc), none is what Bookx sets on Windows by default; docs/port-windows-a11y.md
+            [[ "$name" == a11y_backend_test_* ]] && export GTK_A11Y=test
+            [[ "$name" == a11y_backend_none_* ]] && export GTK_A11Y=none
             [[ "$name" == report_old_beta* ]] && export BOOKX_TEST_VERSION=0.11.0-beta.1
             [[ "$name" == report_stable* ]] && export BOOKX_TEST_VERSION=0.12.0
             [[ "$name" == device_scan_stall ]] && export BOOKX_DEVICE_SCAN_DELAY_MS=1500
@@ -3296,6 +3299,16 @@ scenario palette_reader 'read:1,wait:2500,reader:dump,palette:open,wait:600,pale
     has "^palette: library_missing=\[\] reader_missing=\[\]"; check "every command of the registry has its action in the library, the reader and the application" $?
     has "^prefs_focus: page=Reading row=Hyphenate words focused=true"; check "choosing a setting opens Preferences on its page and focuses its row" $?'
 
+scenario a11y_backend_test_select_vocab 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=An invented word,reader:ui-vocab-dialog=save,wait:600,reader:vocab-dump,quit' '
+    sed -n 1p <<<"$(grep "^selected:" <<<"$OUT")" | grep -q "Some(\"[^\"]\+\")"; check "with GTK_A11Y=test (the Windows backend) keyboard selection works and the app lives on" $?
+    has "^vocab_dialog: saved"; check "with GTK_A11Y=test saving a vocabulary word (which announces it) does not crash" $?
+    has "^vocab_marks: |^vocab: "; check "the reader still answers after the announcement" $?
+    ! has "Unhandled exception|Segmentation|access violation"; check "no crash text" $?'
+scenario a11y_backend_none_select_vocab 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=An invented word,reader:ui-vocab-dialog=save,wait:600,reader:vocab-dump,quit' '
+    sed -n 1p <<<"$(grep "^selected:" <<<"$OUT")" | grep -q "Some(\"[^\"]\+\")"; check "with GTK_A11Y=none (the Windows default) keyboard selection works and the app lives on" $?
+    has "^vocab_dialog: saved"; check "with GTK_A11Y=none saving a vocabulary word (which announces it) does not crash" $?
+    has "^vocab_marks: |^vocab: "; check "the reader still answers after the announcement" $?
+    ! has "Unhandled exception|Segmentation|access violation"; check "no crash text" $?'
 scenario keyboard_selection 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:ksel=char-,wait:300,reader:dump,reader:ksel=sent+,wait:300,reader:dump,reader:selkey=commit,wait:700,reader:dump,reader:selkey=highlight,wait:700,reader:dump,reader:selkey=clear,wait:300,reader:dump,quit' '
     S=$(grep "^selected:" <<<"$OUT")
     sed -n 1p <<<"$S" | grep -q "Some(\"[^\"]\+\")"; check "Shift+Ctrl+Right twice selects two words from the start of the page" $?

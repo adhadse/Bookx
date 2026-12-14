@@ -332,9 +332,31 @@ pub fn control_problem(c: &Control) -> Option<&'static str> {
     }
 }
 
+/// Whether an assistive-technology context of this GObject type implements `announce`.
+///
+/// `gtk_accessible_announce` calls the context class's `announce` vfunc without a NULL check (GTK 4.24, still so in
+/// main). Only the AT-SPI and AccessKit contexts set it; the test context that GTK falls back to on Windows and macOS
+/// (no AT-SPI there, AccessKit not compiled into MSYS2's or Homebrew's GTK) leaves it NULL, so announcing crashed the
+/// process with an access violation (docs/port-windows-a11y.md).
+pub fn context_can_announce(context_type: &str) -> bool {
+    matches!(context_type, "GtkAtSpiContext" | "GtkAccessKitContext")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_contexts_that_implement_announce_are_asked_to() {
+        assert!(context_can_announce("GtkAtSpiContext"));
+        assert!(context_can_announce("GtkAccessKitContext"));
+        assert!(
+            !context_can_announce("GtkTestATContext"),
+            "the Windows and macOS fallback has no announce vfunc"
+        );
+        assert!(!context_can_announce(""));
+        assert!(!context_can_announce("GtkATContext"));
+    }
 
     fn page() -> PageText {
         PageText::from_paragraphs(&[

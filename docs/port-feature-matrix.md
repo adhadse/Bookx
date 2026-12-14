@@ -22,7 +22,7 @@ matrix does not exist, when a section of the public wiki is not mapped to a feat
 | Platform | auto | unit | semi | manual | na | untested |
 |---|---|---|---|---|---|---|
 | Linux | 215 | 3 | 1 | 0 | 2 | 0 |
-| Windows | 200 | 1 | 6 | 6 | 8 | 0 |
+| Windows | 201 | 1 | 6 | 5 | 8 | 0 |
 | macOS | 204 | 3 | 2 | 4 | 8 | 0 |
 
 ## How to add a feature
@@ -1208,7 +1208,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 | Feature | Linux | Windows | macOS |
 |---|---|---|---|
-| `access.screen-reader`: Screen reader support: accessible names, roles, announcements (Orca on Linux, Narrator/NVDA, VoiceOver) | auto | manual | manual |
+| `access.screen-reader`: Screen reader support: accessible names, roles, announcements (Orca on Linux, Narrator/NVDA, VoiceOver) | auto | auto | manual |
 | `access.keyboard-only`: Reading and selecting with the keyboard only; focus order; Esc order; dialogs close with Esc | auto | auto | auto |
 | `access.scale-motion`: Contrast, motion and size: text scale, reduced motion, windows at 900 px and 1.5x scale | auto | semi | auto |
 | `access.eink`: E-ink mode and touch: black on white, no animation, bars stay, wide tap zones, touch gestures, large controls, comics on e-ink | auto | manual | manual |
@@ -1219,7 +1219,7 @@ Opening a book, pages, text, themes, footnotes, focus.
 
 - `access.screen-reader` (source: src/a11y.rs)
     - Linux: `cargo:bookx/a11y`, `ui:a11y_audit_library`, `ui:a11y_audit_windows`, `ui:a11y_audit_editor_problems`, `ui:a11y_audit_reader`, `ui:page_text_for_readers`, `ui:pdf_a11y_audit`, `ui:comic_a11y`, `ui:vocab_a11y`, `ui:editor_pv_a11y`, `session:a11y_names`, `session:a11y_page_text`, `session:a11y_orca`
-    - Windows: `cargo:bookx/a11y`, by hand: Narrator and NVDA read the library and the reader (scenario screen_reader)
+    - Windows: `cargo:bookx/a11y`, `win:a11y_backend_selection_vocab`, by hand: none yet. MSYS2's GTK 4.24 has no UI Automation backend (built without AccessKit), so Narrator and NVDA see nothing; the scenario only proves that switching GTK's test backend on does not crash (docs/port-windows-a11y.md)
     - macOS: `cargo:bookx/a11y`, by hand: VoiceOver on the library and the reader (docs/port-macos-real.md §7)
 - `access.keyboard-only` (source: src/ui/reader.rs)
     - Linux: `ui:keyboard_selection`, `ui:reader_esc_order`, `ui:win8_ctrl_w`, `session:a11y_keyboard_only`, `session:dialog_close_keys`

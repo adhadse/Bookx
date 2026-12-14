@@ -15,6 +15,7 @@ reader_select_notes_map
 annotations_persist
 annotations_notes_export
 lookup_dict_vocab
+a11y_backend_selection_vocab
 reader_formats_rtl_vertical
 pdf_reader
 fb2_reader
