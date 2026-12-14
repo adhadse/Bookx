@@ -40,6 +40,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: read
     # deployments queue and are never cancelled
     concurrency:
       group: pages
@@ -78,6 +79,20 @@ jobs:
           # One artifact per attempt: re-running a failed job would otherwise leave two artifacts named github-pages
           # in the run, and deploy-pages refuses to choose ("Multiple artifacts named github-pages").
           name: github-pages-${{ github.run_attempt }}
+      - name: Wait until GitHub lists the Pages artifact
+        # deploy-pages looks the artifact up by name right after the upload and GitHub can list it a few seconds late
+        # ("Found 0 artifact(s)", v0.12.0 and v0.13.0 release runs): wait for the listing instead of failing.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                --jq "[.artifacts[]|select(.name==env.ARTIFACT)]|length" 2>/dev/null || echo 0)
+            if [ "$n" -ge 1 ]; then echo "artifact $ARTIFACT is listed (try $i)"; exit 0; fi
+            echo "artifact $ARTIFACT not listed yet (try $i)"; sleep 10
+          done
+          echo "::error::GitHub did not list $ARTIFACT within 5 minutes"; exit 1
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
