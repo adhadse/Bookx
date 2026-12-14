@@ -104,6 +104,17 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.13.0" date="2026-12-14" type="stable">
+      <description>
+        <p>Bookx now runs on Windows and macOS as well as Linux. The Windows and macOS builds are unsigned and have been tested on Windows 11 and macOS 26 and 27 only.</p>
+        <ul>
+          <li>New downloads for Windows (x64, a zip to unpack) and macOS (Apple silicon, a disk image); install steps for both are in the documentation</li>
+          <li>Security fixes found in a review before the first Windows and macOS release: crafted bookx:// links, tiny audio sample rates, network paths in linked books, and a stalled hand-over between two Bookx programs</li>
+          <li>Reading Statistics now shows times under a minute, and the Keyboard Shortcuts window shows the Command key on a Mac</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.13.0</url>
+    </release>
     <release version="0.12.0" date="2026-12-05" type="stable">
       <description>
         <p>The first release without the beta label, and a much closer match for books that bring their own style.</p>
