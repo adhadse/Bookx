@@ -119,36 +119,71 @@ export BOOKX_OFFLINE=1 BOOKX_DICT_AUTO=off
 # a native Windows program does not understand MSYS paths (/d/a/...) inside a script text: give it C:/... ones
 NATIVE_OUT=$OUT
 command -v cygpath >/dev/null && NATIVE_OUT=$(cygpath -m "$OUT")
-export BOOKX_DEV_SCRIPT="wait:2000,read:1,wait:4000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:$NATIVE_OUT/reader.png,shot:$NATIVE_OUT/window.png,quit"
+# No sleeps: `until:` waits for a state (with a timeout), and `quit` waits until the reader has handled the
+# commands queued before it (docs/port-tests.md). `window` = the main window is on screen, `page-ready` = the
+# reader has laid out a page with text.
+export BOOKX_DEV_SCRIPT="until:window:60000,read:1,until:page-ready:60000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:$NATIVE_OUT/reader.png,shot:$NATIVE_OUT/window.png,quit"
 LIMIT=${GUI_TIMEOUT:-120}
-"$BIN" >"$OUT/gui.out" 2>"$OUT/gui.err" &
-PID=$!
-for _ in $(seq 1 "$LIMIT"); do
-    kill -0 "$PID" 2>/dev/null || break
-    sleep 1
-done
-if kill -0 "$PID" 2>/dev/null; then
-    echo "the GUI was still running after ${LIMIT}s, killing it"
-    kill "$PID" 2>/dev/null
-    sleep 2
-    kill -9 "$PID" 2>/dev/null
-    TIMEOUT=1
-else
-    TIMEOUT=0
+
+# one run of the GUI; the logs of attempt N are gui.err / gui.out (N=1) or gui-N.err / gui-N.out
+run_gui() {
+    local suffix=$1
+    rm -f "$OUT/reader.png" "$OUT/window.png"
+    "$BIN" >"$OUT/gui$suffix.out" 2>"$OUT/gui$suffix.err" &
+    PID=$!
+    for _ in $(seq 1 "$LIMIT"); do
+        kill -0 "$PID" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$PID" 2>/dev/null; then
+        echo "the GUI was still running after ${LIMIT}s, killing it"
+        kill "$PID" 2>/dev/null
+        sleep 2
+        kill -9 "$PID" 2>/dev/null
+        TIMEOUT=1
+    else
+        TIMEOUT=0
+    fi
+    wait "$PID" 2>/dev/null
+    RC=$?
+    echo "GUI exit code $RC"
+}
+gui_ok() { # the three things a good run shows, in the logs of the attempt with this suffix
+    [ "$TIMEOUT" -eq 0 ] &&
+        grep -q "^columns:" "$OUT/gui$1.err" "$OUT/gui$1.out" 2>/dev/null &&
+        grep -q "Paragraph 1 of chapter 1" "$OUT/gui$1.err" "$OUT/gui$1.out" 2>/dev/null &&
+        [ -s "$OUT/reader.png" ]
+}
+
+# every step waits for a state, so a failed run is not startup jitter: no retry. A second attempt (fresh profile,
+# both logs kept) is made only when GUI_RETRY=1, for a machine that is known to be flaky in some other way.
+run_gui ""
+SUFFIX=""
+if ! gui_ok "" && [ "${GUI_RETRY:-0}" = 1 ]; then
+    echo "first GUI run failed, retrying once with a fresh profile (logs: gui.err and gui-2.err)"
+    rm -rf "$W/lib" "$W/cfg" "$W/cache" "$W/state"
+    mkdir -p "$W/cfg" "$W/cache" "$W/state"
+    "$CLI" --library "$W/lib" library add "$W/src/book.md" >/dev/null 2>&1
+    run_gui "-2"
+    SUFFIX="-2"
 fi
-wait "$PID" 2>/dev/null
-RC=$?
-echo "GUI exit code $RC"
 [ "$TIMEOUT" -eq 0 ]
 check "the GUI ran the script and quit by itself" $?
-grep -q "^columns:" "$OUT/gui.err" "$OUT/gui.out" 2>/dev/null
+grep -q "^columns:" "$OUT/gui$SUFFIX.err" "$OUT/gui$SUFFIX.out" 2>/dev/null
 check "the reader opened the book and laid out a page (columns line)" $?
-grep -q "Paragraph 1 of chapter 1" "$OUT/gui.err" "$OUT/gui.out" 2>/dev/null
+grep -q "Paragraph 1 of chapter 1" "$OUT/gui$SUFFIX.err" "$OUT/gui$SUFFIX.out" 2>/dev/null
 check "the page text of the book is on screen" $?
 [ -s "$OUT/reader.png" ]
 rc=$?
 SHOT_BYTES=$(wc -c <"$OUT/reader.png" 2>/dev/null || echo 0)
 check "a screenshot of the reader was written (${SHOT_BYTES} bytes)" $rc
-echo "--- last lines of the GUI log"
-tail -n 25 "$OUT/gui.err"
+if [ "$FAILS" -ne 0 ]; then
+    # the whole log of every attempt, so the next failure can be read without a rerun
+    for f in "$OUT"/gui*.err "$OUT"/gui*.out; do
+        [ -e "$f" ] && { echo "--- $(basename "$f") ($(wc -l <"$f") lines)"; cat "$f"; }
+    done
+else
+    echo "--- last lines of the GUI log"
+    tail -n 25 "$OUT/gui$SUFFIX.err"
+fi
 exit "$FAILS"

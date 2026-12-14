@@ -584,6 +584,9 @@ impl SimpleComponent for App {
             let tx = sender.input_sender().clone();
             let cmds = crate::devtools::script();
             if !cmds.is_empty() {
+                // `until:window` = the main window is on screen
+                let w = root.clone();
+                crate::devtools::probe("window", move || w.is_mapped());
                 glib::idle_add_local_once(move || {
                     crate::devtools::run_script(cmds, move |c| tx.emit(Msg::Dev(c.to_string())));
                 });
@@ -2140,14 +2143,17 @@ impl SimpleComponent for App {
                         }
                     },
                     "reader" => {
+                        // commands for the readers that quit waits for are marked (`devtools::counted`)
                         if let Some(r) = &self.reader {
-                            r.emit(reader::Input::Dev(arg.to_string()));
+                            crate::devtools::sent_dev();
+                            r.emit(reader::Input::Dev(crate::devtools::counted(arg)));
                         }
                         if let Some(r) = &self.pdf {
                             r.emit(reader_pdf::Input::Dev(arg.to_string()));
                         }
                         if let Some(r) = &self.comic {
-                            r.emit(reader_comic::Input::Dev(arg.to_string()));
+                            crate::devtools::sent_dev();
+                            r.emit(reader_comic::Input::Dev(crate::devtools::counted(arg)));
                         }
                     }
                     "library" => self.library.emit(library::Input::Dev(arg.to_string())),
@@ -2156,7 +2162,10 @@ impl SimpleComponent for App {
                             e.emit(editor::Input::Dev(arg.to_string()));
                         }
                     }
-                    "quit" => relm4::main_adw_application().quit(),
+                    // behind the reader commands queued before it (see `devtools::quit_when_idle`)
+                    "quit" => crate::devtools::quit_when_idle(10_000, || {
+                        relm4::main_adw_application().quit()
+                    }),
                     _ => {}
                 }
             }

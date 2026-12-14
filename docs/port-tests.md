@@ -121,6 +121,42 @@ The same logs show macOS arm64 failing the tts tests above, and four more tests 
 Known infrastructure problem: the macOS x86_64 job's *Homebrew dependencies* step can time out (45 min, bottles missing so
 formulae compile from source, run 48751332613); its tests then do not run. Re-run the job.
 
+## The GUI smoke test waits for state, it does not sleep
+
+`build-aux/ports-smoke.sh` drives the real app with `BOOKX_DEV_SCRIPT`. It used to be time based
+(`wait:2000,read:1,wait:4000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:…,shot:…,quit`) and failed
+on most `pull_request` runs of the Windows job (exit 3, the GUI exited 0, runs 49267606893, 49257348736, 49246724121,
+49229033172 and others) while `workflow_dispatch` runs of the same commit passed.
+
+Evidence (artifacts `desktop-smoke-windows-x64`): every failing `gui.err` is 39 lines and ends exactly at the last line of
+`reader:dump` (`bookmarks_notes: 0`); the passing ones have 43 lines, the same 39 and then `columns:`, `page_text:` and
+`shot: true`. The book opened in the same 3 s in both, the app-level `shot:` (window.png) was written in both. So
+the layout was never the problem: the reader had been *sent* `dump`, `columns`, `page-text` and `ui-shot` and the app
+quit while the later ones were still in the reader's input queue. `reader:*` is fire and forget (the app emits the command
+to the reader component, whose queue is served by the main loop later), `quit` is handled by the app at once, and the
+GLib main loop on the Windows runner stops before it has served the whole queue.
+Linux and macOS happen to serve it first. Why the PR event loses and the manual dispatch wins more often could not be
+established from the logs (same commit, same image, same speed, 14 s smoke step in both); what is certain is the truncation point, and that a sleep
+cannot fix a queue ordering problem.
+
+The fix (`src/devtools.rs`): every `reader:*` command the app queues to the page or comic reader is counted when sent and marked
+(a prefix inside the command itself; an extra message would change the order the queue is served in, which broke the
+`cards_restore` scenarios) and the reader counts it when it starts to handle it; `quit` waits (20 ms ticks, 10 s at most, prints
+`quit: gave up waiting…`; no wait when the reader was closed) until every command sent has been handled. Nothing in the script needs a sleep any more:
+
+```
+until:window:60000,read:1,until:page-ready:60000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:PATH,shot:PATH,quit
+```
+
+How to write a smoke step without sleeps: wait with `until:<probe>[:<ms>]` (`window` = main window on screen,
+`page-ready` = the page of the book has text, `reader`, `!reader`, see `_developer/docs.md`), then queue the commands
+and end with `quit`; `quit` already waits for the reader to finish them. A `wait:N` is only for things nothing can be
+waited on (an animation). `ports-smoke.sh` keeps the checks strict (a reader that does not open still fails: `until:page-ready`
+times out, no `columns:` line) and prints the **whole** `gui*.err` and `gui*.out` on failure. `GUI_RETRY=1` makes it run
+the GUI a second time with a fresh profile (both logs kept, `gui-2.err`); it is off because a failed run is not startup jitter.
+Regression scenario: `script_quit_drains` in `build-aux/ui-tests.sh` (it queues the commands right before `quit`; on
+Linux/Broadway the old code happened to pass it too, the race only showed on the Windows runner).
+
 ## Portability rules for tests
 
 1. Temporary files: `std::env::temp_dir()` with a unique name (a UUID or a counter, never a timestamp: clocks are coarse on
