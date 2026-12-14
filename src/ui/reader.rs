@@ -7956,9 +7956,7 @@ impl SimpleComponent for Reader {
                     }
                     None => "Selection cleared".to_string(),
                 };
-                self.canvas
-                    .area
-                    .announce(&said, gtk::AccessibleAnnouncementPriority::Medium);
+                self.canvas.area.say(&said);
             }
             Input::SelectionKey(k) => {
                 if k == "clear" {

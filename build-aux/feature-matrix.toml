@@ -2208,7 +2208,8 @@ wiki = ["accessibility.md#screen-reader", "accessibility.md#known-limits"]
 ui = ["a11y_audit_library", "a11y_audit_windows", "a11y_audit_editor_problems", "a11y_audit_reader", "page_text_for_readers", "pdf_a11y_audit", "comic_a11y", "vocab_a11y", "editor_pv_a11y"]
 session = ["a11y_names", "a11y_page_text", "a11y_orca"]
 cargo = ["bookx/a11y"]
-by_hand = { windows = "manual: Narrator and NVDA read the library and the reader (scenario screen_reader)", macos = "manual: VoiceOver on the library and the reader (docs/port-macos-real.md §7)" }
+win = ["a11y_backend_selection_vocab"]
+by_hand = { windows = "manual: none yet. MSYS2's GTK 4.24 has no UI Automation backend (built without AccessKit), so Narrator and NVDA see nothing; the scenario only proves that switching GTK's test backend on does not crash (docs/port-windows-a11y.md)", macos = "manual: VoiceOver on the library and the reader (docs/port-macos-real.md §7)" }
 
 [[feature]]
 id = "access.keyboard-only"

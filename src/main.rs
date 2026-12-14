@@ -277,10 +277,11 @@ fn single_instance_forwarding() -> bool {
     !cfg!(windows)
 }
 
-/// The GTK accessibility backend on Windows. GTK 4.24's UI Automation backend calls into the page widget's text
-/// interface and crashes the process (a call through a null function pointer, found by the Windows VM scenarios:
-/// keyboard selection, saving a vocabulary word; docs/bugs.md). Until that is fixed the backend is switched off there
-/// (`GTK_A11Y=none`); `BOOKX_WIN_A11Y=1` or a `GTK_A11Y` of the user's own keeps it. Nothing changes elsewhere.
+/// The GTK accessibility backend on Windows. MSYS2's GTK 4.24 is built without AccessKit, the only backend that speaks
+/// UI Automation, and has no AT-SPI there, so GTK falls back to its *test* backend: nothing a screen reader can read.
+/// That backend also crashed the process (a null `announce` function, fixed in `PageArea::say`; docs/port-windows-a11y.md).
+/// It is switched off (`GTK_A11Y=none`) so the app does no accessibility work for nobody; `BOOKX_WIN_A11Y=1` or a
+/// `GTK_A11Y` of the user's own keeps GTK's choice. Nothing changes elsewhere.
 fn windows_a11y_backend(
     windows: bool,
     gtk_a11y: Option<&str>,
