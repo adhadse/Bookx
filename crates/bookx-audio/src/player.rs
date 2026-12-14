@@ -2,263 +2,31 @@
 //! other, changes the speed without changing the pitch and writes 16-bit samples to an
 //! [`AudioSink`].
 //!
-//! The default sink pipes the samples into `pacat` / `pw-cat` / `aplay`, like the read-aloud
-//! feature does (no native sound library, a Flatpak needs only the PulseAudio socket). Because
+//! On Linux the default sink pipes the samples into `pacat` / `pw-cat` / `aplay`, like the read-aloud
+//! feature does (no native sound library, a Flatpak needs only the PulseAudio socket); on Windows and
+//! macOS (and on Linux without such a player, when built with the `native` feature of `bookx-audio`) it plays
+//! through the system audio API ([`NativeSink`], docs/port-audio.md). Because
 //! the pipe buffers a fraction of a second, a pause flushes it and the position reported is what
 //! was written minus the output latency.
 
-use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 
 use crate::decode::Decoder;
 use crate::model::AudioBook;
 use crate::stretch::{Stretcher, clamp_speed};
 
-// ---- sinks ---------------------------------------------------------------------------------
-
-pub trait AudioSink: Send {
-    /// Plays interleaved 16-bit samples after what was written before. May block.
-    fn write(&mut self, rate: u32, channels: u8, samples: &[i16]) -> Result<()>;
-    /// Drops what is buffered and silences the output.
-    fn flush(&mut self);
-    /// What the output buffers before a sample is heard.
-    fn latency(&self) -> Duration {
-        Duration::ZERO
-    }
-}
-
-/// Keeps the samples (tests). `delay` makes every write take that long, so a test can act while
-/// "playing".
-#[derive(Clone, Default)]
-pub struct MemorySink {
-    pub written: Arc<Mutex<Vec<i16>>>,
-    pub formats: Arc<Mutex<Vec<(u32, u8)>>>,
-    pub flushes: Arc<Mutex<usize>>,
-    pub delay: Duration,
-}
-
-impl MemorySink {
-    pub fn with_delay(delay: Duration) -> MemorySink {
-        MemorySink {
-            delay,
-            ..Default::default()
-        }
-    }
-}
-
-impl AudioSink for MemorySink {
-    fn write(&mut self, rate: u32, channels: u8, samples: &[i16]) -> Result<()> {
-        if !self.delay.is_zero() {
-            std::thread::sleep(self.delay);
-        }
-        let mut f = self.formats.lock().unwrap();
-        if f.last() != Some(&(rate, channels)) {
-            f.push((rate, channels));
-        }
-        self.written.lock().unwrap().extend_from_slice(samples);
-        Ok(())
-    }
-
-    fn flush(&mut self) {
-        *self.flushes.lock().unwrap() += 1;
-    }
-}
-
-/// A sink that plays nothing but takes the time the audio would take, `speedup` times faster
-/// (`0` = no waiting at all). For the UI scenarios and machines without a sound server.
-pub struct NullSink {
-    pub speedup: f64,
-}
-
-impl AudioSink for NullSink {
-    fn write(&mut self, rate: u32, channels: u8, samples: &[i16]) -> Result<()> {
-        if self.speedup > 0.0 {
-            let secs = samples.len() as f64 / (rate.max(1) as f64 * channels.max(1) as f64);
-            std::thread::sleep(Duration::from_secs_f64(secs / self.speedup));
-        }
-        Ok(())
-    }
-
-    fn flush(&mut self) {}
-}
-
-fn in_path(program: &str) -> bool {
-    crate::command::system_program(program).is_some()
-}
-
-/// `(program, args)` of the command line players to try for this format, in order.
-pub fn player_candidates(rate: u32, channels: u8) -> Vec<(String, Vec<String>)> {
-    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-    let mut pacat = s(&[
-        "--playback",
-        "--raw",
-        "--format=s16le",
-        "--latency-msec=100",
-        "--client-name=Bookx",
-        "--stream-name=Audiobook",
-    ]);
-    pacat.push(format!("--channels={channels}"));
-    pacat.push(format!("--rate={rate}"));
-    let mut pw = s(&["--playback", "--raw", "--format", "s16"]);
-    pw.extend([
-        "--channels".into(),
-        channels.to_string(),
-        "--rate".into(),
-        rate.to_string(),
-        "-".into(),
-    ]);
-    let mut aplay = s(&["-q", "-t", "raw", "-f", "S16_LE"]);
-    aplay.extend([
-        "-c".into(),
-        channels.to_string(),
-        "-r".into(),
-        rate.to_string(),
-        "-".into(),
-    ]);
-    vec![
-        ("pacat".into(), pacat),
-        ("pw-cat".into(), pw),
-        ("aplay".into(), aplay),
-    ]
-}
-
-/// Pipes samples into a command line player.
-pub struct CommandSink {
-    format: (u32, u8),
-    child: Option<Child>,
-    custom: Option<String>,
-}
-
-impl Default for CommandSink {
-    fn default() -> Self {
-        CommandSink::new()
-    }
-}
-
-impl CommandSink {
-    pub fn new() -> CommandSink {
-        CommandSink {
-            format: (0, 0),
-            child: None,
-            custom: std::env::var("BOOKX_AUDIO_PLAYER")
-                .ok()
-                .filter(|s| !s.trim().is_empty()),
-        }
-    }
-
-    /// Is there a player on this machine?
-    pub fn available() -> bool {
-        std::env::var_os("BOOKX_AUDIO_PLAYER").is_some()
-            || player_candidates(44_100, 2).iter().any(|c| in_path(&c.0))
-    }
-
-    fn spawn(&self, rate: u32, channels: u8) -> Result<Child> {
-        if let Some(cmd) = &self.custom {
-            let (program, args) = crate::command::parse_player(
-                cmd,
-                &[
-                    ("{rate}", rate.to_string()),
-                    ("{channels}", channels.to_string()),
-                ],
-            )
-            .context("BOOKX_AUDIO_PLAYER")?;
-            return Command::new(program)
-                .args(args)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .context("starting the player from BOOKX_AUDIO_PLAYER");
-        }
-        for (program, args) in player_candidates(rate, channels) {
-            let Some(program) = crate::command::system_program(&program) else {
-                continue;
-            };
-            if let Ok(c) = Command::new(program)
-                .args(&args)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-            {
-                return Ok(c);
-            }
-        }
-        Err(anyhow!("no sound player found (pacat, pw-cat or aplay)"))
-    }
-
-    fn stop(&mut self) {
-        if let Some(mut c) = self.child.take() {
-            drop(c.stdin.take());
-            let _ = c.kill();
-            let _ = c.wait();
-        }
-    }
-}
-
-impl Drop for CommandSink {
-    fn drop(&mut self) {
-        self.stop();
-    }
-}
-
-impl AudioSink for CommandSink {
-    fn write(&mut self, rate: u32, channels: u8, samples: &[i16]) -> Result<()> {
-        if self.child.is_none() || self.format != (rate, channels) {
-            self.stop();
-            self.child = Some(self.spawn(rate, channels)?);
-            self.format = (rate, channels);
-        }
-        let mut bytes = Vec::with_capacity(samples.len() * 2);
-        for s in samples {
-            bytes.extend_from_slice(&s.to_le_bytes());
-        }
-        let stdin = self
-            .child
-            .as_mut()
-            .and_then(|c| c.stdin.as_mut())
-            .ok_or_else(|| anyhow!("the player has no input"))?;
-        if let Err(e) = stdin.write_all(&bytes) {
-            self.stop();
-            return Err(anyhow!("the sound player stopped: {e}"));
-        }
-        Ok(())
-    }
-
-    fn flush(&mut self) {
-        self.stop();
-    }
-
-    fn latency(&self) -> Duration {
-        let (rate, ch) = self.format;
-        if rate == 0 {
-            return Duration::ZERO;
-        }
-        // the player's own buffer (100 ms) plus a full pipe (64 KiB)
-        let bytes_per_sec = rate as f64 * ch as f64 * 2.0;
-        Duration::from_secs_f64(0.1 + 65_536.0 / bytes_per_sec)
-    }
-}
-
-/// The sink for this process: `BOOKX_AUDIO_SINK=null` plays nothing but takes the time,
-/// `null:20` takes a twentieth of it, `null:0` is instant; otherwise the system's sound server.
-pub fn sink_from_env() -> Box<dyn AudioSink> {
-    match std::env::var("BOOKX_AUDIO_SINK").ok().as_deref() {
-        Some("null") => Box::new(NullSink { speedup: 1.0 }),
-        Some(s) if s.starts_with("null:") => Box::new(NullSink {
-            speedup: s[5..].parse().unwrap_or(1.0),
-        }),
-        _ => Box::new(CommandSink::new()),
-    }
-}
+pub use crate::sink::{
+    AudioSink, CommandSink, MemorySink, NativeSink, NullSink, Profile, SinkKind, available,
+    choose_kind, default_kind, player_candidates, player_candidates_for, sink_for,
+    sink_for_profile, sink_from_env,
+};
 
 // ---- the engine ----------------------------------------------------------------------------
 
@@ -969,5 +737,110 @@ mod tests {
             ms.abs_diff(total) < 300,
             "{ms} ms written for a {total} ms book"
         );
+    }
+
+    #[test]
+    fn the_sink_choice_follows_the_setting_then_the_platform() {
+        use SinkKind::*;
+        let cases = [
+            (None, false, true, true, false, Command),
+            (None, false, false, true, false, Native),
+            (None, false, false, false, false, Command),
+            (None, false, true, true, true, Native),
+            (None, true, true, true, true, Command),
+            (Some("null"), false, true, true, true, Null(1.0)),
+            (Some("null:20"), false, true, true, true, Null(20.0)),
+            (Some("null:x"), false, true, true, true, Null(1.0)),
+            (Some("native"), true, true, false, false, Native),
+            (Some("command"), false, false, true, true, Command),
+            (Some("virtual:0"), false, true, true, true, Virtual),
+            (Some("other"), false, false, false, false, Command),
+        ];
+        for (setting, custom, cmd, native, first, want) in cases {
+            assert_eq!(
+                choose_kind(setting, custom, cmd, native, first),
+                want,
+                "{setting:?} custom={custom} cmd={cmd} native={native} first={first}"
+            );
+        }
+    }
+
+    fn virtual_sink(speedup: f64) -> (NativeSink, crate::device::VirtualStats) {
+        let dev = crate::device::VirtualOpener::new(48_000, 2, speedup);
+        let stats = dev.stats.clone();
+        (NativeSink::with_opener(Box::new(dev)), stats)
+    }
+
+    #[test]
+    fn a_book_plays_to_the_end_through_the_native_sink_with_the_right_amount_of_audio() {
+        let (book, root) = dc_book();
+        let total = book.total_ms;
+        let (sink, stats) = virtual_sink(20.0);
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("the end", || p.status().state == State::Ended);
+        // 4 s of 8 kHz mono became 48 kHz frames
+        let frames = stats.frames.load(Ordering::SeqCst);
+        let want = total * 48;
+        assert!(frames.abs_diff(want) < 2400, "{frames} frames for {want}");
+    }
+
+    #[test]
+    fn a_seek_through_the_native_sink_drops_the_audio_that_was_queued() {
+        let (book, root) = dc_book();
+        let (sink, stats) = virtual_sink(1.0);
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("some audio", || p.status().position_ms > 100);
+        p.seek(3500);
+        wait("the new position", || p.status().position_ms >= 3500);
+        let st = p.status();
+        // 3.5 s at real time did not play in the fraction of a second the test took
+        assert!(stats.frames.load(Ordering::SeqCst) < 48_000 * 2, "{:?}", st);
+        p.pause();
+        wait("paused", || p.status().state == State::Paused);
+    }
+
+    #[test]
+    fn no_sound_device_pauses_with_an_error_not_a_panic() {
+        let (book, root) = dc_book();
+        let sink = NativeSink::with_opener(Box::new(crate::device::NoDevice));
+        let p = Player::start(book, root, Box::new(sink), 0, 1.0);
+        p.play();
+        wait("the error", || p.status().error.is_some());
+        let e = p.status().error.unwrap();
+        assert!(e.contains("no audio output device"), "{e}");
+        assert_eq!(p.status().state, State::Paused);
+        assert!(p.poll_events().iter().any(|e| matches!(e, Event::Error(_))));
+    }
+
+    #[test]
+    fn every_kind_makes_a_sink() {
+        let mut v = sink_for(SinkKind::Virtual, "virtual:0", &Profile::AUDIOBOOK);
+        v.write(8000, 1, &[100; 80]).unwrap();
+        v.flush();
+        let mut n = sink_for(SinkKind::Null(0.0), "", &Profile::AUDIOBOOK);
+        n.write(8000, 1, &[1; 8]).unwrap();
+        let _ = sink_for(SinkKind::Command, "", &Profile::AUDIOBOOK);
+        let mut native = sink_for(SinkKind::Native, "", &Profile::AUDIOBOOK);
+        if !crate::native::COMPILED {
+            let e = format!("{:#}", native.write(8000, 1, &[1]).unwrap_err());
+            assert!(e.contains("no native audio output"), "{e}");
+        }
+        let _ = sink_for(SinkKind::Virtual, "virtual:bad", &Profile::AUDIOBOOK);
+        let _ = sink_from_env();
+        let _ = default_kind(&Profile::AUDIOBOOK);
+        let _ = NativeSink::default();
+    }
+
+    #[test]
+    fn the_native_sink_converts_stereo_44k_to_the_device() {
+        let (mut sink, stats) = virtual_sink(0.0);
+        sink.write(44_100, 2, &vec![1000; 2 * 4410]).unwrap(); // 100 ms
+        wait("the device took it", || {
+            stats.frames.load(Ordering::SeqCst) >= 4790
+        });
+        assert!(sink.latency() < Duration::from_millis(100));
+        sink.flush();
     }
 }

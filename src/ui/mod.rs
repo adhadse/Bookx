@@ -30,6 +30,7 @@ pub mod duplicates;
 pub mod editor;
 pub mod folder_watch;
 pub mod formats;
+pub mod gtk_env;
 pub mod hardcover;
 pub mod health;
 pub mod health_extra;

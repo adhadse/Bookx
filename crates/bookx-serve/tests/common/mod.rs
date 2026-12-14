@@ -117,7 +117,10 @@ impl Client {
 
     /// True once the server has closed the connection (EOF or reset) within `within`.
     pub fn is_closed(&mut self, within: Duration) -> bool {
-        self.s.set_read_timeout(Some(within)).unwrap();
+        // macOS refuses a socket option on a connection the server has already reset: that is closed too
+        if self.s.set_read_timeout(Some(within)).is_err() {
+            return true;
+        }
         let mut b = [0u8; 4096];
         let deadline = Instant::now() + within;
         loop {

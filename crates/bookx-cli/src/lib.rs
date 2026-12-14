@@ -8,6 +8,7 @@
 
 mod abs_cmd;
 mod add;
+mod audio_check;
 mod audiobooks;
 mod backup;
 mod catalogue;
@@ -16,6 +17,7 @@ mod deep;
 mod device_check;
 mod extras;
 mod highlights;
+mod integrate;
 mod libtools;
 mod mcp;
 mod more;
@@ -165,6 +167,21 @@ enum Cmd {
     /// The engine Deep Check needs (KOReader, about 28 MB, never part of Bookx): download it ahead of time, see where it is, remove it
     #[command(subcommand, name = "deep-check")]
     DeepCheck(deep::EngineCmd),
+    /// Play a generated tone through read aloud and the audiobook player (a virtual output by default, `--device` for a real one)
+    AudioCheck {
+        /// Play through the system's audio output (you should hear two tones)
+        #[arg(long)]
+        device: bool,
+        /// Pretend there is no audio device: checks that the failure is reported, not a crash
+        #[arg(long, hide = true)]
+        no_device: bool,
+        /// Seconds of tone per path (1 to 30)
+        #[arg(long, default_value_t = 2)]
+        seconds: u32,
+        /// Also download the ONNX Runtime of this platform into this folder (network), verify it and load it
+        #[arg(long, value_name = "DIR")]
+        runtime: Option<PathBuf>,
+    },
     /// Validate the folder layout of a mounted e-reader and the books on it
     DeviceCheck {
         /// Mount point of the device
@@ -213,6 +230,10 @@ enum Cmd {
     /// Fix highlights: `highlights repair` corrects colours and styles from what the e-readers say
     #[command(subcommand)]
     Highlights(highlights::HighlightsCmd),
+    /// What the portable Windows and macOS builds cannot register themselves: file types ("Open with") for the
+    /// current user, and the Info.plist document types
+    #[command(subcommand)]
+    Integrate(integrate::IntegrateCmd),
     /// Run the Model Context Protocol server so AI assistants can use the library (stdio, or --http)
     Mcp(mcp::McpArgs),
     /// Print the library (or the books a search finds) as CSV or JSON with the columns you choose
@@ -599,6 +620,20 @@ fn dispatch(
             });
             check(&file, json, args, out, err)
         }
+        Cmd::AudioCheck {
+            device,
+            no_device,
+            seconds,
+            runtime,
+        } => audio_check::run(
+            &audio_check::Options {
+                device,
+                no_device,
+                seconds,
+                runtime,
+            },
+            out,
+        ),
         Cmd::DeviceCheck {
             mount,
             kind,
@@ -652,6 +687,7 @@ fn dispatch(
             highlights::run(c, root, out)
         }
         Cmd::Backup(c) => backup::run(c, root, out, err),
+        Cmd::Integrate(c) => integrate::run(c, out),
         Cmd::Mcp(a) => mcp::run(a, root, env, out, err),
         Cmd::Catalog {
             format,

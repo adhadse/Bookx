@@ -1,0 +1,81 @@
+# The order of a visible run (run.py --watch / --ordered, vm.sh watch): what a person looks at first.
+# 1 start, the library and the reader (core reading)
+start_quit
+library_selection_menus
+cover_display
+import_formats
+reader_open_turn
+reader_menu_typography
+reader_chrome
+reader_layout_fonts
+reader_footnote_image
+book_own_style
+reader_looks_footer_goto
+reader_select_notes_map
+annotations_persist
+annotations_notes_export
+lookup_dict_vocab
+a11y_backend_selection_vocab
+reader_formats_rtl_vertical
+pdf_reader
+fb2_reader
+comic_reader
+comic_settings
+search_fulltext
+library_shelves_saved
+library_catalogue_tools
+library_health_attention
+library_trackers_preflight
+library_lock
+open_while_running
+file_types
+# 2 the editor
+editor_open_save
+editor_window_prefs_palette
+editor_fits_screen
+editor_edit_search_tags
+editor_check_reports_history
+editor_preview_css
+editor_code_spelling_fonts
+editor_plugin_trim
+editor_links_narration_settings
+# 3 preferences and appearance
+prefs_window_search_shortcuts
+prefs_mcp_safe_mode
+display_theme
+display_scale
+screens
+# 4 audio, read aloud
+audiobook_player
+audiobook_library_mini
+read_aloud_mock
+read_aloud_settings_save
+audio_check
+# 5 servers, conversion, backup, tools
+convert_dialog
+convert_cli
+metadata_offline
+serve_content
+serve_opds_open
+opds_client_local
+backup_restore
+webdav_backup
+diagnostics
+# 6 the long tail: names, paths, accounts, performance, downloads
+import_mobi_kepub
+reserved_names
+casing_extract
+case_twin_epub
+unicode_long_paths
+user_profile
+library_scale
+startup_time
+memory_footprint
+runtime_download
+# 7 manual-only (listed, never run)
+gpu_rendering
+ime_input
+installer_defender
+screen_reader
+touch_print_hardware
+usb_reader

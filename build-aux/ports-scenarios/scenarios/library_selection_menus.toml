@@ -1,0 +1,19 @@
+title = "Library window: selecting books, the selection header, the main and book menus, marks, favourites and the sidebar"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/second,wait:2500,library:wide,wait:300,library:menus,library:ctxmenu,library:selectall,wait:200,library:selection,library:click-empty,wait:200,library:selection,library:click=0,wait:200,library:click=1:ctrl,wait:200,library:selection,library:click=0:ctrl,wait:200,library:selection,library:click=0,wait:200,library:click=1:shift,wait:200,library:selection,library:selhdr,library:cancel-selection,wait:300,library:selhdr,library:select1,wait:300,library:favourite,wait:300,library:favbadges,library:nav=favourites,wait:300,library:visible,library:nav=home,wait:300,library:visible,library:sidebar,library:marked=1,wait:300,library:search=marked:true,wait:400,library:visible,library:clearmarks,wait:300,library:search=marked:true,wait:400,library:visible,quit"
+expect = [
+  "^mainmenu: .*Preferences \\[app.preferences\\].*About Bookx \\[app.about\\]",
+  "^menu_counts: main=\\d+ library=\\d+ add=\\d+",
+  "^ctxmenu: .*Copy Citation",
+  "^selection: \\[0, 1\\]",
+  "^selection: \\[\\]",
+  "^selhdr: mode=selection title=\"2 selected\"",
+  "^selhdr: mode=title ",
+  "^sidebar: view=\\w+ rows=nav-home,nav-recent,nav-favourites",
+  "^visible: 1\\b",
+  "^visible: 2\\b",
+  "^visible: 0\\b",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/vertical,wait:2500,read:1,wait:3500,reader:goto=1,wait:1500,reader:ui-vertical,reader:ui-shot:@W@/shot.png,reader:goto=2,wait:1500,reader:ui-vertical,reader:ui-shot:${BOOKX_SHOT2:-/dev/null},reader:goto=0,wait:1000,reader:ui-vertical,quit
+lib=empty
+timeout=120
+ok=every chapter of the vertical book is laid out|^vertical: mode=vertical-(rl|lr) pages=[0-9]+
+ok=the Japanese text is on the columns|^vlines: .*(春の朝|縦書き)
+no=no errors|panicked|CRITICAL

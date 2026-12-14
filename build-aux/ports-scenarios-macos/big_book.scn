@@ -1,0 +1,8 @@
+# a book with about 2000 contents entries: the first page comes quickly, the sidebar lists the contents, the opening page shows
+script=wait:1500,library:import=@S@/bigbook,wait:3000,read:1,wait:6000,reader:side-open,wait:800,reader:side-state,reader:opening-state,reader:opening-demo,wait:300,reader:opening-state,reader:goto-frac=3:0.5,wait:1500,reader:layout-state,quit
+lib=empty
+timeout=120
+ok=the sidebar lists the 2000 contents entries|^side: shown=true .*toc=2[0-9]{3} 
+ok=the opening page can be shown|^opening: visible=true shown_once=true
+ok=a place in the middle of the book is laid out|^layout: complete=true .* pages=[0-9]+ 
+no=no errors|panicked|CRITICAL

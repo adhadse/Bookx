@@ -432,6 +432,16 @@ They are kept in {}",
         .build();
     let prefs = ctx.shared.cfg.borrow().tts.clone();
     let rows: Rc<RefCell<Vec<ItemRow>>> = Rc::default();
+    if bookx_tts::models::runtime_unavailable().is_some() {
+        g.add(
+            &adw::ActionRow::builder()
+                .title(tr("Voice downloads are not available"))
+                .subtitle(tr(
+                    "ONNX Runtime, which runs the Kokoro and Piper voices, has no build for this system. A voice server still works.",
+                ))
+                .build(),
+        );
+    }
     for item in items(&prefs, &store) {
         let r = build_item_row(ctx, &item, &rows);
         g.add(&r.row);

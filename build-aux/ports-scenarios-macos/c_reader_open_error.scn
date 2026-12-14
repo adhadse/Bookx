@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,app:fail-open,read:1,wait:1500,app:open-error,quit
+lib=empty
+timeout=120
+ok=c_reader_open_error: the hook reports open_error|^open_error: 
+no=c_reader_open_error: no errors|panicked|CRITICAL

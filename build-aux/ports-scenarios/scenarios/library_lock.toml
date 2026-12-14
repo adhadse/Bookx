@@ -1,0 +1,19 @@
+title = "A second instance on the same library is read-only; after the first is killed (taskkill /F) the next one takes the lock over"
+
+[[step]]
+gui = "wait:40000,quit"
+background = "first"
+settle = 6
+
+[[step]]
+gui = "wait:1500,library:dump,wait:800,quit"
+expect = ["^readonly_banner: revealed=true"]
+reject = ["panicked"]
+
+[[step]]
+kill = "first"
+
+[[step]]
+gui = "wait:1500,library:dump,wait:800,quit"
+expect = ["^readonly_banner: revealed=false"]
+reject = ["panicked"]

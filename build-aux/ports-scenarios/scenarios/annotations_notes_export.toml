@@ -1,0 +1,22 @@
+title = "Annotations: import Kindle clippings, highlights stay anchored, export (Markdown, Readwise, Kindle), the notes window and the history"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import-highlights={fix}/clippings/My Clippings.txt,wait:3500,library:import-confirm,wait:1500,read:1,wait:3500,reader:hl-paint,reader:hl-count,wait:300,close:,wait:1500,library:notes,wait:800,library:notes:kind=highlights,library:notes:dump,library:notes:search=quote,library:notes:dump,library:notes:search=,library:notes:group=color,library:notes:dump,library:notes:select-all,library:notes:open-first,wait:1500,history:open,wait:600,history:state,history:close,quit"
+expect = ["^import_summary: ", "^marks: highlights=\\d+", "^notes_state: total=\\d+ shown=\\d+"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+
+[[step]]
+label = "export of every annotation"
+mkdir = ["{work}/out", "{work}/out2", "{work}/out3"]
+
+[[step]]
+cli = ["--library", "{lib}", "library", "add", "--allow-duplicates", "{fix}/second/second.epub"]
+exit = 0
+
+[[step]]
+gui = "wait:1500,library:menus,library:annotate,wait:600,library:export-all=md:{work}/out,library:export-all=readwise:{work}/out2,library:export-all=kindle:{work}/out3,wait:800,quit"
+expect = ["^export_all: format=md files=[1-9]"]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+files = ["{work}/out", "{work}/out2", "{work}/out3"]

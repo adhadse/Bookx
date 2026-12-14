@@ -1,0 +1,19 @@
+title = "Catalogue tools: custom columns, search and replace, records by ISBN, series, authors, tag tree, notes on authors, editions, citations"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,library:import={fix}/second,wait:2500,library:wide,wait:300,library:customcol=add|Pages|integer,library:customcol=add|Mood|enumeration|Calm/Tense,library:customcol=set|1|pages|412,library:customcol=set|2|pages|30,library:customcol=set|2|mood|tense,library:search=#pages:>100,wait:500,library:visible,library:search=#mood:tense,wait:500,library:visible,library:search=,wait:300,library:customcols,library:record=empty|Ghost Book|Zed Author,library:record=isbn|0441013597,library:record=isbn|0441013598,wait:500,library:visible,library:replace=title|Ghost|Phantom,wait:400,library:search=phantom,wait:400,library:visible,library:search=,wait:300,library:select1,wait:300,library:bulkedit=tag:+Fiction.Fantasy|tag:+Fiction.Crime,wait:700,library:tagtree=rows,library:tagtree=on,wait:500,library:tagtree=rows,library:tagtree=off,library:note=set|author|Test Author|Met at the fair,library:note=get|author|test author,library:quickview,wait:600,library:dialog,library:dialog-close,library:authors=dump,library:authors=open,wait:700,library:organize=series-dump,library:organize=works-dump,library:citations=write=bibtex||{work}/refs.bib,library:citations=write=ris||{work}/refs.ris,library:citations=open,wait:1500,library:citations=state,dialog:ctrlw,wait:400,quit"
+expect = [
+  "^customcol: ",
+  "^customcols: defined=2",
+  "^record: added id=",
+  "^record: error .*not a valid ISBN",
+  "^replace: changed=1 skipped=0",
+  "^tagtree: ",
+  "^citations: wrote \\d+ BibTeX",
+  "^citations_window: .*refs=\\d+",
+  "^authors: ",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+files = ["{work}/refs.bib", "{work}/refs.ris"]
+file_contains = [["{work}/refs.bib", "^@book\\{"], ["{work}/refs.ris", "^TY  - BOOK"]]

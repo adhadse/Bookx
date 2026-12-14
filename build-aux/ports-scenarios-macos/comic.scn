@@ -1,0 +1,6 @@
+# the CBZ opens in the comic reader, goes to page 2, spread mode
+script=read:3,wait:3500,reader:comic-goto=2,wait:600,reader:comic-state,reader:comic-mode=spread,wait:600,reader:comic-state,quit
+lib=fresh
+ok=three pages decoded|pages=3 .*cached=3 failed=0
+ok=page 2 reached|page=2 screen=2/3 mode=single
+ok=spread mode|mode=spread

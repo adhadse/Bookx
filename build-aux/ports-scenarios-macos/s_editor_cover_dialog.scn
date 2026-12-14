@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:dialog=cover,wait:600,editor:dialog-buttons,quit
+lib=empty
+timeout=120
+ok=editor_cover_dialog: the Set Cover footer has only Close and Set Cover (Remove Cover is a row in the dialog)|^editor_dialog_buttons: Close|Set Cover$
+no=editor_cover_dialog: no errors or GTK warnings|panicked|CRITICAL

@@ -86,11 +86,7 @@ fn send_a_real_epub_to_every_kind_and_read_it_back() {
     let bytes = epub_bytes("On Device");
     for dev in &devices {
         let path = driver.send(dev, "On Device.epub", &bytes).unwrap();
-        assert!(
-            path.starts_with(std::fs::canonicalize(&dev.mount).unwrap()),
-            "{path:?} in {:?}",
-            dev.mount
-        );
+        assert!(path.starts_with(&dev.mount), "{path:?} in {:?}", dev.mount);
         let on_disk = std::fs::read(&path).unwrap();
         assert_eq!(on_disk, bytes, "byte-exact copy for {}", dev.name);
         let book = OpenBook::from_archive(Archive::from_bytes(on_disk).unwrap()).unwrap();

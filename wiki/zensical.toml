@@ -1,7 +1,7 @@
 [project]
 site_name = "Bookx"
 site_url = "https://bookx.adhadse.com/"
-site_description = "Bookx is an e-book library, reader and editor for GNOME, written in Rust."
+site_description = "Bookx is an e-book library, reader and editor for Linux, Windows and macOS, written in Rust."
 site_author = "Anurag Dhadse"
 docs_dir = "docs"
 site_dir = "site"
@@ -16,6 +16,9 @@ nav = [
   { "Home" = "index.md" },
   { "Start" = [
     "install.md",
+    "install-windows.md",
+    "install-macos.md",
+    "platform-support.md",
     "getting-started.md",
   ] },
   { "Use" = [

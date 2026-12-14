@@ -1,0 +1,5 @@
+# an audiobook folder with spaces and non-ASCII characters: import, open, seek; nothing is played (this launch must stay silent)
+script=audio:add=@W@/../../sample dir ü/Hörbuch ☕,wait:2500,audio:open=6,wait:2000,audio:seek=4000,wait:500,audio:dump,audio:close,wait:500,quit
+lib=fresh
+ok=the folder became one audiobook|^audio: added id=6
+ok=the player opened on chapter 1 of 2 and seeks into chapter 2|audio: state=Paused pos=4000 chapter=2/2 .*total=6000

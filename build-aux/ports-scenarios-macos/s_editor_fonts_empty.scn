@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:fonts-manage=open,wait:500,editor:fonts-state,quit
+lib=empty
+timeout=120
+ok=editor_fonts_empty: a book without fonts shows the status page and no sample group|^editor_fonts: empty_page=true sample_group=false
+no=editor_fonts_empty: no errors or GTK warnings|panicked|CRITICAL

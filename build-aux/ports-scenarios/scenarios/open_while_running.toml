@@ -1,0 +1,41 @@
+title = "Double-click a book while Bookx is already running: the second process hands the file to the first one (loopback socket, signed request), which adds the book and comes to the front; a start without a file only brings the window forward"
+os = ["windows"]
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Register-FileTypes.cmd"]
+exit = 0
+
+[[step]]
+copy = ["{fix}/second/second.epub", "{work}/open/second.epub"]
+
+[[step]]
+env = { BOOKX_NO_FORWARD = "0" }
+gui = "library:import={fix}/plain,wait:2500,wait:9000,library:visible,wait:9000,library:visible,wait:500,quit"
+background = "first"
+settle = 6
+
+[[step]]
+label = "double click on a book"
+env = { BOOKX_NO_FORWARD = "0" }
+open_with = ["Bookx.Book", "{work}/open/second.epub"]
+gui = "wait:5000,library:dump,quit"
+expect = ["single-instance: handed 1 file\\(s\\), 0 link\\(s\\), 0 document\\(s\\) to the running Bookx"]
+reject = ["panicked", "CRITICAL", "^title: "]
+exit = 0
+
+[[step]]
+label = "a start without a file"
+env = { BOOKX_NO_FORWARD = "0" }
+run = ["{exe}"]
+expect = ["single-instance: handed 0 file\\(s\\)"]
+exit = 0
+timeout = 30
+
+[[step]]
+wait = "first"
+timeout = 60
+expect = ["single-instance: listening on 127\\.0\\.0\\.1:\\d+", "single-instance: request: 1 file\\(s\\)", "single-instance: request: 0 file\\(s\\)", "^visible: 2\\b"]
+reject = ["panicked", "CRITICAL", "read-only"]
+
+[[step]]
+run = ["cmd.exe", "/c", "{bundle}/Unregister-FileTypes.cmd"]

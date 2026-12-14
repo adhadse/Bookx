@@ -114,6 +114,23 @@ pub const TARGETS: &[Target] = &[
     },
 ];
 
+/// Splits a `<target>:<destination>` dev argument. A target id can hold colons (`plugin:org.x.writer`)
+/// and a Windows destination starts with a drive letter (`mobi:C:/out/t.mobi`), so the split is at the
+/// last colon unless that colon belongs to a drive letter.
+pub fn split_target_dest(arg: &str) -> Option<(&str, &str)> {
+    let (head, tail) = arg.rsplit_once(':')?;
+    let drive = tail.starts_with(['/', '\\'])
+        && head.len() >= 2
+        && head.is_char_boundary(head.len() - 2)
+        && head[head.len() - 2..].starts_with(':')
+        && head[head.len() - 1..].starts_with(|c: char| c.is_ascii_alphabetic());
+    if drive {
+        let at = head.len() - 2;
+        return Some((&arg[..at], &arg[at + 1..]));
+    }
+    Some((head, tail))
+}
+
 pub fn target(id: &str) -> Option<&'static Target> {
     TARGETS
         .iter()
@@ -198,6 +215,26 @@ pub fn convert_epub_bytes(bytes: &[u8], name: &str, t: &Target) -> Result<Vec<u8
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn target_and_destination_split_with_colons_in_either() {
+        use super::split_target_dest as sp;
+        assert_eq!(sp("mobi:/out/t.mobi"), Some(("mobi", "/out/t.mobi")));
+        assert_eq!(
+            sp("plugin:org.bookx.example.rawcopy:/out/pw.epubcopy"),
+            Some(("plugin:org.bookx.example.rawcopy", "/out/pw.epubcopy"))
+        );
+        assert_eq!(
+            sp("plugin-tool:test.transform:/out/p.epub"),
+            Some(("plugin-tool:test.transform", "/out/p.epub"))
+        );
+        assert_eq!(sp("mobi:C:/out/t.mobi"), Some(("mobi", "C:/out/t.mobi")));
+        assert_eq!(
+            sp("plugin:a.b:D:\\out\\x"),
+            Some(("plugin:a.b", "D:\\out\\x"))
+        );
+        assert_eq!(sp("nocolon"), None);
+    }
+
     use super::*;
     use crate::core::convert::{Chapter, create_epub};
     use crate::core::opf::Metadata;

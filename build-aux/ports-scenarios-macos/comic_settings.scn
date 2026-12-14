@@ -1,0 +1,8 @@
+# Preferences, Reading, Comics: the defaults a comic opens with, and the comic reader's look
+script=wait:1500,prefs:,wait:800,prefs:pick=Reading,wait:400,prefs:comic-layout=webtoon,prefs:comic-fit=width,prefs:comic-guided=on,prefs:comic-cover=off,prefs:comic-wide=off,prefs:comic-grey=on,prefs:comic-animate=off,prefs:comic-dump,dialog:close,wait:500,library:import=@S@/comic,wait:3500,read:1,until:comic:15000,reader:comic-state,reader:comic-goto=3,wait:800,reader:comic-mode=spread,wait:800,reader:comic-state,shot:@W@/comic.png,quit
+lib=empty
+timeout=120
+ok=the defaults are set in Preferences, Reading, Comics|^comic_prefs: layout=webtoon fit=width cover=false wide=false guided=true grey=true animate=false
+ok=a comic with no choices of its own opens with them|^comic_state: book=1 .* mode=webtoon fit=width .*guided=true grey=true
+ok=the spread mode shows the last page|^comic_state: book=1 order=3 .*page=3 .*mode=spread
+no=no errors|panicked|CRITICAL

@@ -1,0 +1,7 @@
+title = "The library grid shows the cover of a book (screenshot for a person to look at)"
+mode = "semi"
+
+[[step]]
+gui = "library:import={fix}/rich,wait:3000,library:import={fix}/plain,wait:2500,wait:1500,shot:{shots}/cover_display.png,wait:600,quit"
+exit = 0
+files = ["{shots}/cover_display.png", "{lib}/Rita Rich/Rich Book (1)/cover.png"]

@@ -112,7 +112,9 @@ fn controllers(tx: &relm4::Sender<Input>) -> (gtk::ShortcutController, gtk::Shor
     for c in COMMANDS {
         let target = if c.capture { &capture } else { &bubble };
         for accel in cur.effective(c.id) {
-            let Some(trigger) = gtk::ShortcutTrigger::parse_string(&accel) else {
+            let Some(trigger) =
+                gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(&accel))
+            else {
                 continue;
             };
             let (tx, id) = (tx.clone(), c.id);

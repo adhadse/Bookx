@@ -1,0 +1,3 @@
+# Line endings: checked out as LF on every OS (Windows checkouts default to CRLF, which breaks tests that
+# compare docs and sources byte for byte, and shell scripts under MSYS2). Git detects binary files itself.
+* text=auto eol=lf

@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:tap=0.9,wait:500,reader:tap=0.1,wait:500,reader:page-text,quit
+lib=empty
+timeout=120
+ok=ltr_book_tap: a tap on the right edge goes forward in a left-to-right book|^tap: x=0.9 action=NextPage
+ok=ltr_book_tap: a tap on the left edge goes back in a left-to-right book|^tap: x=0.1 action=PrevPage
+ok=ltr_book_tap: an ordinary book is left to right|^book_rtl: false

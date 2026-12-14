@@ -446,6 +446,11 @@ scenario() {
             cp "$d/cfg/bookx/config.json" "$d/cfg/bookx/config.json.old"
             chmod 644 "$d/cfg/bookx/config.json" "$d/cfg/bookx/config.json.old"
             ;;
+        notes_view_restored)
+            # the settings of a run that ended on the Notes & Highlights page
+            mkdir -p "$d/cfg/bookx"
+            printf '{"sidebar_view":"notes"}' >"$d/cfg/bookx/config.json"
+            ;;
         sync_restart)
             # the settings file a previous run left: the Bookx sync server was on, an account was logged in
             mkdir -p "$d/cfg/bookx"
@@ -1038,6 +1043,9 @@ PY
             [[ "$name" == wiki_image_cached || "$name" == wiki_image_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == dict_offline ]] && export BOOKX_OFFLINE=1
             [[ "$name" == *safe_mode* ]] && export BOOKX_SAFE_MODE=1
+            # GTK's test accessibility backend is what Windows and macOS run on (no announce vfunc), none is what Bookx sets on Windows by default; docs/port-windows-a11y.md
+            [[ "$name" == a11y_backend_test_* ]] && export GTK_A11Y=test
+            [[ "$name" == a11y_backend_none_* ]] && export GTK_A11Y=none
             [[ "$name" == report_old_beta* ]] && export BOOKX_TEST_VERSION=0.11.0-beta.1
             [[ "$name" == report_stable* ]] && export BOOKX_TEST_VERSION=0.12.0
             [[ "$name" == device_scan_stall ]] && export BOOKX_DEVICE_SCAN_DELAY_MS=1500
@@ -1150,6 +1158,15 @@ scenario optimal_breaks 'read:1,wait:3500,reader:dump,reader:select,wait:300,rea
     [ "$(cut -d" " -f3 <<<"$(sed -n 1p <<<"$H")")" = "$(cut -d" " -f3 <<<"$(sed -n 3p <<<"$H")")" ]; check "the canonical text length is the same with and without optimal breaks (highlights stay valid)" $?
     grep "^selected: Some" <<<"$OUT" | head -1 | grep -q "Chapter 1"; check "selecting text on an optimally broken page works" $?
     ! grep "^selected:" <<<"$OUT" | grep -q -P "\\x{2028}|\\x{2010}"; check "copied text never contains the break markers" $?'
+
+# no sleeps: wait for the page, queue the reader commands and quit right behind them; `quit` must wait until the
+# reader has handled them all (the flake of the ports smoke test: the app exited with `reader:columns` still queued)
+scenario script_quit_drains 'read:1,until:page-ready:60000,reader:dump,reader:columns,reader:page-text,reader:ui-shot:@D@/reader.png,quit' '
+    grep -q "^until: page-ready ok" <<<"$OUT"; check "until:page-ready waits for the laid out page" $?
+    grep -q "^columns: layout=" <<<"$OUT"; check "reader:columns, queued right before quit, still ran" $?
+    grep -q "^page_text: .*Paragraph 1" <<<"$OUT"; check "reader:page-text still ran and shows the page" $?
+    grep -q "^shot: true" <<<"$OUT"; check "reader:ui-shot still ran" $?
+    [ -s "$d/reader.png" ]; check "and wrote its picture" $?'
 
 scenario reader_budget 'read:1,wait:3500,reader:ui-bench,quit' '
     B=$(grep "^bench:" <<<"$OUT")
@@ -3291,6 +3308,16 @@ scenario palette_reader 'read:1,wait:2500,reader:dump,palette:open,wait:600,pale
     has "^palette: library_missing=\[\] reader_missing=\[\]"; check "every command of the registry has its action in the library, the reader and the application" $?
     has "^prefs_focus: page=Reading row=Hyphenate words focused=true"; check "choosing a setting opens Preferences on its page and focuses its row" $?'
 
+scenario a11y_backend_test_select_vocab 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=An invented word,reader:ui-vocab-dialog=save,wait:600,reader:vocab-dump,quit' '
+    sed -n 1p <<<"$(grep "^selected:" <<<"$OUT")" | grep -q "Some(\"[^\"]\+\")"; check "with GTK_A11Y=test (the Windows backend) keyboard selection works and the app lives on" $?
+    has "^vocab_dialog: saved"; check "with GTK_A11Y=test saving a vocabulary word (which announces it) does not crash" $?
+    has "^vocab_marks: |^vocab: "; check "the reader still answers after the announcement" $?
+    ! has "Unhandled exception|Segmentation|access violation"; check "no crash text" $?'
+scenario a11y_backend_none_select_vocab 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=An invented word,reader:ui-vocab-dialog=save,wait:600,reader:vocab-dump,quit' '
+    sed -n 1p <<<"$(grep "^selected:" <<<"$OUT")" | grep -q "Some(\"[^\"]\+\")"; check "with GTK_A11Y=none (the Windows default) keyboard selection works and the app lives on" $?
+    has "^vocab_dialog: saved"; check "with GTK_A11Y=none saving a vocabulary word (which announces it) does not crash" $?
+    has "^vocab_marks: |^vocab: "; check "the reader still answers after the announcement" $?
+    ! has "Unhandled exception|Segmentation|access violation"; check "no crash text" $?'
 scenario keyboard_selection 'read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:ksel=char-,wait:300,reader:dump,reader:ksel=sent+,wait:300,reader:dump,reader:selkey=commit,wait:700,reader:dump,reader:selkey=highlight,wait:700,reader:dump,reader:selkey=clear,wait:300,reader:dump,quit' '
     S=$(grep "^selected:" <<<"$OUT")
     sed -n 1p <<<"$S" | grep -q "Some(\"[^\"]\+\")"; check "Shift+Ctrl+Right twice selects two words from the start of the page" $?
@@ -3313,6 +3340,12 @@ scenario prefs_search 'prefs:,wait:800,palette:open,wait:600,palette:type=sync,w
     sed -n 1p <<<"$P" | grep -q "Setting|"; check "settings of the Sync page are in the search index" $?
     sed -n 2p <<<"$P" | grep -q "Setting|"; check "settings of the E-mail section are in the search index" $?
     sed -n 3p <<<"$P" | grep -q "Setting|\|Command|"; check "plugin settings are in the search index" $?'
+
+# the Notes & Highlights page shown at start-up (the view of the last run) is built before it is shown
+scenario notes_view_restored 'wait:1500,library:dump,quit' '
+    ! has "Gtk-WARNING|Child name"; check "restoring the Notes view at start-up gives no GTK warning" $?
+    has "^view: notes"; check "the Notes & Highlights page is the one shown" $?
+    ! has "panicked|CRITICAL"; check "no errors" $?'
 
 scenario prefs_sidebar 'prefs:,wait:900,prefs:dump,prefs:search=hyphen,wait:400,prefs:dump,prefs:search=your address,wait:400,prefs:dump,prefs:search=sync,wait:400,prefs:dump,prefs:search=zzqq,wait:400,prefs:dump,prefs:search=,wait:400,prefs:dump,prefs:pick=Patches,wait:300,prefs:dump,quit' '
     P=$(grep "^prefs: query" <<<"$OUT")

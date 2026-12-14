@@ -447,7 +447,8 @@ fn walk_files(root: &Path, dir: &Path, out: &mut Vec<String>, depth: usize) {
             walk_files(root, &p, out, depth + 1);
         } else if meta.is_file() {
             if let Ok(rel) = p.strip_prefix(root) {
-                out.push(rel.to_string_lossy().into_owned());
+                // the plugin ABI names relative paths with `/` on every platform
+                out.push(rel.to_string_lossy().replace('\\', "/"));
             }
         }
     }

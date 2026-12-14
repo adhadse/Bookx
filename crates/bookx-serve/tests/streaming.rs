@@ -639,7 +639,13 @@ fn a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable() {
         l.header_timeout = Duration::from_millis(300);
     });
     let mut c = Client::connect(srv.addr());
-    c.send(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+    // The follow-up request is sent with the first one (pipelined) and answered after the download. A kernel with
+    // big socket buffers (macOS) lets the server finish writing 48 MB long before this slow reader has taken
+    // them, so the server's idle timer would run out before a request sent only after the drain.
+    c.send(
+        b"GET / HTTP/1.1\r\nHost: x\r\n\r\nGET / HTTP/1.1\r\nHost: x\r\nRange: bytes=0-3\r\n\r\n",
+    )
+    .unwrap();
     let mut head = Vec::new();
     let mut b = [0u8; 1];
     while !head.ends_with(b"\r\n\r\n") {
@@ -652,14 +658,16 @@ fn a_long_download_outlives_the_idle_timeout_and_the_connection_stays_usable() {
     let mut buf = vec![0u8; 4 * 1024 * 1024];
     while got < total {
         std::thread::sleep(Duration::from_millis(60));
-        let n = c.s.read(&mut buf).unwrap();
+        // never read into the second answer
+        let want = (total - got).min(buf.len());
+        let n = c.s.read(&mut buf[..want]).unwrap();
         assert!(n > 0, "closed after {got} bytes");
         got += n;
     }
     assert!(started.elapsed() > Duration::from_millis(400));
     assert_eq!(got, total);
-    // keep-alive: the next request on the same connection works
-    let r = c.get("/", "Range: bytes=0-3\r\n");
+    // keep-alive: the next request on the same connection is answered
+    let r = c.read_response(false).expect("the second answer");
     assert_eq!((r.status, r.body.len()), (206, 4));
     std::fs::remove_dir_all(root).ok();
 }

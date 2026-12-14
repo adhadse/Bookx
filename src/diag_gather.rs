@@ -164,7 +164,7 @@ impl Helpers {
             rar: bookx_formats::rar::find_tool().is_some(),
             djvu: bookx_formats::djvu::find_tools().is_some(),
             espeak: bookx_tts::phonemize::espeak_program().is_some(),
-            audio_player: bookx_tts::sink::CommandSink::available(),
+            audio_player: bookx_tts::sink::available(),
         }
     }
 }

@@ -541,6 +541,11 @@ mod tests {
                 let mut b = [0u8; 4096];
                 let _ = s.read(&mut b);
                 let _ = s.write_all(&reply);
+                // read what is left of the request before closing: Windows answers unread data on a closed socket
+                // with a reset that can destroy the reply the client has not read yet
+                let _ = s.shutdown(std::net::Shutdown::Write);
+                let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+                while s.read(&mut b).is_ok_and(|n| n > 0) {}
             }
         });
         url::Url::parse(&format!("http://127.0.0.1:{port}/x")).unwrap()

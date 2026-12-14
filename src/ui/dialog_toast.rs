@@ -181,7 +181,7 @@ pub fn install_close_shortcut(dialog: &adw::Dialog) {
     let controller = gtk::ShortcutController::new();
     controller.set_scope(gtk::ShortcutScope::Local);
     controller.add_shortcut(gtk::Shortcut::new(
-        gtk::ShortcutTrigger::parse_string("<Control>w"),
+        gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native("<Control>w")),
         Some(gtk::NamedAction::new("dlg.close")),
     ));
     dialog.add_controller(controller);

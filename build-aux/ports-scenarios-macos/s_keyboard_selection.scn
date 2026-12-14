@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,read:1,wait:2500,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:ksel=char-,wait:300,reader:dump,reader:ksel=sent+,wait:300,reader:dump,reader:selkey=commit,wait:700,reader:dump,reader:selkey=highlight,wait:700,reader:dump,reader:selkey=clear,wait:300,reader:dump,quit
+lib=empty
+timeout=120
+ok=keyboard_selection: Enter opens the actions popover for the keyboard selection|^popover: true
+ok=keyboard_selection: the h key highlights the keyboard selection|^bookmarks_notes: 1

@@ -1,0 +1,7 @@
+title = "Comic reading settings in Preferences (direction, fit, guided view, grey), per-book memory and e-ink, thumbnails and the next volume"
+
+[[step]]
+gui = "prefs:,wait:800,prefs:pick=Reading,wait:400,prefs:comic-layout=webtoon,prefs:comic-fit=width,prefs:comic-guided=on,prefs:comic-cover=off,prefs:comic-wide=off,prefs:comic-grey=on,prefs:comic-animate=off,prefs:comic-dump,dialog:close,wait:500,library:import={fix}/saga,wait:3000,read:1,until:comic:20000,reader:comic-state,reader:comic-sidebar=on,wait:1200,reader:comic-state,reader:comic-sidebar=off,reader:comic-grey=off,reader:comic-mode=spread,wait:500,reader:comic-rtl=on,reader:comic-fit=original,wait:600,reader:comic-state,wait:300,close:,until:!comic:20000,wait:800,read:1,until:comic:20000,wait:300,reader:comic-state,reader:comic-volumes,quit"
+expect = ["^comic_prefs: ", "^comic_state: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

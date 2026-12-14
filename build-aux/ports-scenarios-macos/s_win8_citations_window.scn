@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:citations=open,wait:3000,library:citations=state,wait:300,a11y-audit:,dialog:ctrlw,wait:400,quit
+lib=empty
+timeout=120
+ok=win8_citations_window: Save and Copy are in the header and usable|^citations_window: save_mapped=true save_sensitive=true copy_sensitive=true refs=[0-9]+ references?
+ok=win8_citations_window: every control of Export Citations has a name|^a11y: controls=[0-9]+ problems=0
+no=win8_citations_window: no errors or GTK warnings|panicked|CRITICAL

@@ -1,0 +1,9 @@
+title = "Audiobooks in the library (badges, the Audiobooks window, empty state), the mini player bar, listening statistics"
+needs = ["audio"]
+
+[[step]]
+env = { BOOKX_AUDIO_SINK = "virtual" }
+gui = "audio:add={fix}/audio/Tale,wait:1500,library:audiobadges,audio:open=1,wait:600,audio:play,wait:400,audio:mini-state,audio:dump,audio:mini,wait:1500,audio:mini-state,audio:dump,audio:mini-press=play,wait:300,audio:dump,audio:mini-press=next,audio:expand,wait:800,audio:dump,audio:mini,wait:1000,library:notes,wait:800,audio:mini-state,library:nav=home,wait:600,audio:mini-state,audio:close,wait:300,audio:stats,library:audiobooks=open,wait:1500,library:audiobooks=state,wait:300,dialog:ctrlw,wait:400,quit"
+expect = ["^audio: state=", "^mini: host=main", "^audio_stats: ", "^audiobooks_window: page="]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

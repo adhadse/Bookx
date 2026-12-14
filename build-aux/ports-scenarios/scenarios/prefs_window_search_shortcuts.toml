@@ -1,0 +1,14 @@
+title = "Preferences: the pages, search, keyboard shortcuts (rebind, conflict, export, import), the command palette, language, settings backup, sources priority"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,prefs:,wait:900,prefs:dump,prefs:search=hyphen,wait:400,prefs:dump,prefs:search=your address,wait:400,prefs:dump,prefs:search=zzqq,wait:400,prefs:dump,prefs:search=,wait:400,prefs:pick=Library,wait:400,prefs:sources-dump,prefs:sources-set=description;openlibrary,prefs:sources-order=as-written,wait:300,prefs:sources-dump,prefs:pick=Reading,wait:300,prefs:dump,keys:open,keys:dump=app.palette,keys:press=app.palette|<Control>j,keys:dump=app.palette,keys:press=app.preferences|<Control>j,wait:300,keys:settle=swap,keys:dump=app.palette,keys:press=reader.reload|F5,keys:export={work}/mine.json,keys:resetall,keys:dump=reader.reload,keys:import={work}/mine.json,keys:dump=reader.reload,keys:reset=reader.reload,dialog:close,wait:400,palette:open,wait:700,palette:dump,palette:type=pref,wait:300,palette:dump,palette:type=zzqq,wait:300,palette:dump,palette:close,wait:300,library:language=fr,wait:400,library:menus-tr,ntr:1,ntr:3,library:language=hi,wait:400,library:menus-tr,ntr:1,ntr:3,library:language=en,wait:400,quit"
+expect = [
+  "^prefs: query=.*sections=General\\|Library\\|Reading",
+  "^prefs: query=.*empty=true",
+  "^keys: ",
+  "^palette: ",
+  "^ntr: ",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+files = ["{work}/mine.json"]

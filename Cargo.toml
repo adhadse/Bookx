@@ -8,7 +8,7 @@ version = "0.12.0"
 authors = ["Anurag Dhadse <hello@adhadse.com>"]
 edition = "2024"
 rust-version = "1.85"
-description = "A modern, pure-Rust e-book library, reader and editor for GNOME"
+description = "A modern, pure-Rust e-book library, reader and editor for Linux, Windows and macOS"
 publish = false
 license = "GPL-3.0-or-later"
 
@@ -49,19 +49,26 @@ pangocairo = "0.22"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 uuid = { version = "1", features = ["v4"] }
 url = "2"
-rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 zbus = "5"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"
 bzip2 = "0.6"
 sha2 = "0.10"
+hmac = "0.12"
 
 sourceview5 = { version = "0.11", features = ["v5_6"] }
 
 [dependencies.relm4]
 version = "0.11"
 features = ["libadwaita", "gnome_49"]
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# memory, CPU time and the file system of the library folder for the diagnostics (Linux reads /proc)
+sysinfo = { version = "0.38", default-features = false, features = ["system", "disk"] }
 
 [features]
 # Embed only English and the languages in po/reviewed-locales.txt (the Flathub build: Flathub refuses
@@ -86,7 +93,7 @@ license-file = ["LICENSE", "0"]
 section = "gnome"
 priority = "optional"
 extended-description = """\
-Bookx is a native GNOME application for your e-books, written entirely in Rust: a Calibre-style library, a reader and an EPUB editor."""
+Bookx is an application for your e-books, written entirely in Rust with GTK 4: a Calibre-style library, a reader and an EPUB editor."""
 depends = "libc6 (>= 2.42), libgtk-4-1 (>= 4.20), libadwaita-1-0 (>= 1.8), libgtksourceview-5-0"
 recommends = "espeak-ng, pulseaudio-utils | pipewire-bin"
 assets = [
@@ -109,7 +116,7 @@ name = "bookx"
 # (libcrypto.so.4 and so on) and make the package uninstallable on any other release. The needed packages are named below.
 auto-req = "no"
 license = "GPL-3.0-or-later"
-summary = "A modern e-book library, reader and editor for GNOME"
+summary = "A modern e-book library, reader and editor"
 url = "https://bookx.adhadse.com"
 assets = [
     { source = "target/release/bookx", dest = "/usr/bin/bookx", mode = "755" },

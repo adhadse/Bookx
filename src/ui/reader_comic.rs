@@ -1652,6 +1652,7 @@ impl ReaderComic {
 
     /// Test hooks: `reader:comic-…` commands (see `_developer/docs.md`).
     fn dev(&mut self, c: &str) {
+        let c = crate::devtools::take_counted(c);
         let (cmd, arg) = c.split_once('=').unwrap_or((c, ""));
         let frac = |a: &str| -> Option<(f64, f64)> {
             let (x, y) = a.split_once(':')?;

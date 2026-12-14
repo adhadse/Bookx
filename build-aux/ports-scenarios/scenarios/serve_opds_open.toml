@@ -1,0 +1,21 @@
+title = "An open (no password) server lists the book in OPDS and the web page and serves the file"
+
+[[step]]
+cli = ["library", "add", "{fix}/plain/plain.epub"]
+exit = 0
+
+[[step]]
+cli = ["serve", "--port", "18082"]
+background = "srv"
+settle = 4
+
+[[step]]
+http = [
+  ["http://127.0.0.1:18082/opds", "<feed"],
+  ["http://127.0.0.1:18082/opds/all", "UI Test Book"],
+  ["http://127.0.0.1:18082/", "UI Test Book"],
+  ["http://127.0.0.1:18082/download/1.epub", "PK"],
+]
+
+[[step]]
+kill = "srv"

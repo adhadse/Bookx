@@ -1648,7 +1648,7 @@ mod tests {
         let sent = send_full(&drv, &kobo, &epub(&src), &meta_fields(), &opts, None).unwrap();
         assert_eq!(
             sent.path.parent().unwrap(),
-            std::fs::canonicalize(root.join("KOBOeReader")).unwrap(),
+            root.join("KOBOeReader"),
             "{:?}",
             sent.path
         );
@@ -1744,6 +1744,8 @@ mod tests {
         let _ = fs::remove_dir_all(src);
     }
 
+    // GVfs MTP folders are named `mtp:host=...`, which Windows cannot create
+    #[cfg(unix)]
     #[test]
     fn mtp_storages_are_devices_and_take_books_without_fsync() {
         let root = tmp("mtp");

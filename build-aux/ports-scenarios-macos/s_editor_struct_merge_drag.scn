@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:merge-zone=20|40,editor:x:merge-zone=2|40,editor:x:drop-merge=OEBPS/style.css|OEBPS/chapter-1.xhtml,editor:dump,editor:x:drop-merge-pending,editor:x:drop-merge=OEBPS/chapter-2.xhtml|OEBPS/chapter-1.xhtml,editor:x:drop-merge-pending,editor:x:drop-merge-accept,wait:600,editor:x:drop-merge-pending,editor:dump,editor:cat=OEBPS/chapter-1.xhtml,editor:cps,quit
+lib=empty
+timeout=120
+ok=editor_struct_merge_drag: the middle of a row means merge|^editor_x: merge-zone: true
+ok=editor_struct_merge_drag: the edge of a row means reorder|^editor_x: merge-zone: false
+ok=editor_struct_merge_drag: a stylesheet cannot be merged by dragging|^editor: .*toast="Only pages can be merged"
+ok=editor_struct_merge_drag: a checkpoint was taken before the merge|^editor_cps: Before: Merge Files$
+no=editor_struct_merge_drag: no errors or GTK warnings|panicked|CRITICAL

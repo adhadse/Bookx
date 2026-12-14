@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:1500,library:gridcap=500,wait:1800,library:gridwidth,library:gridbg,library:select1,wait:400,library:click-empty=margin,wait:400,library:works=selected,library:select1,wait:400,library:click-empty=below,wait:400,library:works=selected,library:select1,wait:1200,library:click-empty=inside,wait:400,library:works=selected,quit
+lib=empty
+timeout=120
+ok=lib9_grid_empty_click: a click on the margin beside the capped grid reaches the list handler and clears|^click-empty: margin reaches_list=true clears=true
+ok=lib9_grid_empty_click: a click below the last row clears|^click-empty: below reaches_list=true clears=true
+ok=lib9_grid_empty_click: a click on a card does not clear|^click-empty: inside reaches_list=true clears=false

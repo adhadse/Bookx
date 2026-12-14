@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:customcol=add|Pages|integer,library:customcol=add|Mood|enumeration|Calm/Tense,library:customcol=set|1|pages|412,library:customcol=set|2|pages|30,library:customcol=set|1|pages|lots,library:customcol=set|2|mood|tense,library:customcol=set|2|mood|sleepy,library:search=#pages:>100,wait:500,library:visible,library:search=#mood:tense,wait:500,library:visible,library:search=,wait:300,library:table,wait:500,library:customtable=pages:on,wait:500,library:customcols,library:customsort=pages:desc,wait:400,library:customcols,library:customcol=undo,library:customcol=remove|pages,wait:300,library:customcols,quit
+lib=empty
+timeout=120
+ok=lib12_custom_columns: the table is sorted by it|customsort: first=\[
+ok=lib12_custom_columns: the last edit is one undo step|customcol: undone
+no=lib12_custom_columns: no errors or GTK warnings|panicked|CRITICAL

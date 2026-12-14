@@ -1,0 +1,7 @@
+# the GL renderer on the real GPU draws the window (GSK_DEBUG=renderer names the renderer GTK picked); run in a VM without a GPU it falls back to software GL or cairo
+script=wait:3000,library:visible,library:dump,shot:@W@/gpu.png,quit
+lib=fresh
+env=GSK_DEBUG=renderer
+ok=the GPU renderer (GL, Vulkan or Metal, not cairo) draws the window|Using renderer 'Gsk(Ngl|NGL|Gl|GL|Vulkan|Metal)Renderer'
+ok=the window was drawn and captured|screenshot saved: .*/gpu.png \([0-9]+x[0-9]+(, scale [0-9.]+)?\)
+no=no errors|panicked|CRITICAL

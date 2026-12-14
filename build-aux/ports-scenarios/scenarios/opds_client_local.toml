@@ -1,0 +1,23 @@
+title = "The OPDS catalogue window browses and downloads from a Bookx server running on the same machine (loopback HTTP, a real socket on Windows)"
+
+[[step]]
+cli = ["--library", "{work}/srvlib", "library", "add", "{fix}/second/second.epub"]
+exit = 0
+
+[[step]]
+cli = ["--library", "{work}/srvlib", "serve", "--port", "18083"]
+background = "srv"
+settle = 4
+
+[[step]]
+env = { BOOKX_OFFLINE = "@unset" }
+gui = "library:opds=open,wait:500,library:opds=add-catalog=Local|http://127.0.0.1:18083/opds,library:opds=catalog=Local,wait:2500,library:opds=dump,library:opds=go=All books,wait:2000,library:opds=dump,library:opds=add=Second Book,wait:7000,library:opds=dump,wait:600,quit"
+expect = ["Second Book"]
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+cli = ["library", "dump"]
+expect = ['"title": "Second Book"']
+
+[[step]]
+kill = "srv"

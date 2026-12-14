@@ -44,10 +44,29 @@ pub fn free_space(path: &Path) -> Option<Space> {
     })
 }
 
-/// Windows: not implemented yet (needs `GetDiskFreeSpaceExW`, which is `unsafe` FFI), so no free-space line.
-#[cfg(not(unix))]
+/// Windows: `GetDiskFreeSpaceExW` through the `fs4` crate (no `unsafe` in Bookx). `available` is what the
+/// current user may use (quota aware), like `f_bavail` on Unix.
+#[cfg(windows)]
+pub fn free_space(path: &Path) -> Option<Space> {
+    // the Windows call answers for a folder that does not exist as long as its drive does: ask only about real paths
+    path.metadata().ok()?;
+    let st = fs4::statvfs(path).ok()?;
+    space_from(st.total_space(), st.available_space())
+}
+
+/// Neither Unix nor Windows: no free-space line.
+#[cfg(not(any(unix, windows)))]
 pub fn free_space(_path: &Path) -> Option<Space> {
     None
+}
+
+/// A [`Space`] from raw numbers: `None` for a file system of no size, free never above total.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn space_from(total: u64, free: u64) -> Option<Space> {
+    (total > 0).then_some(Space {
+        total,
+        free: free.min(total),
+    })
 }
 
 /// "512 B", "1.5 MB", "12.3 GB" (decimal units, like the devices themselves report).
@@ -494,6 +513,19 @@ mod tests {
     }
 
     #[test]
+    fn raw_space_numbers_are_sanitised() {
+        assert_eq!(space_from(0, 0), None);
+        assert_eq!(
+            space_from(100, 400),
+            Some(Space {
+                total: 100,
+                free: 100
+            })
+        );
+        assert_eq!(space_from(100, 30).map(|s| s.free), Some(30));
+    }
+
+    #[test]
     fn free_space_of_a_real_directory() {
         let t = Tmp::new();
         let s = free_space(&t.0).expect("statvfs works on the temp dir");
@@ -555,6 +587,7 @@ mod tests {
         assert_eq!(l[2].format(), "azw3");
     }
 
+    #[cfg(unix)]
     #[test]
     fn listing_does_not_follow_symlinks_out_of_the_device() {
         let t = Tmp::new();
@@ -576,6 +609,7 @@ mod tests {
         assert!(other.exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn removing_refuses_files_outside_or_not_books() {
         let t = Tmp::new();

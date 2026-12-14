@@ -26,7 +26,7 @@ pub fn active() -> bool {
 
 /// Reads the command line and the environment; call first thing in `main`.
 pub fn init() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = crate::launch::command_line();
     if !requested(&args, std::env::var("BOOKX_SAFE_MODE").ok().as_deref()) {
         return;
     }

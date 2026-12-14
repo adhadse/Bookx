@@ -567,12 +567,199 @@ pub fn sanitize_filename(name: &str) -> String {
     if s.is_empty() {
         s = "Unknown".into();
     }
+    if is_windows_device_name(&s) {
+        s.insert(0, '_');
+    }
     s
+}
+
+/// The `\\?\` form of an absolute Windows path that is too long for the classic API (260 characters), for code that
+/// passes the path to a C library which does not add the prefix itself (SQLite). `None` when the path is short enough,
+/// relative, or already in that form. `/` becomes `\` (the prefix switches off the translation).
+pub fn windows_verbatim(path: &str) -> Option<String> {
+    const LIMIT: usize = 240;
+    if path.chars().count() < LIMIT || path.starts_with("\\\\?\\") {
+        return None;
+    }
+    let p = path.replace('/', "\\");
+    if let Some(unc) = p.strip_prefix("\\\\") {
+        return Some(format!("\\\\?\\UNC\\{unc}"));
+    }
+    let b = p.as_bytes();
+    (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\')
+        .then(|| format!("\\\\?\\{p}"))
+}
+
+/// `windows_verbatim` on a `Path`; on other systems the path is returned unchanged.
+pub fn long_path(path: &std::path::Path) -> std::path::PathBuf {
+    if cfg!(windows) {
+        if let Some(v) = path.to_str().and_then(windows_verbatim) {
+            return v.into();
+        }
+    }
+    path.to_path_buf()
+}
+
+/// True when Windows treats the name as a device (`CON`, `NUL.epub`, `com1.txt`, `LPT3`): the part before the first
+/// dot, without trailing spaces, is a reserved name in any case. A file or folder of that name cannot be created or
+/// opened normally there, so the library layout and every exported file name avoid it on all systems (a library is
+/// often synced to a Windows machine).
+pub fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ');
+    let up = stem.to_uppercase();
+    matches!(
+        up.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ((up.starts_with("COM") || up.starts_with("LPT"))
+        && up.chars().count() == 4
+        && up
+            .chars()
+            .nth(3)
+            .is_some_and(|c| c.is_ascii_digit() || matches!(c, '¹' | '²' | '³')))
+}
+
+/// Whether one file or folder name is plain on Windows: not empty, not a device name (`CON`, `NUL.epub`), no
+/// separator, no `:` (drive letters and alternate data streams: `a.epub:x`), no wildcard or other character
+/// Windows reserves, no control character, and no trailing dot or space (Windows drops them, so the name
+/// that was checked is not the name that is opened).
+pub fn windows_component_ok(c: &str) -> bool {
+    !c.is_empty()
+        && !c.ends_with(['.', ' '])
+        && !c.chars().any(|ch| {
+            ch.is_control() || matches!(ch, ':' | '*' | '?' | '<' | '>' | '|' | '"' | '/' | '\\')
+        })
+        && !is_windows_device_name(c)
+}
+
+/// Whether a path that comes from untrusted data (a catalogue, a restored backup) names something on a *local
+/// drive* on Windows: `C:\dir\file` or its verbatim form `\\?\C:\dir\file` (what [`windows_verbatim`] makes
+/// for long paths), with plain components only (see [`windows_component_ok`]) and no `.` or `..`.
+///
+/// Refused: UNC (`\\host\share`, `\\?\UNC\...`, `//host/share`), device namespace (`\\.\pipe\x`,
+/// `\\?\GLOBALROOT\...`, `\\?\Volume{...}`), drive-relative (`C:x`), rooted without a drive (`\x`) and relative
+/// paths. Opening a UNC path makes Windows contact that host (SMB or WebDAV) and send the user's NTLM
+/// credentials before the file is even looked at. A pure function of the text, so it is tested on every system.
+pub fn windows_local_path_ok(path: &str) -> bool {
+    let rest = path.strip_prefix(r"\\?\").unwrap_or(path);
+    let b = rest.as_bytes();
+    if b.len() < 4 || !b[0].is_ascii_alphabetic() || b[1] != b':' || !matches!(b[2], b'\\' | b'/') {
+        return false;
+    }
+    rest[3..]
+        .split(['\\', '/'])
+        .all(|c| c != "." && c != ".." && windows_component_ok(c))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_paths_that_leave_the_local_drives_are_not_local() {
+        for ok in [
+            r"C:\Users\me\Books\a.epub",
+            "C:/Users/me/Books/a b.epub",
+            r"\\?\C:\Users\me\Books\a.epub",
+            r"d:\Büchér\日本\x (1).epub",
+        ] {
+            assert!(windows_local_path_ok(ok), "{ok}");
+        }
+        for bad in [
+            r"\\evil\share\a.epub",
+            "//evil/share/a.epub",
+            r"\\?\UNC\evil\share\a.epub",
+            r"\\?\unc\evil\share\a.epub",
+            r"\\.\pipe\a.epub",
+            r"\\.\C:\a.epub",
+            r"\\?\GLOBALROOT\Device\x\a.epub",
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\a.epub",
+            r"\\evil@80\x\y.epub",
+            r"C:\x\CON.epub",
+            r"C:\x\nul",
+            r"C:\x\com1.txt.epub",
+            r"C:\x\a.epub:stream.epub",
+            r"C:\x\a.epub::$DATA",
+            r"C:a.epub",
+            r"\x\a.epub",
+            r"a\b.epub",
+            "a.epub",
+            "",
+            r"C:\",
+            r"C:\x\..\a.epub",
+            r"C:\x\.\a.epub",
+            r"C:\x\\a.epub",
+            r"C:\x\a.epub.",
+            r"C:\x \a.epub",
+            r"C:\x\a*.epub",
+            "C:\\x\\a\u{1}.epub",
+        ] {
+            assert!(!windows_local_path_ok(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn windows_components_are_plain_names() {
+        for ok in [
+            "Author", "a b", "Book (1)", "日本", "a.b.c", "COM10", "CONSOLE",
+        ] {
+            assert!(windows_component_ok(ok), "{ok}");
+        }
+        for bad in [
+            "", "CON", "con.txt", "NUL ", "a:b", "x?", "a|b", "a.", "b ", "a\\b", "a/b",
+        ] {
+            assert!(!windows_component_ok(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn long_windows_paths_get_the_verbatim_prefix() {
+        let long = format!("C:/Users/x/{}/library", "a".repeat(260));
+        let v = windows_verbatim(&long).unwrap();
+        assert!(
+            v.starts_with("\\\\?\\C:\\Users\\x\\aaa")
+                && v.ends_with("\\library")
+                && !v.contains('/')
+        );
+        let unc = format!("\\\\srv\\share\\{}", "b".repeat(250));
+        assert!(
+            windows_verbatim(&unc)
+                .unwrap()
+                .starts_with("\\\\?\\UNC\\srv\\share\\")
+        );
+        assert_eq!(windows_verbatim("C:/short/path"), None);
+        assert_eq!(
+            windows_verbatim(&format!("\\\\?\\C:\\{}", "a".repeat(300))),
+            None
+        );
+        assert_eq!(windows_verbatim(&"rel/".repeat(100)), None);
+    }
+
+    #[test]
+    fn device_names_get_a_prefix_and_other_names_do_not() {
+        for bad in [
+            "CON",
+            "nul",
+            "Aux",
+            "PRN",
+            "COM1",
+            "lpt9",
+            "NUL.epub",
+            "con.tar.gz",
+            "COM³",
+            "CON ",
+        ] {
+            assert!(is_windows_device_name(bad), "{bad}");
+            assert!(sanitize_filename(bad).starts_with('_'), "{bad}");
+        }
+        for ok in [
+            "Console", "CONTRACT", "COM10", "COM", "LPT", "Nulla", "The CON", "x.CON",
+        ] {
+            assert!(!is_windows_device_name(ok), "{ok}");
+            assert_eq!(sanitize_filename(ok), ok);
+        }
+        // trailing dot or space is trimmed first, then the device name is caught
+        assert_eq!(sanitize_filename("aux. "), "_aux");
+    }
 
     #[test]
     fn resolves() {

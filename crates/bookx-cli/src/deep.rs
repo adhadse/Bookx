@@ -107,11 +107,9 @@ fn make_engine(
                     ));
                 }
                 None => {
-                    let Some(release) = pinned_release() else {
-                        return Ok(Err(format!(
-                            "KOReader has no desktop build for this processor ({}).",
-                            std::env::consts::ARCH
-                        )));
+                    let release = match pinned_here() {
+                        Ok(r) => r,
+                        Err(m) => return Ok(Err(m)),
                     };
                     writeln!(
                         err,
@@ -361,6 +359,32 @@ mod tests {
     }
 
     #[test]
+    fn the_message_for_a_system_without_a_build_names_it() {
+        assert_eq!(
+            no_build_message("macos", "aarch64"),
+            "KOReader has no desktop build for this system (macos, aarch64)."
+        );
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    fn deep_check_says_it_is_unavailable_without_unix() {
+        let d = tmp("unavailable");
+        let mut err = Vec::new();
+        let off = CannedFetcher {
+            offline: true,
+            ..Default::default()
+        };
+        let m = make_engine(&args("koreader", false), &off, &d, &mut err)
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(m.contains("not available on this system"), "{m}");
+    }
+
+    // Deep Check needs KOReader's Linux build and Unix process groups: on Windows it says it is unavailable
+    #[cfg(unix)]
+    #[test]
     fn engines_and_their_failures() {
         let d = tmp("engines");
         crate::override_var("BOOKX_PROBE_CACHE", Some(d.to_str().unwrap()));
@@ -387,8 +411,14 @@ mod tests {
             .unwrap()
             .err()
             .unwrap();
-        assert!(m.contains("offline"), "{m}");
-        assert!(String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        if cfg!(target_os = "linux") {
+            assert!(m.contains("offline"), "{m}");
+            assert!(String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        } else {
+            // KOReader's only build is for Linux: elsewhere there is nothing to download
+            assert!(m.contains("no desktop build"), "{m}");
+            assert!(!String::from_utf8_lossy(&err).contains("Downloading KOReader"));
+        }
         // a hand-unpacked folder is used without any download
         let ko = d.join("ko").join("lib").join("koreader");
         std::fs::create_dir_all(&ko).unwrap();
@@ -434,22 +464,35 @@ mod tests {
         let (_, json, _) = run(EngineCmd::Status { json: true }, &off);
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["installed"], false);
-        // the download is a step of its own and says what went wrong when offline
-        let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
-        assert!(r.is_err_and(|e| e.to_string().contains("offline")));
-        assert!(err.contains("Downloading KOReader"), "{err}");
-        // a cancelled download stops at once and leaves nothing
-        stop.store(true, std::sync::atomic::Ordering::SeqCst);
-        let some = CannedFetcher {
-            bytes: vec![1; 100_000],
-            ..Default::default()
-        };
-        assert!(
-            run(EngineCmd::InstallEngine { json: false }, &some)
-                .0
-                .is_err()
-        );
-        assert_eq!(bookx_probe::install::installed_size(&d), 0);
+        // KOReader's only build is for Linux; elsewhere the install says so at once
+        #[cfg(not(target_os = "linux"))]
+        {
+            let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
+            assert!(
+                r.is_err_and(|e| e.to_string().contains("no desktop build")),
+                "install-engine on a system without a build"
+            );
+            assert!(!err.contains("Downloading KOReader"), "{err}");
+        }
+        #[cfg(target_os = "linux")]
+        {
+            // the download is a step of its own and says what went wrong when offline
+            let (r, _, err) = run(EngineCmd::InstallEngine { json: false }, &off);
+            assert!(r.is_err_and(|e| e.to_string().contains("offline")));
+            assert!(err.contains("Downloading KOReader"), "{err}");
+            // a cancelled download stops at once and leaves nothing
+            stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            let some = CannedFetcher {
+                bytes: vec![1; 100_000],
+                ..Default::default()
+            };
+            assert!(
+                run(EngineCmd::InstallEngine { json: false }, &some)
+                    .0
+                    .is_err()
+            );
+            assert_eq!(bookx_probe::install::installed_size(&d), 0);
+        }
         // uninstall of nothing is fine
         let (r, out, _) = run(EngineCmd::Uninstall, &off);
         assert_eq!(r.unwrap(), 0);
@@ -497,6 +540,27 @@ pub fn engine_cmd(
     engine_cmd_with(cmd, stop, out, err, &HttpFetcher::default())
 }
 
+/// What is said where KOReader has no build to run (`install::pinned_release_for`): macOS, Windows, other processors.
+fn no_build_message(os: &str, arch: &str) -> String {
+    format!("KOReader has no desktop build for this system ({os}, {arch}).")
+}
+
+fn pinned_here() -> Result<Release, String> {
+    pinned_release().ok_or_else(|| no_build_message(std::env::consts::OS, std::env::consts::ARCH))
+}
+
+/// Whether bubblewrap and prlimit are available (the engine runs only on Unix; elsewhere neither is).
+#[cfg(unix)]
+fn engine_isolation() -> (bool, bool) {
+    let tools = bookx_probe::runner::Tools::detect();
+    (tools.bwrap.is_some(), tools.prlimit.is_some())
+}
+
+#[cfg(not(unix))]
+fn engine_isolation() -> (bool, bool) {
+    (false, false)
+}
+
 pub fn engine_cmd_with(
     cmd: EngineCmd,
     stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -508,7 +572,7 @@ pub fn engine_cmd_with(
     match cmd {
         EngineCmd::Status { json } => {
             let found = find_installed(&root);
-            let tools = bookx_probe::runner::Tools::detect();
+            let (has_bwrap, has_prlimit) = engine_isolation();
             let release: Option<Release> = pinned_release();
             if json {
                 writeln!(
@@ -521,8 +585,8 @@ pub fn engine_cmd_with(
                         "bytes": installed_size(&root),
                         "pinned_version": release.as_ref().map(|r| r.version.clone()),
                         "download_bytes": release.as_ref().map(|r| r.size),
-                        "namespace_isolation": tools.bwrap.is_some(),
-                        "resource_limits": tools.prlimit.is_some(),
+                        "namespace_isolation": has_bwrap,
+                        "resource_limits": has_prlimit,
                         "cache_folder": root.display().to_string(),
                     }))?
                 )?;
@@ -547,12 +611,12 @@ pub fn engine_cmd_with(
                 writeln!(
                     out,
                     "Isolation: {}; limits: {}.",
-                    if tools.bwrap.is_some() {
+                    if has_bwrap {
                         "own namespaces (bubblewrap)"
                     } else {
                         "process group only (bubblewrap not available)"
                     },
-                    if tools.prlimit.is_some() {
+                    if has_prlimit {
                         "memory, time, files (prlimit)"
                     } else {
                         "time only"
@@ -568,12 +632,7 @@ pub fn engine_cmd_with(
             Ok(0)
         }
         EngineCmd::InstallEngine { json } => {
-            let Some(release) = pinned_release() else {
-                bail!(
-                    "KOReader has no desktop build for this processor ({})",
-                    std::env::consts::ARCH
-                );
-            };
+            let release = pinned_here().map_err(|m| anyhow::anyhow!(m))?;
             if let Some(i) = find_installed(&root).filter(|i| i.version == release.version) {
                 writeln!(
                     out,

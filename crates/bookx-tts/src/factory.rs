@@ -14,7 +14,6 @@ use crate::prefs::TtsPrefs;
 use crate::server::ServerSynth;
 use crate::service::SharedSynth;
 use crate::session::{Engine, MockEngine, Voice};
-use crate::sink::CommandSink;
 use crate::synth::{Pcm, SynthRequest, Synthesizer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,7 +300,7 @@ pub fn open(
     // to stop and waited for briefly, never an error
     let session = crate::service::global().acquire(crate::service::HANDOFF_WAIT);
     let engine: Box<dyn Engine> = Box::new(
-        PipelineEngine::new(name, synth, Box::new(CommandSink::new()), cache, lookahead)
+        PipelineEngine::new(name, synth, crate::sink::default_sink(), cache, lookahead)
             .with_session(session),
     );
     Ok(Opened {
@@ -498,7 +497,7 @@ mod tests {
             "no runtime yet"
         );
         std::fs::create_dir_all(d.join("onnxruntime")).unwrap();
-        std::fs::write(d.join("onnxruntime/libonnxruntime.so"), b"x").unwrap();
+        std::fs::write(d.join("onnxruntime").join(crate::models::RUNTIME_LIB), b"x").unwrap();
         let a = Availability::detect(&store, &prefs);
         assert!(
             a.kokoro,

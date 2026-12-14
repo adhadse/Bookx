@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,jobs:clear,jobs:open,wait:500,jobs:rows,jobs:close,jobs:start=send|Send Books|no,jobs:finish=2|disk full,jobs:open,wait:500,jobs:rows,jobs:copy-error=2,jobs:icon,jobs:close,quit
+lib=empty
+timeout=120
+ok=lib9_jobs: Copy Error puts the job and its reason on the clipboard|^jobs: copy-error 2 Send Books / disk full
+ok=lib9_jobs: the Jobs button has its own icon (not the list icon of Shelves and the table)|^jobs: icon (blocks|system-run)-symbolic
+no=lib9_jobs: no errors or GTK warnings|panicked|CRITICAL

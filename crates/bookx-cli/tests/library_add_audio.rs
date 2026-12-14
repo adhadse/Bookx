@@ -208,7 +208,7 @@ fn a_zip_of_chapters_is_unpacked_into_the_data_folder_and_a_second_add_leaves_no
     let l = sb.list();
     let src = l[0]["source"].as_str().unwrap().to_string();
     assert!(
-        src.starts_with(&format!("{}/unpacked/", sb.data())),
+        Path::new(&src).starts_with(Path::new(&sb.data()).join("unpacked")),
         "{src}"
     );
     assert_eq!(l[0]["parts"], 2);

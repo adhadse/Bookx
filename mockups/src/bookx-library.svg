@@ -80,7 +80,7 @@
 </defs>
 <rect width="3200" height="7540" fill="#ffffff"/>
 <text x="90" y="130" font-size="74" font-weight="700" fill="#2e3436" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">Bookx</text>
-<text x="90" y="180" font-size="17" font-weight="400" fill="#5e5c64" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">Library — a Calibre-class library manager, built natively for GNOME with GTK4 + libadwaita, written entirely in Rust.</text>
+<text x="90" y="180" font-size="17" font-weight="400" fill="#5e5c64" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">Library — a Calibre-class library manager, built with GTK4 + libadwaita, written entirely in Rust.</text>
 <text x="90" y="204" font-size="17" font-weight="400" fill="#5e5c64" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">The first screen is just your books: a yellow Continue Reading card, covers with progress, and a header with add, search and the menu.</text>
 <text x="90" y="228" font-size="17" font-weight="400" fill="#5e5c64" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">A sidebar like Files (Home, Recent, Favourites, Notes, shelves) sits on the left; the details of a selected book slide in on the right.</text>
 <text x="90" y="300" font-size="17" font-weight="700" fill="#2e3436" text-anchor="start" font-family="Cantarell, Inter, Noto Sans, sans-serif">1.a Library — the clean first screen</text>

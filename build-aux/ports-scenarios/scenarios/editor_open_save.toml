@@ -1,0 +1,9 @@
+title = "The editor opens a book, a text edit is saved into the EPUB"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,edit:1,wait:3500,editor:open=OEBPS/c1.xhtml,wait:500,editor:find-in-text=Paragraph 2 of,editor:insert=<p>PORTS-EDIT-MARK</p>,wait:300,editor:has=PORTS-EDIT-MARK,editor:save,wait:1500,editor:cur,wait:600,quit"
+reject = ["panicked", "CRITICAL"]
+
+[[step]]
+run = ["{py}", "-c", "import zipfile,glob,sys; f=glob.glob(r'{lib}/**/*.epub', recursive=True)[0]; z=zipfile.ZipFile(f); t=z.read('OEBPS/c1.xhtml').decode(); print('FOUND' if 'PORTS-EDIT-MARK' in t else 'MISSING'); print(z.testzip())"]
+expect = ["^FOUND", "^None"]

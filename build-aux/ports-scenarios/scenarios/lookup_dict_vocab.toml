@@ -1,0 +1,7 @@
+title = "Look-up (dictionary offer, Wikipedia offline), saved words, own definitions and the vocabulary window"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,vocab:dump,read:1,wait:3500,reader:select,wait:1200,reader:ui-dict,wait:900,reader:dump,vocab:dump,vocab:show,wait:600,vocab:grade:4,vocab:dump,reader:select-text=functionality,wait:500,reader:ui-vocab-add,wait:800,reader:ui-vocab-dialog=def=An invented word for things that just work,reader:ui-vocab-dialog=note=my note,reader:ui-vocab-dialog=save,wait:600,vocab:own-dump,reader:vocab-dump,reader:ui-vocab-click,wait:700,reader:ui-vocab-mark=remove,wait:500,reader:vocab-dump,vocab:own=readers|for every book,wait:300,vocab:own-dump,reader:ui-dblclick,wait:800,reader:ui-wiki-btn,wait:1500,reader:dump,quit"
+expect = ["^vocab", "^vocab_marks: ", "^dict_prompt: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

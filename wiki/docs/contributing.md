@@ -1,7 +1,7 @@
 # Contributing
 
-Issues and pull requests are welcome on [GitHub](https://github.com/adhadse/Bookx). If you are new to GNOME app
-design, read the [GNOME HIG](https://developer.gnome.org/hig/) and look at the mockups before changing the UI.
+Issues and pull requests are welcome on [GitHub](https://github.com/adhadse/Bookx). If you are new to this style of
+app design (GTK 4 and libadwaita), read the [GNOME HIG](https://developer.gnome.org/hig/) and look at the mockups before changing the UI.
 
 ## Build and test
 

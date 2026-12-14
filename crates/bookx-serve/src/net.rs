@@ -45,7 +45,10 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, Shutdown, SocketAddr};
+#[cfg(unix)]
 use std::os::fd::AsFd;
+#[cfg(windows)]
+use std::os::windows::io::AsSocket;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1143,10 +1146,11 @@ async fn serve_conn(
 ) {
     let _ = tcp.set_nodelay(true);
     let dup = |tcp: &tokio::net::TcpStream| {
-        tcp.as_fd()
-            .try_clone_to_owned()
-            .ok()
-            .map(std::net::TcpStream::from)
+        #[cfg(unix)]
+        let owned = tcp.as_fd().try_clone_to_owned();
+        #[cfg(windows)]
+        let owned = tcp.as_socket().try_clone_to_owned();
+        owned.ok().map(std::net::TcpStream::from)
     };
     let (closer, notify) = (dup(&tcp), dup(&tcp));
     let ctl = Arc::new(Ctl::default());

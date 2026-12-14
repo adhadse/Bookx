@@ -4,6 +4,7 @@
 use crate::factory::language_name;
 use crate::models::{
     Pack, PackKind, Store, catalog, install_plan, kokoro_model_pack, kokoro_paths,
+    runtime_unavailable,
 };
 use crate::prefs::TtsPrefs;
 
@@ -85,6 +86,14 @@ fn make(
 
 /// The entries for the settings page, in the order shown.
 pub fn items(prefs: &TtsPrefs, store: &Store) -> Vec<Item> {
+    items_with(prefs, store, runtime_unavailable().is_none())
+}
+
+/// `items` for a platform that has (or lacks) a speech runtime: without one nothing can be downloaded.
+pub fn items_with(prefs: &TtsPrefs, store: &Store, runtime_available: bool) -> Vec<Item> {
+    if !runtime_available {
+        return Vec::new();
+    }
     let all = catalog();
     let mut out = Vec::new();
     out.extend(make(
@@ -218,7 +227,7 @@ mod tests {
         store.mark_installed(p).unwrap();
         let rt = all.iter().find(|p| p.id == "onnxruntime").unwrap();
         std::fs::create_dir_all(store.dir_of(rt)).unwrap();
-        std::fs::File::create(store.dir_of(rt).join("libonnxruntime.so"))
+        std::fs::File::create(store.dir_of(rt).join(crate::models::RUNTIME_LIB))
             .unwrap()
             .set_len(rt.files[0].installed_size())
             .unwrap();

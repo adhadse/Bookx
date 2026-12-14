@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/pagemarks,wait:2500,read:1,wait:3500,reader:light,wait:800,reader:ui-probe,reader:ui-shot:@W@/shot.png,reader:single,wait:1500,reader:ui-probe,reader:ui-styles-off,wait:1200,reader:ui-probe,quit
+lib=empty
+timeout=120
+ok=the book's own colours reach the page (note references, red words, page numbers)|^probe-colors: .*NOTEREF=#1f3263 RED=#cc0000
+ok=the print page numbers are drawn in the margin|^probe-margins: 12@
+ok=the lines of the page are readable|^probe-lines: Page Marks
+ok=boxes keep their own widths|^probe-box: Lorem
+no=no errors|panicked|CRITICAL

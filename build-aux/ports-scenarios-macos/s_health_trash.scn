@@ -1,0 +1,4 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:health=open,wait:800,library:health=dump,library:health=trash-restore1,wait:1000,library:health=dump,quit
+lib=empty
+timeout=120
+ok=health_trash: the trash is empty afterwards|^health_trash: 0

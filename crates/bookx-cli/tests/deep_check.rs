@@ -191,6 +191,8 @@ fn a_finding_becomes_an_instant_warning_in_the_plain_check() {
     assert!(out.contains("found earlier by Deep Check"), "{out}");
 }
 
+// Deep Check runs KOReader's Linux build: elsewhere it reports that it is unavailable instead
+#[cfg(unix)]
 #[test]
 fn missing_engine_with_no_download_is_a_clear_message_and_exit_2() {
     let d = dir("nodl");

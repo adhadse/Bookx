@@ -1,0 +1,12 @@
+title = "Per-book looks and profiles, your own themes, the night schedule, the footer, Go to, jump history and printed page labels"
+
+[[step]]
+gui = "library:import={fix}/rich,wait:2500,read:1,wait:3000,reader:profile=set=font_size|20,wait:300,reader:profile=set=margin|90,wait:300,reader:profile=dump,reader:use-default,wait:300,reader:profile=set=font_size|12,wait:300,reader:profile=dump,reader:reset-look,wait:500,reader:profile=dump,reader:profile=set=font_size|17,wait:800,close:,wait:1500,read:1,wait:2500,reader:profile=dump,reader:theme-row,reader:profile=theme-save=Paper|#222222/#f5f0e6,reader:profile=theme-save=Ink Night|#dddddd/#101010,wait:300,reader:theme-row,reader:profile=theme-apply=Ink Night,wait:500,reader:profile=theme-export={work}/themes.json,reader:theme-edit=Paper,wait:800,reader:profile=theme-delete=Paper,reader:profile=theme-delete=Ink Night,wait:300,reader:aids:night=off,reader:aids:night=on:00:00:23:59:0.8,reader:aids:night=off,reader:footer,reader:footer-preset=minimal,reader:footer,reader:footer-preset=everything,reader:footer-tick,reader:footer,reader:footer-toggle=author,reader:footer-move=0:3,reader:footer-preset=standard,reader:footer-dialog=dump,reader:goto=2,wait:800,reader:goto-hint=2,reader:jumps,reader:back,wait:600,reader:forward,wait:600,reader:jumps,reader:header-dump,reader:pagemap,wait:200,quit"
+expect = [
+  "^reader_profile: own=",
+  "^night: ",
+  "^footer: ",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0
+files = ["{work}/themes.json"]

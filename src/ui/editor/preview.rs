@@ -422,7 +422,9 @@ impl PvState {
             ("<Control><Alt>c", || PvMsg::CopySelection),
         ] {
             let t = sender.input_sender().clone();
-            if let Some(trigger) = gtk::ShortcutTrigger::parse_string(accel) {
+            if let Some(trigger) =
+                gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(accel))
+            {
                 sc.add_shortcut(gtk::Shortcut::new(
                     Some(trigger),
                     Some(gtk::CallbackAction::new(move |_, _| {

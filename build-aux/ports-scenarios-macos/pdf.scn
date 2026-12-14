@@ -1,0 +1,13 @@
+# the PDF reader: import a PDF, open it, go to pages, zoom, select text, highlight, come back to the page after a restart
+script=wait:1500,library:import=@S@/pdf,wait:3500,library:dump,read:1,wait:3000,reader:pdf-state,reader:pdf-lists,reader:pdf-goto=3,wait:600,reader:pdf-state,reader:pdf-view=single,wait:800,reader:pdf-state,reader:pdf-turn,wait:500,reader:pdf-state,reader:pdf-zoom=200,wait:600,reader:pdf-state,reader:pdf-zoom=width,wait:500,reader:pdf-select=quick brown,wait:500,reader:pdf-state,reader:pdf-style=underline,reader:pdf-highlight=blue,wait:500,reader:pdf-highlights,reader:pdf-state,quit
+lib=empty
+timeout=120
+ok=the PDF opens in the page view with 4 pages|^pdf_state: opened=true pages=4 page=1 zoom=width mode=Continuous
+ok=a page can be gone to|^pdf_state: opened=true pages=4 page=3 
+ok=single page mode turns to the next page|pdf_state: .*page=4 zoom=width mode=Single
+ok=zoom 200 percent is set|zoom=200 mode=Single
+ok=text is found and selected on the page|^pdf_select: page 4 text=Some\("quick brown"\)
+ok=a highlight is stored|^pdf_highlights: p4:"quick brown"
+ok=the highlight counts in the state|hl=1 
+ok=the contents and the footer caption exist|^pdf_lists: toc=[0-9]+ .*caption="1 of 4"
+no=no errors|panicked|CRITICAL

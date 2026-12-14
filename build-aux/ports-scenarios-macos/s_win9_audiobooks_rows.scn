@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:audiobooks=open=@W@/audio,wait:1500,library:audiobooks=state,wait:800,library:audiobooks=unselect=0,wait:1500,a11y-audit:,wait:300,dialog:ctrlw,wait:400,quit
+lib=empty
+timeout=120
+ok=win9_audiobooks_rows: Link Selected is on screen|^dialog_fit: title="Audiobooks" .* fits=true default_visible=true
+no=win9_audiobooks_rows: no errors or GTK warnings|panicked|CRITICAL

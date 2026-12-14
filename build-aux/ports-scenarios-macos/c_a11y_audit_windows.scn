@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,action:share,wait:600,a11y-audit:,action:devices,wait:900,a11y-audit:,action:vocab,wait:600,a11y-audit:,action:stats,wait:600,a11y-audit:,action:shortcuts,wait:500,a11y-audit:,edit:1,wait:3000,a11y-audit:,quit
+lib=empty
+timeout=120
+ok=c_a11y_audit_windows: the hook reports dialog_fit|^dialog_fit: 
+ok=c_a11y_audit_windows: the hook reports window_fit|^window_fit: 
+ok=c_a11y_audit_windows: the hook reports a11y|^a11y: 
+ok=c_a11y_audit_windows: the hook reports a11y-env|^a11y-env: 
+no=c_a11y_audit_windows: no errors|panicked|CRITICAL

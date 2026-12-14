@@ -5,6 +5,8 @@ Owner decision (2026-11): Windows comes **later**, through a package manager (**
 
 Status: living, platform not supported yet | Last reviewed: 2026-11-23 | Owner: area agent, reviewed by @adhadse
 
+> **Update 2026-12-10: the app now builds and starts in CI, see [port-windows-macos.md](port-windows-macos.md); the notes below are older.**
+>
 > **Nothing here has been built or run on Windows.** No Windows machine was available and the workspace has never
 > been compiled for a Windows target. The Rust changes compile and pass on Linux only. Treat every Windows file as
 > scaffolding until someone has run it.
@@ -28,7 +30,7 @@ Effort to winget/Scoop once there is a zip: **S**.
 | TLS key file mode | `crates/bookx-serve/src/cert.rs:58` | `OpenOptionsExt::mode(0o600)` | gated: on Windows the key is written with default ACLs of the profile folder (private to the user in practice). Review for the security checklist before shipping a share server on Windows | S | gated |
 | Other `std::os::unix` | `crates/bookx-backup/src/repo/source.rs:367`, `store.rs`, `crates/bookx-tts/src/download.rs:529,723` (`FileExt::read_at`/`write_at` -> `std::os::windows::fs::FileExt::seek_read`/`seek_write`), `bookx-tts/src/sink.rs:208` (`PermissionsExt`) | Unix | each needs a `cfg(windows)` branch; most are tests but `download.rs` and `sink.rs` are production code | M | open |
 | Library lock | `crates/bookx-store/src/guard.rs:73-87,255-330` | `/proc` | host name via `COMPUTERNAME` env; `pid_alive` assumed true (stale lock after a crash is never taken over); no network-share detection | S | open |
-| Read aloud sink | `crates/bookx-tts/src/sink.rs` | `pacat`, `pw-cat`, `aplay` | **none exist**: needs the `cpal` (WASAPI) sink, shared with audiobooks (`bookx-audio/src/player.rs`) | M | **blocker for read aloud and audiobooks** |
+| Read aloud sink | `crates/bookx-audio/src/sink.rs` | `pacat`, `pw-cat`, `aplay` | **none exist**: needs the `cpal` (WASAPI) sink, shared with audiobooks (`bookx-audio/src/player.rs`) | M | **blocker for read aloud and audiobooks** |
 | ONNX Runtime | `crates/bookx-tts/src/catalog_data.rs`, `models.rs` | Linux builds only | add `win-x64` `onnxruntime.dll` entries with pinned SHA-256 | M | open |
 | Media keys | `src/mpris.rs` | MPRIS over D-Bus (`zbus`) | no bus: feature is off. Real support: System Media Transport Controls through the `windows` crate (`unsafe`/COM: separate crate) | M | off |
 | External tools | `ebook-convert`, `ebook-meta` (Calibre), `espeak-ng` | `PATH` | add `C:\Program Files\Calibre2` lookup; espeak-ng is bundled | S | open |

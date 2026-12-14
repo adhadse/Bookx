@@ -2,7 +2,7 @@
 
 Bookx keeps its settings in one window with a list of 12 pages on the left and the settings of the chosen page on the
 right. Open it from the main menu (the hamburger button at the right of the library's header bar) → **Preferences**,
-with ++ctrl+comma++, or from the **Book** menu of the book editor. ++ctrl+page-down++ and ++ctrl+page-up++ go to the
+with ++ctrl+comma++ (++cmd+comma++ on a Mac, also in the *Bookx* menu → *Settings*), or from the **Book** menu of the book editor. ++ctrl+page-down++ and ++ctrl+page-up++ go to the
 next and previous page, ++ctrl+f++ jumps to the search (which also finds the choices of a drop-down, such as *Dark*).
 
 ![Preferences](assets/preferences-light.png#only-light)

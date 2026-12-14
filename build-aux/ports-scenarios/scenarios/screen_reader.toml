@@ -1,0 +1,3 @@
+title = "Narrator / NVDA read the library and the reader (needs a GTK with the AccessKit backend, not in MSYS2's build)"
+mode = "manual-only"
+why = "needs a screen reader and a person to judge the speech. Nothing to read yet: the GTK of the Windows bundle (MSYS2, no AccessKit) has no UI Automation backend (docs/port-windows-a11y.md); to be tried again with a GTK built with -Daccesskit=enabled"

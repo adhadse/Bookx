@@ -1,0 +1,12 @@
+title = "Read aloud settings page, saving a chapter and the book as audio with the silent mock voice, and a voice server that is not there"
+
+[[step]]
+env = { BOOKX_TTS_MOCK = "150", BOOKX_TTS_DIR = "{work}/tts" }
+mkdir = ["{work}/out"]
+
+[[step]]
+env = { BOOKX_TTS_MOCK = "150", BOOKX_TTS_DIR = "{work}/tts" }
+gui = "prefs:,wait:900,prefs:pick=Text to Speech,wait:300,prefs:search=Kokoro,wait:300,prefs:dump,prefs:search=,tts:engine=kokoro,tts:server=http://127.0.0.1:9,tts:dump,tts:test,tts:dump,wait:1000,tts:dump,dialog:close,wait:400,library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:tts-save:chapter:{work}/out/chapter.wav,wait:3500,reader:tts-save:book:{work}/out/book,wait:6000,quit"
+expect = ["^tts_settings: ", "^tts_save: "]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

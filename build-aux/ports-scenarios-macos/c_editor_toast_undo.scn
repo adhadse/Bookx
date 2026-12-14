@@ -1,0 +1,8 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:addfile=stray.css,editor:tool=fix,wait:800,editor:toast-info,editor:dump,editor:toast-action,wait:800,editor:toast-info,editor:dump,editor:toast-action,quit
+lib=empty
+timeout=120
+ok=c_editor_toast_undo: the hook reports editor_toast|^editor_toast: 
+ok=c_editor_toast_undo: the hook reports editor|^editor: 
+ok=c_editor_toast_undo: the hook reports editor_files|^editor_files: 
+ok=c_editor_toast_undo: the hook reports editor_toast_action|^editor_toast_action: 
+no=c_editor_toast_undo: no errors|panicked|CRITICAL

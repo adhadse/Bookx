@@ -62,6 +62,22 @@ class FromRef(unittest.TestCase):
         self.assertEqual(rv("from-ref", "refs/tags/nightly", "nightly").stdout.strip(), "")
 
 
+class ForRun(unittest.TestCase):
+    """The version a run names its files by: the tag's on a tag push, Cargo.toml's for a dry run."""
+
+    def test_a_tag_push_uses_the_tag(self):
+        self.assertEqual(rv("for-run", "refs/tags/v0.12.1", "v0.12.1", "0.12.0").stdout, "0.12.1\n")
+
+    def test_a_branch_run_uses_cargo_toml(self):
+        self.assertEqual(rv("for-run", "refs/heads/rel-desktop", "rel-desktop", "0.12.0").stdout, "0.12.0\n")
+
+    def test_a_tag_of_the_past_keeps_its_suffix(self):
+        self.assertEqual(rv("for-run", "refs/tags/v0.11.0-beta.1", "v0.11.0-beta.1", "0.11.0").stdout, "0.11.0-beta.1\n")
+
+    def test_it_needs_all_three_arguments(self):
+        self.assertNotEqual(rv("for-run", "refs/heads/x", "x").returncode, 0)
+
+
 class TagMatches(unittest.TestCase):
     def ok(self, tag, version):
         return rv("tag-matches", tag, version).returncode == 0

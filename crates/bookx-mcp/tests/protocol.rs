@@ -1278,8 +1278,12 @@ fn imports_only_from_allowed_folders() {
         .contains("outside")
     );
     assert!(
-        c.err("add_book_from_path", json!({"path": "/etc/passwd"}))
-            .contains("outside")
+        // a file that exists on every OS and is not under an allowed folder (`/etc/passwd` does not exist on Windows)
+        c.err(
+            "add_book_from_path",
+            json!({"path": std::env::current_exe().unwrap().to_str().unwrap()})
+        )
+        .contains("outside")
     );
     assert!(
         c.err(

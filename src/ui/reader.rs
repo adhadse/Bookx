@@ -6608,6 +6608,7 @@ impl SimpleComponent for Reader {
                 }
             }
             Input::Dev(c) => {
+                let c = crate::devtools::take_counted(&c).to_string();
                 let mut p = self.shared.cfg.borrow().reader.clone();
                 match c.as_str() {
                     "two" => p.layout = LayoutMode::TwoColumns,
@@ -7956,9 +7957,7 @@ impl SimpleComponent for Reader {
                     }
                     None => "Selection cleared".to_string(),
                 };
-                self.canvas
-                    .area
-                    .announce(&said, gtk::AccessibleAnnouncementPriority::Medium);
+                self.canvas.area.say(&said);
             }
             Input::SelectionKey(k) => {
                 if k == "clear" {

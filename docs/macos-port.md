@@ -5,6 +5,8 @@ a cask with a `.dmg`. This page is the honest state of that work.
 
 Status: living, platform not supported yet | Last reviewed: 2026-11-23 | Owner: area agent, reviewed by @adhadse
 
+> **Update 2026-12-10: the app now builds and starts in CI, see [port-windows-macos.md](port-windows-macos.md); the notes below are older.**
+>
 > **Nothing in this port has been run on macOS.** No Mac was available. The Rust changes compile and pass on Linux only
 > (`cargo test --workspace`); the macOS-only code paths (`cfg(target_os = "macos")`), the Homebrew files, the bundle
 > script and the workflow are **untested**. Do not announce macOS support before someone has built and used it on a Mac.
@@ -30,7 +32,7 @@ Size: S under a day, M a few days, L a week or more. "Done" means a Linux-safe c
 | Library lock | `crates/bookx-store/src/guard.rs:73-87` | `/proc/sys/kernel/hostname`, `/proc/<pid>` | host name falls back to `$HOSTNAME` ("this computer" when unset: macOS does not export it); `pid_alive` returns `true` on non-Linux, so a stale lock of a crashed Bookx is never taken over. Use `nix::unistd::gethostname` and `nix::sys::signal::kill(pid, None)`. | S | open; behaviour is safe but annoying |
 | Mount type of a path | `crates/bookx-store/src/guard.rs:255-330` (`/proc/self/mountinfo`) | detects network file systems for the lock | `getfsstat`/`statfs` through `nix` on macOS | S | open; without it the "library is on a network share" warning is silent |
 | Backup places | `crates/bookx-backup/src/places.rs` (`/proc/mounts`, `/run/media`, `$XDG_RUNTIME_DIR/gvfs`) | removable drive and network mount detection | list `/Volumes`, `statfs` type for `smbfs`/`nfs`/`webdav` | M | open; destinations still work through a chosen folder |
-| Read aloud sink | `crates/bookx-tts/src/sink.rs:59,75,151` | pipes PCM to `pacat`, `pw-cat`, `aplay` | **No such player on macOS** (`afplay` plays files, not a stream). Needs a native sink: `cpal` (CoreAudio) behind the existing sink trait; the roadmap already lists it (`docs/tts-notes.md`). Without it the app says "no audio player found". | M | **blocker for read aloud** |
+| Read aloud sink | `crates/bookx-audio/src/sink.rs:59,75,151` | pipes PCM to `pacat`, `pw-cat`, `aplay` | **No such player on macOS** (`afplay` plays files, not a stream). Needs a native sink: `cpal` (CoreAudio) behind the existing sink trait; the roadmap already lists it (`docs/tts-notes.md`). Without it the app says "no audio player found". | M | **blocker for read aloud** |
 | Audiobook player | `crates/bookx-audio/src/player.rs` (same players) | same | same `cpal` sink; decoding (Symphonia) and stretch are portable | M (shared with the above) | **blocker for audiobooks** |
 | ONNX Runtime download | `crates/bookx-tts/src/catalog_data.rs:6-11`, `models.rs:222-320` | only `linux-x64` and `linux-arm64` entries, `libonnxruntime.so` | add `osx-arm64` / `osx-x86_64` builds with pinned size and SHA-256 (`libonnxruntime.dylib`), `RUNTIME_LIB` per OS; or ship the dylib in the `.app` | M | open |
 | Speech phonemes | `espeak-ng` (command) | needs the program and `ESPEAK_DATA_PATH` | formula depends on `espeak-ng`; `macos-bundle.sh` bundles binary and data | S | scaffolded |

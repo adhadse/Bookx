@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <!-- hardened runtime (needed to notarize) refuses libraries signed by another team; read aloud loads the ONNX
+       Runtime that Bookx downloads at run time (signed by Microsoft), see docs/port-macos-real.md -->
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>

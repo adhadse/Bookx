@@ -1,0 +1,10 @@
+# the mini player bar while the audiobook player is minimised
+script=wait:1500,audio:add=@S@/Hörbuch ☕,wait:1500,audio:open=1,wait:600,audio:mini-state,audio:mini,wait:1500,audio:mini-state,audio:mini-press=speed=1.5,audio:dump,audio:mini-state,audio:mini-press=close,wait:800,audio:mini-state,audio:close,quit
+lib=empty
+timeout=120
+ok=while the full player shows there is no bar|^mini: host=main session=true bar=false mapped=false
+ok=minimising shows the bar below the page area, covering nothing|^mini: .*bar=true mapped=true .*overlap=false outside=0 parts=play,volume,speed,times,chapters,skip
+ok=the bar shows the title|title="Hörbuch ☕"
+ok=the speed menu of the bar sets the speed|^audio: state=[A-Za-z]+ pos=[0-9]+ chapter=1/2 speed=1.5 
+ok=closing the bar ends the session|^mini: host=main session=false bar=false
+no=no errors|panicked|CRITICAL

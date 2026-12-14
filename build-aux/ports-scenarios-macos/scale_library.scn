@@ -1,0 +1,11 @@
+# a library of 5000 books (a generated Calibre library imported by the CLI): the grid builds, Select All, a search with everything selected
+pre=python3 "$HERE/make-scale-calibre.py" "$D/cal" 5000
+pre=$CLI --library "$LIBDIR" library import-calibre "$D/cal" >/dev/null 2>&1
+script=wait:3000,library:grid,wait:5000,library:selcount,library:selectall,wait:3000,library:selcount,library:requery-time,library:search=tal,wait:3000,library:selcount,library:search=,wait:3000,library:selcount,quit
+lib=empty
+timeout=180
+ok=the cold start shows all 5000 books|^selcount: model=0 selected=0 items=5000
+ok=Select All selects all 5000 books and the models agree|^selcount: model=5000 selected=5000 items=5000
+ok=the grid model of 5000 books is rebuilt|^requery_time: books=5000 ms=[0-9]+
+ok=a search with everything selected keeps the list and the selection consistent|^selcount: model=[0-9]+ selected=[0-9]+ items=5000
+no=no errors|panicked|CRITICAL

@@ -46,7 +46,7 @@ fn library_keys() -> gtk::ShortcutController {
     let sc = gtk::ShortcutController::new();
     sc.set_scope(gtk::ShortcutScope::Local);
     for (accel, action) in super::shortcuts_dialog::library_local_shortcuts() {
-        if let Some(t) = gtk::ShortcutTrigger::parse_string(&accel) {
+        if let Some(t) = gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native(&accel)) {
             sc.add_shortcut(gtk::Shortcut::new(
                 Some(t),
                 Some(gtk::NamedAction::new(&action)),
@@ -1917,6 +1917,12 @@ impl LibraryView {
 
     /// The books or the notes view in the content area.
     fn show_content(&self) {
+        // a remembered Notes or Catalogues view is shown at start-up, before anything has built its page
+        match self.view {
+            View::Notes => self.ensure_notes(),
+            View::Catalogues => self.ensure_catalogues(),
+            _ => {}
+        }
         self.w.content.set_visible_child_name(match self.view {
             View::Notes => "notes",
             View::Catalogues => "catalogues",
@@ -5112,7 +5118,7 @@ impl SimpleComponent for LibraryView {
         // the sidebar has its own header bar and the content has its own, as in Files: the
         // separator runs all the way up
         let sidebar_header = adw::HeaderBar::new();
-        sidebar_header.set_show_start_title_buttons(false);
+        sidebar_header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         sidebar_header.set_show_end_title_buttons(false);
         let sidebar_view = adw::ToolbarView::new();
         sidebar_view.add_top_bar(&sidebar_header);
@@ -5152,7 +5158,7 @@ impl SimpleComponent for LibraryView {
         // title · add · search · menu. Everything else (browse panel, details, view options)
         // lives behind the menu, so the first impression is the books.
         let header = adw::HeaderBar::new();
-        header.set_show_start_title_buttons(false);
+        header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         let title = adw::WindowTitle::new(&tr("Home"), "");
         let sel_title = adw::WindowTitle::new(&trf("{} selected", &[&0]), "");
         let title_stack = gtk::Stack::new();
@@ -5921,7 +5927,7 @@ impl SimpleComponent for LibraryView {
             sc.set_propagation_phase(gtk::PropagationPhase::Bubble);
             let root_w = root.clone();
             sc.add_shortcut(gtk::Shortcut::new(
-                gtk::ShortcutTrigger::parse_string("<Control>v"),
+                gtk::ShortcutTrigger::parse_string(&crate::shortcuts::native("<Control>v")),
                 Some(gtk::CallbackAction::new(move |_, _| {
                     let tx = tx.clone();
                     root_w.display().clipboard().read_text_async(
@@ -7522,6 +7528,10 @@ impl SimpleComponent for LibraryView {
                             self.shared.cfg.borrow().device_sync.include_notes
                         );
                         eprintln!(
+                            "start_buttons_in_header: {}",
+                            self.w.header.shows_start_title_buttons()
+                        );
+                        eprintln!(
                             "close_button_in_header: {}",
                             self.w.header.shows_end_title_buttons()
                         );
@@ -7774,7 +7784,7 @@ impl SimpleComponent for LibraryView {
                     }
                     // `convertto=<target>:<path>` converts the selected (or first) book without dialogs
                     other if other.starts_with("convertto=") => {
-                        if let Some((id, dest)) = other[10..].rsplit_once(':') {
+                        if let Some((id, dest)) = crate::export::split_target_dest(&other[10..]) {
                             let book =
                                 self.selected.first().copied().or_else(|| {
                                     self.shared.lib.borrow().books.first().map(|b| b.id)

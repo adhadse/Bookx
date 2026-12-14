@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn plain_release_versions_and_the_version_rules_script() {
         let wf = read(".github/workflows/release.yml");
-        assert!(wf.contains("release-version.sh from-ref"), "tag to version");
+        assert!(wf.contains("release-version.sh for-run"), "tag to version");
         assert!(
             wf.contains("release-version.sh package-version"),
             "rpm version"

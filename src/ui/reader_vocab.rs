@@ -164,9 +164,7 @@ impl Reader {
 
     /// Tells the user and the screen reader what was done.
     pub(super) fn vocab_say(&self, text: String) {
-        self.canvas
-            .area
-            .announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
+        self.canvas.area.say(&text);
         let _ = self.sender.output(Output::Toast(text));
     }
 

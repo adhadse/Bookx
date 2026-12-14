@@ -1,0 +1,10 @@
+# Tests that fail on a port and cannot be fixed yet. build-aux/ports-verdict.sh reads this after the Windows and macOS test
+# steps (ports.yml and the release both run them; docs/port-tests.md, "A red test is a red step"):
+#   * a failing test that is NOT listed here turns the step, and so the job and the release, red;
+#   * a listed test that PASSES again also turns the step red: delete its line.
+# One line per test and per group, fields separated by `|` (all seven are required):
+#   label | group | crate | test | reason | owner | date
+# label: windows-x64, macos-arm64, macos-x86_64 or * (every port); group: test (cargo test --lib), integ, doc or app;
+# crate: the crate name, `bookx` for the app; test: the name as cargo prints it (`module::name`), or `*` for a crate that
+# does not build or time out. A flaky test does not belong here (it would turn the step red whenever it passes): fix it.
+# Keep this file empty. Every line needs an issue or a bugs.md row in the reason.

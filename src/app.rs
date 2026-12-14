@@ -62,6 +62,36 @@ impl std::fmt::Debug for UndoFn {
 }
 
 /// The title and the text of the page that replaces the opening page when a book cannot be opened.
+/// The size a new window gets: the wanted size, but at most 90 % of the monitor (in logical pixels, the task bar or
+/// dock takes some of the rest) and never below what the window can be laid out in.
+pub fn fit_window_size(w: i32, h: i32, monitor: (i32, i32)) -> (i32, i32) {
+    let (mw, mh) = monitor;
+    if mw <= 0 || mh <= 0 {
+        return (w, h);
+    }
+    (w.min(mw * 9 / 10).max(360), h.min(mh * 9 / 10).max(360))
+}
+
+/// [`fit_window_size`] for the monitor of this display, on Windows and macOS only: they do not keep a new window on the
+/// screen (1280 px wide is wider than a 1366 px laptop at 150 % scale, 911 logical px, and the window buttons ended up
+/// off screen; the editor's 1380x860 does not fit a 1280x800 screen either: Windows VM).
+pub fn fitted_to_screen(w: i32, h: i32) -> (i32, i32) {
+    use relm4::gtk::prelude::*;
+    if !cfg!(any(windows, target_os = "macos")) {
+        return (w, h);
+    }
+    match gtk::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_downcast::<gtk::gdk::Monitor>()
+    {
+        Some(m) => {
+            let g = m.geometry();
+            fit_window_size(w, h, (g.width(), g.height()))
+        }
+        None => (w, h),
+    }
+}
+
 pub fn open_error_texts(pdf: bool, error: &str) -> (String, String) {
     let title = if pdf {
         tr("Could not open the PDF")
@@ -345,6 +375,7 @@ impl SimpleComponent for App {
         }) {
             (win_w, win_h) = (w, h);
         }
+        (win_w, win_h) = fitted_to_screen(win_w, win_h);
         root.set_default_size(win_w, win_h);
         if cfg.maximized {
             root.maximize();
@@ -525,15 +556,14 @@ impl SimpleComponent for App {
         }
 
         // `bookx --edit file.epub [name …] [--select-text TEXT]` opens the book in the editor.
-        let edit_request =
-            crate::editor_state::parse_edit_args(&std::env::args().skip(1).collect::<Vec<_>>());
+        let edit_request = crate::editor_state::parse_edit_args(&crate::launch::command_line());
         if let Some(req) = edit_request.clone() {
             let tx = sender.input_sender().clone();
             glib::idle_add_local_once(move || tx.emit(Msg::EditFile(req)));
         }
         // `bookx bookx://open?id=3` (the scheme handler), `bookx file.epub …` (and "Open With" from the file
         // manager) and `bookx --doc file.epub` (import if needed, then read).
-        let launch = crate::launch::parse(&std::env::args().skip(1).collect::<Vec<_>>());
+        let launch = crate::launch::parse(&crate::launch::command_line());
         for uri in launch.links {
             let tx = sender.input_sender().clone();
             glib::idle_add_local_once(move || tx.emit(Msg::OpenUri(uri)));
@@ -554,6 +584,9 @@ impl SimpleComponent for App {
             let tx = sender.input_sender().clone();
             let cmds = crate::devtools::script();
             if !cmds.is_empty() {
+                // `until:window` = the main window is on screen
+                let w = root.clone();
+                crate::devtools::probe("window", move || w.is_mapped());
                 glib::idle_add_local_once(move || {
                     crate::devtools::run_script(cmds, move |c| tx.emit(Msg::Dev(c.to_string())));
                 });
@@ -1279,10 +1312,16 @@ impl SimpleComponent for App {
                             }
                         }
                         "win-dump" => eprintln!(
-                            "window: {}x{} maximized={}",
+                            "window: {}x{} maximized={} scale={} surface_scale={:.2} xft_dpi={} gtk={}.{}.{}",
                             self.window.width(),
                             self.window.height(),
-                            self.window.is_maximized()
+                            self.window.is_maximized(),
+                            self.window.scale_factor(),
+                            self.window.surface().map_or(0.0, |s| s.scale()),
+                            gtk::Settings::default().map_or(0, |s| s.gtk_xft_dpi() / 1024),
+                            gtk::major_version(),
+                            gtk::minor_version(),
+                            gtk::micro_version()
                         ),
                         "open-error" => {
                             let found = self.nav.visible_page().and_then(|p| {
@@ -2104,14 +2143,17 @@ impl SimpleComponent for App {
                         }
                     },
                     "reader" => {
+                        // commands for the readers that quit waits for are marked (`devtools::counted`)
                         if let Some(r) = &self.reader {
-                            r.emit(reader::Input::Dev(arg.to_string()));
+                            crate::devtools::sent_dev();
+                            r.emit(reader::Input::Dev(crate::devtools::counted(arg)));
                         }
                         if let Some(r) = &self.pdf {
                             r.emit(reader_pdf::Input::Dev(arg.to_string()));
                         }
                         if let Some(r) = &self.comic {
-                            r.emit(reader_comic::Input::Dev(arg.to_string()));
+                            crate::devtools::sent_dev();
+                            r.emit(reader_comic::Input::Dev(crate::devtools::counted(arg)));
                         }
                     }
                     "library" => self.library.emit(library::Input::Dev(arg.to_string())),
@@ -2120,7 +2162,10 @@ impl SimpleComponent for App {
                             e.emit(editor::Input::Dev(arg.to_string()));
                         }
                     }
-                    "quit" => relm4::main_adw_application().quit(),
+                    // behind the reader commands queued before it (see `devtools::quit_when_idle`)
+                    "quit" => crate::devtools::quit_when_idle(10_000, || {
+                        relm4::main_adw_application().quit()
+                    }),
                     _ => {}
                 }
             }
@@ -2490,16 +2535,24 @@ pub(crate) const EDITOR_SHORTCUTS: &[(&str, &str)] = &[
     (N_("Redo"), "<Control><Shift>z"),
 ];
 
+/// The key text handed to the Keyboard Shortcuts window: "@action" takes the keys the user has set for that action,
+/// and on a Mac the Control of the defaults is shown as Command (GTK 4 draws `<Control>` as ^ there).
+fn shortcut_keys(spec: &str, mac: bool, effective: impl Fn(&str) -> String) -> String {
+    let keys = match spec.strip_prefix('@') {
+        Some(action) => effective(action),
+        None => spec.to_string(),
+    };
+    crate::shortcuts::native_for(&keys, mac)
+}
+
 fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
     let dialog = adw::ShortcutsDialog::new();
     let section = |title: &str, items: &[(&str, &str)]| {
         let s = adw::ShortcutsSection::new(Some(&tr(title)));
         for (t, a) in items {
-            // "@action" takes the keys the user has set for that action
-            let keys = match a.strip_prefix('@') {
-                Some(action) => crate::shortcuts::current().effective(action).join(" "),
-                None => a.to_string(),
-            };
+            let keys = shortcut_keys(a, cfg!(target_os = "macos"), |action| {
+                crate::shortcuts::current().effective(action).join(" ")
+            });
             if !keys.is_empty() {
                 s.add(adw::ShortcutsItem::new(&tr(t), &keys));
             }
@@ -2559,7 +2612,23 @@ fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
 
 #[cfg(test)]
 mod shortcut_list_tests {
-    use super::{EDITOR_SHORTCUTS, LIBRARY_SHORTCUTS};
+    use super::{EDITOR_SHORTCUTS, LIBRARY_SHORTCUTS, shortcut_keys};
+
+    /// Bug 54: on macOS the window showed ^ (Control) while Cmd is what works.
+    #[test]
+    fn the_shortcuts_window_shows_command_on_a_mac_only() {
+        let eff = |a: &str| format!("<Control>{a}");
+        assert_eq!(shortcut_keys("<Control>c", true, eff), "<Meta>c");
+        assert_eq!(shortcut_keys("h n <Control>c", true, eff), "h n <Meta>c");
+        assert_eq!(shortcut_keys("@x", true, eff), "<Meta>x");
+        assert_eq!(
+            shortcut_keys("<Control><Shift>v", true, eff),
+            "<Meta><Shift>v"
+        );
+        assert_eq!(shortcut_keys("F9", true, eff), "F9");
+        assert_eq!(shortcut_keys("<Control>c", false, eff), "<Control>c");
+        assert_eq!(shortcut_keys("@x", false, eff), "<Control>x");
+    }
 
     fn resolved(list: &[(&str, &str)], title: &str) -> String {
         let (_, a) = list.iter().find(|(t, _)| *t == title).expect(title);
@@ -2624,5 +2693,23 @@ mod about_tests {
             translator_credits("Ana <ana@example.org>"),
             "Ana <ana@example.org>"
         );
+    }
+}
+
+#[cfg(test)]
+mod window_fit_tests {
+    use super::fit_window_size;
+
+    #[test]
+    fn a_window_is_never_wider_than_the_monitor() {
+        // a 1366x768 laptop at 150 % scale is 911x512 logical pixels
+        assert_eq!(fit_window_size(1280, 800, (911, 512)), (819, 460));
+        // a big screen leaves the saved size alone
+        assert_eq!(fit_window_size(1280, 800, (2560, 1440)), (1280, 800));
+        // the editor's own size on a 1280x800 screen
+        assert_eq!(fit_window_size(1380, 860, (1280, 800)), (1152, 720));
+        // no monitor information: unchanged; a tiny one still leaves a usable window
+        assert_eq!(fit_window_size(1280, 800, (0, 0)), (1280, 800));
+        assert_eq!(fit_window_size(1280, 800, (300, 200)), (360, 360));
     }
 }

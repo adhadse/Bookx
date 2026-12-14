@@ -1,0 +1,57 @@
+name: ports
+
+# Windows and macOS port spike (docs/port-windows-macos.md). This workflow is not part of the `required` gate in ci.yml and
+# nothing is published, only workflow artifacts (7 days), but a failing test turns it red (docs/port-tests.md, "A red test is
+# a red step"; the only exceptions are listed in build-aux/ports-known-failures.txt). It answers "does Bookx still build and start with
+# GTK 4 on Windows and macOS" and keeps the answer honest as the code moves.
+# Since the release work (docs/releasing.md, "Windows and macOS packages") the build itself is the reusable
+# package-desktop.yml, which release.yml calls too: what this run builds and tests is what a release attaches (here
+# unsigned: `sign` is off, so no secret is read).
+#
+# Per platform: (1) audit: `cargo check` of every GTK-free crate, all errors at once, (2) the unit tests of those
+# crates one by one (every crate runs even when one fails) with a pass/fail table and the list of failing tests,
+# (2b) their integration tests and doctests and the unit tests of the app (docs/port-tests.md), (3) release build of `bookx` + `bookx-cli`, (4) a portable bundle (a zip
+# with the GTK DLLs on Windows, Bookx.app on macOS), (5) a smoke test of the bundle (build-aux/ports-smoke.sh: CLI,
+# then the GUI opens a generated book and renders a page, with a screenshot).
+#
+# Windows builds with MSYS2 UCRT64 and the GNU Rust target: its packages (gtk4, libadwaita, gtksourceview5) are
+# current and install in a minute, while gvsbuild compiles GTK from source (about an hour) for an MSVC build.
+# macOS uses Homebrew's gtk4 and libadwaita. Actions are pinned by commit SHA like the other workflows.
+on:
+  workflow_dispatch:
+    inputs:
+      intel:
+        description: "Also build macOS Intel (slow, deferred: Homebrew compiles from source and often hits the timeout)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/ports.yml
+      - .github/workflows/package-desktop.yml
+      - build-aux/windows-bundle.sh
+      - build-aux/windows-zip.sh
+      - build-aux/macos-bundle.sh
+      - build-aux/macos-entitlements.plist
+      - build-aux/desktop-package-check.sh
+      - build-aux/ports-smoke.sh
+      - build-aux/ports-steps.sh
+      - build-aux/ports-verdict.sh
+      - build-aux/ports-known-failures.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ports-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    name: Windows and macOS
+    uses: ./.github/workflows/package-desktop.yml
+    with:
+      sign: false
+      with_tests: true
+      intel: ${{ inputs.intel == true }}
+    permissions:
+      contents: read

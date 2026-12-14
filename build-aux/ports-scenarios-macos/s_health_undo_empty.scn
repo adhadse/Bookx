@@ -1,0 +1,6 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:health=open,wait:800,library:health=undo,wait:1200,library:health=dump,library:health=trash-empty,wait:1000,library:health=dump,quit
+lib=empty
+timeout=120
+ok=health_undo_empty: undo takes back the whole import|^health: undone Imported 2 books
+ok=health_undo_empty: the undone books are in the trash, not erased|^health_trash: 2
+ok=health_undo_empty: emptying the trash erases them|^health: trash emptied 2

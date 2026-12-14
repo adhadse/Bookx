@@ -1,0 +1,3 @@
+title = "SmartScreen and Defender on the downloaded zip, installing under Program Files, OneDrive-redirected Documents, per-user vs all-users install"
+mode = "manual-only"
+why = "needs a downloaded (Mark-of-the-Web) copy on a real PC with a cloud account; the VM has Defender but no SmartScreen reputation or OneDrive"

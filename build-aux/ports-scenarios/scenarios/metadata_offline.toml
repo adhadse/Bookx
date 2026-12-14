@@ -1,0 +1,17 @@
+title = "Edit metadata (CLI and dialog); Fetch Metadata with the network off fails politely"
+
+[[step]]
+gui = "prefs:,wait:900,prefs:privacy-offline=on,wait:500,library:import={fix}/plain,wait:2500,library:select1,wait:800,library:editmeta,wait:2500,library:metadump,library:fetchmeta,wait:2500,library:metadump,wait:600,quit"
+expect = ["^metadump:", "^fetchmeta: true"]
+reject = ["panicked", "CRITICAL", "metadata request ok"]
+
+[[step]]
+copy = ["{fix}/second/second.epub", "{work}/meta/second.epub"]
+
+[[step]]
+cli = ["meta", "set", "{work}/meta/second.epub", "--title", "Changed Títle", "--author", "Zoë", "--tag", "ports"]
+exit = 0
+
+[[step]]
+cli = ["meta", "show", "{work}/meta/second.epub"]
+expect = ["Changed Títle", "Zoë"]

@@ -76,14 +76,24 @@ pub fn redact(text: &str, home: &str, user: &str) -> String {
     static MEDIA: OnceLock<Regex> = OnceLock::new();
 
     let mut s = text.to_string();
-    let home = home.trim_end_matches('/');
+    let home = home.trim_end_matches(['/', '\\']);
     if home.len() > 1 {
-        s = s.replace(home, "~");
+        // a path is written with either separator (Windows prints `\`, URLs and logs often `/`)
+        for variant in [
+            home.to_string(),
+            home.replace('\\', "/"),
+            home.replace('/', "\\"),
+        ] {
+            s = s.replace(&variant, "~");
+        }
     }
     // other people's or other machines' home folders and mounted drives (labels name people and devices)
-    s = rx(&HOMES, r"/(?:home|Users)/[^/\s:]+")
-        .replace_all(&s, "~")
-        .into_owned();
+    s = rx(
+        &HOMES,
+        r"(?:[A-Za-z]:)?(?:/(?:home|Users)/[^/\s:]+|\\Users\\[^\\\s:]+)",
+    )
+    .replace_all(&s, "~")
+    .into_owned();
     s = rx(&MEDIA, r"/(?:run/media|media)/[^/\s:]+(?:/[^/\s:]+)?")
         .replace_all(&s, "<media>")
         .into_owned();
@@ -215,12 +225,23 @@ fn on_off(b: bool) -> String {
     if b { "on" } else { "off" }.to_string()
 }
 
+/// The network line of the Flatpak sandbox: only a Flatpak build has one (a Windows or macOS build said it too).
+fn sandbox_feature(flatpak: bool) -> Option<(String, String)> {
+    flatpak.then(|| {
+        (
+            "Network (Flatpak sandbox)".to_string(),
+            "granted by the manifest".to_string(),
+        )
+    })
+}
+
 /// Collects the facts of this run; the settings are looked at, never copied (no passwords).
 pub fn gather(cfg: &crate::config::Config, books: usize) -> Facts {
     use relm4::{adw, gtk};
     let var = |k: &str| std::env::var(k).unwrap_or_default();
     let enabled = |b: bool| on_off(b);
-    let features = vec![
+    let flatpak = Path::new("/.flatpak-info").exists();
+    let mut features = vec![
         ("E-ink mode".to_string(), enabled(cfg.eink)),
         (
             "Library sharing server".to_string(),
@@ -232,16 +253,13 @@ pub fn gather(cfg: &crate::config::Config, books: usize) -> Facts {
         ),
         ("Footnote popups".to_string(), enabled(cfg.footnote_popups)),
         ("Read aloud engine".to_string(), cfg.tts.engine.clone()),
-        (
-            "Network (Flatpak sandbox)".to_string(),
-            "granted by the manifest".to_string(),
-        ),
     ];
+    features.extend(sandbox_feature(flatpak));
     Facts {
         version: crate::config::VERSION.to_string(),
         app_id: crate::config::APP_ID.to_string(),
         os: os_name(),
-        flatpak: Path::new("/.flatpak-info").exists(),
+        flatpak,
         desktop: var("XDG_CURRENT_DESKTOP"),
         session: var("XDG_SESSION_TYPE"),
         gtk: format!(
@@ -267,17 +285,72 @@ pub fn gather(cfg: &crate::config::Config, books: usize) -> Facts {
     }
 }
 
+/// The account name for the scrubbers: `USER` on Unix, `USERNAME` on Windows.
+pub fn current_user() -> String {
+    user_from(|k| std::env::var(k).ok())
+}
+
+fn user_from(get: impl Fn(&str) -> Option<String>) -> String {
+    ["USER", "USERNAME", "LOGNAME"]
+        .iter()
+        .filter_map(|k| get(k))
+        .find(|v| !v.trim().is_empty())
+        .unwrap_or_default()
+}
+
 /// The report for the running app, redacted.
 pub fn report(cfg: &crate::config::Config, books: usize) -> String {
     let home = directories::BaseDirs::new()
         .map(|d| d.home_dir().display().to_string())
         .unwrap_or_default();
-    let user = std::env::var("USER").unwrap_or_default();
+    let user = current_user();
     render(&gather(cfg, books), &home, &user)
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_flatpak_build_reports_the_sandbox_network_line() {
+        assert!(super::sandbox_feature(false).is_none());
+        assert_eq!(
+            super::sandbox_feature(true).unwrap().0,
+            "Network (Flatpak sandbox)"
+        );
+    }
+
+    #[test]
+    fn the_account_name_comes_from_user_or_username() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        assert_eq!(super::user_from(env(&[("USER", "anna")])), "anna");
+        assert_eq!(super::user_from(env(&[("USERNAME", "Anna")])), "Anna");
+        assert_eq!(
+            super::user_from(env(&[("USER", " "), ("USERNAME", "Anna")])),
+            "Anna"
+        );
+        assert_eq!(super::user_from(env(&[])), "");
+    }
+
+    #[test]
+    fn windows_home_folders_are_hidden_with_either_separator() {
+        let home = r"C:\Users\Anna Smith";
+        for text in [
+            r"opened C:\Users\Anna Smith\Books\x.epub",
+            "opened C:/Users/Anna Smith/Books/x.epub",
+            r"opened D:\Users\Bob\Books\x.epub",
+        ] {
+            let r = super::redact(text, home, "");
+            assert!(!r.contains("Anna") && !r.contains("Bob"), "{r}");
+            assert!(r.contains('~'), "{r}");
+        }
+    }
+
     use super::*;
 
     #[test]

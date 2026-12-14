@@ -3,9 +3,9 @@
 [![Please do not theme this app](https://stopthemingmy.app/badge.svg)](https://stopthemingmy.app)
 [![Downloads](https://img.shields.io/github/downloads/adhadse/Bookx/total?label=downloads&color=2ea44f)](https://github.com/adhadse/Bookx/releases)
 
-**A GNOME-native e-book library, reader and EPUB editor, written in Rust with GTK 4, libadwaita and [Relm4](https://relm4.org).**
+**An e-book library, reader and EPUB editor for Linux, Windows and macOS, written in Rust with GTK 4, libadwaita and [Relm4](https://relm4.org).**
 
-> Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**. Download it from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest); there are Linux (x86_64) files only for now.
+> Bookx is young (version 0.x). Keep a backup of anything you care about (Bookx can back up your library for you). Reports help us fix bugs: choose **Main Menu → Report a Problem**, read the log report, then **Open GitHub Issue**. Download it from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest) (Linux, Windows and macOS files, see the table below).
 
 📖 **Documentation: <https://bookx.adhadse.com>** (features, formats, limits, shortcuts, command line, devices, plugins)
 
@@ -22,12 +22,19 @@ This README is for people working on Bookx. What the app can and cannot do is de
 
 ## Status and scope
 
-- Version `0.12.0` (see [CHANGELOG.md](CHANGELOG.md)). Linux and GNOME (GTK ≥ 4.20, libadwaita ≥ 1.8) come first.
-  **GitHub Releases is the official channel** ([latest release](https://github.com/adhadse/Bookx/releases/latest): Flatpak bundle,
-  `.deb`, `.rpm`, tarball; signed, see the [install page](https://bookx.adhadse.com/install/)). Flathub and other package
-  managers (Homebrew, winget, Scoop) are planned for later, once the project has history ([docs/release-plan.md](docs/release-plan.md)).
-  macOS and Windows have bundling scaffolding only ([docs/macos-port.md](docs/macos-port.md),
-  [docs/windows-port.md](docs/windows-port.md)).
+- Version `0.12.0` (see [CHANGELOG.md](CHANGELOG.md)). Linux, Windows (x64) and macOS (Apple silicon) are all released; Linux has
+  had the most testing, the Windows and macOS versions less ([platform support](https://bookx.adhadse.com/platform-support/)).
+  **GitHub Releases is the official channel** ([latest release](https://github.com/adhadse/Bookx/releases/latest); files are signed,
+  see the [install page](https://bookx.adhadse.com/install/)). Flathub and other package
+  managers (Homebrew, winget, Scoop) are planned for later, once the project has history ([docs/release-plan.md](docs/release-plan.md);
+  packaging plans: [docs/macos-port.md](docs/macos-port.md), [docs/windows-port.md](docs/windows-port.md)).
+
+| System | Download | What to do | Needs |
+|---|---|---|---|
+| Linux (x86_64) | Flatpak bundle, `.rpm`, `.deb`, tarball | [Install on Linux](https://bookx.adhadse.com/install/); the Flatpak works on any distribution | native packages: GTK ≥ 4.20, libadwaita ≥ 1.8 |
+| Windows 10 or 11 (x64) | `bookx-<version>-windows-x64.zip` | unzip, run `bin\bookx.exe`; SmartScreen asks once ([steps](https://bookx.adhadse.com/install-windows/)) | nothing else; tried on Windows 11 only |
+| macOS 14+ (Apple silicon) | `bookx-<version>-macos-arm64.dmg` or `.zip` | drag to Applications; Gatekeeper asks once ([steps](https://bookx.adhadse.com/install-macos/)) | no Intel build yet; tried on macOS 26 and 27 |
+
 - Pronounced "Books" with the "s" replaced by "x" (an extension of something that manages your books), not "Book-ex".
 
 Where the work is going (details in the linked files, not repeated here):
@@ -47,7 +54,8 @@ Calibre's wireless "smart device" protocol (wireless sync is for KOReader only);
 
 Needs a recent stable Rust (1.85+), GTK ≥ 4.20, libadwaita ≥ 1.8 and GtkSourceView ≥ 5.6. Distro package
 lists (Fedora, Debian/Ubuntu, Arch) and optional run-time tools are in the
-[install page](https://bookx.adhadse.com/install/).
+[install page](https://bookx.adhadse.com/install/). The Windows zip and the macOS app are made by
+`build-aux/windows-bundle.sh` (MSYS2) and `build-aux/macos-bundle.sh` (Homebrew), run by the `package-desktop.yml` workflow.
 
 ```bash
 cargo run --release                 # build and run from the tree

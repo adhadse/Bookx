@@ -77,8 +77,8 @@ also finds settings, by their name, their description and their section, and ope
 
 - **High contrast.** When your desktop asks for high contrast, the reader draws black on white (or white on black in a dark
   style) with no grey text. A book's own colours are kept only if you chose *Original* in the colour menu.
-- **Reduced motion.** The animations of the interface (sliding panels, fading bars) follow GNOME's *Settings → Accessibility →
-  Enable Animations*. Bookx draws no animations of its own while you read; the page turns at once.
+- **Reduced motion.** The animations of the interface (sliding panels, fading bars) follow the system's animation setting (on GNOME:
+  *Settings → Accessibility → Enable Animations*). Bookx draws no animations of its own while you read; the page turns at once.
 - **Text size.** ++ctrl+plus++ / ++ctrl+minus++ change the size of the book text; the interface follows the desktop's text
   scaling.
 
@@ -94,7 +94,8 @@ long listening session.
 
 - Orca 51 was run against Bookx in an automated session (it finds the reading area, reads lines when its caret moves, and
   Page Down turns the page); nobody has done a long listening session, and other screen readers (NVDA, VoiceOver) are not
-  tested.
+  tested. On **Windows** screen readers do not work yet, because the toolkit in the download has no UI Automation support (see
+  [Install on Windows](install-windows.md#what-is-different-on-windows)); on a **Mac** VoiceOver was not tried.
 - Selection is by character, word and sentence; there is no caret that moves through the page text.
 - The text of fixed-layout books (pictures of pages) and comics is not readable by a screen reader. In a comic the
   page area is named with the title and the page ("Page 3 of 12"), the controls are named, and everything that the mouse

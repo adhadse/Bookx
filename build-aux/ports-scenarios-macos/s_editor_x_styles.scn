@@ -1,0 +1,7 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,edit:1,wait:3000,editor:x:put=OEBPS/style.css|p { color: red; font-size: 10px; margin: 0 }\n.unused { color: blue }\nh1 { font-family: Georgia§ serif; font-style: normal }\n,editor:x:styles=change|color|red|green;;scale|2;;italic|Georgia,wait:500,editor:cat=OEBPS/style.css,editor:x:ruleset-save=Mine;;scale|1.5;;remove|margin,editor:x:ruleset-list,editor:x:ruleset-load=Mine,wait:500,editor:cat=OEBPS/style.css,editor:x:unused-css,wait:500,editor:cat=OEBPS/style.css,editor:x:filter-list,editor:x:filter=font-style,wait:500,editor:cat=OEBPS/style.css,editor:x:styles=scale|abc,editor:dump,editor:cps,quit
+lib=empty
+timeout=120
+ok=editor_x_styles: a rule set is saved in the configuration|^editor_x: rulesets: Mine\(2\)$
+ok=editor_x_styles: Filter style information lists the properties with their counts|^editor_x: filter: .*font-size:
+ok=editor_x_styles: each style tool took a checkpoint|^editor_cps: Before: Transform Styles/Before: Transform Styles/Before: Remove Unused CSS/Before: Filter Style Information$
+no=editor_x_styles: no errors or GTK warnings|panicked|CRITICAL

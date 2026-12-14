@@ -1,0 +1,5 @@
+script=wait:1500,library:import=@S@/ui,wait:3500,library:wide,wait:300,library:record=empty|Ghost Book|Zed Author,library:record=isbn|0441013597,library:record=isbn|0441013598,wait:500,library:visible,library:replace=title|Ghost|Phantom,wait:400,library:search=phantom,wait:400,library:visible,library:search=ISBN,wait:400,library:visible,library:search=,library:marked=1,wait:300,library:search=marked:true,wait:400,library:visible,library:clearmarks,wait:300,library:search=marked:true,wait:400,library:visible,quit
+lib=empty
+timeout=120
+ok=lib12_records_replace_marks: search and replace changed the title of one book|replace: changed=1 skipped=0
+no=lib12_records_replace_marks: no errors or GTK warnings|panicked|CRITICAL

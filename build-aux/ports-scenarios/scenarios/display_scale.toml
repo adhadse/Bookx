@@ -1,0 +1,10 @@
+title = "The display scale: what GTK reports for the window (scale factor, surface scale, text DPI, GTK version) and that the first window fits the screen; run at 100, 125, 150, 175 and 200 % with vm.sh dpi"
+os = ["windows"]
+mode = "semi"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,wait:800,app:win-dump,read:1,wait:3500,shot:{shots}/display_scale-{tag}.png,wait:300,quit"
+expect = ["^window: \\d+x\\d+ maximized=\\w+ scale=\\d surface_scale=\\d+\\.\\d+ xft_dpi=\\d+ gtk=4\\.\\d+\\.\\d+"]
+reject = ["panicked", "CRITICAL"]
+exit = 0
+files = ["{shots}/display_scale-{tag}.png"]

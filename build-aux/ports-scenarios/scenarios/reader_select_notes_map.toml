@@ -1,0 +1,13 @@
+title = "Selecting text (handles, keyboard), highlights and notes in the sidebar, the book map, speed reading, vocabulary and reading statistics"
+
+[[step]]
+gui = "library:import={fix}/plain,wait:2500,read:1,wait:3500,reader:ui-dblclick,wait:700,reader:handles,reader:handle-drag=end:70:0,wait:600,reader:handles,reader:handle-clear,wait:300,reader:ksel=word+,wait:300,reader:ksel=word+,wait:300,reader:dump,reader:ksel=char-,wait:300,reader:selkey=commit,wait:700,reader:selkey=highlight,wait:700,reader:selkey=clear,wait:300,reader:bulk-highlights=40,reader:side-tab=notes,reader:side-open,wait:900,reader:side-state,reader:side-filter=|green||,reader:side-filter=,reader:side-act=0:recolor:green,wait:300,reader:side-act=0:note:Typed note,wait:300,reader:hl-count,reader:side-close,reader:map,wait:900,reader:map-dump,reader:map-key=End,reader:map-key=Home,reader:map-close,wait:400,reader:rsvp,wait:600,reader:rsvp-dump,reader:rsvp-play,wait:1500,reader:rsvp-pause,reader:rsvp-faster,reader:rsvp-step=5,reader:rsvp-back,reader:rsvp-close,wait:500,reader:rsvp-dump,reader:next,wait:500,reader:next,wait:500,close:,wait:1500,stats:dump,stats:show,wait:800,stats:dump,dialog:ctrlw,wait:300,quit"
+expect = [
+  "^handles: ",
+  "^side: ",
+  "^marks: highlights=\\d+",
+  "^book_map: ",
+  "^stats_sessions: \\d+",
+]
+reject = ["panicked", "CRITICAL", "Gtk-WARNING"]
+exit = 0

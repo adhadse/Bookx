@@ -1,6 +1,6 @@
 ---
-title: Bookx, an e-book library, reader and editor for GNOME
-description: Bookx is a free e-book library, reader and editor for GNOME, written in Rust. It keeps your books on your computer.
+title: Bookx, an e-book library, reader and editor for Linux, Windows and macOS
+description: Bookx is a free e-book library, reader and editor for Linux, Windows and macOS, written in Rust. It keeps your books on your computer.
 hide:
   - navigation
   - toc
@@ -11,8 +11,8 @@ hide:
 
 <section class="hero" markdown>
 <img class="hero-logo" src="assets/logo.svg" alt="" width="84" height="84">
-<h1 class="hero-title">Your books, at home on GNOME</h1>
-<p class="hero-lead">Bookx is a free e-book library, reader and editor. A native GTK 4 and libadwaita app, written in Rust. Your books stay on your computer.</p>
+<h1 class="hero-title">Your books, at home on your computer</h1>
+<p class="hero-lead">Bookx is a free e-book library, reader and editor. A GTK 4 and libadwaita app for Linux, Windows and macOS, written in Rust. Your books stay on your computer.</p>
 
 
 <div class="hero-actions" markdown>
@@ -22,7 +22,7 @@ hide:
 [GitHub](https://github.com/adhadse/Bookx){ .md-button }
 
 </div>
-<p class="hero-note">Free software, GPL-3.0-or-later. Download it from GitHub Releases (Linux: Flatpak, .deb, .rpm, tarball). Native builds need GNOME 49 or newer.</p>
+<p class="hero-note">Free software, GPL-3.0-or-later. Download it from GitHub Releases: Linux (Flatpak, .deb, .rpm, tarball), Windows (a zip you unzip and run) and macOS (Apple silicon). The Linux packages need GTK 4.20 and libadwaita 1.8 or newer; the Flatpak runs anywhere.</p>
 <div class="hero-shot">
 <img class="only-light" src="assets/library-banner-hero-light.png#only-light" alt="The Bookx library: a Continue Reading banner above a grid of book covers, with the sidebar on the left" width="1612" height="1160" fetchpriority="high">
 <img class="only-dark" src="assets/library-banner-hero-dark.png#only-dark" alt="The Bookx library: a Continue Reading banner above a grid of book covers, with the sidebar on the left" width="1612" height="1160" fetchpriority="high">

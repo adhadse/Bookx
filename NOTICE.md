@@ -45,6 +45,7 @@ generated in code.
 - `webpki-roots` 1 (CDLA-Permissive-2.0) in `bookx-serve`: trust anchors of the WebDAV client's HTTPS connections; already in the dependency tree through `ureq`. `rusqlite` (MIT, already used by `bookx-store`) reads and writes the Kobo database.
 - Backup encryption (`bookx-backup`, pure Rust, RustCrypto): `chacha20poly1305` 0.10 (MIT OR Apache-2.0) with its `aead` STREAM, `argon2` 0.5 (MIT OR Apache-2.0, Argon2id), `sha2` 0.10 (MIT OR Apache-2.0), `getrandom` 0.2 (MIT OR Apache-2.0), and for the incremental repository `hmac` 0.12 (MIT OR Apache-2.0, keyed blob ids and sub-keys), `subtle` 2 (BSD-3-Clause, constant-time id comparison) and `zeroize` 1 (MIT OR Apache-2.0, key wiping). Why these and not `age`: see `crates/bookx-backup/src/crypto.rs`.
 - Read aloud downloads (`bookx-tts`): `zip` 9 (MIT) reads the directory of the NuGet package of ONNX Runtime (no decompression through it; the member is inflated with `flate2`); the same `zip` crate as the rest of the application. The library itself (ONNX Runtime 1.31.1, MIT) is downloaded by the user from nuget.org or GitHub, never bundled.
+- Native audio output on Windows and macOS (`bookx-audio`, used by read aloud and audiobooks; not shipped yet): `cpal` 0.18 (Apache-2.0) with, on Windows, `windows` (MIT OR Apache-2.0; WASAPI) and, on macOS, `coreaudio-rs` (MIT OR Apache-2.0), `objc2` and its `objc2-*` framework bindings (Zlib OR Apache-2.0 OR MIT), `dasp_sample` (MIT OR Apache-2.0), `mach2` (BSD-2-Clause OR MIT OR Apache-2.0). On Linux they are only built with the `native` feature (ALSA, `alsa` MIT OR Apache-2.0).
 - Media keys for read aloud (`src/mpris.rs`): `zbus` 5 (MIT) used directly for the MPRIS service; it was already in the tree through `oo7`.
 - Password storage (`bookx-secrets`): `oo7` 0.5 (MIT; Secret Service client and Flatpak secrets portal, with `zbus`, `ashpd`, `async-io` and their dependencies, MIT / Apache-2.0 / MPL-2.0 where noted by those crates), `async-io` 2 (Apache-2.0 OR MIT). `oo7` 0.5 is the newest release that builds with the Rust version this project pins.
 - Password storage on macOS and Windows (`bookx-secrets`, only compiled there, not yet run): `keyring` 3.6 (MIT OR Apache-2.0) with its `security-framework` 2 and 3 (MIT OR Apache-2.0; macOS Keychain), `windows-sys` 0.60 (MIT OR Apache-2.0; Windows Credential Manager), `byteorder`, `zeroize`.
@@ -164,3 +165,9 @@ The list above names the crates that need a note. For completeness, the remainin
   Wikimedia Commons (<https://commons.wikimedia.org/wiki/Category:Little_Nemo_in_Slumberland>, tagged "Public domain") into the
   developer's cache (`~/.cache/bookx-testbooks`) so the comic pictures in the wiki can show a real comic. The pictures that show the
   pages (`wiki/docs/assets/reader-comic-*.png`) are published with the wiki, with credit to Winsor McCay on the Reading page.
+
+- Windows bundle only: `vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`, `msvcp140_1.dll` (Microsoft Visual C++ 2015-2022
+  runtime), copied from the build machine by `build-aux/windows-bundle.sh` next to `bookx.exe` so that the ONNX Runtime
+  (read aloud with Kokoro or Piper; built with MSVC and downloaded at run time) loads on a Windows that has no Visual C++
+  Redistributable. These are Microsoft "Distributable Code" that the Visual C++ Redistributable terms allow to be shipped
+  with an application (app-local deployment). They are Microsoft's, not covered by this project's licence.
