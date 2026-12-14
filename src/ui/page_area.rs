@@ -181,6 +181,25 @@ impl PageArea {
         this
     }
 
+    /// Asks the screen reader to say `text`, if the accessibility backend can: `gtk_accessible_announce` crashes on
+    /// a context without an `announce` vfunc (the test context of Windows and macOS), and `at_context()` of the
+    /// bindings panics when the backend is off (`GTK_A11Y=none`), so the context is fetched by hand.
+    pub fn say(&self, text: &str) {
+        use glib::translate::*;
+        // SAFETY: `gtk_accessible_get_at_context` returns a new reference or NULL (transfer full, nullable in practice);
+        // `from_glib_full` into an `Option` takes ownership of it and accepts NULL.
+        let ctx: Option<gtk::ATContext> = unsafe {
+            from_glib_full(gtk::ffi::gtk_accessible_get_at_context(
+                self.upcast_ref::<gtk::Accessible>().to_glib_none().0,
+            ))
+        };
+        if let Some(ctx) = ctx
+            && crate::a11y::context_can_announce(ctx.type_().name())
+        {
+            self.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
+        }
+    }
+
     /// Replaces the text a screen reader sees (after a page turn, a relayout or a new chapter).
     pub fn set_page(&self, page: PageText) {
         let imp = self.imp();

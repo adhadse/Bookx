@@ -94,7 +94,7 @@ long listening session.
 
 - Orca 51 was run against Bookx in an automated session (it finds the reading area, reads lines when its caret moves, and
   Page Down turns the page); nobody has done a long listening session, and other screen readers (NVDA, VoiceOver) are not
-  tested. On **Windows** screen reader support is off by default because it crashed the app (see
+  tested. On **Windows** screen readers do not work yet, because the toolkit in the download has no UI Automation support (see
   [Install on Windows](install-windows.md#what-is-different-on-windows)); on a **Mac** VoiceOver was not tried.
 - Selection is by character, word and sentence; there is no caret that moves through the page text.
 - The text of fixed-layout books (pictures of pages) and comics is not readable by a screen reader. In a comic the

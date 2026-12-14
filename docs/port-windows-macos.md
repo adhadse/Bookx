@@ -117,9 +117,12 @@ Not touched, still Linux-only at run time (the code compiles and degrades, nothi
 * **HiDPI** and fractional scaling (Windows 125/150 %, macOS Retina), multi-monitor.
 * **Input**: IME (Windows TSF, macOS input sources), dead keys, shortcuts (Ctrl vs Cmd: the app binds Ctrl; a Mac
   user expects Cmd), touchpad gestures, touch screens, drag and drop from Explorer/Finder, native file dialogs.
-* **Accessibility**: GTK 4 accessibility on Windows (UI Automation) and macOS (NSAccessibility) is much weaker than
-  AT-SPI on Linux; screen readers (NVDA, Narrator, VoiceOver) were not tried. This matters for a book reader and may be a
-  release blocker for those platforms.
+* **Accessibility**: GTK 4 speaks UI Automation (Windows) and NSAccessibility (macOS) only through its **AccessKit** backend
+  (`-Daccesskit=enabled`), which MSYS2's and Homebrew's GTK 4.24 do not include; without it GTK falls back to a test backend
+  that no screen reader can read. Measured on Windows: the UI Automation tree of the Bookx window is empty
+  ([port-windows-a11y.md](port-windows-a11y.md), which also has the fixed crash of that backend: announcing through it).
+  The same crash was possible on macOS and is fixed there too (not run on a Mac). Screen readers need a GTK built with
+  AccessKit; this may be a release blocker for those platforms.
 * **Look**: libadwaita on Windows/macOS: header bar with its own window buttons (the Windows screenshot shows them, drawn
   by GTK), no native menu bar on macOS, no dark mode following the system unless the settings backend is present (check
   `AdwStyleManager`), system emoji and icon theme.
