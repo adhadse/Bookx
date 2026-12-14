@@ -24,7 +24,7 @@ and macOS installs are on the [Install page](install.md).
 2. Check the download (it catches a damaged or swapped file). In PowerShell, in the folder you downloaded to:
 
     ```powershell
-    (Get-FileHash .\bookx-0.12.0-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
+    (Get-FileHash .\bookx-0.13.0-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
     Select-String 'windows-x64.zip' SHA256SUMS
     ```
 

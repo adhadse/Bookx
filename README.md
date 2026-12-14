@@ -22,7 +22,7 @@ This README is for people working on Bookx. What the app can and cannot do is de
 
 ## Status and scope
 
-- Version `0.12.0` (see [CHANGELOG.md](CHANGELOG.md)). Linux, Windows (x64) and macOS (Apple silicon) are all released; Linux has
+- Version `0.13.0` (see [CHANGELOG.md](CHANGELOG.md)). Linux, Windows (x64) and macOS (Apple silicon) are all released; Linux has
   had the most testing, the Windows and macOS versions less ([platform support](https://bookx.adhadse.com/platform-support/)).
   **GitHub Releases is the official channel** ([latest release](https://github.com/adhadse/Bookx/releases/latest); files are signed,
   see the [install page](https://bookx.adhadse.com/install/)). Flathub and other package

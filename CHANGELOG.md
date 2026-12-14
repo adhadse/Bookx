@@ -6,6 +6,10 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+Bookx now runs on Windows and macOS as well as Linux. These are the first Windows and macOS downloads: the builds are unsigned, so see the install pages for the one-time steps to open them.
+
 ### Added
 
 - The documentation and README present Bookx as an app for Linux, Windows and macOS (not only for GNOME): there are install pages for Windows and macOS (first start, where the data is, Open with, extras such as read aloud voices and spell check dictionaries), a platform support page that lists what differs between the three systems, and Windows and macOS entries in Troubleshooting. Pictures taken on real Windows and macOS systems are in the wiki.
@@ -455,7 +459,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/adhadse/Bookx/releases/tag/v0.13.0
 [0.12.0]: https://github.com/adhadse/Bookx/releases/tag/v0.12.0
 [0.11.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.11.0-beta.1
 [0.10.1-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.10.1-beta.1
