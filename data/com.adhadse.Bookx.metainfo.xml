@@ -104,6 +104,16 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.13.1" date="2026-12-15" type="stable">
+      <description>
+        <p>Window size and window buttons.</p>
+        <ul>
+          <li>The library, the reader and the book editor each remember their window size; opening a book no longer maximises the window</li>
+          <li>The close, minimise and maximise buttons show again when you move them to the left side of the title bar; with them there, the library switcher shows only its icon and the search button moves to the main header bar</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.13.1</url>
+    </release>
     <release version="0.13.0" date="2026-12-14" type="stable">
       <description>
         <p>Bookx now runs on Windows and macOS as well as Linux. The Windows and macOS builds are unsigned and have been tested on Windows 11 and macOS 26 and 27 only.</p>

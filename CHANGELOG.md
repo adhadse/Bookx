@@ -6,6 +6,8 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-15
+
 ### Changed
 
 - The library, the reader and the book editor each remember their window size. Opening a book no longer maximises the window: a view you never resized opens at the size of the one before it (issue #153).
@@ -467,7 +469,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/adhadse/Bookx/releases/tag/v0.13.1
 [0.13.0]: https://github.com/adhadse/Bookx/releases/tag/v0.13.0
 [0.12.0]: https://github.com/adhadse/Bookx/releases/tag/v0.12.0
 [0.11.0-beta.1]: https://github.com/adhadse/Bookx/releases/tag/v0.11.0-beta.1

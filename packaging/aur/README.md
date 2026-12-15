@@ -9,7 +9,7 @@ Two packages, both for x86_64:
 
 `bookx-git` (a `-git` package for the newest `main`) is not offered: `main` is not a release.
 
-Both are generated from the release version: `_pkgver` in each `PKGBUILD` is the Cargo version (`0.13.0`), `pkgver`
+Both are generated from the release version: `_pkgver` in each `PKGBUILD` is the Cargo version (`0.13.1`), `pkgver`
 drops the hyphens (a plain `0.12.0` is unchanged; an old `0.11.0-beta.1` became `0.11.0beta.1`, which Arch sorts before `0.11.0`). `build-aux/release-check.sh` fails when `_pkgver`
 differs from `Cargo.toml`, so a release cannot go out with a stale recipe.
 
@@ -33,7 +33,7 @@ line of `bookx-<version>-linux-x86_64.tar.gz` in the release's `SHA256SUMS`: com
 ```bash
 git clone ssh://aur@aur.archlinux.org/bookx-bin.git /tmp/aur-bookx-bin     # an empty repository is created on the first push
 cp packaging/aur/bookx-bin/{PKGBUILD,.SRCINFO} /tmp/aur-bookx-bin/
-cd /tmp/aur-bookx-bin && git add PKGBUILD .SRCINFO && git commit -m "bookx-bin 0.13.0" && git push
+cd /tmp/aur-bookx-bin && git add PKGBUILD .SRCINFO && git commit -m "bookx-bin 0.13.1" && git push
 ```
 
 Later releases: the same copy, commit and push. Automating this needs an SSH private key stored as a repository secret
