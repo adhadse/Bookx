@@ -12,7 +12,7 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ### Fixed
 
-- The close, minimise and maximise buttons were missing when you moved them to the left side of the title bar (GNOME Tweaks): the sidebar header bars of the library, the book editor, the PDF reader and the comic reader hid them (issue #153).
+- The close, minimise and maximise buttons were missing when you moved them to the left side of the title bar (GNOME Tweaks): the sidebar header bars of the library, the book editor, the PDF reader and the comic reader hid them (issue #153). With the buttons at the start edge (or on a Mac) the library switcher shows only its icon and the search button moves to the main header bar, so the sidebar header is not crowded.
 
 ## [0.13.0] - 2026-12-14
 

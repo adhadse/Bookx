@@ -275,6 +275,16 @@ pub fn start_window_buttons() -> bool {
     true
 }
 
+/// Does a `gtk-decoration-layout` string ("close,minimize,maximize:" or "appmenu:close") put a window button at the
+/// start edge? Only the part before the colon counts; "appmenu" and "icon" are not window buttons.
+pub fn layout_has_start_buttons(layout: &str) -> bool {
+    let start = layout.split(':').next().unwrap_or("");
+    layout.contains(':')
+        && start
+            .split(',')
+            .any(|b| matches!(b.trim(), "close" | "minimize" | "maximize"))
+}
+
 /// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
 /// close shortcut already (Ctrl+W, see `native`).
 pub fn mac_window_accels() -> &'static [(&'static str, &'static str)] {
@@ -931,6 +941,18 @@ mod tests {
                 .any(|a| Shortcuts::default().effective(&a.action).contains(&ctrl));
             assert!(!used, "{accel} is already a shortcut of Bookx");
         }
+    }
+
+    #[test]
+    fn only_the_part_before_the_colon_is_the_start_edge() {
+        assert!(layout_has_start_buttons("close,minimize,maximize:"));
+        assert!(layout_has_start_buttons("close:minimize,maximize"));
+        assert!(layout_has_start_buttons("icon,close:"));
+        assert!(!layout_has_start_buttons("appmenu:close"));
+        assert!(!layout_has_start_buttons(":minimize,maximize,close"));
+        assert!(!layout_has_start_buttons("icon:"));
+        assert!(!layout_has_start_buttons("close,minimize,maximize"));
+        assert!(!layout_has_start_buttons(""));
     }
 
     #[test]

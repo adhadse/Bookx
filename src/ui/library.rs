@@ -959,6 +959,8 @@ struct W {
     tags: gtk::Box,
     title: adw::WindowTitle,
     search_bar: gtk::SearchBar,
+    search_toggle: gtk::ToggleButton,
+    sidebar_header: adw::HeaderBar,
     split_tags: adw::OverlaySplitView,
     split_details: adw::OverlaySplitView,
     spinner: gtk::Spinner,
@@ -5488,7 +5490,33 @@ impl SimpleComponent for LibraryView {
         super::audit::name_menu_items(&library_btn);
         header.pack_end(&library_btn);
         sidebar_header.pack_end(&menu_btn);
-        sidebar_header.pack_end(&search_toggle);
+        {
+            // window buttons at the start edge crowd the sidebar header: the search button moves to the main header
+            let (side, main, btn) = (
+                sidebar_header.clone(),
+                header.clone(),
+                search_toggle.clone(),
+            );
+            let in_main = std::cell::Cell::new(false);
+            super::library_switcher::watch_buttons_at_start(move |start| {
+                if start == in_main.get() && btn.parent().is_some() {
+                    return;
+                }
+                if btn.parent().is_some() {
+                    if in_main.get() {
+                        main.remove(&btn);
+                    } else {
+                        side.remove(&btn);
+                    }
+                }
+                if start {
+                    main.pack_end(&btn);
+                } else {
+                    side.pack_end(&btn);
+                }
+                in_main.set(start);
+            });
+        }
         let device_btn = gtk::Button::new();
         device_btn.set_visible(false);
         device_btn.add_css_class("device-button");
@@ -6015,6 +6043,8 @@ impl SimpleComponent for LibraryView {
                 tags,
                 title,
                 search_bar,
+                search_toggle: search_toggle.clone(),
+                sidebar_header: sidebar_header.clone(),
                 split_tags,
                 split_details,
                 spinner,
@@ -6832,6 +6862,27 @@ impl SimpleComponent for LibraryView {
                     "select1" => {
                         let m = self.active_model();
                         let _ = m.select_item(0, true);
+                    }
+                    // `library:header-dump`: where the search button is and whether the switcher shows its name;
+                    // `library:decoration-layout=close:` changes the window button layout like GNOME Tweaks
+                    "header-dump" => eprintln!(
+                        "header: search_in={} switcher_label={}",
+                        if self.w.search_toggle.is_ancestor(&self.w.sidebar_header) {
+                            "sidebar"
+                        } else {
+                            "main"
+                        },
+                        match super::library_switcher::label_visible() {
+                            Some(true) => "shown",
+                            Some(false) => "hidden",
+                            None => "none",
+                        }
+                    ),
+                    a if a.starts_with("decoration-layout=") => {
+                        if let Some(st) = gtk::Settings::default() {
+                            // the script separator is a comma: `;` stands for it
+                            st.set_gtk_decoration_layout(Some(&a[18..].replace(';', ",")));
+                        }
                     }
                     "search-toggle" => {
                         let on = !self.w.search_bar.is_search_mode();
