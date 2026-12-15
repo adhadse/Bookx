@@ -66,6 +66,33 @@ pub fn update_label() {
     });
 }
 
+/// The window buttons are at the start edge of the window now (a Mac, or the user moved them to the left), so the
+/// first header bar is shorter of room and gives up the library name and the search button.
+pub fn buttons_at_start_now() -> bool {
+    cfg!(target_os = "macos")
+        || gtk::Settings::default()
+            .and_then(|s| s.gtk_decoration_layout())
+            .is_some_and(|l| crate::shortcuts::layout_has_start_buttons(&l))
+}
+
+/// Runs `f` with the current answer of [`buttons_at_start_now`] now and whenever the layout setting changes.
+pub fn watch_buttons_at_start(f: impl Fn(bool) + 'static) {
+    f(buttons_at_start_now());
+    if let Some(s) = gtk::Settings::default() {
+        s.connect_gtk_decoration_layout_notify(move |_| f(buttons_at_start_now()));
+    }
+}
+
+/// Is the library name shown in the switcher button (test hook).
+pub fn label_visible() -> Option<bool> {
+    LABEL.with(|l| {
+        l.borrow()
+            .as_ref()
+            .and_then(|w| w.upgrade())
+            .map(|w| w.is_visible())
+    })
+}
+
 pub fn build(ctx: &Ctx) -> gtk::MenuButton {
     let button = gtk::MenuButton::new();
     button.add_css_class("flat");
@@ -76,6 +103,12 @@ pub fn build(ctx: &Ctx) -> gtk::MenuButton {
     label.set_max_width_chars(18);
     content.append(&label);
     content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
+    {
+        // window buttons at the start edge leave the header no room for the name: icon and arrow only, the name stays
+        // in the tooltip and the accessible label
+        let label = label.clone();
+        watch_buttons_at_start(move |start| label.set_visible(!start));
+    }
     button.set_child(Some(&content));
     super::audit::label(&button, &tr("Switch library"));
     let pop = gtk::Popover::new();

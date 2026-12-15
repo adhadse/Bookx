@@ -268,11 +268,21 @@ pub fn native_for(accel: &str, mac: bool) -> String {
     }
 }
 
-/// Whether the library's header bars show the window buttons at their start edge. On a Mac they do: GTK draws the
-/// native close, minimise and zoom buttons at the top left (the reader had them, the library did not, so its window
-/// could not be closed or minimised with the mouse: found in a macOS VM). GNOME and Windows keep them at the end.
+/// Whether the header bars at the start edge show the window buttons. Always: libadwaita draws them only on the header
+/// bar that touches the window edge the user's layout puts them on (close at the left on a Mac, or after moving them
+/// in GNOME Tweaks), so a sidebar header that hid them made the buttons vanish (issue #153; on a Mac found in a VM).
 pub fn start_window_buttons() -> bool {
-    cfg!(target_os = "macos")
+    true
+}
+
+/// Does a `gtk-decoration-layout` string ("close,minimize,maximize:" or "appmenu:close") put a window button at the
+/// start edge? Only the part before the colon counts; "appmenu" and "icon" are not window buttons.
+pub fn layout_has_start_buttons(layout: &str) -> bool {
+    let start = layout.split(':').next().unwrap_or("");
+    layout.contains(':')
+        && start
+            .split(',')
+            .any(|b| matches!(b.trim(), "close" | "minimize" | "maximize"))
 }
 
 /// The shortcuts every Mac window has and GTK does not give it: (window action, accelerator). Cmd+W is Bookx's own
@@ -922,7 +932,7 @@ mod tests {
 
     #[test]
     fn a_mac_window_has_a_minimise_key_nobody_else_uses() {
-        assert_eq!(start_window_buttons(), cfg!(target_os = "macos"));
+        assert!(start_window_buttons());
         for (action, accel) in mac_window_accels() {
             assert!(action.starts_with("window."));
             let ctrl = native_for("<Control>x", false).replace('x', &accel[accel.len() - 1..]);
@@ -931,6 +941,18 @@ mod tests {
                 .any(|a| Shortcuts::default().effective(&a.action).contains(&ctrl));
             assert!(!used, "{accel} is already a shortcut of Bookx");
         }
+    }
+
+    #[test]
+    fn only_the_part_before_the_colon_is_the_start_edge() {
+        assert!(layout_has_start_buttons("close,minimize,maximize:"));
+        assert!(layout_has_start_buttons("close:minimize,maximize"));
+        assert!(layout_has_start_buttons("icon,close:"));
+        assert!(!layout_has_start_buttons("appmenu:close"));
+        assert!(!layout_has_start_buttons(":minimize,maximize,close"));
+        assert!(!layout_has_start_buttons("icon:"));
+        assert!(!layout_has_start_buttons("close,minimize,maximize"));
+        assert!(!layout_has_start_buttons(""));
     }
 
     #[test]

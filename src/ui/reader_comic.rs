@@ -2110,7 +2110,7 @@ impl SimpleComponent for ReaderComic {
         let side_header = adw::HeaderBar::new();
         side_header.set_show_back_button(false);
         side_header.set_show_end_title_buttons(false);
-        side_header.set_show_start_title_buttons(false);
+        side_header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         side_header.set_title_widget(Some(&adw::WindowTitle::new(&tr("Pages"), "")));
         let side_toolbar = adw::ToolbarView::new();
         side_toolbar.add_top_bar(&side_header);

@@ -26,6 +26,8 @@ pub const MACHINE_KEYS: &[&str] = &[
     "window_width",
     "window_height",
     "maximized",
+    "reader_window",
+    "editor_window",
     "favourites",
     "sidebar_view",
     "sidebar_open",

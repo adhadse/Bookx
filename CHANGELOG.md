@@ -6,6 +6,14 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- The library, the reader and the book editor each remember their window size. Opening a book no longer maximises the window: a view you never resized opens at the size of the one before it (issue #153).
+
+### Fixed
+
+- The close, minimise and maximise buttons were missing when you moved them to the left side of the title bar (GNOME Tweaks): the sidebar header bars of the library, the book editor, the PDF reader and the comic reader hid them (issue #153). With the buttons at the start edge (or on a Mac) the library switcher shows only its icon and the search button moves to the main header bar, so the sidebar header is not crowded.
+
 ## [0.13.0] - 2026-12-14
 
 Bookx now runs on Windows and macOS as well as Linux. These are the first Windows and macOS downloads: the builds are unsigned, so see the install pages for the one-time steps to open them.

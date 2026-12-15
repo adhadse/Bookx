@@ -820,6 +820,12 @@ impl SimpleComponent for Editor {
         win: adw::Window,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        if let Some(g) = shared.cfg.borrow().editor_window.filter(|g| g.is_sane()) {
+            win.set_default_size(g.width, g.height);
+            if g.maximized {
+                win.maximize();
+            }
+        }
         let opened = shared.lib.borrow().open_book(book_id);
         let book = match opened {
             Ok(b) => b,
@@ -1416,7 +1422,7 @@ impl SimpleComponent for Editor {
 
         let side_header = adw::HeaderBar::new();
         side_header.set_show_end_title_buttons(false);
-        side_header.set_show_start_title_buttons(false);
+        side_header.set_show_start_title_buttons(crate::shortcuts::start_window_buttons());
         side_header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
         let side_tb = adw::ToolbarView::new();
         side_tb.add_top_bar(&side_header);
@@ -1872,7 +1878,20 @@ impl SimpleComponent for Editor {
         {
             let tx = sender.input_sender().clone();
             let fc = force_close.clone();
-            win.connect_close_request(move |_| {
+            let shared = shared.clone();
+            win.connect_close_request(move |w| {
+                {
+                    let mut c = shared.cfg.borrow_mut();
+                    let g = crate::window_geometry::remember(
+                        c.editor_window,
+                        w.width(),
+                        w.height(),
+                        w.is_maximized(),
+                    );
+                    if g.is_some() {
+                        c.editor_window = g;
+                    }
+                }
                 if fc.get() {
                     glib::Propagation::Proceed
                 } else {
