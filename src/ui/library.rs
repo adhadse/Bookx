@@ -5490,33 +5490,6 @@ impl SimpleComponent for LibraryView {
         super::audit::name_menu_items(&library_btn);
         header.pack_end(&library_btn);
         sidebar_header.pack_end(&menu_btn);
-        {
-            // window buttons at the start edge crowd the sidebar header: the search button moves to the main header
-            let (side, main, btn) = (
-                sidebar_header.clone(),
-                header.clone(),
-                search_toggle.clone(),
-            );
-            let in_main = std::cell::Cell::new(false);
-            super::library_switcher::watch_buttons_at_start(move |start| {
-                if start == in_main.get() && btn.parent().is_some() {
-                    return;
-                }
-                if btn.parent().is_some() {
-                    if in_main.get() {
-                        main.remove(&btn);
-                    } else {
-                        side.remove(&btn);
-                    }
-                }
-                if start {
-                    main.pack_end(&btn);
-                } else {
-                    side.pack_end(&btn);
-                }
-                in_main.set(start);
-            });
-        }
         let device_btn = gtk::Button::new();
         device_btn.set_visible(false);
         device_btn.add_css_class("device-button");
@@ -5530,7 +5503,39 @@ impl SimpleComponent for LibraryView {
         // in a very narrow header the device button moves into the view options popover
         let device_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         device_slot.append(&device_btn);
+        // the search button lands here (right of the device button) when the window buttons are at the start edge
+        let search_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        search_slot.set_visible(false);
+        header.pack_end(&search_slot);
         header.pack_end(&device_slot);
+        {
+            // window buttons at the start edge crowd the sidebar header: the search button moves to the main header
+            let (side, slot, btn) = (
+                sidebar_header.clone(),
+                search_slot.clone(),
+                search_toggle.clone(),
+            );
+            let in_main = std::cell::Cell::new(false);
+            super::library_switcher::watch_buttons_at_start(move |start| {
+                if start == in_main.get() && btn.parent().is_some() {
+                    return;
+                }
+                if btn.parent().is_some() {
+                    if in_main.get() {
+                        slot.remove(&btn);
+                    } else {
+                        side.remove(&btn);
+                    }
+                }
+                if start {
+                    slot.append(&btn);
+                } else {
+                    side.pack_end(&btn);
+                }
+                slot.set_visible(start);
+                in_main.set(start);
+            });
+        }
         let device_more = gtk::Button::new();
         device_more.set_tooltip_text(Some(&tr("Connected e-reader: sync, send and manage books")));
         device_more.add_css_class("flat");
