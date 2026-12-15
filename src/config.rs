@@ -344,6 +344,9 @@ pub struct Config {
     pub window_width: i32,
     pub window_height: i32,
     pub maximized: bool,
+    /// The window size the reader and the book editor were left with (the library uses the three fields above).
+    pub reader_window: Option<crate::window_geometry::Geometry>,
+    pub editor_window: Option<crate::window_geometry::Geometry>,
     /// Set once the clean (v2) layout defaults were applied to an older config.
     #[serde(default = "missing_flag")]
     pub clean_ui_applied: bool,
@@ -464,6 +467,8 @@ impl Default for Config {
             window_width: 1280,
             window_height: 800,
             maximized: false,
+            reader_window: None,
+            editor_window: None,
             clean_ui_applied: true,
             saved_searches: Vec::new(),
             virtual_library: None,

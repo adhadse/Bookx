@@ -192,6 +192,7 @@ mod vocabulary;
 mod voice_download;
 mod web_accounts;
 mod web_import;
+mod window_geometry;
 mod work_groups;
 mod works;
 

@@ -18,6 +18,9 @@ them back. Your position is remembered per book.
 
 ## Pages and layout
 
+- **Window size:** the library, the reader and the book editor each remember the size they were left with. A view you
+  never resized opens at the size of the window you came from (opening a book no longer makes the window fill the
+  screen); resize or maximise it once and it stays that way.
 - **Two columns**, **single column** or **continuous scroll**, with real line-based pagination.
 - A progress slider for the whole book and, under it, the **footer** with the page, the chapter and the time left
   (you choose what it shows, see [The footer](#the-footer)).

@@ -2,7 +2,7 @@
 
 use crate::i18n::trf;
 use crate::i18n::{N_, tr};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use relm4::adw::{self, prelude::*};
@@ -12,6 +12,7 @@ use relm4::prelude::*;
 use crate::config::{APP_ID, APP_NAME, Config, Scheme, VERSION};
 use crate::ui::preferences::{self, PrefChange};
 use crate::ui::{Shared, SharedRef, editor, library, notes, reader, reader_comic, reader_pdf};
+use crate::window_geometry::{self, Geometry};
 
 pub struct App {
     shared: SharedRef,
@@ -27,7 +28,8 @@ pub struct App {
     force_epub: bool,
     reader_id: Option<u64>,
     loading: Option<u64>,
-    was_maximized: Option<bool>,
+    /// The window geometry the reader view was opened with; `None` while the library is showing.
+    reader_view: Rc<Cell<Option<Geometry>>>,
     pending_read: Option<u64>,
     editors: Rc<RefCell<Vec<(u64, Controller<editor::Editor>)>>>,
     /// The audiobook player, while one is open.
@@ -535,14 +537,21 @@ impl SimpleComponent for App {
         crate::ui::library_switcher::note_current(&shared.lib.borrow().root);
 
         // persist window geometry
+        let reader_view: Rc<Cell<Option<Geometry>>> = Rc::new(Cell::new(None));
         {
             let shared = shared.clone();
+            let reader_view = reader_view.clone();
             root.connect_close_request(move |w| {
                 let mut c = shared.cfg.borrow_mut();
-                c.maximized = w.is_maximized();
-                if !w.is_maximized() {
-                    c.window_width = w.width();
-                    c.window_height = w.height();
+                if let Some(applied) = reader_view.get() {
+                    // closed from the reader: the library keeps the size it had when the book was opened
+                    remember_reader_window(&mut c, applied, window_now(w));
+                } else {
+                    c.maximized = w.is_maximized();
+                    if !w.is_maximized() {
+                        c.window_width = w.width();
+                        c.window_height = w.height();
+                    }
                 }
                 c.save();
                 // a minimised audiobook saves its place and listening time with the window
@@ -605,7 +614,7 @@ impl SimpleComponent for App {
             force_epub: false,
             reader_id: None,
             loading: None,
-            was_maximized: None,
+            reader_view,
             pending_read: None,
             editors: Rc::new(RefCell::new(Vec::new())),
             audio: None,
@@ -668,9 +677,8 @@ impl SimpleComponent for App {
                     }
                 };
                 self.loading = Some(id);
-                // The reader opens maximised; the library size is restored when you come back.
-                self.was_maximized = Some(self.window.is_maximized());
-                self.window.maximize();
+                // Each view has the size it was left with; a view never resized keeps the size of the one before.
+                self.enter_reader_view();
 
                 let page = adw::NavigationPage::builder()
                     .title(tr("Opening"))
@@ -2416,9 +2424,94 @@ impl App {
     }
 
     fn restore_window(&mut self) {
-        if self.was_maximized.take() == Some(false) {
-            self.window.unmaximize();
+        self.leave_reader_view();
+    }
+
+    fn enter_reader_view(&mut self) {
+        if self.reader_view.get().is_some() {
+            return;
         }
+        let now = window_now(&self.window);
+        let applied = {
+            let mut c = self.shared.cfg.borrow_mut();
+            let lib = window_geometry::remember(
+                library_geometry(&c),
+                now.width,
+                now.height,
+                now.maximized,
+            );
+            if let Some(l) = lib {
+                set_library_geometry(&mut c, l);
+            }
+            window_geometry::target(c.reader_window, now)
+        };
+        apply_geometry(&self.window, applied);
+        self.reader_view.set(Some(applied));
+    }
+
+    fn leave_reader_view(&mut self) {
+        let Some(applied) = self.reader_view.take() else {
+            return;
+        };
+        let lib = {
+            let mut c = self.shared.cfg.borrow_mut();
+            remember_reader_window(&mut c, applied, window_now(&self.window));
+            library_geometry(&c)
+        };
+        if let Some(lib) = lib {
+            apply_geometry(&self.window, lib);
+        }
+    }
+}
+
+fn window_now(w: &impl IsA<gtk::Widget>) -> Geometry {
+    let win = w.dynamic_cast_ref::<gtk::Window>().expect("a window");
+    let w = win;
+    Geometry {
+        width: w.width(),
+        height: w.height(),
+        maximized: w.is_maximized(),
+    }
+}
+
+fn library_geometry(c: &crate::config::Config) -> Option<Geometry> {
+    Some(Geometry {
+        width: c.window_width,
+        height: c.window_height,
+        maximized: c.maximized,
+    })
+    .filter(Geometry::is_sane)
+}
+
+fn set_library_geometry(c: &mut crate::config::Config, g: Geometry) {
+    c.window_width = g.width;
+    c.window_height = g.height;
+    c.maximized = g.maximized;
+}
+
+/// Store the reader's size when the user changed it while the book was open (a reader that kept the size it opened
+/// with stays "unset", so it follows the library the next time).
+fn remember_reader_window(c: &mut crate::config::Config, applied: Geometry, now: Geometry) {
+    if now == applied {
+        return;
+    }
+    if let Some(g) = window_geometry::remember(
+        c.reader_window.or(Some(applied)),
+        now.width,
+        now.height,
+        now.maximized,
+    ) {
+        c.reader_window = Some(g);
+    }
+}
+
+fn apply_geometry(w: &impl IsA<gtk::Window>, g: Geometry) {
+    let w = w.upcast_ref::<gtk::Window>();
+    w.set_default_size(g.width, g.height);
+    if g.maximized {
+        w.maximize();
+    } else if w.is_maximized() {
+        w.unmaximize();
     }
 }
 

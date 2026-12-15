@@ -1126,6 +1126,12 @@ scenario clean_library 'library:wide,wait:300,library:dump,library:select1,wait:
 scenario continue_banner 'read:1,wait:3500,reader:next,wait:800,close:,wait:1500,library:dump,quit' '
     grep -q "^banner: true" <<<"$OUT"; check "\"Continue reading\" banner appears for a book in progress" $?'
 
+scenario window_size_per_view 'app:win-size=1024x700,wait:600,read:1,wait:3000,app:win-dump,app:win-size=1024x740,wait:800,close:,wait:1500,app:win-dump,read:1,wait:3000,app:win-dump,quit' '
+    W=$(grep "^window:" <<<"$OUT" | sed -E "s/^window: ([0-9]+x[0-9]+) maximized=([a-z]+).*/\1 \2/")
+    [ "$(sed -n 1p <<<"$W")" = "1024x700 false" ]; check "a reader that was never resized opens at the size of the library, not maximised" $?
+    [ "$(sed -n 2p <<<"$W")" = "1024x700 false" ]; check "coming back to the library restores its size" $?
+    [ "$(sed -n 3p <<<"$W")" = "1024x740 false" ]; check "the reader remembers the size it was left with" $?'
+
 scenario reading_stats 'read:1,wait:3500,reader:next,wait:500,reader:next,wait:500,stats:skew:60,reader:next,wait:500,close:,wait:1500,stats:dump,stats:show,wait:800,stats:dump,quit' '
     grep -q "^stats_sessions: 1" <<<"$OUT"; check "a reading session is recorded when the book is closed" $?
     P=$(grep "^stats_total_pages:" <<<"$OUT" | head -1 | cut -d" " -f2)
