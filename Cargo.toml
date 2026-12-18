@@ -76,6 +76,11 @@ sysinfo = { version = "0.38", default-features = false, features = ["system", "d
 # machine-translated locales). Default off: every other channel keeps all languages. See build.rs.
 reviewed-locales-only = []
 
+# TEST BUILDS ONLY, never in a release: a release-profile build that honours BOOKX_UPDATE_NO_SIGNATURE (a debug build always does).
+# The Windows and macOS update tests need a release-profile bundle and a local server that cannot sign. The release workflow
+# never sets it and `build-aux/release-check.sh` fails if it does.
+update-test = []
+
 [dev-dependencies]
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 wat = "1"

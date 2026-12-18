@@ -19,6 +19,10 @@ on:
         description: "macOS only: sign and notarize (needs the APPLE_* secrets)"
         type: boolean
         default: false
+      cargo_features:
+        description: "TEST BUILDS ONLY (never a release): extra cargo features of the app, e.g. update-test for the update tests (docs/update-notes.md)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -51,7 +55,9 @@ jobs:
             target
           key: macos-${{ inputs.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Build
-        run: cargo build --release --locked -p bookx -p bookx-cli
+        env:
+          FEATURES: ${{ inputs.cargo_features }}
+        run: cargo build --release --locked -p bookx -p bookx-cli ${FEATURES:+--features "bookx/$FEATURES"}
       - name: Import the signing certificate
         if: ${{ inputs.sign }}
         env:
@@ -112,7 +118,9 @@ jobs:
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
             mingw-w64-ucrt-x86_64-espeak-ng
       - name: Build
-        run: cargo build --release --locked -p bookx -p bookx-cli
+        env:
+          FEATURES: ${{ inputs.cargo_features }}
+        run: cargo build --release --locked -p bookx -p bookx-cli ${FEATURES:+--features "bookx/$FEATURES"}
       - name: Pure-logic tests
         run: cargo test --release --locked --workspace --lib
       - name: Bundle

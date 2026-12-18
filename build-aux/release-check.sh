@@ -138,6 +138,13 @@ PY
     else bad "release.yml publish/permission structure"; fi
 fi
 
+echo "==> update-test build feature"
+# the `update-test` cargo feature lets a release-profile build skip the update signature check: it is for the manual test builds
+# (package-native.yml, input cargo_features) only, and must never reach a release or the reusable release workflows
+if grep -n 'update-test' .github/workflows/release.yml .github/workflows/package-desktop.yml .github/workflows/_flatpak.yml Makefile packaging -r 2>/dev/null | grep -q .; then
+    bad "update-test is used by a release workflow or packaging file (it disables the update signature check)"
+else ok "no release workflow or packaging file enables the update-test feature"; fi
+
 echo "==> workflows"
 if python3 -c 'import yaml' 2>/dev/null; then
     if python3 - <<'PY'

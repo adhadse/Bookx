@@ -44,6 +44,10 @@ pub struct Memo {
     pub skipped: String,
 }
 
+/// The first version whose program can act as the swap helper (`bookx --apply-update`): the helper is the NEW
+/// program started from the staging folder, so a release older than this would just start as a normal app.
+pub const SWAP_HELPER_SINCE: &str = "0.14.0";
+
 /// A release that can replace this copy, and how.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
@@ -107,6 +111,13 @@ pub fn offer_for(release: &Release, kind: &Kind, arch: &str) -> Offer {
         kind::asset_name(kind, &release.version.to_string()).filter(|n| release.asset(n).is_some());
     if !matches!(action, Action::Manual(_)) && asset.is_none() {
         action = Action::Manual("This release has no download for this kind of install.");
+    }
+    let has_helper = bookx_update::version::Version::parse(SWAP_HELPER_SINCE)
+        .is_some_and(|min| release.version >= min);
+    if action == Action::SwapFolder && !has_helper {
+        action = Action::Manual(
+            "This version cannot install itself; download it from the release page.",
+        );
     }
     if !matches!(action, Action::Manual(_))
         && (release.asset(feed::SUMS_NAME).is_none()
@@ -255,10 +266,10 @@ fn transport() -> Box<dyn Transport + Send> {
     }
 }
 
-/// The signature check: always Sigstore, except that a debug build under test may skip it
-/// (`BOOKX_UPDATE_NO_SIGNATURE=1`); a release build cannot.
+/// The signature check: always Sigstore, except that a debug build or a build with the `update-test` feature
+/// may skip it under test (`BOOKX_UPDATE_NO_SIGNATURE=1`); a release build cannot.
 fn sums_check() -> Box<dyn Fn(&[u8], &[u8], &str) -> Result<(), bookx_update::UpdateError> + Send> {
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "update-test"))]
     if std::env::var_os("BOOKX_UPDATE_NO_SIGNATURE").is_some() {
         return Box::new(|_, _, _| Ok(()));
     }
@@ -894,6 +905,27 @@ mod tests {
             offer_for(&unsigned, &Kind::Deb, "x86_64").action,
             Action::Manual(_)
         ));
+    }
+
+    #[test]
+    fn a_release_without_the_swap_helper_is_not_installed_over_a_folder() {
+        let k = Kind::LinuxPortable { root: "/x".into() };
+        // 0.13.1 and older cannot act as the helper: show the page
+        let old = offer_for(&full("v0.13.1"), &k, "x86_64");
+        assert!(matches!(old.action, Action::Manual(_)));
+        // the first release with the helper and everything after it can
+        for t in ["v0.14.0", "v0.14.1", "v1.0.0", "v99.0.0"] {
+            assert_eq!(
+                offer_for(&full(t), &k, "x86_64").action,
+                Action::SwapFolder,
+                "{t}"
+            );
+        }
+        // a package install does not use the helper to install, so it is not held back
+        assert_eq!(
+            offer_for(&full("v0.13.1"), &Kind::Deb, "x86_64").action,
+            Action::PackageKit
+        );
     }
 
     fn offer(action: Action) -> Offer {

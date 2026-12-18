@@ -51,9 +51,15 @@ def tarball():
             i = tarfile.TarInfo(f"{top}/{name}")
             i.size, i.mode = len(data), mode_
             t.addfile(i, io.BytesIO(data))
-        add("usr/bin/bookx", f'#!/bin/sh\necho "fake bookx {version} $*" >> "$(dirname "$0")/../../ran.log"\n'.encode(), 0o755)
+        fake_bin = os.environ.get("FAKE_BIN")  # a REAL program as the new version: the swap helper is the new program
+        if fake_bin:
+            add("usr/bin/bookx", open(fake_bin, "rb").read(), 0o755)
+        else:
+            add("usr/bin/bookx", f'#!/bin/sh\necho "fake bookx {version} $*" >> "$(dirname "$0")/../../ran.log"\n'.encode(), 0o755)
+        add("usr/share/MARKER-NEW", f"new version {version}\n".encode())
         add("LICENSE", b"GPL\n")
-        add("usr/share/payload", os.urandom(1_500_000))
+        if not os.environ.get("FAKE_BIN"):
+            add("usr/share/payload", os.urandom(1_500_000))
     return buf.getvalue()
 
 

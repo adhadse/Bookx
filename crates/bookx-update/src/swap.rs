@@ -243,14 +243,40 @@ pub fn swap(job: &Job, retry: Duration) -> Result<(), UpdateError> {
     Ok(())
 }
 
+/// The variables a relaunch through Launch Services must carry over: `open` starts the app from
+/// `launchd`, which has none of this process's environment. The user's own settings
+/// (`BOOKX_*`, `XDG_*`, GTK and GSK switches, `HOME`, `TMPDIR`) are the ones that decide where the
+/// new instance keeps its data and how it draws.
+pub fn forwarded_env_names<I: IntoIterator<Item = String>>(names: I) -> Vec<String> {
+    let mut v: Vec<String> = names
+        .into_iter()
+        .filter(|n| {
+            n == "HOME"
+                || n == "TMPDIR"
+                || ["BOOKX_", "XDG_", "GTK_", "GSK_", "GDK_"]
+                    .iter()
+                    .any(|p| n.starts_with(p))
+        })
+        .filter(|n| !n.contains('=') && !n.is_empty())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
 /// Starts the program in `root` (a new process, not tied to this one).
 pub fn relaunch(root: &Path, exe_rel: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     {
         let _ = exe_rel;
-        Command::new("/usr/bin/open")
-            .arg("-n")
-            .arg(root)
+        let mut c = Command::new("/usr/bin/open");
+        c.arg("-n");
+        let names = std::env::vars_os().filter_map(|(k, _)| k.into_string().ok());
+        for n in forwarded_env_names(names) {
+            // `--env NAME` takes the value from this process
+            c.arg("--env").arg(n);
+        }
+        c.arg(root)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -587,6 +613,40 @@ mod tests {
         tree(&old_path(&j.root), "0", &[]);
         swap(&j, Duration::from_millis(10)).unwrap();
         assert_eq!(fs::read_to_string(j.root.join("VERSION")).unwrap(), "2");
+    }
+
+    #[test]
+    fn a_mac_relaunch_carries_the_users_settings_and_nothing_else() {
+        let names = [
+            "PATH",
+            "HOME",
+            "TMPDIR",
+            "BOOKX_LIBRARY",
+            "BOOKX_UPDATE_CURRENT",
+            "XDG_CONFIG_HOME",
+            "GSK_RENDERER",
+            "GTK_THEME",
+            "SSH_AUTH_SOCK",
+            "AWS_SECRET_ACCESS_KEY",
+            "bookx_lower",
+            "HOME",
+            "XDG_CACHE_HOME",
+        ];
+        let got = forwarded_env_names(names.iter().map(|s| s.to_string()));
+        assert_eq!(
+            got,
+            [
+                "BOOKX_LIBRARY",
+                "BOOKX_UPDATE_CURRENT",
+                "GSK_RENDERER",
+                "GTK_THEME",
+                "HOME",
+                "TMPDIR",
+                "XDG_CACHE_HOME",
+                "XDG_CONFIG_HOME"
+            ]
+        );
+        assert!(forwarded_env_names(Vec::<String>::new()).is_empty());
     }
 
     #[test]
