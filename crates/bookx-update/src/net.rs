@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const HOSTS: &[&str] = &[
-    "api.github.com",
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
@@ -20,18 +19,11 @@ const HOSTS: &[&str] = &[
 const MAX_HOPS: usize = 5;
 const USER_AGENT: &str = concat!("Bookx/", env!("CARGO_PKG_VERSION"), " (updates)");
 
-/// The result of a small GET.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Fetched {
-    pub status: u16,
-    pub body: Vec<u8>,
-    pub etag: Option<String>,
-}
-
 pub trait Transport {
-    /// A small document (the feed, `SHA256SUMS`, a signature bundle). `etag` makes the answer a
-    /// `304` with an empty body when nothing changed.
-    fn get(&self, url: &str, max: usize, etag: Option<&str>) -> Result<Fetched, UpdateError>;
+    /// Where `url` redirects to (the `Location` header of a redirect), without following it.
+    fn location(&self, url: &str) -> Result<String, UpdateError>;
+    /// A small document (`SHA256SUMS`, a signature bundle).
+    fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, UpdateError>;
     /// A big file, streamed. `progress(done, total)` returns `false` to stop.
     fn download(
         &self,
@@ -94,46 +86,42 @@ impl HttpTransport {
     }
 
     /// Follows redirects by hand, each hop checked.
-    fn open(
-        &self,
-        url: &str,
-        etag: Option<&str>,
-    ) -> Result<ureq::http::Response<ureq::Body>, UpdateError> {
+    fn open(&self, url: &str) -> Result<ureq::http::Response<ureq::Body>, UpdateError> {
         let mut url = url.to_string();
         for _ in 0..=MAX_HOPS {
             if !allowed(&url, self.loopback) {
                 return Err(UpdateError::Network(format!("refused to fetch {url}")));
             }
-            let mut req = self.agent.get(&url);
-            if let Some(e) = etag.filter(|e| e.len() < 200 && e.is_ascii() && !e.contains('\n')) {
-                req = req.header("If-None-Match", e);
-            }
-            let resp = req
-                .header(
-                    "Accept",
-                    "application/vnd.github+json, application/octet-stream, */*",
-                )
+            let resp = self
+                .agent
+                .get(&url)
+                .header("Accept", "application/octet-stream, */*")
                 .call()
                 .map_err(|e| UpdateError::Network(e.to_string()))?;
             let status = resp.status().as_u16();
             if (301..=308).contains(&status) && status != 304 {
-                let next = resp
-                    .headers()
-                    .get("location")
-                    .and_then(|v| v.to_str().ok())
-                    .ok_or_else(|| UpdateError::Network("a redirect without a target".into()))?;
-                let base =
-                    url::Url::parse(&url).map_err(|e| UpdateError::Network(e.to_string()))?;
-                url = base
-                    .join(next)
-                    .map_err(|e| UpdateError::Network(e.to_string()))?
-                    .to_string();
+                url = redirect_target(&url, &resp)?;
                 continue;
             }
             return Ok(resp);
         }
         Err(UpdateError::Network("too many redirects".into()))
     }
+}
+
+fn redirect_target(
+    from: &str,
+    resp: &ureq::http::Response<ureq::Body>,
+) -> Result<String, UpdateError> {
+    let next = resp
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| UpdateError::Network("a redirect without a target".into()))?;
+    let base = url::Url::parse(from).map_err(|e| UpdateError::Network(e.to_string()))?;
+    base.join(next)
+        .map(|u| u.to_string())
+        .map_err(|e| UpdateError::Network(e.to_string()))
 }
 
 impl Default for HttpTransport {
@@ -143,21 +131,27 @@ impl Default for HttpTransport {
 }
 
 impl Transport for HttpTransport {
-    fn get(&self, url: &str, max: usize, etag: Option<&str>) -> Result<Fetched, UpdateError> {
-        let mut resp = self.open(url, etag)?;
-        let status = resp.status().as_u16();
-        let etag = resp
-            .headers()
-            .get("etag")
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string);
-        if status == 304 {
-            return Ok(Fetched {
-                status,
-                body: Vec::new(),
-                etag,
-            });
+    fn location(&self, url: &str) -> Result<String, UpdateError> {
+        if !allowed(url, self.loopback) {
+            return Err(UpdateError::Network(format!("refused to fetch {url}")));
         }
+        let resp = self
+            .agent
+            .get(url)
+            .call()
+            .map_err(|e| UpdateError::Network(e.to_string()))?;
+        let status = resp.status().as_u16();
+        if !(301..=308).contains(&status) || status == 304 {
+            return Err(UpdateError::Network(format!(
+                "the server answered {status}, not a redirect"
+            )));
+        }
+        redirect_target(url, &resp)
+    }
+
+    fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, UpdateError> {
+        let mut resp = self.open(url)?;
+        let status = resp.status().as_u16();
         if !(200..300).contains(&status) {
             return Err(UpdateError::Network(format!(
                 "the server answered {status}"
@@ -172,7 +166,7 @@ impl Transport for HttpTransport {
         if body.len() > max {
             return Err(UpdateError::Network("the answer is too large".into()));
         }
-        Ok(Fetched { status, body, etag })
+        Ok(body)
     }
 
     fn download(
@@ -182,7 +176,7 @@ impl Transport for HttpTransport {
         max: u64,
         progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
     ) -> Result<(), UpdateError> {
-        let mut resp = self.open(url, None)?;
+        let mut resp = self.open(url)?;
         let status = resp.status().as_u16();
         if !(200..300).contains(&status) {
             return Err(UpdateError::Network(format!(
@@ -240,7 +234,7 @@ mod tests {
     #[test]
     fn only_github_over_https_is_allowed() {
         for u in [
-            "https://api.github.com/repos/adhadse/Bookx/releases/latest",
+            "https://github.com/adhadse/Bookx/releases/latest",
             "https://github.com/adhadse/Bookx/releases/download/v1.0.0/x",
             "https://objects.githubusercontent.com/github-production-release-asset/1",
             "https://release-assets.githubusercontent.com/x",
@@ -249,6 +243,8 @@ mod tests {
         }
         for u in [
             "http://github.com/x",
+            // the REST API is not used (it is rate limited per address): not an address the updater may fetch
+            "https://api.github.com/repos/adhadse/Bookx/releases/latest",
             "https://evil.example/x",
             "https://github.com.evil.example/x",
             "https://evilgithub.com/x",

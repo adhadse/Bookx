@@ -47,7 +47,7 @@ other devices connect to it, only while it is on and only with the password. The
 | Check Links in the editor | the web addresses found in the book | a plain request per link | stopped |
 | Dictionary downloads | download.wikdict.com, github.com | the file you ask for | stopped |
 | Voice and model downloads | huggingface.co, github.com | the file you ask for | stopped |
-| Look for a new Bookx release | api.github.com, github.com, objects.githubusercontent.com | a plain request for the newest release, once a day; the file you choose to install | stopped |
+| Look for a new Bookx release | github.com, objects.githubusercontent.com | a plain request for the newest release, once a day; the file you choose to install | stopped |
 | Deep Check: the KOReader download | github.com (koreader/koreader releases) | the file you ask for | stopped |
 | Read aloud with a voice server | the server address you enter | the text being read | not stopped |
 | Send by e-mail | the mail server you enter | the book and the message | not stopped |

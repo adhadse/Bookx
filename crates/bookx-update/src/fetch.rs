@@ -18,43 +18,31 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-const MAX_FEED: usize = 2 * 1024 * 1024;
 const MAX_SMALL: usize = 256 * 1024;
 const MAX_FILE: u64 = 2 * 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Check {
-    /// The feed has not changed since the last answer (the same ETag).
-    NotModified,
-    UpToDate {
-        etag: Option<String>,
-    },
-    Available {
-        release: Box<Release>,
-        etag: Option<String>,
-    },
+    UpToDate,
+    Available { release: Box<Release> },
 }
 
-/// Asks the feed whether a release newer than `current` exists.
+/// Asks where `feed_url` (the "latest release" page) redirects to, and whether that is newer than
+/// `current`.
 pub fn check_latest(
     t: &dyn Transport,
     feed_url: &str,
     origin: &feed::Origin,
     current: &str,
-    etag: Option<&str>,
 ) -> Result<Check, UpdateError> {
-    let got = t.get(feed_url, MAX_FEED, etag)?;
-    if got.status == 304 {
-        return Ok(Check::NotModified);
-    }
-    let release = feed::parse_latest_from(&got.body, origin).map_err(UpdateError::Network)?;
+    let loc = t.location(feed_url)?;
+    let release = feed::release_from_location(&loc, origin).map_err(UpdateError::Network)?;
     if version::is_newer(current, &release.tag) {
         Ok(Check::Available {
             release: Box::new(release),
-            etag: got.etag,
         })
     } else {
-        Ok(Check::UpToDate { etag: got.etag })
+        Ok(Check::UpToDate)
     }
 }
 
@@ -110,8 +98,8 @@ pub fn download_verified(
     };
 
     progress(Phase::Signature, 0, None);
-    let sums_body = t.get(&sums.url, MAX_SMALL, None)?.body;
-    let bundle_body = t.get(&bundle.url, MAX_SMALL, None)?.body;
+    let sums_body = t.get(&sums.url, MAX_SMALL)?;
+    let bundle_body = t.get(&bundle.url, MAX_SMALL)?;
     if cancelled(stop) {
         return Err(UpdateError::Cancelled);
     }
@@ -172,30 +160,25 @@ pub fn file_sha256(p: &Path) -> Result<String, UpdateError> {
 mod tests {
     use super::*;
     use crate::feed::Asset;
-    use crate::net::Fetched;
     use std::collections::HashMap;
     use std::sync::atomic::Ordering;
 
     const SUMS: &[u8] = include_bytes!("../tests/fixtures/SHA256SUMS");
     const BUNDLE: &[u8] = include_bytes!("../tests/fixtures/SHA256SUMS.sigstore.json");
 
-    /// A fake network: URL -> body.
+    /// A fake network: URL -> body, and where the "latest" page redirects.
     struct Fake {
         files: HashMap<String, Vec<u8>>,
-        etag: Option<String>,
+        latest: Option<String>,
     }
 
     impl Transport for Fake {
-        fn get(&self, url: &str, max: usize, etag: Option<&str>) -> Result<Fetched, UpdateError> {
-            if let (Some(want), Some(have)) = (&self.etag, etag)
-                && want == have
-            {
-                return Ok(Fetched {
-                    status: 304,
-                    body: vec![],
-                    etag: None,
-                });
-            }
+        fn location(&self, _url: &str) -> Result<String, UpdateError> {
+            self.latest.clone().ok_or_else(|| {
+                UpdateError::Network("the server answered 403, not a redirect".into())
+            })
+        }
+        fn get(&self, url: &str, max: usize) -> Result<Vec<u8>, UpdateError> {
             let body = self
                 .files
                 .get(url)
@@ -203,11 +186,7 @@ mod tests {
             if body.len() > max {
                 return Err(UpdateError::Network("too large".into()));
             }
-            Ok(Fetched {
-                status: 200,
-                body: body.clone(),
-                etag: self.etag.clone(),
-            })
+            Ok(body.clone())
         }
         fn download(
             &self,
@@ -251,7 +230,6 @@ mod tests {
         Release {
             tag: "v0.13.1".into(),
             version: version::Version::parse("0.13.1").unwrap(),
-            notes: String::new(),
             page_url: String::new(),
             assets: vec![
                 asset("SHA256SUMS", 657),
@@ -266,7 +244,10 @@ mod tests {
         files.insert(url("SHA256SUMS"), SUMS.to_vec());
         files.insert(url("SHA256SUMS.sigstore.json"), BUNDLE.to_vec());
         files.insert(url("bookx-0.13.1-windows-x64.zip"), payload.to_vec());
-        Fake { files, etag: None }
+        Fake {
+            files,
+            latest: None,
+        }
     }
 
     fn run(f: &Fake, dir: &Path, stop: &AtomicBool) -> Result<PathBuf, UpdateError> {
@@ -430,76 +411,47 @@ mod tests {
     }
 
     #[test]
-    fn the_feed_says_available_up_to_date_or_not_modified() {
-        let doc = |tag: &str| {
-            format!(
-                r#"{{"tag_name":"{tag}","html_url":"","body":"","draft":false,"prerelease":false,"assets":[]}}"#
-            )
-            .into_bytes()
+    fn the_latest_page_says_available_or_up_to_date() {
+        let loc = |tag: &str| {
+            Some(format!(
+                "https://github.com/adhadse/Bookx/releases/tag/{tag}"
+            ))
         };
-        let mut f = Fake {
+        let f = Fake {
             files: HashMap::new(),
-            etag: Some("\"e1\"".into()),
+            latest: loc("v0.14.0"),
         };
-        f.files
-            .insert("https://api.github.com/x".into(), doc("v0.14.0"));
-        match check_latest(
-            &f,
-            "https://api.github.com/x",
-            &feed::Origin::Github,
-            "0.13.1",
-            None,
-        )
-        .unwrap()
-        {
-            Check::Available { release, etag } => {
-                assert_eq!(release.tag, "v0.14.0");
-                assert_eq!(etag.as_deref(), Some("\"e1\""));
-            }
+        let ask = |f: &Fake, cur: &str| {
+            check_latest(
+                f,
+                "https://github.com/adhadse/Bookx/releases/latest",
+                &feed::Origin::Github,
+                cur,
+            )
+        };
+        match ask(&f, "0.13.1").unwrap() {
+            Check::Available { release } => assert_eq!(release.tag, "v0.14.0"),
             other => panic!("{other:?}"),
         }
-        assert!(matches!(
-            check_latest(
-                &f,
-                "https://api.github.com/x",
-                &feed::Origin::Github,
-                "0.14.0",
-                None
-            )
-            .unwrap(),
-            Check::UpToDate { .. }
-        ));
-        assert!(matches!(
-            check_latest(
-                &f,
-                "https://api.github.com/x",
-                &feed::Origin::Github,
-                "0.15.0",
-                None
-            )
-            .unwrap(),
-            Check::UpToDate { .. }
-        ));
-        assert_eq!(
-            check_latest(
-                &f,
-                "https://api.github.com/x",
-                &feed::Origin::Github,
-                "0.13.1",
-                Some("\"e1\"")
-            )
-            .unwrap(),
-            Check::NotModified
-        );
-        assert!(
-            check_latest(
-                &f,
-                "https://api.github.com/missing",
-                &feed::Origin::Github,
-                "0.13.1",
-                None
-            )
-            .is_err()
-        );
+        assert_eq!(ask(&f, "0.14.0").unwrap(), Check::UpToDate);
+        assert_eq!(ask(&f, "0.15.0").unwrap(), Check::UpToDate);
+        // a pre-release tag, a page that is not a release, an error answer
+        for bad in ["v0.15.0-beta.1", "../x"] {
+            let f = Fake {
+                files: HashMap::new(),
+                latest: loc(bad),
+            };
+            assert!(ask(&f, "0.13.1").is_err(), "{bad}");
+        }
+        let f = Fake {
+            files: HashMap::new(),
+            latest: Some("https://github.com/login".into()),
+        };
+        assert!(ask(&f, "0.13.1").is_err());
+        let f = Fake {
+            files: HashMap::new(),
+            latest: None,
+        };
+        assert!(ask(&f, "0.13.1").is_err());
     }
 }

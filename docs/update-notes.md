@@ -6,7 +6,7 @@ Internal notes (not for the wiki; users read `wiki/docs/install.md#update`). Cra
 ## What it does
 
 1. At start-up (8 s after the window opens, at most once in 24 h, switch in Preferences → General → Updates, on by default,
-   stopped by Offline mode) it asks `https://api.github.com/repos/adhadse/Bookx/releases/latest` with the stored ETag.
+   stopped by Offline mode) it asks `https://github.com/adhadse/Bookx/releases/latest`, a plain web address that redirects to `.../releases/tag/vX.Y.Z`. The REST API is not used: it answers `403` to anybody on a shared address (an office, a campus, a VPN, a CI runner: the macOS runner of the first CI run), a 24-hour check would fail for those users. Only the tag is read; the file addresses are built from it.
 2. A newer final release becomes the **Offer**: a banner above the library ("Bookx 0.14.0 is available" / **Update**, with a close
    button that skips that version). *Main menu → Check for Updates* asks again and says the result in a toast.
 3. **Update** starts the job (kind `Update`, in the Jobs panel, cancellable): fetch `SHA256SUMS` and `SHA256SUMS.sigstore.json`,
@@ -38,8 +38,7 @@ hand its work to the running one).
 
 ## Security (the §8 checklist of `docs/security.md`)
 
-- **Untrusted bytes.** The feed JSON (2 MB cap; drafts, pre-releases, odd tags, assets whose URL is not exactly
-  `https://github.com/adhadse/Bookx/releases/download/<tag>/<name>` are dropped), the signature bundle (256 KB), the archive. Tests:
+- **Untrusted bytes.** The tag in the redirect (only `vX.Y.Z` of a final release; every file address is built from it, so a hostile `Location` changes nothing else), the signed list and its bundle (256 KB each), the archive. Tests:
   `feed::tests`, `verify::tests` (mutations of a *real* bundle), `stage::tests` (zip slip, absolute, drive letters, backslash, links, hard
   links, bombs by count and size). No fuzz target yet (listed under P5 in `security.md`).
 - **Trust.** `verify.rs` checks, offline: the Fulcio chain to a pinned root (`trust.rs`), the Rekor signed entry timestamp with a pinned log
@@ -50,7 +49,7 @@ hand its work to the running one).
   **Limits:** a compromised release workflow or repository account still signs; the pinned anchors age (Sigstore rotation): the check then
   fails closed ("cannot verify") and the banner offers the release page; a Bookx release refreshes them with `build-aux/sigstore-trust.py`.
   Rekor v2 (Ed25519, checkpoints) bundles are not understood yet (also fails closed).
-- **Network.** Only `api.github.com`, `github.com`, `*.githubusercontent.com` over HTTPS, port 443, no credentials in the URL; redirects
+- **Network.** Only `github.com` and `*.githubusercontent.com` over HTTPS, port 443, no credentials in the URL; redirects
   followed by hand, every hop checked (`net::allowed`); sizes capped. Offline mode and the switch stop it. Privacy ledger and wiki updated.
 - **Executes something.** The helper is our own just-verified binary, started with fixed arguments (no shell, no `PATH`). PackageKit is a
   D-Bus call; privilege is the system's (polkit), we have no setuid and no `sudo`. macOS uses absolute `/usr/bin/open`, `/bin/kill`.

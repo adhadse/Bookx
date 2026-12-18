@@ -5,7 +5,7 @@
 
 Serves, on a free port (written to PORTFILE when ready):
 
-  /latest                          the "latest release" JSON of GitHub, for tag v<VERSION> (default 99.0.0)
+  /latest                          a redirect to /releases/tag/v<VERSION> (default 99.0.0), like GitHub's "latest release" page
   /download/v<VERSION>/<file>      the release files: the Linux tarball (an unpacked program folder with
                                    `usr/bin/bookx`, `LICENSE`), a `.deb`, an `.rpm`, a `.flatpak`, the Windows
                                    zip, `SHA256SUMS` and an empty `SHA256SUMS.sigstore.json`
@@ -17,7 +17,7 @@ check itself is tested in `crates/bookx-update` against a real release).
 MODE:  ok (default)  everything matches
        tampered      the tarball's bytes do not match the checksum in SHA256SUMS
        slow          the downloads are slow (the job is visible for a while)
-       none          the feed says the newest release is v0.0.1 (no update)
+       none          the newest release is v0.0.1 (no update)
 
 Every request path is appended to DIR/requests.log, so a test can count the requests the app made.
 """
@@ -81,22 +81,6 @@ files["SHA256SUMS.sigstore.json"] = b"{}"
 
 port_holder = {}
 
-
-def feed():
-    base = f"http://127.0.0.1:{port_holder['port']}"
-    return json.dumps({
-        "tag_name": tag,
-        "html_url": f"https://github.com/adhadse/Bookx/releases/tag/{tag}",
-        "body": "Fake release for the UI tests.",
-        "draft": False,
-        "prerelease": False,
-        "assets": [
-            {"name": n, "size": len(d), "browser_download_url": f"{base}/download/{tag}/{n}"}
-            for n, d in files.items()
-        ],
-    }).encode()
-
-
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -105,17 +89,11 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(log_path, "a") as f:
             f.write(self.path + "\n")
         if self.path == "/latest":
-            if self.headers.get("If-None-Match") == f'"{tag}"':
-                self.send_response(304)
-                self.end_headers()
-                return
-            body = feed()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("ETag", f'"{tag}"')
-            self.send_header("Content-Length", str(len(body)))
+            # like github.com/<repo>/releases/latest: a redirect to the page of the newest release
+            self.send_response(302)
+            self.send_header("Location", f"/releases/tag/{tag}")
+            self.send_header("Content-Length", "0")
             self.end_headers()
-            self.wfile.write(body)
             return
         prefix = f"/download/{tag}/"
         if self.path.startswith(prefix) and self.path[len(prefix):] in files:

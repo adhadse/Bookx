@@ -40,8 +40,6 @@ const ARM_SECS: u64 = 300;
 pub struct Memo {
     /// Unix seconds of the last answer from the feed.
     pub last_check: i64,
-    /// The feed's ETag, so a repeat ask costs nothing.
-    pub etag: String,
     /// A version the user chose to skip.
     pub skipped: String,
 }
@@ -398,11 +396,10 @@ pub fn check(manual: bool) {
     let (url, _) = feed_url();
     let origin = feed_origin();
     let current = current_version();
-    let etag = with_cfg(|c| c.update_memo.etag.clone()).filter(|e| !e.is_empty());
     glib::spawn_future_local(async move {
         let r = gio::spawn_blocking(move || {
             let t = transport();
-            fetch::check_latest(&*t, &url, &origin, &current, etag.as_deref())
+            fetch::check_latest(&*t, &url, &origin, &current)
         })
         .await;
         BUSY.set(false);
@@ -419,27 +416,9 @@ pub fn check(manual: bool) {
 
 fn finish_check(manual: bool, prev: State, r: Result<Check, bookx_update::UpdateError>) {
     match r {
-        Ok(Check::NotModified) => {
-            // the answer we already had: still the same offer
+        Ok(Check::UpToDate) => {
             with_cfg(|c| {
                 c.update_memo.last_check = now_secs();
-                c.save();
-            });
-            if let State::Available(_) = prev {
-                set_state(prev);
-            } else if manual {
-                // the feed says nothing changed, but we hold no offer: ask again without the ETag
-                with_cfg(|c| c.update_memo.etag.clear());
-                set_state(State::Idle);
-                check(true);
-            } else {
-                set_state(State::Idle);
-            }
-        }
-        Ok(Check::UpToDate { etag }) => {
-            with_cfg(|c| {
-                c.update_memo.last_check = now_secs();
-                c.update_memo.etag = etag.unwrap_or_default();
                 c.save();
             });
             set_state(State::Idle);
@@ -447,11 +426,10 @@ fn finish_check(manual: bool, prev: State, r: Result<Check, bookx_update::Update
                 say(trf("Bookx {} is the latest version", &[&current_version()]));
             }
         }
-        Ok(Check::Available { release, etag }) => {
+        Ok(Check::Available { release }) => {
             let offer = offer_for(&release, &install_kind(), &arch());
             let skipped = with_cfg(|c| {
                 c.update_memo.last_check = now_secs();
-                c.update_memo.etag = etag.unwrap_or_default();
                 c.save();
                 c.update_memo.skipped.clone()
             })
@@ -815,7 +793,6 @@ mod tests {
         Release {
             tag: tag.into(),
             version: Version::parse(tag).unwrap(),
-            notes: String::new(),
             page_url: format!("https://github.com/adhadse/Bookx/releases/tag/{tag}"),
             assets: names
                 .iter()
@@ -1027,7 +1004,6 @@ mod tests {
     fn the_memo_survives_a_round_trip_and_older_files_load() {
         let m = Memo {
             last_check: 5,
-            etag: "\"e\"".into(),
             skipped: "v0.14.0".into(),
         };
         let s = serde_json::to_string(&m).unwrap();

@@ -72,7 +72,7 @@ pub const LEDGER: [Connection; 17] = [
     },
     Connection {
         feature: N_("Look for a new Bookx release"),
-        destination: "api.github.com, github.com, objects.githubusercontent.com",
+        destination: "github.com, objects.githubusercontent.com",
         sends: N_(
             "a plain request for the newest release, once a day; the file you choose to install",
         ),
@@ -239,7 +239,7 @@ mod tests {
         assert!(c.offline_blocks);
         // it names the only hosts the updater may contact (`bookx_update::net`)
         assert!(
-            c.destination.contains("api.github.com")
+            c.destination.contains("github.com")
                 && c.destination.contains("objects.githubusercontent.com")
         );
         assert!(!c.sends.to_lowercase().contains("identifier"));
