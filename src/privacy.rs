@@ -1,7 +1,8 @@
 //! Privacy: the offline switch and the list of everything Bookx can connect to (roadmap X15,
-//! PP-C-8, PP-C-22, PP-G-18). Bookx has no telemetry, no account and no update check; every
-//! connection below is something the user started, and offline mode refuses the ones that go
-//! through the shared HTTP client, the Wikipedia/translate look-ups and the downloads.
+//! PP-C-8, PP-C-22, PP-G-18). Bookx has no telemetry and no account. Every connection below is something the user
+//! started, except one: the update check (once a day, on by default, switch in Preferences → General →
+//! Updates). Offline mode refuses the ones that go through the shared HTTP client, the
+//! Wikipedia/translate look-ups, the downloads and the update check.
 //!
 //! The wiki page *Privacy* repeats this list; the test `ledger_matches_the_wiki` keeps them in step.
 
@@ -20,7 +21,7 @@ pub struct Connection {
 }
 
 /// Every connection Bookx makes, and only when the user uses the feature.
-pub const LEDGER: [Connection; 16] = [
+pub const LEDGER: [Connection; 17] = [
     Connection {
         feature: N_("Fetch Metadata and covers"),
         destination: "openlibrary.org, covers.openlibrary.org, googleapis.com (Google Books), query.wikidata.org",
@@ -67,6 +68,14 @@ pub const LEDGER: [Connection; 16] = [
         feature: N_("Voice and model downloads"),
         destination: "huggingface.co, github.com",
         sends: N_("the file you ask for"),
+        offline_blocks: true,
+    },
+    Connection {
+        feature: N_("Look for a new Bookx release"),
+        destination: "api.github.com, github.com, objects.githubusercontent.com",
+        sends: N_(
+            "a plain request for the newest release, once a day; the file you choose to install",
+        ),
         offline_blocks: true,
     },
     Connection {
@@ -217,8 +226,22 @@ mod tests {
             LEDGER
                 .iter()
                 .all(|c| !c.feature.to_lowercase().contains("telemetry")
-                    && !c.feature.to_lowercase().contains("update")
                     && !c.feature.to_lowercase().contains("analytics"))
         );
+    }
+
+    #[test]
+    fn the_update_check_is_listed_and_offline_mode_stops_it() {
+        let c = LEDGER
+            .iter()
+            .find(|c| c.feature == "Look for a new Bookx release")
+            .expect("the update check is in the list");
+        assert!(c.offline_blocks);
+        // it names the only hosts the updater may contact (`bookx_update::net`)
+        assert!(
+            c.destination.contains("api.github.com")
+                && c.destination.contains("objects.githubusercontent.com")
+        );
+        assert!(!c.sends.to_lowercase().contains("identifier"));
     }
 }

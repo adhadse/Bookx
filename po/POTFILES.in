@@ -209,10 +209,12 @@ src/ui/sync_window.rs
 src/ui/trackers.rs
 src/ui/tts_player.rs
 src/ui/tts_settings.rs
+src/ui/update.rs
 src/ui/vocab.rs
 src/ui/vocab_list.rs
 src/ui/vocab_own.rs
 src/ui/vocab_settings.rs
 src/ui/wallabag.rs
+src/update.rs
 src/voice_download.rs
 src/web_import.rs

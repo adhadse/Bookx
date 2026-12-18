@@ -245,6 +245,7 @@ fn external_registrations() {
     super::mcp_settings::register();
     super::editor::prefs_page::register();
     super::privacy_settings::register();
+    super::update::register();
     super::reading_ruler::register();
     super::comic_settings::register();
     super::sync_prefs::register();

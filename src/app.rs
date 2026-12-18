@@ -316,6 +316,14 @@ impl SimpleComponent for App {
             );
         }
         crate::annotation_sync_ui::install(&shared);
+        {
+            // the update notice: toasts for what the check and the install report, then the daily check
+            let tx = sender.input_sender().clone();
+            crate::update::set_notifier(Rc::new(move |m| tx.emit(Msg::Toast(m))));
+            if !crate::safe_mode::active() {
+                crate::update::start(&shared);
+            }
+        }
         if !crate::safe_mode::active() {
             crate::ui::kosync::start_queue(&shared);
             crate::ui::share::restore(&shared);
@@ -348,6 +356,7 @@ impl SimpleComponent for App {
             relm4::main_adw_application().connect_shutdown(move |_| {
                 crate::ui::health::on_exit(&s2);
                 crate::applog::persist_trace_tail();
+                crate::update::on_shutdown();
             });
         }
         if let Some(r) = repaired {
@@ -482,6 +491,7 @@ impl SimpleComponent for App {
             add_action("vocab", Rc::new(move || tx.emit(Msg::ShowVocab)));
             let tx = sender.input_sender().clone();
             add_action("about", Rc::new(move || tx.emit(Msg::ShowAbout)));
+            add_action("check-updates", Rc::new(|| crate::update::check(true)));
             let tx = sender.input_sender().clone();
             add_action(
                 "report-problem",
@@ -2165,6 +2175,13 @@ impl SimpleComponent for App {
                         }
                     }
                     "library" => self.library.emit(library::Input::Dev(arg.to_string())),
+                    "update" => match arg {
+                        "ui" => crate::ui::update::dev("ui"),
+                        a if a.starts_with("answer=") || a.starts_with("prefs") => {
+                            crate::ui::update::dev(a)
+                        }
+                        a => crate::update::dev(a),
+                    },
                     "editor" => {
                         for (_, e) in self.editors.borrow().iter() {
                             e.emit(editor::Input::Dev(arg.to_string()));

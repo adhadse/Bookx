@@ -1,7 +1,8 @@
 # Privacy
 
-Bookx has **no telemetry, no analytics, no account and no update check**. It never contacts anyone on its own: every
-connection below happens because you used a feature that needs it. Your library, your notes and your reading history
+Bookx has **no telemetry, no analytics and no account**. The only thing it does on its own is look for a new release
+once a day (you can switch it off, see below). Every other connection below happens because you
+used a feature that needs it. Your library, your notes and your reading history
 stay in files on your computer (see [Library files](library.md#library-files-and-layout)).
 
 ## Offline mode
@@ -24,6 +25,11 @@ translation, online catalogues, web articles and news, link checks, dictionary a
 that offline mode is on instead of failing slowly. Books, notes, search, conversion, editing, reading aloud with a voice
 you already have and your backups keep working.
 
+The **update check** is the one connection Bookx makes without you asking. When Bookx starts it asks GitHub for the newest
+release, at most once a day, and sends nothing but that plain request (GitHub sees your address, like any website). You can
+switch it off in **Preferences → General → Updates**, and Offline mode stops it too. Downloading an update only starts when you
+click *Update*; see [Update](install.md#update).
+
 Servers you set up yourself are **not** stopped by the switch, because you chose their address: the voice server, the
 mail server, WebDAV folders, the sync server and Readwise. The OPDS server (Sync) is not a connection from your computer:
 other devices connect to it, only while it is on and only with the password. The environment variable
@@ -41,6 +47,7 @@ other devices connect to it, only while it is on and only with the password. The
 | Check Links in the editor | the web addresses found in the book | a plain request per link | stopped |
 | Dictionary downloads | download.wikdict.com, github.com | the file you ask for | stopped |
 | Voice and model downloads | huggingface.co, github.com | the file you ask for | stopped |
+| Look for a new Bookx release | api.github.com, github.com, objects.githubusercontent.com | a plain request for the newest release, once a day; the file you choose to install | stopped |
 | Deep Check: the KOReader download | github.com (koreader/koreader releases) | the file you ask for | stopped |
 | Read aloud with a voice server | the server address you enter | the text being read | not stopped |
 | Send by e-mail | the mail server you enter | the book and the message | not stopped |

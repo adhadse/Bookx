@@ -1218,9 +1218,6 @@ msgstr "Bookx peut télécharger {} (gratuit, fonctionne ensuite hors ligne) et 
 msgid "Bookx cannot write this format, so the book can only be saved as an EPUB."
 msgstr "Bookx ne peut pas écrire ce format : le livre ne peut être enregistré qu’en EPUB."
 
-msgid "Bookx has no telemetry, no account and no update check. It only connects when you use a feature that needs it."
-msgstr "Bookx n’a ni télémétrie, ni compte, ni vérification de mises à jour. Il ne se connecte que lorsque vous utilisez une fonction qui en a besoin."
-
 msgid "Bookx plugin for KOReader"
 msgstr "Extension Bookx pour KOReader"
 
@@ -12706,3 +12703,144 @@ msgstr "Livres audio liés à des livres numériques"
 
 msgid "Also show audiobooks that are linked to an e-book, with the e-book. Where you read and where you listen follow each other."
 msgstr "Montre aussi les livres audio liés à un livre numérique, avec le livre. L’endroit où vous lisez et celui où vous écoutez se suivent."
+
+msgid "Bookx has no telemetry and no account. It looks for a new release once a day (Preferences → General → Updates) and otherwise only connects when you use a feature that needs it."
+msgstr "Bookx n’a ni télémétrie ni compte. Il cherche une nouvelle version une fois par jour (Préférences → Général → Mises à jour) et ne se connecte sinon que lorsque vous utilisez une fonction qui en a besoin."
+
+msgid "Bookx updates"
+msgstr "Mises à jour de Bookx"
+
+msgid "Bookx was updated to {}"
+msgstr "Bookx a été mis à jour vers {}"
+
+msgid "Bookx will close, install the new version and open again. If a book editor has unsaved changes, Bookx asks about them first."
+msgstr "Bookx va se fermer, installer la nouvelle version et se rouvrir. Si un éditeur de livre contient des modifications non enregistrées, Bookx vous les demandera d’abord."
+
+msgid "Bookx {} is available"
+msgstr "Bookx {} est disponible"
+
+msgid "Bookx {} is available (you have {})"
+msgstr "Bookx {} est disponible (vous avez {})"
+
+msgid "Bookx {} is downloaded"
+msgstr "Bookx {} est téléchargé"
+
+msgid "Bookx {} is installed"
+msgstr "Bookx {} est installé"
+
+msgid "Bookx {} is installed; restart to use it"
+msgstr "Bookx {} est installé ; redémarrez pour l’utiliser"
+
+msgid "Bookx {} is ready"
+msgstr "Bookx {} est prêt"
+
+msgid "Bookx {} is ready to install"
+msgstr "Bookx {} est prêt à être installé"
+
+msgid "Bookx {} is the latest version"
+msgstr "Bookx {} est la dernière version"
+
+msgid "Check for Updates"
+msgstr "Rechercher des mises à jour"
+
+msgid "Check for updates"
+msgstr "Rechercher des mises à jour"
+
+msgid "Checking the download"
+msgstr "Vérification du téléchargement"
+
+msgid "Checking the signature"
+msgstr "Vérification de la signature"
+
+msgid "Close and Update"
+msgstr "Fermer et mettre à jour"
+
+msgid "Closing Bookx to install {}"
+msgstr "Fermeture de Bookx pour installer {}"
+
+msgid "Could not check for updates: {}"
+msgstr "Impossible de rechercher des mises à jour : {}"
+
+msgid "Dismiss the update notice"
+msgstr "Fermer l’avis de mise à jour"
+
+msgid "Download Page"
+msgstr "Page de téléchargement"
+
+msgid "Downloading Bookx {}"
+msgstr "Téléchargement de Bookx {}"
+
+msgid "Downloading {} MB"
+msgstr "Téléchargement de {} Mo"
+
+msgid "Downloading {} of {} MB"
+msgstr "Téléchargement de {} sur {} Mo"
+
+msgid "Install"
+msgstr "Installer"
+
+msgid "Install Bookx {}?"
+msgstr "Installer Bookx {} ?"
+
+msgid "Installing Bookx {}"
+msgstr "Installation de Bookx {}"
+
+msgid "Look for a new Bookx release"
+msgstr "Rechercher une nouvelle version de Bookx"
+
+msgid "Looks for a new Bookx release on GitHub when Bookx starts, at most once a day. Nothing about you or your books is sent. Offline mode stops it."
+msgstr "Recherche une nouvelle version de Bookx sur GitHub au démarrage de Bookx, au plus une fois par jour. Rien sur vous ni sur vos livres n’est envoyé. Le mode hors ligne l’empêche."
+
+msgid "Offline mode is on (Preferences → Privacy)"
+msgstr "Le mode hors ligne est activé (Préférences → Confidentialité)"
+
+msgid "Open Installer"
+msgstr "Ouvrir l’installateur"
+
+msgid "Open the Bookx {} installer?"
+msgstr "Ouvrir l’installateur de Bookx {} ?"
+
+msgid "Opened the package with your system's installer"
+msgstr "Le paquet a été ouvert avec l’installateur de votre système"
+
+msgid "Opened the update with your system's installer"
+msgstr "La mise à jour a été ouverte avec l’installateur de votre système"
+
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgid "Restart and Update"
+msgstr "Redémarrer et mettre à jour"
+
+msgid "The update could not be installed: {}"
+msgstr "La mise à jour n’a pas pu être installée : {}"
+
+msgid "The update failed: {}"
+msgstr "La mise à jour a échoué : {}"
+
+msgid "The update is downloaded. Your system's installer opens to install it."
+msgstr "La mise à jour est téléchargée. L’installateur de votre système s’ouvre pour l’installer."
+
+msgid "Unpacking"
+msgstr "Décompression"
+
+msgid "Update"
+msgstr "Mettre à jour"
+
+msgid "Update Bookx to {}?"
+msgstr "Mettre à jour Bookx vers {} ?"
+
+msgid "Update to Bookx {}"
+msgstr "Mettre à jour vers Bookx {}"
+
+msgid "Updates"
+msgstr "Mises à jour"
+
+msgid "You have Bookx {}"
+msgstr "Vous avez Bookx {}"
+
+msgid "Your system will ask for your password to install the update. Bookx keeps running; restart it afterwards to use the new version."
+msgstr "Votre système vous demandera votre mot de passe pour installer la mise à jour. Bookx reste en cours d’exécution ; redémarrez-le ensuite pour utiliser la nouvelle version."
+
+msgid "a plain request for the newest release, once a day; the file you choose to install"
+msgstr "une simple requête pour la dernière version, une fois par jour ; le fichier que vous choisissez d’installer"

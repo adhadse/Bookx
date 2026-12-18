@@ -108,10 +108,10 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
     `espeak-ng` (voices for [read aloud](read-aloud.md)) and the command-line tool:
     `flatpak run --command=bookx-cli com.adhadse.Bookx --help`.
 
-    **Updating:** the bundle has no automatic updates. When a new version is out, download its bundle and run the same
-    `flatpak install --user ./bookx-<new version>-x86_64.flatpak` again: it replaces the old one and keeps your
-    settings. Watch the [releases page](https://github.com/adhadse/Bookx/releases) (or use "Watch → Custom → Releases"
-    on GitHub) to hear about new versions.
+    **Updating:** Bookx tells you when a new version is out, and *Update* downloads its bundle and opens it in your system's
+    installer (see [Update](#update)). By hand it is the same command again:
+    `flatpak install --user ./bookx-<new version>-x86_64.flatpak` replaces the old one and keeps your settings. There is no
+    automatic update from Flathub yet; that comes when Bookx is on Flathub.
 
     **If it does not work:** `flatpak install` says "runtime not found" when Flathub is not added (run the first
     command above). `error: Flatpak system operation ... not allowed` means you left out `--user`. Start from a
@@ -153,9 +153,21 @@ same way; your library and settings stay where they are.
 - Tarball: copy the new tree over the old one.
 - Windows: unzip the new zip into a new folder; macOS: replace `Bookx.app`. See [Install on Windows](install-windows.md#install-update-and-remove) and [Install on macOS](install-macos.md#install-update-and-remove).
 
-Bookx has **no automatic update check and never contacts GitHub by itself**: the app makes no network request you did not
-ask for. Watch the releases (on GitHub: *Watch* → *Custom* → *Releases*, or the releases Atom feed
-`https://github.com/adhadse/Bookx/releases.atom`) to hear about new versions. What changed is in the
+**Bookx tells you about updates.** When it starts (at most once a day) it asks GitHub for the newest release, and when there is one a
+notice appears above the library. Click **Update**: Bookx downloads the right file for the way you installed it as a background
+job (the Jobs panel shows it and has a Cancel button), checks it against the release's signed checksums, and then asks before it
+closes or installs anything:
+
+- **Tarball, Windows zip, macOS app:** Bookx asks to close, replaces its own folder and opens again. A book editor with unsaved
+  changes asks about them first.
+- **`.deb` and `.rpm`:** your system's package service installs it and asks for your password; restart Bookx afterwards.
+- **Flatpak bundle:** the downloaded bundle opens in your system's installer (GNOME Software). Bookx cannot install itself from inside
+  its sandbox.
+- **Arch (AUR), built from source, Intel Macs:** the notice opens the release page.
+
+A download that does not match the signature of the release workflow (see [Verify your download](#verify-your-download)) is
+thrown away. Check for an update yourself with main menu → *Check for Updates*. To stop the daily check, switch off
+**Preferences → General → Updates**, or turn on Offline mode ([Privacy](privacy.md)). What changed is in the
 [changelog](https://github.com/adhadse/Bookx/blob/main/CHANGELOG.md). Your version is shown in the main menu → *About Bookx* → *Troubleshooting*.
 
 ## Uninstall
@@ -369,8 +381,8 @@ reverse proxy: [Put Bookx behind a reverse proxy](reverse-proxy.md).
     [Install the file](#install-the-file).
 
 ??? question "How do I update Bookx?"
-    Download the next release and install it over the old one. There is no automatic update, and Bookx never contacts
-    GitHub on its own. See [Update](#update).
+    Bookx shows a notice above the library when a new release is out; click *Update* and it downloads, verifies and installs it
+    (it asks before closing). Or download the next release yourself and install it over the old one. See [Update](#update).
 
 ??? question "Which file do I pick?"
     The Flatpak bundle works on any distribution with Flatpak. Use the `.rpm` on Fedora 43+ and the `.deb` on a recent

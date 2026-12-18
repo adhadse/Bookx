@@ -27,6 +27,7 @@ pub enum Kind {
     News,
     Voice,
     Dictionary,
+    Update,
 }
 
 impl Kind {
@@ -41,6 +42,7 @@ impl Kind {
             Kind::News => "News",
             Kind::Voice => "Voice download",
             Kind::Dictionary => "Dictionary download",
+            Kind::Update => "Update",
         }
     }
 
@@ -54,7 +56,7 @@ impl Kind {
             Kind::Fetch => tr("Looking up metadata"),
             Kind::Backup => tr("Backing up"),
             Kind::News => tr("Downloading news"),
-            Kind::Voice | Kind::Dictionary => tr("Downloading"),
+            Kind::Voice | Kind::Dictionary | Kind::Update => tr("Downloading"),
         }
     }
 
@@ -69,6 +71,7 @@ impl Kind {
             Kind::News => "application-rss+xml-symbolic",
             Kind::Voice => "audio-speakers-symbolic",
             Kind::Dictionary => "accessories-dictionary-symbolic",
+            Kind::Update => "software-update-available-symbolic",
         }
     }
 }
@@ -528,6 +531,7 @@ pub fn finish(id: u64, result: Result<(), String>) {
             Kind::Export | Kind::Convert => Area::Convert,
             Kind::Send => Area::Devices,
             Kind::Fetch | Kind::Dictionary => Area::Metadata,
+            Kind::Update => Area::Library,
             Kind::Backup => Area::Backup,
             Kind::News => Area::News,
             Kind::Voice => Area::Tts,
@@ -545,6 +549,7 @@ pub fn finish(id: u64, result: Result<(), String>) {
                 Kind::News => "news",
                 Kind::Voice => "voice_download",
                 Kind::Dictionary => "dictionary_download",
+                Kind::Update => "update",
             },
         );
         t.num("took_ms", (now_ms() - started).max(0) as u64);

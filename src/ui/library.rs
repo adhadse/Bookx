@@ -4627,13 +4627,14 @@ const WELCOME_FORMATS: &str = N_("EPUB, PDF, MOBI, FB2, comics, audiobooks, plai
 /// The entries of the main (hamburger) menu; an empty entry is a separator between groups. Eight
 /// entries (Saved Searches live in the sidebar and in the search tips): the destinations (Reading Statistics, Vocabulary, ...) are in `LIBRARY_MENU`, imports in
 /// the + menu, Copy Diagnostics in About.
-const MAIN_MENU: [(&str, &str); 12] = [
+const MAIN_MENU: [(&str, &str); 13] = [
     (N_("Open Library Folder"), "lib.open-folder"),
     ("", ""),
     (N_("Sync"), "app.sync"),
     (N_("Devices"), "app.devices"),
     ("", ""),
     (N_("Library Health"), "lib.health"),
+    (N_("Check for Updates"), "app.check-updates"),
     ("", ""),
     (N_("Preferences"), "app.preferences"),
     (N_("Keyboard Shortcuts"), "app.shortcuts"),
@@ -5646,6 +5647,7 @@ impl SimpleComponent for LibraryView {
         toolbar.add_top_bar(&search_bar);
         toolbar.add_top_bar(&readonly_banner);
         toolbar.add_top_bar(&device_banner);
+        toolbar.add_top_bar(&super::update::banner());
         toolbar.set_content(Some(&split_details));
         toolbar.add_bottom_bar(&bar);
         toolbar.set_reveal_bottom_bars(false);
@@ -8631,7 +8633,8 @@ mod main_menu_tests {
 
     #[test]
     fn the_main_menu_is_short_and_ends_with_the_standard_group() {
-        assert_eq!(count(&MAIN_MENU), 9);
+        assert_eq!(count(&MAIN_MENU), 10);
+        assert!(MAIN_MENU.contains(&("Check for Updates", "app.check-updates")));
         assert!(count(&MAIN_MENU) <= 12 && count(&LIBRARY_MENU) <= 12);
         let labels: Vec<&str> = MAIN_MENU
             .iter()

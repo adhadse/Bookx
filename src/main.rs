@@ -140,6 +140,7 @@ mod notes_view;
 mod opds_browse;
 mod os_paths;
 mod overlay_play;
+mod package_kit;
 mod page_list;
 mod palette;
 mod pdf;
@@ -186,6 +187,7 @@ mod tts_export;
 mod tts_player;
 mod tweaks;
 mod ui;
+mod update;
 mod version;
 mod vocab_marks;
 mod vocabulary;
@@ -201,7 +203,22 @@ pub use bookx_core as core;
 
 use relm4::RelmApp;
 
+/// `bookx --apply-update ...` and `bookx --relaunch-after PID` are the update helpers: the new
+/// program, started by the old one as it closes. They run before anything else (no window, no
+/// library) and never return.
+fn run_update_helper() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(job) = bookx_update::swap::Job::from_args(&args) {
+        std::process::exit(bookx_update::swap::run_helper(&job));
+    }
+    if let Some(pid) = bookx_update::swap::relaunch_pid(&args) {
+        let exe = std::env::current_exe().unwrap_or_default();
+        std::process::exit(bookx_update::swap::run_relaunch(pid, &exe));
+    }
+}
+
 fn main() {
+    run_update_helper();
     if let Some(v) = windows_a11y_backend(
         cfg!(windows),
         std::env::var("GTK_A11Y").ok().as_deref(),

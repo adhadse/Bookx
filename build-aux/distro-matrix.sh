@@ -76,7 +76,7 @@ mkdir -p "$XDG_RUNTIME_DIR" "$HOME"; chmod 700 "$XDG_RUNTIME_DIR"
 command -v gtk4-broadwayd >/dev/null || fail "gtk4-broadwayd missing in the image (test setup)"
 step start
 (gtk4-broadwayd :5 >/dev/null 2>&1 &); sleep 2
-(timeout 30 dbus-run-session -- bookx >/tmp/bookx.log 2>&1 &)
+(BOOKX_UPDATE_AUTO=off timeout 30 dbus-run-session -- bookx >/tmp/bookx.log 2>&1 &)
 for i in $(seq 1 25); do grep -q 'library opened' /tmp/bookx.log 2>/dev/null && break; sleep 1; done
 grep -q 'library opened' /tmp/bookx.log || fail "app did not start: $(grep -E 'panicked|error|Gtk-WARNING|cannot' /tmp/bookx.log | head -2 | tr '\n' ' ' | cut -c1-200)"
 echo "RESULT PASS $v"

@@ -147,6 +147,7 @@ class Ctx:
             env["WAYLAND_DEBUG"] = os.environ["WAYLAND_DEBUG"]
         # automatic dictionary downloads never go to the network by themselves in the tests
         env["BOOKX_DICT_AUTO"] = "off"
+        env["BOOKX_UPDATE_AUTO"] = "off"
         if os.environ.get("APP_G_DEBUG"):  # e.g. fatal-warnings with GDB=1: a backtrace of the first GLib warning of the app only
             env["G_DEBUG"] = os.environ["APP_G_DEBUG"]
         # GTK 4.24's Vulkan renderer makes a re-shown popup (the completion list hides and shows again

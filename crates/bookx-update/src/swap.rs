@@ -259,22 +259,7 @@ pub fn relaunch(root: &Path, exe_rel: &Path) -> std::io::Result<()> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let mut c = Command::new(root.join(exe_rel));
-        c.stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-            c.creation_flags(0x0000_0008 | 0x0000_0200);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            c.process_group(0);
-        }
-        c.spawn().map(|_| ())
+        relaunch_exe(&root.join(exe_rel))
     }
 }
 
@@ -286,9 +271,47 @@ pub fn spawn_helper(job: &Job) -> std::io::Result<()> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    detach(&mut c);
+    c.spawn().map(|_| ())
+}
+
+/// The argument of the restart helper: `bookx --relaunch-after <pid>` waits for that process to exit,
+/// then starts Bookx again (a second instance started at once would hand its work to the first).
+pub const RELAUNCH_FLAG: &str = "--relaunch-after";
+
+/// The pid in a restart helper's command line (everything after the program name).
+pub fn relaunch_pid(args: &[String]) -> Option<u32> {
+    if args.first().map(String::as_str) != Some(RELAUNCH_FLAG) {
+        return None;
+    }
+    args.get(1)?.parse().ok()
+}
+
+/// Waits for `pid`, then starts `exe` with no arguments. The exit code is the process's.
+pub fn run_relaunch(pid: u32, exe: &Path) -> i32 {
+    if !wait_for_exit(pid, Duration::from_secs(120)) {
+        return 2;
+    }
+    match relaunch_exe(exe) {
+        Ok(()) => 0,
+        Err(_) => 1,
+    }
+}
+
+fn relaunch_exe(exe: &Path) -> std::io::Result<()> {
+    let mut c = Command::new(exe);
+    c.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    detach(&mut c);
+    c.spawn().map(|_| ())
+}
+
+fn detach(c: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         c.creation_flags(0x0000_0008 | 0x0000_0200);
     }
     #[cfg(unix)]
@@ -296,6 +319,18 @@ pub fn spawn_helper(job: &Job) -> std::io::Result<()> {
         use std::os::unix::process::CommandExt;
         c.process_group(0);
     }
+    let _ = c;
+}
+
+/// Starts `exe --relaunch-after <pid>`, detached.
+pub fn spawn_relaunch(exe: &Path, pid: u32) -> std::io::Result<()> {
+    let mut c = Command::new(exe);
+    c.arg(RELAUNCH_FLAG)
+        .arg(pid.to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    detach(&mut c);
     c.spawn().map(|_| ())
 }
 
@@ -473,42 +508,37 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_failed_copy_puts_the_old_version_back() {
+        use std::os::unix::fs::PermissionsExt;
         let d = tmp("rollback");
         let j = job(&d);
         tree(&j.root, "1", &[]);
         tree(&j.staged, "2", &[]);
-        // a broken link in the staged tree: reading its target works, but a link whose
-        // destination folder is not writable cannot be created; here a *directory* where a file
-        // must go makes the copy fail halfway
+        // an unreadable file in the staged tree makes the copy fail halfway
         fs::create_dir_all(j.staged.join("zz")).unwrap();
         fs::write(j.staged.join("zz/file"), "x").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            // an unreadable file cannot be copied
-            fs::write(j.staged.join("zz/secret"), "x").unwrap();
-            fs::set_permissions(
-                j.staged.join("zz/secret"),
-                fs::Permissions::from_mode(0o000),
-            )
-            .unwrap();
-            if fs::read(j.staged.join("zz/secret")).is_ok() {
-                // running as root: permissions do not stop the copy, nothing to test here
-                return;
-            }
+        fs::write(j.staged.join("zz/secret"), "x").unwrap();
+        fs::set_permissions(
+            j.staged.join("zz/secret"),
+            fs::Permissions::from_mode(0o000),
+        )
+        .unwrap();
+        if fs::read(j.staged.join("zz/secret")).is_ok() {
+            // running as root: permissions do not stop the copy, nothing to test here
+            return;
         }
-        #[cfg(not(unix))]
-        return;
-        #[cfg(unix)]
-        {
-            let e = swap(&j, Duration::from_millis(10)).unwrap_err();
-            assert!(e.to_string().contains("old version was kept"), "{e}");
-            assert_eq!(fs::read_to_string(j.root.join("VERSION")).unwrap(), "1");
-            assert!(!old_path(&j.root).exists());
-            assert!(!j.root.join("zz").exists());
-        }
+        let e = swap(&j, Duration::from_millis(10)).unwrap_err();
+        assert!(e.to_string().contains("old version was kept"), "{e}");
+        assert_eq!(fs::read_to_string(j.root.join("VERSION")).unwrap(), "1");
+        assert!(!old_path(&j.root).exists());
+        assert!(!j.root.join("zz").exists());
+        fs::set_permissions(
+            j.staged.join("zz/secret"),
+            fs::Permissions::from_mode(0o644),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -557,6 +587,39 @@ mod tests {
         tree(&old_path(&j.root), "0", &[]);
         swap(&j, Duration::from_millis(10)).unwrap();
         assert_eq!(fs::read_to_string(j.root.join("VERSION")).unwrap(), "2");
+    }
+
+    #[test]
+    fn the_restart_helper_line_round_trips() {
+        assert_eq!(relaunch_pid(&[RELAUNCH_FLAG.into(), "42".into()]), Some(42));
+        assert_eq!(relaunch_pid(&[]), None);
+        assert_eq!(relaunch_pid(&[RELAUNCH_FLAG.into()]), None);
+        assert_eq!(relaunch_pid(&[RELAUNCH_FLAG.into(), "x".into()]), None);
+        assert_eq!(relaunch_pid(&["--version".into(), "42".into()]), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_restart_helper_starts_the_program_after_the_pid_is_gone() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tmp("relaunch");
+        let marker = d.join("started");
+        let script = d.join("prog.sh");
+        fs::write(
+            &script,
+            format!("#!/bin/sh\necho up > {}\n", marker.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(run_relaunch(4_000_000, &script), 0);
+        for _ in 0..50 {
+            if marker.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(marker.exists(), "the program was started");
+        assert_eq!(run_relaunch(4_000_000, &d.join("missing")), 1);
     }
 
     #[test]

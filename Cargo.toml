@@ -30,6 +30,7 @@ zeroize = "1"
 bookx-serve = { path = "crates/bookx-serve" }
 bookx-sources = { path = "crates/bookx-sources" }
 bookx-store = { path = "crates/bookx-store" }
+bookx-update = { path = "crates/bookx-update" }
 bookx-text = { path = "crates/bookx-text" }
 bookx-tts = { path = "crates/bookx-tts" }
 anyhow = "1"
@@ -95,7 +96,7 @@ priority = "optional"
 extended-description = """\
 Bookx is an application for your e-books, written entirely in Rust with GTK 4: a Calibre-style library, a reader and an EPUB editor."""
 depends = "libc6 (>= 2.42), libgtk-4-1 (>= 4.20), libadwaita-1-0 (>= 1.8), libgtksourceview-5-0"
-recommends = "espeak-ng, pulseaudio-utils | pipewire-bin"
+recommends = "espeak-ng, pulseaudio-utils | pipewire-bin, packagekit"
 assets = [
     ["target/release/bookx", "usr/bin/", "755"],
     ["target/release/bookx-cli", "usr/bin/", "755"],
@@ -140,3 +141,4 @@ gtksourceview5 = "*"
 
 [package.metadata.generate-rpm.recommends]
 espeak-ng = "*"
+PackageKit = "*"

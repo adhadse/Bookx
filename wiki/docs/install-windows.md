@@ -52,10 +52,13 @@ The four Microsoft **Visual C++ runtime** files (`vcruntime140.dll`, `vcruntime1
 
 #### Update
 
-Download the next release, unzip it into a **new** folder and start it from there; your library and settings are not in
-the program folder and stay as they are. When the new version works, delete the old folder. If you registered the file
-types, run `Unregister-FileTypes.cmd` of the old folder first, then `Register-FileTypes.cmd` of the new one. Bookx never
-looks for updates by itself; see [Update](install.md#update).
+Bookx looks for updates when it starts. When there is one, click **Update** in the notice above the library: it downloads
+the new version, asks to close, replaces its own folder and opens again. Your library and settings are not in the program
+folder and stay as they are. The folder must be one you can write to (not `C:\Program Files`). See [Update](install.md#update).
+
+By hand: download the next release, unzip it into a **new** folder and start it from there. When the new version works, delete
+the old folder. If you registered the file types, run `Unregister-FileTypes.cmd` of the old folder first, then
+`Register-FileTypes.cmd` of the new one.
 
 #### Remove
 

@@ -17,7 +17,8 @@ fn the_live_feed_names_a_release_whose_signature_verifies() {
     }
     let t = HttpTransport::new();
     // an old version asks for the newest release
-    let check = fetch::check_latest(&t, LATEST_URL, "0.0.1", None).expect("the feed answers");
+    let check = fetch::check_latest(&t, LATEST_URL, &feed::Origin::Github, "0.0.1", None)
+        .expect("the feed answers");
     let Check::Available { release, .. } = check else {
         panic!("0.0.1 must be older than the latest release");
     };
@@ -27,13 +28,26 @@ fn the_live_feed_names_a_release_whose_signature_verifies() {
     // the newest release's signed checksums verify with the pinned trust anchors: this is the real
     // chain (GitHub -> objects.githubusercontent.com redirect, Sigstore bundle, Rekor, Fulcio)
     let sums = t
-        .get(&release.asset(feed::SUMS_NAME).unwrap().url, 256 * 1024, None)
+        .get(
+            &release.asset(feed::SUMS_NAME).unwrap().url,
+            256 * 1024,
+            None,
+        )
         .expect("SHA256SUMS downloads (through a redirect)");
     let bundle = t
-        .get(&release.asset(feed::SUMS_BUNDLE_NAME).unwrap().url, 256 * 1024, None)
+        .get(
+            &release.asset(feed::SUMS_BUNDLE_NAME).unwrap().url,
+            256 * 1024,
+            None,
+        )
         .expect("the bundle downloads");
-    verify::verify_bundle(&bundle.body, &sums.body, &release.tag, &TrustRoot::production())
-        .expect("the live signature verifies");
+    verify::verify_bundle(
+        &bundle.body,
+        &sums.body,
+        &release.tag,
+        &TrustRoot::production(),
+    )
+    .expect("the live signature verifies");
     let listed = verify::parse_sums(&String::from_utf8_lossy(&sums.body));
     assert!(listed.keys().any(|k| k.ends_with("linux-x86_64.tar.gz")));
 }

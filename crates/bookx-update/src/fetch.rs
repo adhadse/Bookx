@@ -39,6 +39,7 @@ pub enum Check {
 pub fn check_latest(
     t: &dyn Transport,
     feed_url: &str,
+    origin: &feed::Origin,
     current: &str,
     etag: Option<&str>,
 ) -> Result<Check, UpdateError> {
@@ -46,7 +47,7 @@ pub fn check_latest(
     if got.status == 304 {
         return Ok(Check::NotModified);
     }
-    let release = feed::parse_latest(&got.body).map_err(UpdateError::Network)?;
+    let release = feed::parse_latest_from(&got.body, origin).map_err(UpdateError::Network)?;
     if version::is_newer(current, &release.tag) {
         Ok(Check::Available {
             release: Box::new(release),
@@ -442,7 +443,15 @@ mod tests {
         };
         f.files
             .insert("https://api.github.com/x".into(), doc("v0.14.0"));
-        match check_latest(&f, "https://api.github.com/x", "0.13.1", None).unwrap() {
+        match check_latest(
+            &f,
+            "https://api.github.com/x",
+            &feed::Origin::Github,
+            "0.13.1",
+            None,
+        )
+        .unwrap()
+        {
             Check::Available { release, etag } => {
                 assert_eq!(release.tag, "v0.14.0");
                 assert_eq!(etag.as_deref(), Some("\"e1\""));
@@ -450,17 +459,47 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(matches!(
-            check_latest(&f, "https://api.github.com/x", "0.14.0", None).unwrap(),
+            check_latest(
+                &f,
+                "https://api.github.com/x",
+                &feed::Origin::Github,
+                "0.14.0",
+                None
+            )
+            .unwrap(),
             Check::UpToDate { .. }
         ));
         assert!(matches!(
-            check_latest(&f, "https://api.github.com/x", "0.15.0", None).unwrap(),
+            check_latest(
+                &f,
+                "https://api.github.com/x",
+                &feed::Origin::Github,
+                "0.15.0",
+                None
+            )
+            .unwrap(),
             Check::UpToDate { .. }
         ));
         assert_eq!(
-            check_latest(&f, "https://api.github.com/x", "0.13.1", Some("\"e1\"")).unwrap(),
+            check_latest(
+                &f,
+                "https://api.github.com/x",
+                &feed::Origin::Github,
+                "0.13.1",
+                Some("\"e1\"")
+            )
+            .unwrap(),
             Check::NotModified
         );
-        assert!(check_latest(&f, "https://api.github.com/missing", "0.13.1", None).is_err());
+        assert!(
+            check_latest(
+                &f,
+                "https://api.github.com/missing",
+                &feed::Origin::Github,
+                "0.13.1",
+                None
+            )
+            .is_err()
+        );
     }
 }

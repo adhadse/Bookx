@@ -13,6 +13,23 @@ pub const LATEST_URL: &str = "https://api.github.com/repos/adhadse/Bookx/release
 pub const SUMS_NAME: &str = "SHA256SUMS";
 pub const SUMS_BUNDLE_NAME: &str = "SHA256SUMS.sigstore.json";
 
+/// Where a release's files are expected to come from. Production is GitHub; a test (the dev hook
+/// `BOOKX_UPDATE_FEED`) names a local server, whose files live under `<base>/download/<tag>/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Origin {
+    Github,
+    Test(String),
+}
+
+impl Origin {
+    fn download_prefix(&self, tag: &str) -> String {
+        match self {
+            Origin::Github => format!("https://github.com/{REPO}/releases/download/{tag}/"),
+            Origin::Test(base) => format!("{}/download/{tag}/", base.trim_end_matches('/')),
+        }
+    }
+}
+
 /// How much of the release notes is kept.
 const MAX_NOTES: usize = 8 * 1024;
 const MAX_ASSETS: usize = 64;
@@ -77,6 +94,11 @@ pub fn is_plain_file_name(name: &str) -> bool {
 /// Parses the "latest release" document. Drafts, pre-releases, odd tags, assets with unusual
 /// names and download addresses that are not this project's release files are dropped or refused.
 pub fn parse_latest(json: &[u8]) -> Result<Release, String> {
+    parse_latest_from(json, &Origin::Github)
+}
+
+/// [`parse_latest`] for a release whose files are expected at `origin`.
+pub fn parse_latest_from(json: &[u8], origin: &Origin) -> Result<Release, String> {
     if json.len() > 2 * 1024 * 1024 {
         return Err("the release feed is too large".into());
     }
@@ -90,7 +112,7 @@ pub fn parse_latest(json: &[u8]) -> Result<Release, String> {
     if !tag.starts_with('v') || !version.is_final() || tag != format!("v{version}") {
         return Err(format!("unexpected release tag {tag:?}"));
     }
-    let prefix = format!("https://github.com/{REPO}/releases/download/{tag}/");
+    let prefix = origin.download_prefix(&tag);
     let mut assets = Vec::new();
     for a in raw.assets.into_iter().take(MAX_ASSETS) {
         if !is_plain_file_name(&a.name) {
@@ -213,6 +235,21 @@ mod tests {
         let j = doc("v0.14.0", "", "").replace("\"notes\"", &format!("\"{long}\""));
         let r = parse_latest(j.as_bytes()).unwrap();
         assert!(r.notes.len() <= 8 * 1024 && r.notes.chars().all(|c| c == 'é'));
+    }
+
+    #[test]
+    fn a_test_origin_accepts_its_own_files_and_not_github_ones() {
+        let o = Origin::Test("http://127.0.0.1:9000".into());
+        let mine = r#"{"name":"a.zip","size":1,"browser_download_url":"http://127.0.0.1:9000/download/v1.0.0/a.zip"}"#;
+        let theirs = asset("v1.0.0", "b.zip");
+        let j = doc("v1.0.0", "", &[mine.to_string(), theirs].join(","));
+        let r = parse_latest_from(j.as_bytes(), &o).unwrap();
+        assert_eq!(r.assets.len(), 1);
+        assert_eq!(r.assets[0].name, "a.zip");
+        // and production never accepts the local address
+        let r = parse_latest(j.as_bytes()).unwrap();
+        assert_eq!(r.assets.len(), 1);
+        assert_eq!(r.assets[0].name, "b.zip");
     }
 
     #[test]

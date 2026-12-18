@@ -109,6 +109,7 @@ pub mod syntax;
 pub mod trackers;
 pub mod tts_player;
 pub mod tts_settings;
+pub mod update;
 pub mod vocab;
 pub mod vocab_list;
 pub mod vocab_own;

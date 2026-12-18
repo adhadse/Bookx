@@ -49,7 +49,7 @@ info() { echo "     $*"; }
 export REAL_HOME=$HOME
 export HOME=$W/home XDG_CONFIG_HOME=$W/xdg/config XDG_CACHE_HOME=$W/xdg/cache XDG_STATE_HOME=$W/xdg/state XDG_DATA_HOME=$W/xdg/data
 export TMPDIR=$W/tmp BOOKX_TTS_DIR=$W/tts
-export BOOKX_SECRETS=memory BOOKX_NO_MPRIS=1 BOOKX_OFFLINE=1 BOOKX_DICT_AUTO=off BOOKX_LANG=en
+export BOOKX_SECRETS=memory BOOKX_NO_MPRIS=1 BOOKX_OFFLINE=1 BOOKX_DICT_AUTO=off BOOKX_UPDATE_AUTO=off BOOKX_LANG=en
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$TMPDIR" "$W/out"
 S="$W/sample dir ü"
 [ -d "$S" ] || python3 "$HERE/make-samples.py" "$S"
