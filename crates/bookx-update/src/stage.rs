@@ -391,8 +391,26 @@ mod tests {
     }
 
     #[test]
-    fn a_tarball_unpacks_and_keeps_inside_links_only() {
+    fn a_tarball_unpacks_its_files() {
         let d = tmp("tgz");
+        let t = d.join("a.tar.gz");
+        make_tgz(&t, |b| {
+            add_file(b, "bookx-1/usr/bin/bookx", b"BIN", 0o755);
+            add_file(b, "bookx-1/LICENSE", b"GPL", 0o644);
+        });
+        let out = d.join("out");
+        extract_tar_gz(&t, &out).unwrap();
+        assert_eq!(fs::read(out.join("bookx-1/usr/bin/bookx")).unwrap(), b"BIN");
+        assert_eq!(
+            top_folder(&out, Path::new("usr/bin/bookx")).unwrap(),
+            out.join("bookx-1")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_tarball_keeps_links_that_stay_inside() {
+        let d = tmp("tgz-link");
         let t = d.join("a.tar.gz");
         make_tgz(&t, |b| {
             add_file(b, "bookx-1/usr/bin/bookx", b"BIN", 0o755);
@@ -406,15 +424,14 @@ mod tests {
         let out = d.join("out");
         extract_tar_gz(&t, &out).unwrap();
         assert_eq!(
-            top_folder(&out, Path::new("usr/bin/bookx")).unwrap(),
-            out.join("bookx-1")
-        );
-        #[cfg(unix)]
-        assert_eq!(
             fs::read_link(out.join("bookx-1/usr/bin/alias")).unwrap(),
             PathBuf::from("bookx")
         );
+    }
 
+    #[test]
+    fn a_tarball_with_a_link_out_or_a_hard_link_is_refused() {
+        let d = tmp("tgz-bad");
         let t2 = d.join("evil.tar.gz");
         make_tgz(&t2, |b| {
             let mut h = tar::Header::new_gnu();
