@@ -1,0 +1,22 @@
+[package]
+name = "bookx-update"
+version = "0.13.1"
+authors = ["Anurag Dhadse <hello@adhadse.com>"]
+edition = "2024"
+rust-version = "1.85"
+description = "Self-update of Bookx: release feed, install kind, verified download (SHA256SUMS + Sigstore), staging and the swap helper"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+base64 = "0.22"
+flate2 = "1"
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+url = "2"
+x509-parser = { version = "0.18", features = ["verify"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
