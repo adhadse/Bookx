@@ -14,6 +14,10 @@ The app under test is a debug build started with `BOOKX_UPDATE_FEED=http://127.0
 `BOOKX_UPDATE_NO_SIGNATURE=1`, so the checksum list is read but its signature is not checked (the signature
 check itself is tested in `crates/bookx-update` against a real release).
 
+Environment: FAKE_BIN=PATH puts a real program into the tarball; FAKE_WINZIP / FAKE_MACZIP=PATH serve that zip (plus a
+`MARKER-NEW` file) as the new Windows / macOS version: the build under test updates itself to itself, and the marker
+proves the folder was replaced.
+
 MODE:  ok (default)  everything matches
        tampered      the tarball's bytes do not match the checksum in SHA256SUMS
        slow          the downloads are slow (the job is visible for a while)
@@ -77,6 +81,19 @@ names = {
     f"bookx-{version}-x86_64.flatpak": b"fake flatpak " + os.urandom(2000),
     f"bookx-{version}-windows-x64.zip": windows_zip(),
 }
+def with_marker(path, prefix):
+    """A copy of the zip at PATH with a marker file added: the "new version" is the build under test itself."""
+    buf = io.BytesIO(open(path, "rb").read())
+    with zipfile.ZipFile(buf, "a", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{prefix}/MARKER-NEW", f"new version {version}\n")
+    return buf.getvalue()
+
+
+if os.environ.get("FAKE_WINZIP"):
+    names[f"bookx-{version}-windows-x64.zip"] = with_marker(os.environ["FAKE_WINZIP"], "Bookx")
+if os.environ.get("FAKE_MACZIP"):
+    names[f"bookx-{version}-macos-arm64.zip"] = with_marker(os.environ["FAKE_MACZIP"], "Bookx.app")
+# the sums are made below from `names`
 sums = "".join(f"{hashlib.sha256(d).hexdigest()}  {n}\n" for n, d in names.items())
 if mode == "tampered":
     n = f"bookx-{version}-linux-x86_64.tar.gz"

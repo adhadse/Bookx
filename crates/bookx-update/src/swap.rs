@@ -243,21 +243,26 @@ pub fn swap(job: &Job, retry: Duration) -> Result<(), UpdateError> {
     Ok(())
 }
 
-/// The variables a relaunch through Launch Services must carry over: `open` starts the app from
-/// `launchd`, which has none of this process's environment. The user's own settings
-/// (`BOOKX_*`, `XDG_*`, GTK and GSK switches, `HOME`, `TMPDIR`) are the ones that decide where the
-/// new instance keeps its data and how it draws.
-pub fn forwarded_env_names<I: IntoIterator<Item = String>>(names: I) -> Vec<String> {
-    let mut v: Vec<String> = names
+/// The variables a relaunch through Launch Services must carry over, as the `NAME=VALUE` arguments of
+/// `open --env`: `open` starts the app from `launchd`, which has none of this process's environment. The
+/// user's own settings (`BOOKX_*`, `XDG_*`, GTK, GSK and GDK switches, `HOME`, `TMPDIR`) are the ones
+/// that decide where the new instance keeps its data and how it draws. (`--env NAME` without a value
+/// does NOT copy the current value on macOS: it sets the variable empty, and an empty `HOME` crashes
+/// the app. Found on a real Mac.)
+pub fn forwarded_env_args<I: IntoIterator<Item = (String, String)>>(vars: I) -> Vec<String> {
+    let mut v: Vec<String> = vars
         .into_iter()
-        .filter(|n| {
-            n == "HOME"
-                || n == "TMPDIR"
-                || ["BOOKX_", "XDG_", "GTK_", "GSK_", "GDK_"]
-                    .iter()
-                    .any(|p| n.starts_with(p))
+        .filter(|(n, val)| {
+            !n.is_empty()
+                && !n.contains('=')
+                && !val.is_empty()
+                && (n == "HOME"
+                    || n == "TMPDIR"
+                    || ["BOOKX_", "XDG_", "GTK_", "GSK_", "GDK_"]
+                        .iter()
+                        .any(|p| n.starts_with(p)))
         })
-        .filter(|n| !n.contains('=') && !n.is_empty())
+        .map(|(n, val)| format!("{n}={val}"))
         .collect();
     v.sort();
     v.dedup();
@@ -271,10 +276,10 @@ pub fn relaunch(root: &Path, exe_rel: &Path) -> std::io::Result<()> {
         let _ = exe_rel;
         let mut c = Command::new("/usr/bin/open");
         c.arg("-n");
-        let names = std::env::vars_os().filter_map(|(k, _)| k.into_string().ok());
-        for n in forwarded_env_names(names) {
-            // `--env NAME` takes the value from this process
-            c.arg("--env").arg(n);
+        let vars = std::env::vars_os()
+            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)));
+        for a in forwarded_env_args(vars) {
+            c.arg("--env").arg(a);
         }
         c.arg(root)
             .stdin(Stdio::null())
@@ -616,37 +621,40 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_relaunch_carries_the_users_settings_and_nothing_else() {
-        let names = [
-            "PATH",
-            "HOME",
-            "TMPDIR",
-            "BOOKX_LIBRARY",
-            "BOOKX_UPDATE_CURRENT",
-            "XDG_CONFIG_HOME",
-            "GSK_RENDERER",
-            "GTK_THEME",
-            "SSH_AUTH_SOCK",
-            "AWS_SECRET_ACCESS_KEY",
-            "bookx_lower",
-            "HOME",
-            "XDG_CACHE_HOME",
+    fn a_mac_relaunch_carries_the_users_settings_with_their_values_and_nothing_else() {
+        let vars = [
+            ("PATH", "/usr/bin"),
+            ("HOME", "/Users/a"),
+            ("TMPDIR", "/var/folders/x/"),
+            ("BOOKX_LIBRARY", "/Users/a/My Books"),
+            ("BOOKX_UPDATE_CURRENT", "0.0.1"),
+            ("XDG_CONFIG_HOME", "/c"),
+            ("GSK_RENDERER", "cairo"),
+            ("GTK_THEME", "Adwaita"),
+            ("SSH_AUTH_SOCK", "/tmp/agent"),
+            ("AWS_SECRET_ACCESS_KEY", "hunter2"),
+            ("bookx_lower", "x"),
+            ("HOME", "/Users/a"),
+            ("XDG_CACHE_HOME", "/cache"),
+            ("BOOKX_EMPTY", ""),
         ];
-        let got = forwarded_env_names(names.iter().map(|s| s.to_string()));
+        let got = forwarded_env_args(vars.iter().map(|(a, b)| (a.to_string(), b.to_string())));
         assert_eq!(
             got,
             [
-                "BOOKX_LIBRARY",
-                "BOOKX_UPDATE_CURRENT",
-                "GSK_RENDERER",
-                "GTK_THEME",
-                "HOME",
-                "TMPDIR",
-                "XDG_CACHE_HOME",
-                "XDG_CONFIG_HOME"
+                "BOOKX_LIBRARY=/Users/a/My Books",
+                "BOOKX_UPDATE_CURRENT=0.0.1",
+                "GSK_RENDERER=cairo",
+                "GTK_THEME=Adwaita",
+                "HOME=/Users/a",
+                "TMPDIR=/var/folders/x/",
+                "XDG_CACHE_HOME=/cache",
+                "XDG_CONFIG_HOME=/c",
             ]
         );
-        assert!(forwarded_env_names(Vec::<String>::new()).is_empty());
+        // never a bare NAME: `open --env NAME` makes the variable empty
+        assert!(got.iter().all(|a| a.contains('=')));
+        assert!(forwarded_env_args(Vec::<(String, String)>::new()).is_empty());
     }
 
     #[test]
