@@ -27,8 +27,8 @@ release without the code would start as a normal app); the real 0.13.1 is theref
 | Ubuntu 26.04, `.deb` | passes |
 | Linux tarball folder (Fedora 45 container) | passes: marker of the new version in place, old folder removed, `apply.log` ok |
 | macOS 27 arm64, real Mac | passes: folder swapped, `apply.log` ok, new instance running (see "found" below) |
-| Windows 11 VM | see the end of this file |
-| Flatpak | the download and the question are covered by the UI scenario; opening the bundle with the system installer (`gtk::FileLauncher` through the portal) was not tried inside a real Flatpak sandbox |
+| Windows 11 VM (user profile `Jürgen Ünal`, non-ASCII) | passes: folder replaced (marker in place, old folder gone), new program running |
+| Flatpak (real sandbox on a Fedora 45 desktop, throwaway installation with its own `HOME`) | passes: it found the real 0.13.1 (`action=bundle`), downloaded and verified it, asked, and after the answer the host's `.flatpak` handler received the downloaded 39,824,896-byte bundle through the portal (a stub handler recorded it; the user's setting was restored byte for byte). The installer itself (GNOME Software) was not driven |
 
 ## What testing found (all fixed, each with a test)
 
@@ -42,3 +42,16 @@ release without the code would start as a normal app); the real 0.13.1 is theref
    `NAME=VALUE` (`swap::forwarded_env_args`, unit tested) and was re-run on the Mac.
 4. A rootless container cannot start the stock polkit unit (it fails at "step USER"): the test harness runs polkitd as a plain D-Bus service.
 5. Windows unit test: a Unix-only symlink assertion (`stage` tests) failed on the Windows runner.
+
+6. The first Windows VM run found nothing wrong with Bookx: the test script put its files in the wrong shared folder (the VM
+   serves `shared/dl`, not `dl`) and a PowerShell 5 progress bar slows a 90 MB download; both are fixed in `windows.ps1`.
+7. The dismiss button of the update banner was drawn over the banner and landed on its **Update** button in a narrow window (found by
+   the owner in a screenshot, not by a test). The two now sit side by side in a row; `update_banner_narrow` checks that their boxes
+   do not overlap and fails with the old layout.
+
+## Not covered
+
+- GNOME Software / KDE Discover / a distribution's own installer opening the bundle or package: handed over, not driven.
+- macOS with a Developer ID signature (Gatekeeper, notarisation): the build is ad hoc signed; the swap leaves the bundle as it came.
+- Windows 10, macOS 14 and 15, Intel Macs, Windows on ARM, openSUSE, Arch (the last one is "use your package manager").
+- The Rekor v2 (Ed25519) bundle format: fails closed ("cannot verify"), the release page is offered.

@@ -3,14 +3,15 @@
 # signature check when told to; the Sigstore check itself is tested against a real release on Linux and in
 # crates/bookx-update). Run it with:
 #
-#   cp BUILD.zip ~/.cache/winvm/dl/bookx-branch.zip                # the zip of a `package-native.yml` run with cargo_features=update-test
-#   cp build-aux/fake-update-server.py ~/.cache/winvm/dl/
+#   cp BUILD.zip ~/.cache/winvm/shared/dl/bookx-branch.zip                # the zip of a `package-native.yml` run with cargo_features=update-test
+#   cp build-aux/fake-update-server.py ~/.cache/winvm/shared/dl/
 #   build-aux/winvm/vm.sh run build-aux/update-tests/windows.ps1 900
 #
 # A fake release server runs inside the VM and serves the same zip, with a MARKER-NEW file added, as version 99.0.0.
 # The build pretends to be older, finds it, downloads it, asks (the dev script answers), closes; the helper replaces the
 # folder and starts the new program. The checks: the marker is in the install folder, the old folder is gone, the log says ok.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # PowerShell 5 draws a progress bar per chunk: a 90 MB download or unzip takes minutes with it
 $srv = 'http://20.20.20.1:8099'
 $base = 'C:\updtest'
 Get-Process bookx -ErrorAction SilentlyContinue | Stop-Process -Force
