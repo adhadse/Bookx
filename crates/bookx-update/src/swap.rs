@@ -709,7 +709,9 @@ mod tests {
         false
     }
 
-    #[cfg(unix)]
+    // macOS restarts through `open` on an app bundle, so a script in a plain folder is not started there (see
+    // `relaunch`); the real macOS restart is covered by build-aux/update-tests/macos.sh.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn the_helper_swaps_starts_the_new_program_and_records_ok() {
         let d = tmp("helper-ok");
@@ -732,7 +734,9 @@ mod tests {
         assert!(!j.root.join("started-old").exists());
     }
 
-    #[cfg(unix)]
+    // macOS restarts through `open` on an app bundle, so a script in a plain folder is not started there (see
+    // `relaunch`); the real macOS restart is covered by build-aux/update-tests/macos.sh.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn a_failed_swap_starts_the_old_program_again_and_says_why() {
         let d = tmp("helper-fail");
