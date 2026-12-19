@@ -13,7 +13,7 @@ hide:
 <img class="hero-logo" src="assets/logo.svg" alt="" width="84" height="84">
 <h1 class="hero-title">Your books, at home on your computer</h1>
 <p class="hero-lead">Bookx is a free e-book library, reader and editor. A GTK 4 and libadwaita app for Linux, Windows and macOS, written in Rust. Your books stay on your computer.</p>
-<p class="hero-note">Bookx is free and has no ads or tracking. If it is useful to you, you can <a href="https://www.patreon.com/adhadse">support its development on Patreon</a>.</p>
+<p class="hero-note">Bookx is free and has no ads or tracking. If it is useful to you, you can <a href="support/">support its development</a>.</p>
 
 <div class="hero-actions" markdown>
 
