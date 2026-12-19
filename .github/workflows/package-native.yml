@@ -122,6 +122,8 @@ jobs:
           FEATURES: ${{ inputs.cargo_features }}
         run: cargo build --release --locked -p bookx -p bookx-cli ${FEATURES:+--features "bookx/$FEATURES"}
       - name: Pure-logic tests
+        # a test build (cargo_features set) only needs the bundle: the tests are the ports workflow's job
+        continue-on-error: ${{ inputs.cargo_features != '' }}
         run: cargo test --release --locked --workspace --lib
       - name: Bundle
         run: build-aux/windows-bundle.sh
