@@ -216,5 +216,6 @@ src/ui/vocab_own.rs
 src/ui/vocab_settings.rs
 src/ui/wallabag.rs
 src/update.rs
+src/update_ui.rs
 src/voice_download.rs
 src/web_import.rs

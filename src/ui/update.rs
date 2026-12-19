@@ -10,6 +10,7 @@ use relm4::gtk::{self, glib};
 use super::preferences::{PrefCtx, register_group};
 use crate::i18n::{tr, trf};
 use crate::update::{self, State};
+use crate::update_ui;
 use bookx_update::kind::Action;
 
 thread_local! {
@@ -26,7 +27,7 @@ pub fn register() {
 /// The banner (a revealer with a close button over an `AdwBanner`) for the top of the library.
 pub fn banner() -> gtk::Widget {
     let banner = adw::Banner::builder().revealed(false).build();
-    banner.connect_button_clicked(|_| update::act());
+    banner.connect_button_clicked(|_| update_ui::act());
     let close = gtk::Button::from_icon_name("window-close-symbolic");
     close.add_css_class("flat");
     close.add_css_class("circular");
@@ -35,20 +36,20 @@ pub fn banner() -> gtk::Widget {
     close.set_margin_end(8);
     close.set_tooltip_text(Some(&tr("Not now")));
     super::audit::label(&close, &tr("Dismiss the update notice"));
-    close.connect_clicked(|_| update::skip());
+    close.connect_clicked(|_| update_ui::skip());
     close.set_visible(false);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&banner));
     overlay.add_overlay(&close);
     overlay.set_widget_name("update-banner");
     BANNER.with(|b| *b.borrow_mut() = Some((banner.downgrade(), close.downgrade())));
-    update::subscribe(Rc::new(refresh));
+    update_ui::subscribe(Rc::new(refresh));
     refresh();
     overlay.upcast()
 }
 
 fn refresh() {
-    let s = update::state();
+    let s = update_ui::state();
     BANNER.with(|b| {
         let Some((banner, close)) = b.borrow().as_ref().map(|(a, c)| (a.upgrade(), c.upgrade()))
         else {
@@ -120,10 +121,10 @@ fn group(ctx: &PrefCtx) -> adw::PreferencesGroup {
     row.set_subtitle_lines(0);
     let check = gtk::Button::with_label(&tr("Check Now"));
     check.set_valign(gtk::Align::Center);
-    check.connect_clicked(|_| update::check(true));
+    check.connect_clicked(|_| update_ui::check(true));
     row.add_suffix(&check);
     row.set_activatable_widget(Some(&check));
-    row.set_subtitle(&status_text(&update::state()));
+    row.set_subtitle(&status_text(&update_ui::state()));
     STATUS.with(|r| *r.borrow_mut() = Some(row.downgrade()));
     g.add(&row);
     g

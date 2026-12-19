@@ -60,6 +60,7 @@ pub mod notes;
 pub mod opds;
 pub mod organize;
 pub mod overlay_guard;
+pub mod package_kit;
 pub mod page_area;
 pub mod palette;
 pub mod plugin_trust;

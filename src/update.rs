@@ -12,27 +12,19 @@
 //! opened with the system's installer (Flatpak). Anything else shows the release page.
 
 use crate::i18n::{tr, trf};
-use crate::jobs;
 use bookx_update::feed::{self, Release};
-use bookx_update::fetch::{self, Check, Phase};
+use bookx_update::fetch::{Check, Phase};
 use bookx_update::kind::{self, Action, Kind, Probe};
 use bookx_update::net::{HttpTransport, Transport};
 use bookx_update::swap;
 use bookx_update::verify::TrustRoot;
-use relm4::gtk::prelude::*;
-use relm4::gtk::{gio, glib};
 use serde::{Deserialize, Serialize};
-use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 /// How often the start-up check may ask GitHub.
 pub const CHECK_INTERVAL_SECS: i64 = 24 * 60 * 60;
 /// How long after asking to close Bookx the swap stays armed (a save prompt may take a while).
-const ARM_SECS: u64 = 300;
+pub const ARM_SECS: u64 = 300;
 
 /// What the app remembers between runs (not exported with the settings).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -233,7 +225,7 @@ pub fn install_kind() -> Kind {
 }
 
 /// Where the files of a release come from: GitHub, or the test server's own address.
-fn feed_origin() -> feed::Origin {
+pub fn feed_origin() -> feed::Origin {
     let (url, test) = feed_url();
     if !test {
         return feed::Origin::Github;
@@ -244,21 +236,21 @@ fn feed_origin() -> feed::Origin {
     }
 }
 
-fn arch() -> String {
+pub fn arch() -> String {
     std::env::var("BOOKX_UPDATE_ARCH").unwrap_or_else(|_| std::env::consts::ARCH.to_string())
 }
 
-fn updates_dir() -> PathBuf {
+pub fn updates_dir() -> PathBuf {
     directories::ProjectDirs::from("com", "adhadse", "Bookx")
         .map(|d| d.cache_dir().join("updates"))
         .unwrap_or_else(|| std::env::temp_dir().join("bookx-updates"))
 }
 
-fn outcome_log() -> PathBuf {
+pub fn outcome_log() -> PathBuf {
     updates_dir().join("apply.log")
 }
 
-fn transport() -> Box<dyn Transport + Send> {
+pub fn transport() -> Box<dyn Transport + Send> {
     if feed_url().1 {
         Box::new(HttpTransport::for_tests())
     } else {
@@ -268,7 +260,8 @@ fn transport() -> Box<dyn Transport + Send> {
 
 /// The signature check: always Sigstore, except that a debug build or a build with the `update-test` feature
 /// may skip it under test (`BOOKX_UPDATE_NO_SIGNATURE=1`); a release build cannot.
-fn sums_check() -> Box<dyn Fn(&[u8], &[u8], &str) -> Result<(), bookx_update::UpdateError> + Send> {
+pub fn sums_check()
+-> Box<dyn Fn(&[u8], &[u8], &str) -> Result<(), bookx_update::UpdateError> + Send> {
     #[cfg(any(debug_assertions, feature = "update-test"))]
     if std::env::var_os("BOOKX_UPDATE_NO_SIGNATURE").is_some() {
         return Box::new(|_, _, _| Ok(()));
@@ -277,363 +270,22 @@ fn sums_check() -> Box<dyn Fn(&[u8], &[u8], &str) -> Result<(), bookx_update::Up
     Box::new(move |b, s, t| bookx_update::verify::verify_bundle(b, s, t, &trust).map(|_| ()))
 }
 
-// ----- the state -----
-
-thread_local! {
-    static STATE: RefCell<State> = const { RefCell::new(State::Idle) };
-    static SHARED: RefCell<Option<crate::ui::SharedRef>> = const { RefCell::new(None) };
-    static LISTENERS: RefCell<Vec<Rc<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
-    static NOTIFY: RefCell<Option<Rc<dyn Fn(String)>>> = const { RefCell::new(None) };
-    static ARMED: RefCell<Option<(swap::Job, Instant)>> = const { RefCell::new(None) };
-    static RESTART: RefCell<Option<(PathBuf, Instant)>> = const { RefCell::new(None) };
-    static BUSY: Cell<bool> = const { Cell::new(false) };
-}
-
-pub fn state() -> State {
-    STATE.with(|s| s.borrow().clone())
-}
-
-fn set_state(s: State) {
-    STATE.with(|c| *c.borrow_mut() = s);
-    let ls: Vec<_> = LISTENERS.with(|l| l.borrow().clone());
-    for l in ls {
-        l();
-    }
-}
-
-/// Called after every change of the state (the banner and the Preferences row follow it).
-pub fn subscribe(f: Rc<dyn Fn()>) {
-    LISTENERS.with(|l| l.borrow_mut().push(f));
-}
-
-/// Where short messages go (a toast).
-pub fn set_notifier(f: Rc<dyn Fn(String)>) {
-    NOTIFY.with(|n| *n.borrow_mut() = Some(f));
-}
-
-fn say(msg: String) {
-    if let Some(f) = NOTIFY.with(|n| n.borrow().clone()) {
-        f(msg);
-    }
-}
-
-fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-fn with_cfg<R>(f: impl FnOnce(&mut crate::config::Config) -> R) -> Option<R> {
-    SHARED.with(|s| s.borrow().as_ref().map(|sh| f(&mut sh.cfg.borrow_mut())))
-}
-
-fn offline() -> bool {
-    crate::privacy::is_offline() || with_cfg(|c| c.offline).unwrap_or(false)
-}
-
-fn enabled() -> bool {
-    auto_allowed() && with_cfg(|c| c.update_check).unwrap_or(true)
-}
-
 /// The harnesses set `BOOKX_UPDATE_AUTO=off` so no test run asks GitHub by itself.
-fn auto_allowed() -> bool {
+pub fn auto_allowed() -> bool {
     std::env::var("BOOKX_UPDATE_AUTO").map_or(true, |v| v != "off")
 }
 
 /// Seconds between the window opening and the start-up check (`BOOKX_UPDATE_DELAY` for tests).
-fn start_delay() -> u64 {
+pub fn start_delay() -> u64 {
     std::env::var("BOOKX_UPDATE_DELAY")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8)
 }
 
-/// Called once when the main window exists: remembers the app state, reports what a previous
-/// update did, clears leftovers and starts the daily check.
-pub fn start(shared: &crate::ui::SharedRef) {
-    SHARED.with(|s| *s.borrow_mut() = Some(shared.clone()));
-    let kind = install_kind();
-    let root = match &kind {
-        Kind::LinuxPortable { root } | Kind::WindowsPortable { root } | Kind::MacApp { root } => {
-            Some(root.clone())
-        }
-        _ => None,
-    };
-    match swap::take_outcome(&outcome_log()) {
-        Some(swap::Outcome::Updated) => {
-            let v = current_version();
-            glib::timeout_add_local_once(Duration::from_millis(2500), move || {
-                say(trf("Bookx was updated to {}", &[&v]));
-            });
-        }
-        Some(swap::Outcome::Failed(m)) => {
-            glib::timeout_add_local_once(Duration::from_millis(2500), move || {
-                say(trf("The update could not be installed: {}", &[&m]));
-            });
-        }
-        None => {}
-    }
-    swap::clean_leftovers(&updates_dir(), root.as_deref());
-    let (now, last) = with_cfg(|c| (now_secs(), c.update_memo.last_check)).unwrap_or((0, 0));
-    if due(enabled(), offline(), now, last) {
-        glib::timeout_add_local_once(Duration::from_secs(start_delay()), || check(false));
-    }
-}
-
-/// Asks the feed. `manual` = the user asked: say the result even when there is nothing new.
-pub fn check(manual: bool) {
-    if BUSY.get() {
-        return;
-    }
-    if offline() {
-        if manual {
-            say(tr("Offline mode is on (Preferences → Privacy)"));
-        }
-        return;
-    }
-    if !manual && !enabled() {
-        return;
-    }
-    if !matches!(
-        state(),
-        State::Idle | State::Available(_) | State::Failed { .. }
-    ) {
-        return;
-    }
-    BUSY.set(true);
-    let prev = state();
-    set_state(State::Checking { manual });
-    let (url, _) = feed_url();
-    let origin = feed_origin();
-    let current = current_version();
-    glib::spawn_future_local(async move {
-        let r = gio::spawn_blocking(move || {
-            let t = transport();
-            fetch::check_latest(&*t, &url, &origin, &current)
-        })
-        .await;
-        BUSY.set(false);
-        let r = match r {
-            Ok(r) => r,
-            Err(_) => {
-                set_state(prev);
-                return;
-            }
-        };
-        finish_check(manual, prev, r);
-    });
-}
-
-fn finish_check(manual: bool, prev: State, r: Result<Check, bookx_update::UpdateError>) {
-    match r {
-        Ok(Check::UpToDate) => {
-            with_cfg(|c| {
-                c.update_memo.last_check = now_secs();
-                c.save();
-            });
-            set_state(State::Idle);
-            if manual {
-                say(trf("Bookx {} is the latest version", &[&current_version()]));
-            }
-        }
-        Ok(Check::Available { release }) => {
-            let offer = offer_for(&release, &install_kind(), &arch());
-            let skipped = with_cfg(|c| {
-                c.update_memo.last_check = now_secs();
-                c.save();
-                c.update_memo.skipped.clone()
-            })
-            .unwrap_or_default();
-            if !manual && skipped == offer.release.tag {
-                set_state(State::Idle);
-            } else {
-                set_state(State::Available(offer));
-            }
-        }
-        Err(e) => {
-            set_state(match prev {
-                State::Available(_) => prev,
-                _ => State::Idle,
-            });
-            if manual {
-                say(trf("Could not check for updates: {}", &[&e.to_string()]));
-            }
-        }
-    }
-}
-
-/// "Not this version": no banner until a newer one.
-pub fn skip() {
-    if let State::Available(o) = state() {
-        with_cfg(|c| {
-            c.update_memo.skipped = o.release.tag.clone();
-            c.save();
-        });
-        set_state(State::Idle);
-    }
-}
-
-/// The banner's button.
-pub fn act() {
-    match state() {
-        State::Available(o) => match o.action {
-            Action::Manual(_) => open_page(&o.release.page_url),
-            _ => download(o),
-        },
-        State::Ready(r) => confirm_apply(r),
-        State::Installed(_) => restart_now(),
-        State::Failed { offer: Some(o), .. } => open_page(&o.release.page_url),
-        _ => {}
-    }
-}
-
-pub fn open_page(url: &str) {
-    if url.starts_with("https://github.com/") {
-        let _ = gio::AppInfo::launch_default_for_uri(url, None::<&gio::AppLaunchContext>);
-    }
-}
-
-// ----- download -----
-
-#[derive(Default)]
-struct Shared {
-    line: Mutex<Option<(Phase, u64, Option<u64>)>>,
-    unpacking: AtomicBool,
-}
-
-fn download(offer: Offer) {
-    let Some(asset) = offer.asset.clone() else {
-        return;
-    };
-    let title = trf("Update to Bookx {}", &[&offer.version()]);
-    let (job, token) = jobs::start(jobs::Kind::Update, &title, true);
-    jobs::log(job, &format!("Downloading {asset}"));
-    set_state(State::Downloading {
-        offer: offer.clone(),
-        job,
-    });
-    let stop = Arc::new(AtomicBool::new(false));
-    let shared = Arc::new(Shared::default());
-    let done = Rc::new(Cell::new(false));
-    {
-        // mirrors the progress into the job panel and the Cancel button into the worker
-        let (stop, shared, done, token) =
-            (stop.clone(), shared.clone(), done.clone(), token.clone());
-        glib::timeout_add_local(Duration::from_millis(200), move || {
-            if done.get() {
-                return glib::ControlFlow::Break;
-            }
-            if token.is_cancelled() {
-                stop.store(true, Ordering::Relaxed);
-            }
-            if shared.unpacking.load(Ordering::Relaxed) {
-                jobs::progress(job, Some(0.97), &tr("Unpacking"));
-            } else if let Some((p, d, t)) = *shared.line.lock().unwrap_or_else(|e| e.into_inner()) {
-                jobs::progress(
-                    job,
-                    Some(progress_fraction(p, d, t)),
-                    &progress_line(p, d, t),
-                );
-            }
-            glib::ControlFlow::Continue
-        });
-    }
-    let dir = updates_dir().join(offer.version());
-    let o2 = offer.clone();
-    glib::spawn_future_local(async move {
-        let r = gio::spawn_blocking(move || run_download(&o2, &asset, &dir, &stop, &shared)).await;
-        done.set(true);
-        let r = r.unwrap_or_else(|_| {
-            Err(bookx_update::UpdateError::Io(
-                "the download stopped unexpectedly".into(),
-            ))
-        });
-        match r {
-            Ok(ready) => {
-                jobs::finish(job, Ok(()));
-                set_state(State::Ready(ready.clone()));
-                // "then ask": the go-ahead is the next step, no second click on the banner needed
-                confirm_apply(ready);
-            }
-            Err(bookx_update::UpdateError::Cancelled) => {
-                jobs::finish(job, Err("Cancelled".into()));
-                set_state(State::Available(offer));
-            }
-            Err(e) => {
-                let msg = e.to_string();
-                jobs::finish(job, Err(msg.clone()));
-                set_state(State::Failed {
-                    offer: Some(offer),
-                    message: msg,
-                });
-            }
-        }
-    });
-}
-
-fn run_download(
-    offer: &Offer,
-    asset: &str,
-    dir: &std::path::Path,
-    stop: &AtomicBool,
-    shared: &Shared,
-) -> Result<Ready, bookx_update::UpdateError> {
-    use bookx_update::{UpdateError, stage};
-    let t = transport();
-    let check = sums_check();
-    let file = fetch::download_verified(
-        &*t,
-        &*check,
-        &offer.release,
-        asset,
-        dir,
-        stop,
-        &mut |p, d, tot| {
-            *shared.line.lock().unwrap_or_else(|e| e.into_inner()) = Some((p, d, tot));
-        },
-    )?;
-    let mut ready = Ready {
-        offer: offer.clone(),
-        file: file.clone(),
-        swap: None,
-    };
-    if offer.action == Action::SwapFolder {
-        shared.unpacking.store(true, Ordering::Relaxed);
-        let exe = std::env::current_exe().map_err(UpdateError::from)?;
-        let target =
-            kind::swap_target(&offer.kind, &override_exe(&exe, &offer.kind)).ok_or_else(|| {
-                UpdateError::Archive("cannot tell where the program is installed".into())
-            })?;
-        if !swap::can_replace(&target.root) {
-            return Err(UpdateError::Io(format!(
-                "Bookx cannot replace {} (no permission); the download is in {}",
-                target.root.display(),
-                dir.display()
-            )));
-        }
-        let out = dir.join("stage");
-        let _ = std::fs::remove_dir_all(&out);
-        if asset.ends_with(".zip") {
-            stage::extract_zip(&file, &out)?;
-        } else {
-            stage::extract_tar_gz(&file, &out)?;
-        }
-        let top = stage::top_folder(&out, &target.exe_rel)?;
-        ready.swap = Some(swap::Job {
-            pid: std::process::id(),
-            root: target.root,
-            staged: top,
-            exe_rel: target.exe_rel,
-            log: outcome_log(),
-        });
-    }
-    Ok(ready)
-}
-
 /// Under test the folder kinds name a root that does not hold the running binary: the executable
 /// is taken to be at the usual place inside that root.
-fn override_exe(exe: &std::path::Path, kind: &Kind) -> PathBuf {
+pub fn override_exe(exe: &std::path::Path, kind: &Kind) -> PathBuf {
     if std::env::var_os("BOOKX_UPDATE_KIND").is_none() {
         return exe.to_path_buf();
     }
@@ -645,152 +297,64 @@ fn override_exe(exe: &std::path::Path, kind: &Kind) -> PathBuf {
     }
 }
 
-// ----- the go-ahead and the install -----
-
-fn confirm_apply(r: Ready) {
-    let go = r.clone();
-    crate::ui::update::confirm(&r, move || apply(go.clone()));
+/// What a finished check changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckOutcome {
+    /// The state to show next.
+    pub state: State,
+    /// A short message for the user (a toast), if one is due.
+    pub say: Option<String>,
+    /// The check got an answer from the feed: remember the time.
+    pub record_time: bool,
 }
 
-fn apply(r: Ready) {
-    match r.offer.action {
-        Action::SwapFolder => {
-            let Some(job) = r.swap.clone() else { return };
-            ARMED.with(|a| *a.borrow_mut() = Some((job, Instant::now())));
-            set_state(State::Closing(r.clone()));
-            glib::timeout_add_local_once(Duration::from_millis(100), close_all_windows);
-            glib::timeout_add_local_once(Duration::from_secs(ARM_SECS), move || {
-                // the user kept working (a save prompt was refused): the update waits
-                if ARMED.with(|a| a.borrow().is_some()) {
-                    ARMED.with(|a| *a.borrow_mut() = None);
-                    if matches!(state(), State::Closing(_)) {
-                        set_state(State::Ready(r));
-                    }
-                }
-            });
+/// The state and the message after a check, from what the check answered. `manual` = the user asked;
+/// `skipped` = the version the user chose to skip; `prev` = the state before the check.
+pub fn after_check(
+    r: &Result<Check, bookx_update::UpdateError>,
+    prev: &State,
+    manual: bool,
+    kind: &Kind,
+    arch: &str,
+    skipped: &str,
+    current: &str,
+) -> CheckOutcome {
+    match r {
+        Ok(Check::UpToDate) => CheckOutcome {
+            state: State::Idle,
+            say: manual.then(|| trf("Bookx {} is the latest version", &[&current])),
+            record_time: true,
+        },
+        Ok(Check::Available { release }) => {
+            let offer = offer_for(release, kind, arch);
+            let hide = !manual && skipped == offer.release.tag;
+            CheckOutcome {
+                state: if hide {
+                    State::Idle
+                } else {
+                    State::Available(offer)
+                },
+                say: None,
+                record_time: true,
+            }
         }
-        Action::PackageKit => {
-            set_state(State::Installing(r.offer.clone()));
-            let offer = r.offer.clone();
-            let file = r.file.clone();
-            crate::package_kit::install_file(&file, move |res| match res {
-                Ok(()) => set_state(State::Installed(offer)),
-                Err(crate::package_kit::Failure::Unavailable) => {
-                    // no package service on this system: hand the file to the system's installer
-                    open_with_system(&r.file);
-                    set_state(State::Ready(r));
-                    say(tr("Opened the package with your system's installer"));
-                }
-                Err(crate::package_kit::Failure::Failed(m)) => set_state(State::Failed {
-                    offer: Some(offer),
-                    message: m,
-                }),
-            });
-        }
-        Action::OpenBundle => {
-            open_with_system(&r.file);
-            set_state(State::Idle);
-            say(tr("Opened the update with your system's installer"));
-        }
-        Action::Manual(_) => {}
+        Err(e) => CheckOutcome {
+            // a failed check never takes away an offer the user already has
+            state: match prev {
+                State::Available(_) => prev.clone(),
+                _ => State::Idle,
+            },
+            say: manual.then(|| trf("Could not check for updates: {}", &[&e.to_string()])),
+            record_time: false,
+        },
     }
 }
 
-fn open_with_system(file: &std::path::Path) {
-    let f = gio::File::for_path(file);
-    let launcher = relm4::gtk::FileLauncher::new(Some(&f));
-    let win = relm4::main_adw_application().active_window();
-    launcher.launch(win.as_ref(), None::<&gio::Cancellable>, |_| {});
-}
-
-fn close_all_windows() {
-    let app = relm4::main_adw_application();
-    for w in app.windows() {
-        w.close();
-    }
-    if app.windows().is_empty() {
-        app.quit();
-    }
-}
-
-/// The restart after a package install: start the new program once this one has exited.
-fn restart_now() {
-    let exe = match install_kind() {
-        Kind::Deb | Kind::Rpm => PathBuf::from("/usr/bin/bookx"),
-        _ => std::env::current_exe().unwrap_or_default(),
-    };
-    RESTART.with(|r| *r.borrow_mut() = Some((exe, Instant::now())));
-    close_all_windows();
-}
-
-/// Called when the application shuts down: starts the swap helper or the restart, if one was asked
-/// for in the last few minutes.
-pub fn on_shutdown() {
-    if let Some((job, at)) = ARMED.with(|a| a.borrow_mut().take())
-        && at.elapsed() < Duration::from_secs(ARM_SECS)
-    {
-        if let Err(e) = swap::spawn_helper(&swap::Job {
-            pid: std::process::id(),
-            ..job
-        }) {
-            tracing::error!("could not start the update helper: {e}");
-        }
-        return;
-    }
-    if let Some((exe, at)) = RESTART.with(|r| r.borrow_mut().take())
-        && at.elapsed() < Duration::from_secs(ARM_SECS)
-        && let Err(e) = swap::spawn_relaunch(&exe, std::process::id())
-    {
-        tracing::error!("could not restart Bookx: {e}");
-    }
-}
-
-// ----- dev hooks -----
-
-/// `update:` dev commands: `check`, `start`, `state`, `confirm`, `skip`. `state` prints
-/// `update: state=… version=… action=… kind=…`.
-pub fn dev(arg: &str) {
-    match arg {
-        "check" => check(true),
-        "check-auto" => check(false),
-        "start" | "act" => act(),
-        "skip" => skip(),
-        "setting=on" | "setting=off" => {
-            with_cfg(|c| {
-                c.update_check = arg.ends_with("on");
-                c.save();
-            });
-        }
-        "state" => {
-            let s = state();
-            let (name, o) = match &s {
-                State::Idle => ("idle", None),
-                State::Checking { .. } => ("checking", None),
-                State::Available(o) => ("available", Some(o)),
-                State::Downloading { offer, .. } => ("downloading", Some(offer)),
-                State::Ready(r) => ("ready", Some(&r.offer)),
-                State::Closing(r) => ("closing", Some(&r.offer)),
-                State::Installing(o) => ("installing", Some(o)),
-                State::Installed(o) => ("installed", Some(o)),
-                State::Failed { offer, .. } => ("failed", offer.as_ref()),
-            };
-            let action = o.map_or("-", |o| match o.action {
-                Action::PackageKit => "packagekit",
-                Action::OpenBundle => "bundle",
-                Action::SwapFolder => "swap",
-                Action::Manual(_) => "manual",
-            });
-            let extra = match &s {
-                State::Failed { message, .. } => format!(" message={message:?}"),
-                State::Ready(r) => format!(" file={}", r.file.display()),
-                _ => String::new(),
-            };
-            eprintln!(
-                "update: state={name} version={} action={action}{extra}",
-                o.map_or("-".to_string(), Offer::version)
-            );
-        }
-        _ => {}
+/// What the helper's log says to the user at the next start.
+pub fn outcome_message(o: &swap::Outcome, current: &str) -> String {
+    match o {
+        swap::Outcome::Updated => trf("Bookx was updated to {}", &[&current]),
+        swap::Outcome::Failed(m) => trf("The update could not be installed: {}", &[m]),
     }
 }
 
@@ -1004,6 +568,119 @@ mod tests {
             assert!(!t.ends_with('…') && !t.ends_with("..."), "{t}");
             assert!(b.is_none_or(|b| !b.ends_with('…')));
         }
+    }
+
+    fn available(tag: &str) -> Result<Check, bookx_update::UpdateError> {
+        Ok(Check::Available {
+            release: Box::new(full(tag)),
+        })
+    }
+
+    #[test]
+    fn a_check_with_nothing_new_says_so_only_when_asked() {
+        let kind = Kind::Deb;
+        let up = Ok(Check::UpToDate);
+        let o = after_check(&up, &State::Idle, true, &kind, "x86_64", "", "0.14.0");
+        assert_eq!(o.state, State::Idle);
+        assert_eq!(o.say.as_deref(), Some("Bookx 0.14.0 is the latest version"));
+        assert!(o.record_time);
+        let o = after_check(&up, &State::Idle, false, &kind, "x86_64", "", "0.14.0");
+        assert_eq!(o.say, None, "the start-up check is silent");
+    }
+
+    #[test]
+    fn a_newer_release_becomes_an_offer_unless_it_was_skipped() {
+        let kind = Kind::Deb;
+        let o = after_check(
+            &available("v0.15.0"),
+            &State::Idle,
+            false,
+            &kind,
+            "x86_64",
+            "",
+            "0.14.0",
+        );
+        let State::Available(offer) = &o.state else {
+            panic!("{:?}", o.state)
+        };
+        assert_eq!(offer.version(), "0.15.0");
+        assert_eq!(offer.action, Action::PackageKit);
+        assert!(o.record_time && o.say.is_none());
+        // skipped: the automatic check stays quiet, the user asking still gets it
+        let o = after_check(
+            &available("v0.15.0"),
+            &State::Idle,
+            false,
+            &kind,
+            "x86_64",
+            "v0.15.0",
+            "0.14.0",
+        );
+        assert_eq!(o.state, State::Idle);
+        let o = after_check(
+            &available("v0.15.0"),
+            &State::Idle,
+            true,
+            &kind,
+            "x86_64",
+            "v0.15.0",
+            "0.14.0",
+        );
+        assert!(matches!(o.state, State::Available(_)));
+        // a newer release than the skipped one is offered again
+        let o = after_check(
+            &available("v0.16.0"),
+            &State::Idle,
+            false,
+            &kind,
+            "x86_64",
+            "v0.15.0",
+            "0.14.0",
+        );
+        assert!(matches!(o.state, State::Available(_)));
+    }
+
+    #[test]
+    fn a_failed_check_keeps_an_offer_and_speaks_only_when_asked() {
+        let err = Err(bookx_update::UpdateError::Network(
+            "the server answered 403".into(),
+        ));
+        let held = State::Available(offer(Action::PackageKit));
+        let o = after_check(&err, &held, false, &Kind::Deb, "x86_64", "", "0.14.0");
+        assert_eq!(o.state, held, "an offer already shown stays");
+        assert_eq!(o.say, None);
+        assert!(
+            !o.record_time,
+            "a failure is not an answer: ask again next start"
+        );
+        let o = after_check(&err, &State::Idle, true, &Kind::Deb, "x86_64", "", "0.14.0");
+        assert_eq!(o.state, State::Idle);
+        assert_eq!(
+            o.say.as_deref(),
+            Some("Could not check for updates: the server answered 403")
+        );
+        let o = after_check(
+            &err,
+            &State::Checking { manual: true },
+            true,
+            &Kind::Deb,
+            "x86_64",
+            "",
+            "0.14.0",
+        );
+        assert_eq!(o.state, State::Idle);
+    }
+
+    #[test]
+    fn what_the_helper_left_is_told_at_the_next_start() {
+        assert_eq!(
+            outcome_message(&swap::Outcome::Updated, "0.14.0"),
+            "Bookx was updated to 0.14.0"
+        );
+        assert_eq!(
+            outcome_message(&swap::Outcome::Failed("no permission".into()), "0.14.0"),
+            "The update could not be installed: no permission"
+        );
     }
 
     #[test]

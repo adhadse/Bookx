@@ -56,3 +56,24 @@ impl From<std::io::Error> for UpdateError {
         UpdateError::Io(e.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_read_as_plain_sentences() {
+        assert_eq!(UpdateError::Cancelled.to_string(), "cancelled");
+        for e in [
+            UpdateError::Network("n".into()),
+            UpdateError::Verify("v".into()),
+            UpdateError::Io("i".into()),
+            UpdateError::Archive("a".into()),
+        ] {
+            assert_eq!(e.to_string().len(), 1);
+        }
+        let io: UpdateError = std::io::Error::other("disk full").into();
+        assert_eq!(io, UpdateError::Io("disk full".into()));
+        let _: &dyn std::error::Error = &io;
+    }
+}

@@ -267,6 +267,16 @@ mod tests {
     }
 
     #[test]
+    fn the_probe_of_this_machine_is_filled_in_and_detects_a_build_tree() {
+        let p = Probe::from_system();
+        assert_eq!(p.os, Os::current());
+        assert!(!p.arch.is_empty());
+        assert!(!p.exe.as_os_str().is_empty());
+        // the test binary runs from a cargo `target/` folder: never a release install
+        assert!(matches!(detect(&p), Kind::Source | Kind::Flatpak));
+    }
+
+    #[test]
     fn flatpak_wins_over_everything() {
         let mut p = linux("/app/bin/bookx", "ID=fedora\n");
         p.flatpak = true;

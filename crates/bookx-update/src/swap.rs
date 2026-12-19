@@ -690,6 +690,118 @@ mod tests {
         assert_eq!(run_relaunch(4_000_000, &d.join("missing")), 1);
     }
 
+    #[cfg(unix)]
+    fn script(path: &Path, body: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn wait_for(p: &Path) -> bool {
+        for _ in 0..100 {
+            if p.exists() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_helper_swaps_starts_the_new_program_and_records_ok() {
+        let d = tmp("helper-ok");
+        let mut j = job(&d);
+        j.pid = 4_000_000; // no such process: nothing to wait for
+        script(
+            &j.root.join("bin/bookx"),
+            "echo old > \"$(dirname \"$0\")/../started-old\"",
+        );
+        script(
+            &j.staged.join("bin/bookx"),
+            "echo new > \"$(dirname \"$0\")/../started\"",
+        );
+        assert_eq!(run_helper(&j), 0);
+        assert_eq!(take_outcome(&j.log), Some(Outcome::Updated));
+        assert!(
+            wait_for(&j.root.join("started")),
+            "the new program was started from the install folder"
+        );
+        assert!(!j.root.join("started-old").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_swap_starts_the_old_program_again_and_says_why() {
+        let d = tmp("helper-fail");
+        let mut j = job(&d);
+        j.pid = 4_000_000;
+        script(
+            &j.root.join("bin/bookx"),
+            "echo old > \"$(dirname \"$0\")/../started\"",
+        );
+        fs::create_dir_all(&j.staged).unwrap(); // no program inside: the swap is refused
+        assert_eq!(run_helper(&j), 1);
+        let Some(Outcome::Failed(m)) = take_outcome(&j.log) else {
+            panic!("no failure recorded")
+        };
+        assert!(m.contains("missing"), "{m}");
+        assert!(
+            wait_for(&j.root.join("started")),
+            "the old version is started so the user is not left with nothing"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_helper_is_started_from_the_staging_folder_with_its_job() {
+        let d = tmp("spawn");
+        let j = job(&d);
+        let out = d.join("args.txt");
+        script(
+            &j.staged.join("bin/bookx"),
+            &format!("echo \"$@\" > {}", out.display()),
+        );
+        spawn_helper(&j).unwrap();
+        assert!(wait_for(&out));
+        let text = fs::read_to_string(&out).unwrap();
+        assert!(text.starts_with("--apply-update --pid 1 --root "), "{text}");
+        assert!(text.contains("--exe bin/bookx"), "{text}");
+        assert!(
+            spawn_helper(&Job {
+                staged: d.join("nowhere"),
+                ..j
+            })
+            .is_err()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_restart_helper_is_started_with_the_pid_to_wait_for() {
+        let d = tmp("spawn-relaunch");
+        let out = d.join("args.txt");
+        let exe = d.join("bookx");
+        script(&exe, &format!("echo \"$@\" > {}", out.display()));
+        spawn_relaunch(&exe, 4242).unwrap();
+        assert!(wait_for(&out));
+        assert_eq!(
+            fs::read_to_string(&out).unwrap().trim(),
+            "--relaunch-after 4242"
+        );
+    }
+
+    #[test]
+    fn a_helper_that_waits_for_nothing_gives_up_on_a_live_process() {
+        // the live-process branch of `wait_for_exit` with a short limit (the helper itself waits up to two minutes)
+        assert!(!wait_for_exit(
+            std::process::id(),
+            Duration::from_millis(250)
+        ));
+    }
+
     #[test]
     fn the_outcome_is_written_and_read_once() {
         let d = tmp("outcome");
