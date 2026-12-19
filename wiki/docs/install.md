@@ -26,20 +26,20 @@ releases; nothing is promised and there is no date.
 ## Download from GitHub Releases
 
 Open the [latest release](https://github.com/adhadse/Bookx/releases/latest) and look under **Assets**. Each version
-(here 0.13.1) has these files:
+(here 0.14.0) has these files:
 
 | File | What it is | Choose it when |
 |---|---|---|
-| `bookx-0.13.1-x86_64.flatpak` | A single-file Flatpak bundle (x86_64). Runs in a [sandbox](#what-the-sandbox-may-do) with its own GNOME 51 runtime | Any Linux distribution with [Flatpak](https://flatpak.org/setup/) installed. The safest choice and the one that works on older distributions |
-| `bookx-0.13.1.x86_64.rpm` | RPM package | Fedora 43 or newer, and other RPM distributions that ship GTK 4.20 and libadwaita 1.8 |
-| `bookx_0.13.1_amd64.deb` | Debian package | Debian, Ubuntu and derivatives that ship GTK 4.20 and libadwaita 1.8 (a recent release; older ones cannot install it) |
-| `bookx-0.13.1-linux-x86_64.tar.gz` | Plain archive with the same files under `usr/` | Arch and everything else; or when you want no package manager involved |
-| `bookx-0.13.1-windows-x64.zip` | Bookx for 64-bit Windows, a folder to unzip (no installer) | Windows 10 or 11, see [Install on Windows](install-windows.md) |
-| `bookx-0.13.1-macos-arm64.dmg` and `.zip` | Bookx.app for Apple silicon Macs, the same app as a disk image and as a zip | Macs with an M1 or newer chip, see [Install on macOS](install-macos.md) |
+| `bookx-0.14.0-x86_64.flatpak` | A single-file Flatpak bundle (x86_64). Runs in a [sandbox](#what-the-sandbox-may-do) with its own GNOME 51 runtime | Any Linux distribution with [Flatpak](https://flatpak.org/setup/) installed. The safest choice and the one that works on older distributions |
+| `bookx-0.14.0.x86_64.rpm` | RPM package | Fedora 43 or newer, and other RPM distributions that ship GTK 4.20 and libadwaita 1.8 |
+| `bookx_0.14.0_amd64.deb` | Debian package | Debian, Ubuntu and derivatives that ship GTK 4.20 and libadwaita 1.8 (a recent release; older ones cannot install it) |
+| `bookx-0.14.0-linux-x86_64.tar.gz` | Plain archive with the same files under `usr/` | Arch and everything else; or when you want no package manager involved |
+| `bookx-0.14.0-windows-x64.zip` | Bookx for 64-bit Windows, a folder to unzip (no installer) | Windows 10 or 11, see [Install on Windows](install-windows.md) |
+| `bookx-0.14.0-macos-arm64.dmg` and `.zip` | Bookx.app for Apple silicon Macs, the same app as a disk image and as a zip | Macs with an M1 or newer chip, see [Install on macOS](install-macos.md) |
 | `SHA256SUMS` | Checksums of all the files above | [Verifying](#verify-your-download) |
 | `*.sigstore.json` | The signature of the file with the same name (also for `SHA256SUMS`) | [Verifying](#verify-your-download) |
 
-The file names follow each package type (`bookx-<version>-<architecture>.<extension>`, `bookx_<version>_amd64.deb`); the examples below use 0.13.1, use the version you downloaded. The Linux and Windows builds are
+The file names follow each package type (`bookx-<version>-<architecture>.<extension>`, `bookx_<version>_amd64.deb`); the examples below use 0.14.0, use the version you downloaded. The Linux and Windows builds are
 for 64-bit Intel/AMD (x86_64); there is no Linux ARM build yet, and the Mac build is for Apple silicon only (no Intel Mac build yet).
 
 The rest of this page is about **Linux**. The steps for the other two systems, with the first-start confirmation
@@ -99,7 +99,7 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
 
     ```bash
     flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-    flatpak install --user ./bookx-0.13.1-x86_64.flatpak
+    flatpak install --user ./bookx-0.14.0-x86_64.flatpak
     flatpak run com.adhadse.Bookx
     ```
 
@@ -120,13 +120,13 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
 === "Fedora (.rpm)"
 
     ```bash
-    sudo dnf install ./bookx-0.13.1.x86_64.rpm
+    sudo dnf install ./bookx-0.14.0.x86_64.rpm
     ```
 
 === "Debian / Ubuntu (.deb)"
 
     ```bash
-    sudo apt install ./bookx_0.13.1_amd64.deb
+    sudo apt install ./bookx_0.14.0_amd64.deb
     ```
 
 === "Tarball"
@@ -134,11 +134,11 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
     The archive holds a tree starting at `usr/`. Unpack it into a prefix of your choice, for example your home folder:
 
     ```bash
-    tar -xzf bookx-0.13.1-linux-x86_64.tar.gz
-    cp -r bookx-0.13.1-linux-x86_64/usr/* ~/.local/
+    tar -xzf bookx-0.14.0-linux-x86_64.tar.gz
+    cp -r bookx-0.14.0-linux-x86_64/usr/* ~/.local/
     ```
 
-    Or system-wide (`sudo cp -r bookx-0.13.1-linux-x86_64/usr/* /usr/`). You need GTK 4.20, libadwaita 1.8 and GtkSourceView
+    Or system-wide (`sudo cp -r bookx-0.14.0-linux-x86_64/usr/* /usr/`). You need GTK 4.20, libadwaita 1.8 and GtkSourceView
     5 installed; `espeak-ng` and `pacat`/`pw-cat` (PulseAudio or PipeWire) are optional for natural voices in
     [read aloud](read-aloud.md). The tree is the same one `make install` makes, so it contains the desktop file, icons, translations and
     `bookx-cli`.
@@ -148,7 +148,7 @@ Download the file **and** `SHA256SUMS` (and the `.sigstore.json` files if you ve
 Download the next release from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest) and install it the
 same way; your library and settings stay where they are.
 
-- Flatpak: `flatpak install --user ./bookx-0.13.1-x86_64.flatpak` again replaces the old version.
+- Flatpak: `flatpak install --user ./bookx-0.14.0-x86_64.flatpak` again replaces the old version.
 - `.rpm` / `.deb`: `sudo dnf install ./new-file.rpm`, `sudo apt install ./new-file.deb` upgrades in place.
 - Tarball: copy the new tree over the old one.
 - Windows: unzip the new zip into a new folder; macOS: replace `Bookx.app`. See [Install on Windows](install-windows.md#install-update-and-remove) and [Install on macOS](install-macos.md#install-update-and-remove).
@@ -164,6 +164,8 @@ closes or installs anything:
 - **Flatpak bundle:** the downloaded bundle opens in your system's installer (GNOME Software). Bookx cannot install itself from inside
   its sandbox.
 - **Arch (AUR), built from source, Intel Macs:** the notice opens the release page.
+
+This works from Bookx 0.14.0 on: earlier versions have no update notice, so install 0.14.0 by hand once (the steps above), and from then on Bookx tells you.
 
 A download that does not match the signature of the release workflow (see [Verify your download](#verify-your-download)) is
 thrown away. Check for an update yourself with main menu → *Check for Updates*. To stop the daily check, switch off
@@ -208,27 +210,27 @@ a `.sigstore.json` file next to it (download it into the same folder). Release f
 3. Or with the GitHub CLI, which checks the build-provenance attestation:
 
     ```bash
-    gh attestation verify bookx-0.13.1-linux-x86_64.tar.gz --repo adhadse/Bookx
+    gh attestation verify bookx-0.14.0-linux-x86_64.tar.gz --repo adhadse/Bookx
     ```
 
 On **Windows** (PowerShell), compare the checksum with the line for your file in `SHA256SUMS`:
 
 ```powershell
-(Get-FileHash .\bookx-0.13.1-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\bookx-0.14.0-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
 Select-String 'windows-x64.zip' SHA256SUMS
-gh attestation verify .\bookx-0.13.1-windows-x64.zip --repo adhadse/Bookx
+gh attestation verify .\bookx-0.14.0-windows-x64.zip --repo adhadse/Bookx
 ```
 
 On **macOS** (Terminal):
 
 ```bash
 shasum -a 256 -c SHA256SUMS --ignore-missing
-gh attestation verify bookx-0.13.1-macos-arm64.dmg --repo adhadse/Bookx
+gh attestation verify bookx-0.14.0-macos-arm64.dmg --repo adhadse/Bookx
 ```
 
 If a check fails, do not install the file and report it as described in the
 [security policy](https://github.com/adhadse/Bookx/blob/main/SECURITY.md). The source you build yourself is the same code
-as the tag: compare `git rev-parse v0.13.1` with the commit shown on the release page.
+as the tag: compare `git rev-parse v0.14.0` with the commit shown on the release page.
 
 
 ## What the sandbox may do
