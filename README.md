@@ -3,6 +3,7 @@
 [![Please do not theme this app](https://stopthemingmy.app/badge.svg)](https://stopthemingmy.app)
 [![Downloads](https://img.shields.io/github/downloads/adhadse/Bookx/total?label=downloads&color=2ea44f)](https://github.com/adhadse/Bookx/releases)
 [![Support Bookx on Patreon](https://img.shields.io/badge/Patreon-support%20Bookx-F96854)](https://www.patreon.com/adhadse)
+[![Tip on Ko-fi](https://img.shields.io/badge/Ko--fi-tip%20Bookx-FF5E5B)](https://ko-fi.com/adhadse)
 
 **An e-book library, reader and EPUB editor for Linux, Windows and macOS, written in Rust with GTK 4, libadwaita and [Relm4](https://relm4.org).**
 

@@ -8,8 +8,9 @@ everyone. I build it in my own time. If it is useful to you and you would like t
 | Where | What it is |
 |---|---|
 | [Patreon](https://www.patreon.com/adhadse) | Monthly support: **Reader** (1 USD), **Supporter** (3 USD) or **Champion** (5 USD). Every tier gets the same: my thanks, and a say in what I work on next (occasional polls). |
+| [Ko-fi](https://ko-fi.com/adhadse) | A one-off tip, no account needed: "buy a coffee" at 3 USD each, or any amount you choose. |
 
-Patreon takes the payment and the details; Bookx never sees them. The app itself never asks for money: there is no
+Patreon and Ko-fi take the payment and the details; Bookx never sees them. The app itself never asks for money: there is no
 banner, pop-up or reminder inside Bookx, and giving changes nothing in what you can do with it.
 
 **What the money pays for.** The things that cost money rather than time: test devices (Windows and macOS machines,
@@ -28,5 +29,5 @@ or a support contract. Bugs are fixed and ideas are weighed on their merits, who
 - **Improve it.** Code, documentation and packaging for your distribution are welcome: see [Contributing](contributing.md).
 - **Tell someone**, or star the project on [GitHub](https://github.com/adhadse/Bookx).
 
-More options (one-off tips, GitHub Sponsors) will be listed here when they are ready. The privacy details of the app are on
+More options (GitHub Sponsors) will be listed here when they are ready. The privacy details of the app are on
 the [Privacy](privacy.md) page.
