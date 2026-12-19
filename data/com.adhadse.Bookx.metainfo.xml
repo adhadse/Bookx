@@ -104,6 +104,16 @@
     <mediatype>x-scheme-handler/bookx</mediatype>
   </provides>
   <releases>
+    <release version="0.14.0" date="2026-12-19" type="stable">
+      <description>
+        <p>Bookx tells you about updates and installs them.</p>
+        <ul>
+          <li>When a newer release exists a notice appears above the library; Update downloads it in the background, checks it against the release's signed checksums and asks before it closes or installs anything</li>
+          <li>The check runs when Bookx starts, at most once a day; switch it off in Preferences, General, Updates; Offline mode stops it too</li>
+        </ul>
+      </description>
+      <url type="details">https://github.com/adhadse/Bookx/releases/tag/v0.14.0</url>
+    </release>
     <release version="0.13.1" date="2026-12-15" type="stable">
       <description>
         <p>Window size and window buttons.</p>

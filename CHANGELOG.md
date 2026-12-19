@@ -6,6 +6,8 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-19
+
 ### Added
 
 - **Bookx tells you about updates and installs them.** When Bookx starts (at most once a day) it looks for a newer release on GitHub, and a notice appears above the library. Click **Update**: the download runs as a background job (with a Cancel button), is checked against the release's signed checksums (the Sigstore signature of the release workflow), and Bookx then asks before it closes or installs anything. A tarball, the Windows zip and the macOS app replace their own folder and open again; a `.deb` or `.rpm` is installed through the system's package service (it asks for your password); a Flatpak bundle opens in the system installer; Arch (AUR), builds from source and Intel Macs get the release page. *Check for Updates* is in the main menu and the command palette. Switch the daily check off in Preferences → General → Updates; Offline mode stops it too.
@@ -477,7 +479,8 @@ editor.
 - `bookx://` links and a diagnostics report for bug reports.
 - Flatpak manifest (GNOME 50 runtime, offline crates), CI workflow.
 
-[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/adhadse/Bookx/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/adhadse/Bookx/releases/tag/v0.14.0
 [0.13.1]: https://github.com/adhadse/Bookx/releases/tag/v0.13.1
 [0.13.0]: https://github.com/adhadse/Bookx/releases/tag/v0.13.0
 [0.12.0]: https://github.com/adhadse/Bookx/releases/tag/v0.12.0
