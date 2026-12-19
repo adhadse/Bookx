@@ -7,7 +7,7 @@
 #
 # Lines the app prints for these tests:
 #   update: state=<idle|available|downloading|ready|closing|installing|installed|failed> version=… action=<swap|packagekit|bundle|manual|->
-#   update_ui: banner=<shown|hidden> title="…" button="…" close=<true|false> dialog=<None|Some("heading")>
+#   update_ui: banner=<shown|hidden> title="…" button="…" close=<true|false> overlap=<true|false> dialog=<None|Some("heading")>
 #   update_prefs: switch=<on|off|missing> status="…"
 
 scenario update_banner_flow 'wait:1500,update:state,update:check,wait:2000,update:state,update:ui,update:start,wait:3500,update:state,update:ui,jobs:dump,update:answer=later,wait:400,update:ui,quit' '
@@ -15,11 +15,11 @@ scenario update_banner_flow 'wait:1500,update:state,update:check,wait:2000,updat
     U=$(grep "^update_ui: " <<<"$OUT")
     sed -n 1p <<<"$S" | grep -q "state=idle version=- action=-"; check "nothing is offered before a check" $?
     sed -n 2p <<<"$S" | grep -q "state=available version=99.0.0 action=swap"; check "a newer release is offered, and a folder install is swapped (not handed to a package service)" $?
-    sed -n 1p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is available\" button=\"Update\" close=true dialog=None"; check "the banner above the library names the version and offers Update and a way to dismiss it" $?
+    sed -n 1p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is available\" button=\"Update\" close=true overlap=false dialog=None"; check "the banner above the library names the version and offers Update and a way to dismiss it" $?
     sed -n 3p <<<"$S" | grep -q "state=ready version=99.0.0 action=swap file=.*bookx-99.0.0-linux-x86_64.tar.gz"; check "Update downloads in the background and ends ready, with the verified file kept" $?
-    sed -n 2p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is ready\" button=\"Restart and Update\" close=false dialog=Some(\"Update Bookx to 99.0.0?\")"; check "then it asks: the question names the version, and the banner now offers Restart and Update" $?
+    sed -n 2p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is ready\" button=\"Restart and Update\" close=false overlap=false dialog=Some(\"Update Bookx to 99.0.0?\")"; check "then it asks: the question names the version, and the banner now offers Restart and Update" $?
     grep "^jobs: " <<<"$OUT" | grep -q "|Update|Done|1.00|Update to Bookx 99.0.0|cancellable=true"; check "the download is a job in the Jobs panel (cancellable, done when the file is ready)" $?
-    sed -n 3p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is ready\" button=\"Restart and Update\" close=false dialog=None"; check "Not Now closes the question and changes nothing: Bookx stays open, the update stays ready" $?
+    sed -n 3p <<<"$U" | grep -q "banner=shown title=\"Bookx 99.0.0 is ready\" button=\"Restart and Update\" close=false overlap=false dialog=None"; check "Not Now closes the question and changes nothing: Bookx stays open, the update stays ready" $?
     [ -f "$d/cache/bookx/updates/99.0.0/stage/bookx-99.0.0-linux-x86_64/usr/bin/bookx" ]; check "the new version was unpacked next to the download, not over the running one" $?
     grep -q "old" "$d/install/usr/bin/bookx"; check "the installed program is untouched until the user agrees" $?
     [ "$(grep -c "tar.gz" "$d/updmock/requests.log")" = 1 ]; check "the big file was downloaded once" $?
@@ -60,13 +60,13 @@ scenario update_source 'wait:1500,update:check,wait:2000,update:state,update:ui,
 
 scenario update_flatpak 'wait:1500,update:check,wait:2000,update:state,update:start,wait:3500,update:ui,update:answer=later,quit' '
     grep "^update: " <<<"$OUT" | head -1 | grep -q "state=available version=99.0.0 action=bundle"; check "a Flatpak bundle is opened in the system installer, not replaced by Bookx itself" $?
-    grep "^update_ui: " <<<"$OUT" | head -1 | grep -q "button=\"Open Installer\" close=false dialog=Some(\"Open the Bookx 99.0.0 installer?\")"; check "it asks before opening it" $?
+    grep "^update_ui: " <<<"$OUT" | head -1 | grep -q "button=\"Open Installer\" close=false overlap=false dialog=Some(\"Open the Bookx 99.0.0 installer?\")"; check "it asks before opening it" $?
     [ -f "$d/cache/bookx/updates/99.0.0/bookx-99.0.0-x86_64.flatpak" ]; check "the bundle was downloaded" $?
     [ ! -d "$d/cache/bookx/updates/99.0.0/stage" ]; check "and not unpacked" $?'
 
 scenario update_deb 'wait:1500,update:check,wait:2000,update:state,update:start,wait:3500,update:ui,update:answer=later,quit' '
     grep "^update: " <<<"$OUT" | head -1 | grep -q "state=available version=99.0.0 action=packagekit"; check "a .deb is handed to the package service" $?
-    grep "^update_ui: " <<<"$OUT" | head -1 | grep -q "button=\"Install\" close=false dialog=Some(\"Install Bookx 99.0.0?\")"; check "it asks before installing, and says the system will ask for the password" $?
+    grep "^update_ui: " <<<"$OUT" | head -1 | grep -q "button=\"Install\" close=false overlap=false dialog=Some(\"Install Bookx 99.0.0?\")"; check "it asks before installing, and says the system will ask for the password" $?
     [ -f "$d/cache/bookx/updates/99.0.0/bookx_99.0.0_amd64.deb" ]; check "the package was downloaded" $?'
 
 scenario update_auto_default_on 'wait:4000,update:state,update:ui,quit' '
@@ -87,3 +87,7 @@ scenario update_prefs 'prefs:,wait:1200,update:prefs,update:prefs-switch=off,wai
     sed -n 1p <<<"$P" | grep -q "switch=on status=\"You have Bookx 0.1.0\""; check "Preferences → General → Updates: the switch is on by default and the row says which version you have" $?
     sed -n 2p <<<"$P" | grep -q "switch=off"; check "the switch turns off" $?
     grep -q "\"update_check\": *false" "$d/cfg/bookx/config.json"; check "and the choice is saved" $?'
+
+# the close button sat over the Update button in a narrow window (a screenshot of the owner): the two are side by side
+scenario update_banner_narrow "app:win-size=640x640,wait:1200,update:check,wait:2000,update:ui,shot:${BOOKX_SHOT:-/dev/null},quit" '
+    grep "^update_ui: " <<<"$OUT" | grep -q "banner=shown title=\"Bookx 99.0.0 is available\" button=\"Update\" close=true overlap=false"; check "in a narrow window the close button and the Update button do not cover each other" $?'

@@ -31,21 +31,23 @@ pub fn banner() -> gtk::Widget {
     let close = gtk::Button::from_icon_name("window-close-symbolic");
     close.add_css_class("flat");
     close.add_css_class("circular");
-    close.set_halign(gtk::Align::End);
     close.set_valign(gtk::Align::Center);
+    close.set_margin_start(4);
     close.set_margin_end(8);
     close.set_tooltip_text(Some(&tr("Not now")));
     super::audit::label(&close, &tr("Dismiss the update notice"));
     close.connect_clicked(|_| update_ui::skip());
     close.set_visible(false);
-    let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&banner));
-    overlay.add_overlay(&close);
-    overlay.set_widget_name("update-banner");
+    // side by side, never one over the other: in a narrow window an overlaid close button landed on the Update button
+    banner.set_hexpand(true);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    row.append(&banner);
+    row.append(&close);
+    row.set_widget_name("update-banner");
     BANNER.with(|b| *b.borrow_mut() = Some((banner.downgrade(), close.downgrade())));
     update_ui::subscribe(Rc::new(refresh));
     refresh();
-    overlay.upcast()
+    row.upcast()
 }
 
 fn refresh() {
@@ -182,7 +184,40 @@ pub fn confirm(r: &update::Ready, go: impl Fn() + 'static) {
     d.present(Some(&win));
 }
 
-/// `update:ui` prints `update_ui: banner=… title=… button=… close=… dialog=…`; `update:answer=go|later`
+/// The button inside the banner (the banner has no accessor for it).
+fn find_button(w: &gtk::Widget) -> Option<gtk::Button> {
+    if let Some(b) = w.downcast_ref::<gtk::Button>() {
+        return Some(b.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        if let Some(b) = find_button(&ch) {
+            return Some(b);
+        }
+        c = ch.next_sibling();
+    }
+    None
+}
+
+/// Do two visible widgets cover the same pixels?
+fn overlaps(a: Option<&gtk::Button>, b: Option<&gtk::Button>) -> bool {
+    let (Some(a), Some(b)) = (a, b) else {
+        return false;
+    };
+    if !a.is_mapped() || !b.is_mapped() {
+        return false;
+    }
+    let Some(root) = a.root() else { return false };
+    let rect = |w: &gtk::Button| w.compute_bounds(root.upcast_ref::<gtk::Widget>());
+    match (rect(a), rect(b)) {
+        (Some(x), Some(y)) => x
+            .intersection(&y)
+            .is_some_and(|i| i.width() > 1.0 && i.height() > 1.0),
+        _ => false,
+    }
+}
+
+/// `update:ui` prints `update_ui: banner=… title=… button=… close=… overlap=… dialog=…`; `update:answer=go|later`
 /// answers the open question.
 pub fn dev(arg: &str) {
     if arg == "prefs" || arg.starts_with("prefs-switch=") {
@@ -218,6 +253,7 @@ pub fn dev(arg: &str) {
             .unwrap_or((None, None))
     });
     let dialog = DIALOG.with(|d| d.borrow().as_ref().and_then(|w| w.upgrade()));
+    let banner_button = banner.as_ref().and_then(|b| find_button(b.upcast_ref()));
     let (title, button, shown) = banner.map_or((String::new(), String::new(), false), |b| {
         (
             b.title().to_string(),
@@ -226,11 +262,12 @@ pub fn dev(arg: &str) {
         )
     });
     eprintln!(
-        "update_ui: banner={} title={:?} button={:?} close={} dialog={:?}",
+        "update_ui: banner={} title={:?} button={:?} close={} overlap={} dialog={:?}",
         if shown { "shown" } else { "hidden" },
         title,
         button,
-        close.is_some_and(|c| c.is_visible()),
+        close.as_ref().is_some_and(|c| c.is_visible()),
+        overlaps(banner_button.as_ref(), close.as_ref()),
         dialog.map(|d| d.heading().map(|h| h.to_string()).unwrap_or_default())
     );
 }
