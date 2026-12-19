@@ -393,6 +393,10 @@ pub struct Config {
     pub dictionaries: crate::dict_auto::Prefs,
     /// Offline mode: nothing is downloaded or looked up online (`crate::privacy`).
     pub offline: bool,
+    /// Look for a newer release at start-up, at most once a day (`crate::update`). On by default.
+    pub update_check: bool,
+    /// What the update check remembers: when it last asked, the feed's ETag, a skipped version.
+    pub update_memo: crate::update::Memo,
     /// The reading ruler of the reader (`crate::reading_ruler`).
     pub ruler: crate::reading_ruler::RulerPrefs,
     /// Which sidebar entries the library shows and in what order, per library folder
@@ -489,6 +493,8 @@ impl Default for Config {
             footer_pos_migrated: true,
             dictionaries: Default::default(),
             offline: false,
+            update_check: true,
+            update_memo: Default::default(),
             ruler: Default::default(),
             sidebar_layouts: Default::default(),
         }
@@ -1426,6 +1432,7 @@ mod defaults_tests {
             // General and library
             ("eink", false),
             ("offline", false),
+            ("update_check", true),
             ("copy_on_add", true),
             ("details_pane", true),
             ("group_editions", false),

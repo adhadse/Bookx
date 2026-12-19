@@ -169,6 +169,7 @@ class Ctx:
             BOOKX_OFFLINE="1",
             BOOKX_NO_FORWARD="1",  # a second instance on purpose must not hand its work to the first (Windows)
             BOOKX_DICT_AUTO="off",
+            BOOKX_UPDATE_AUTO="off",
             BOOKX_NO_MPRIS="1",
             GSK_RENDERER="cairo",
             RUST_BACKTRACE="1",

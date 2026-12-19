@@ -6,6 +6,14 @@ versioned heading, `Cargo.toml` and the AppStream metainfo disagree.
 
 ## [Unreleased]
 
+### Added
+
+- **Bookx tells you about updates and installs them.** When Bookx starts (at most once a day) it looks for a newer release on GitHub, and a notice appears above the library. Click **Update**: the download runs as a background job (with a Cancel button), is checked against the release's signed checksums (the Sigstore signature of the release workflow), and Bookx then asks before it closes or installs anything. A tarball, the Windows zip and the macOS app replace their own folder and open again; a `.deb` or `.rpm` is installed through the system's package service (it asks for your password); a Flatpak bundle opens in the system installer; Arch (AUR), builds from source and Intel Macs get the release page. *Check for Updates* is in the main menu and the command palette. Switch the daily check off in Preferences → General → Updates; Offline mode stops it too.
+
+### Changed
+
+- The Privacy page, the wiki and the list of connections no longer say "no update check": the update check is the one connection Bookx makes without being asked, and it is listed with the others. It sends a plain request for the newest release and nothing else.
+
 ## [0.13.1] - 2026-12-15
 
 ### Changed

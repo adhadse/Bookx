@@ -545,6 +545,7 @@ dependencies = [
  "bookx-store",
  "bookx-text",
  "bookx-tts",
+ "bookx-update",
  "bzip2",
  "chrono",
  "directories",
@@ -956,6 +957,23 @@ dependencies = [
  "tar",
  "ureq",
  "uuid",
+ "zip",
+]
+
+[[package]]
+name = "bookx-update"
+version = "0.13.1"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "ureq",
+ "url",
+ "x509-parser",
  "zip",
 ]
 

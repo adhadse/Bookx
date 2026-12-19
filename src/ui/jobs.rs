@@ -386,6 +386,7 @@ fn parse_kind(s: &str) -> Kind {
         "news" => Kind::News,
         "voice" => Kind::Voice,
         "dictionary" => Kind::Dictionary,
+        "update" => Kind::Update,
         _ => Kind::Import,
     }
 }

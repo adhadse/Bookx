@@ -666,6 +666,13 @@ pub const COMMANDS: &[Command] = &[
     ),
     cmd!("app.about", N_("About Bookx"), "", "version licence", None),
     cmd!(
+        "app.check-updates",
+        N_("Check for Updates"),
+        "",
+        "new version release upgrade download",
+        None
+    ),
+    cmd!(
         "app.copy-diagnostics",
         N_("Copy Diagnostics"),
         "",

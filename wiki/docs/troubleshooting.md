@@ -164,7 +164,7 @@ Put them in a note, a launcher or a script: `xdg-open 'bookx://book/isbn:9780441
 says so in a message. Characters in an identifier can be written as `%XX` (`doi%3A10.1000%2F182`).
 
 !!! note "Limitations"
-    - There is no automatic update check; download the next release from [GitHub Releases](https://github.com/adhadse/Bookx/releases/latest) (see [Install](install.md#update)) or rebuild from source.
+    - Bookx looks for updates once a day and offers them in a notice above the library (see [Install](install.md#update)); a copy built from source has to be rebuilt by hand.
     - Accessibility for screen readers is incomplete in the reader view (the text is drawn by Bookx itself).
 
 ## Problems on Windows

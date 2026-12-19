@@ -35,9 +35,13 @@ on the [Install page](install.md).
 
 #### Update
 
-Download the next release and replace `Bookx.app` in *Applications* (quit Bookx first). Your library and settings are
-not inside the app and stay as they are. After replacing it, macOS may ask you to confirm the first start again. Bookx
-never looks for updates by itself; see [Update](install.md#update).
+Bookx looks for updates when it starts. When there is one, click **Update** in the notice above the library: it downloads
+the new version, asks to close, replaces `Bookx.app` and opens it again. Your library and settings are not inside the app
+and stay as they are. The app must be in a folder you can write to (*Applications* is, for an administrator). See
+[Update](install.md#update).
+
+By hand: download the next release and replace `Bookx.app` in *Applications* (quit Bookx first). After replacing it, macOS may
+ask you to confirm the first start again.
 
 #### Remove
 

@@ -919,6 +919,32 @@ PY
             for _ in $(seq 1 50); do [ -s "$d/dict-port" ] && break; sleep 0.1; done
             dictcat=$d/dictmock/catalog.json
             ;;
+        update_*)
+            # a fake release server (BOOKX_UPDATE_FEED points the app at it) and a fake installed program folder
+            updauto=off
+            updmode=ok
+            updkind=tarball
+            case "$name" in
+            update_tampered) updmode=tampered ;;
+            update_slow_cancel) updmode=slow ;;
+            update_none) updmode=none ;;
+            update_auto_default_on | update_auto_off_setting) updauto= ;;
+            update_flatpak) updkind=flatpak ;;
+            update_deb) updkind=deb ;;
+            update_source) updkind=source ;;
+            esac
+            python3 "$HERE/fake-update-server.py" "$d/upd-port" "$d/updmock" "$updmode" &
+            updsrv=$!
+            for _ in $(seq 1 50); do [ -s "$d/upd-port" ] && break; sleep 0.1; done
+            updfeed=http://127.0.0.1:$(cat "$d/upd-port")/latest
+            mkdir -p "$d/install/usr/bin"
+            printf '#!/bin/sh\necho old\n' >"$d/install/usr/bin/bookx"
+            chmod +x "$d/install/usr/bin/bookx"
+            printf 'GPL\n' >"$d/install/LICENSE"
+            mkdir -p "$d/cfg/bookx"
+            [ "$name" = update_auto_off_setting ] && printf '{"update_check":false}' >"$d/cfg/bookx/config.json"
+            [ "$name" = update_offline ] && printf '{"offline":true}' >"$d/cfg/bookx/config.json"
+            ;;
         side_*)
             # a big book (about 2000 contents entries) is book 1 of these scenarios
             "$CLI" --library "$d/lib" library add "$ROOT/big/big.epub" >/dev/null 2>&1
@@ -1053,6 +1079,9 @@ PY
             # automatic dictionary downloads are off in every scenario but the ones that test them
             if [ -n "${dictauto-off}" ]; then export BOOKX_DICT_AUTO=${dictauto-off}; fi
             [ -n "${dictcat:-}" ] && export BOOKX_DICT_CATALOG=$dictcat
+            # the update check asks GitHub by itself: off in every scenario but the ones that test it, which use the fake server
+            if [ -n "${updauto-off}" ]; then export BOOKX_UPDATE_AUTO=${updauto-off}; fi
+            [ -n "${updfeed:-}" ] && export BOOKX_UPDATE_FEED=$updfeed BOOKX_UPDATE_NO_SIGNATURE=1 BOOKX_UPDATE_CURRENT=0.1.0 BOOKX_UPDATE_DELAY=1 BOOKX_UPDATE_KIND=$updkind BOOKX_UPDATE_ROOT=$d/install
             BOOKX_HUNSPELL_USER=$d/userdicts BOOKX_SMTP_PORT=$(cat "$d/smtp-port" 2>/dev/null) GDK_BACKEND=broadway BROADWAY_DISPLAY=":$disp" XDG_CONFIG_HOME=$d/cfg XDG_CACHE_HOME=$d/cache XDG_STATE_HOME=$d/state \
                 BOOKX_SECRETS=$sec BOOKX_READWISE_URL=$rwurl BOOKX_TTS_MOCK=$ttsdelay BOOKX_TTS_MOCK_DOWNLOAD=$ttsdl BOOKX_TTS_MOCK_ESPEAK=$ttsespeak BOOKX_TTS_PLAYER=$ttsplayer BOOKX_TTS_DIR=$d/tts BOOKX_LIBRARY=$d/lib BOOKX_DICTIONARIES=$dicts BOOKX_DEVICE_ROOTS=$d/mounts BOOKX_SOURCES_MOCK=$d/mock BOOKX_SOURCES_CACHE=$srccache BOOKX_WEB_MOCK=$d/webmock BOOKX_OPDS_MOCK=$d/opdsmock BOOKX_LANG=$lang BOOKX_SIZE=$bsize BOOKX_PLUGINS=$d/plugins BOOKX_PATCHES=$d/patches BOOKX_DEV_SCRIPT="$PREAMBLE,${script%quit}wait:1200,quit" \
                 timeout 120 dbus-run-session -- "$BIN" 2>&1 | grep -v 'Gdk-WARNING\|^$\|dbus-daemon\|portal\|fusermount\|fuse init\|bus can.t be made\|Non-compatible\|oo7\|xdg-desktop'
@@ -1083,6 +1112,7 @@ PY
         [ -n "$dav" ] && kill "$dav" 2>/dev/null
         [ -n "${ttssrv:-}" ] && kill "$ttssrv" 2>/dev/null
         [ -n "${dictsrv:-}" ] && kill "$dictsrv" 2>/dev/null
+        [ -n "${updsrv:-}" ] && kill "$updsrv" 2>/dev/null
         [ -n "${rwsrv:-}" ] && kill "$rwsrv" 2>/dev/null
         rm -f "$rtd/broadway$((disp + 1)).socket"
         LIB=$("$CLI" --library "$d/lib" library dump 2>/dev/null)
@@ -1132,7 +1162,7 @@ scenario window_buttons_left "wait:1500,library:decoration-layout=appmenu:close,
     [ "$(sed -n 2p <<<"$H")" = "header: search_in=main switcher_label=hidden" ]; check "buttons moved to the start: search moves to the main header, the name gives way" $?
     [ "$(sed -n 3p <<<"$H")" = "header: search_in=sidebar switcher_label=shown" ]; check "buttons moved back to the end: both return" $?'
 
-scenario window_size_per_view 'app:win-size=1024x700,wait:600,read:1,wait:3000,app:win-dump,app:win-size=1024x740,wait:800,close:,wait:1500,app:win-dump,read:1,wait:3000,app:win-dump,quit' '
+scenario window_size_per_view 'wait:1500,app:win-size=1024x700,wait:600,read:1,wait:3000,app:win-dump,app:win-size=1024x740,wait:800,close:,wait:1500,app:win-dump,read:1,wait:3000,app:win-dump,quit' '
     W=$(grep "^window:" <<<"$OUT" | sed -E "s/^window: ([0-9]+x[0-9]+) maximized=([a-z]+).*/\1 \2/")
     [ "$(sed -n 1p <<<"$W")" = "1024x700 false" ]; check "a reader that was never resized opens at the size of the library, not maximised" $?
     [ "$(sed -n 2p <<<"$W")" = "1024x700 false" ]; check "coming back to the library restores its size" $?
@@ -3613,6 +3643,7 @@ scenario language 'library:language=es,library:menus-tr,library:opds=open,wait:5
 . "$HERE/ui-tests-ux-gaps.sh"
 . "$HERE/ui-tests-reader-ux.sh"
 . "$HERE/ui-tests-dictionaries.sh"
+. "$HERE/ui-tests-update.sh"
 . "$HERE/ui-tests-vocab.sh"
 . "$HERE/ui-tests-scale.sh"
 . "$HERE/ui-tests-pain.sh"

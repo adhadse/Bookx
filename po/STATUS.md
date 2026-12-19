@@ -11,12 +11,12 @@ Review state of every shipped language. `build-aux/i18n-status.sh --check` (CI) 
 Scope `full` = every marked string is translated (a test enforces it); `starter` = the most visible strings only,
 the rest shows in English.
 
-| Language | Code | Scope | Strings (snapshot 2026-11-22, 3735 total) | Review state |
+| Language | Code | Scope | Strings (snapshot 2026-12-18, 4192 total) | Review state |
 |---|---|---|---|---|
-| Deutsch | `de` | full | 3735 (100 %) | machine-translated |
-| Español | `es` | full | 3735 (100 %) | machine-translated |
-| Français | `fr` | full | 3735 (100 %) | machine-translated |
-| हिन्दी | `hi` | full | 3735 (100 %) | machine-translated |
+| Deutsch | `de` | full | 4192 (100 %) | machine-translated |
+| Español | `es` | full | 4192 (100 %) | machine-translated |
+| Français | `fr` | full | 4192 (100 %) | machine-translated |
+| हिन्दी | `hi` | full | 4192 (100 %) | machine-translated |
 
 The snapshot count is informative; run `build-aux/i18n-status.sh` for the current numbers. Known problems found by
 the last agent review are in `docs/archive/translation-review.md`; the glossary is `po/GLOSSARY.md`.

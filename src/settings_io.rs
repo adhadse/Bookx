@@ -28,6 +28,7 @@ pub const MACHINE_KEYS: &[&str] = &[
     "maximized",
     "reader_window",
     "editor_window",
+    "update_memo",
     "favourites",
     "sidebar_view",
     "sidebar_open",

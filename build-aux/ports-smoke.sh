@@ -115,7 +115,7 @@ fi
 export BOOKX_SECRETS=memory
 export BOOKX_LIBRARY=$W/lib
 export XDG_CONFIG_HOME=$W/cfg XDG_CACHE_HOME=$W/cache XDG_STATE_HOME=$W/state
-export BOOKX_OFFLINE=1 BOOKX_DICT_AUTO=off
+export BOOKX_OFFLINE=1 BOOKX_DICT_AUTO=off BOOKX_UPDATE_AUTO=off
 # a native Windows program does not understand MSYS paths (/d/a/...) inside a script text: give it C:/... ones
 NATIVE_OUT=$OUT
 command -v cygpath >/dev/null && NATIVE_OUT=$(cygpath -m "$OUT")

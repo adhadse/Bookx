@@ -1,5 +1,6 @@
 //! Preferences → Privacy: the offline switch and the list of everything Bookx can connect to
-//! (`crate::privacy`). No telemetry, no account, no update check: the list is the whole story.
+//! (`crate::privacy`). No telemetry and no account; the daily update check is the one thing that runs
+//! on its own, and it is in the list.
 
 use std::cell::RefCell;
 
@@ -44,7 +45,7 @@ fn network_group(ctx: &PrefCtx) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     g.set_title(&tr("Network"));
     g.set_description(Some(&tr(
-        "Bookx has no telemetry, no account and no update check. It only connects when you use a feature that needs it.",
+        "Bookx has no telemetry and no account. It looks for a new release once a day (Preferences → General → Updates) and otherwise only connects when you use a feature that needs it.",
     )));
     let off = adw::SwitchRow::new();
     off.set_title(&tr("Offline mode"));
