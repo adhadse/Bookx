@@ -303,6 +303,9 @@ cover_title_ok() { # an audio_layout line
     awk -v c="$c" -v t="$t" 'BEGIN { split(c, a, " "); split(t, b, " "); exit !(b[1] * 10 >= a[1] * 6 && b[2] * 2 <= a[2]) }'
 }
 
+# the fixture folder of the scenarios below: made before them, because a scenario starts as soon as it is defined
+mkdir -p "$ROOT/audio_lv/LibriVox Weekly Poetry" && cp "$AUD/Tale/"*.wav "$ROOT/audio_lv/LibriVox Weekly Poetry/"
+
 # the block of the full player floats in the middle of the window, on a tall one and on the scale cases
 scenario audio_player_centred_1024x900 "audio:add=$ROOT/audio_lv/LibriVox Weekly Poetry,audio:open=3,wait:1500,audio:layout,wait:1500,audio:layout,quit" '
     L=$(grep "^audio_layout:" <<<"$OUT" | tail -1)
@@ -325,7 +328,6 @@ scenario audio_play_not_read "audio:add=$AUD/Tale,wait:500,library:search=-audio
     sed -n 1p <<<"$P" | grep -q "details=\"Read\" bar=\"Read\" menu=\"Read\""; check "an e-book has Read in the details panel, the selection bar and the menu" $?
     sed -n 2p <<<"$P" | grep -q "details=\"Play\" bar=\"Play\" menu=\"Play\""; check "an audiobook has Play in the details panel, the selection bar and the menu" $?
     ! has "panicked|CRITICAL|Gtk-WARNING"; check "no errors or GTK warnings" $?'
-mkdir -p "$ROOT/audio_lv/LibriVox Weekly Poetry" && cp "$AUD/Tale/"*.wav "$ROOT/audio_lv/LibriVox Weekly Poetry/"
 
 # an audiobook without a picture: the Home banner shows the generated cover of the grid (it used to show an
 # empty rectangle) and its buttons say Play where a book says Open
