@@ -607,7 +607,13 @@ impl SimpleComponent for App {
                 let w = root.clone();
                 crate::devtools::probe("window", move || w.is_mapped());
                 glib::idle_add_local_once(move || {
-                    crate::devtools::run_script(cmds, move |c| tx.emit(Msg::Dev(c.to_string())));
+                    crate::devtools::run_script(cmds, move |c| {
+                        // the handler runs after the script went on: until then the old size must not count
+                        if c.starts_with("app:win-size=") {
+                            crate::devtools::probe("win-size", || false);
+                        }
+                        tx.emit(Msg::Dev(c.to_string()))
+                    });
                 });
             }
         }
@@ -1311,15 +1317,19 @@ impl SimpleComponent for App {
                             None => eprintln!("toast_undo: none"),
                         },
                         "fail-open" => self.dev_fail_open = true,
-                        // `app:win-size=WxH` resizes the window (it leaves the maximised state);
+                        // `app:win-size=WxH` resizes the window (it leaves the maximised state; `until:win-size` waits for the size);
                         // `app:win-dump` prints `window: WxH`
                         a if a.starts_with("win-size=") => {
                             if let Some((w, h)) = a[9..].split_once('x') {
+                                let (w, h) = (w.parse().unwrap_or(900), h.parse().unwrap_or(600));
                                 self.window.unmaximize();
-                                self.window.set_default_size(
-                                    w.parse().unwrap_or(900),
-                                    h.parse().unwrap_or(600),
-                                );
+                                self.window.set_default_size(w, h);
+                                // the compositor resizes a moment later: `until:win-size` waits for it, so a script
+                                // that opens a book next does not store the old size on a slow machine
+                                let win = self.window.clone();
+                                crate::devtools::probe("win-size", move || {
+                                    win.width() == w && win.height() == h
+                                });
                             }
                         }
                         // `app:text-scale=1.5` scales the text like the accessibility setting (Xft DPI)
