@@ -2,7 +2,7 @@
 
 [![Please do not theme this app](https://stopthemingmy.app/badge.svg)](https://stopthemingmy.app)
 [![Downloads](https://img.shields.io/github/downloads/adhadse/Bookx/total?label=downloads&color=2ea44f)](https://github.com/adhadse/Bookx/releases)
-<a href="https://www.patreon.com/adhadse"><img src="https://c5.patreon.com/external/logo/become_a_patron_button.png" alt="Become a patron on Patreon" height="40"></a>
+<a href="https://www.patreon.com/cw/adhadse/membership"><img src="https://c5.patreon.com/external/logo/become_a_patron_button.png" alt="Become a patron on Patreon" height="40"></a>
 <a href="https://ko-fi.com/adhadse"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Buy me a coffee on Ko-fi" height="40"></a>
 
 **An e-book library, reader and EPUB editor for Linux, Windows and macOS, written in Rust with GTK 4, libadwaita and [Relm4](https://relm4.org).**
