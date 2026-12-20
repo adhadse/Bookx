@@ -28,6 +28,8 @@ release without the code would start as a normal app); the real 0.13.1 is theref
 | Linux tarball folder (Fedora 45 container) | passes: marker of the new version in place, old folder removed, `apply.log` ok |
 | macOS 27 arm64, real Mac | passes: folder swapped, `apply.log` ok, new instance running (see "found" below) |
 | Windows 11 VM (user profile `Jürgen Ünal`, non-ASCII) | passes: folder replaced (marker in place, old folder gone), new program running |
+| Windows 11 VM, the real signed 0.14.0 zip (`windows-real.ps1`) | passes (2026-12-20): the release build pretended to be 0.0.1, found 0.14.0 on GitHub through the real redirect, verified the Sigstore signature and the zip hash (no skipping), downloaded, asked, swapped the folder (planted marker gone, old folder gone, `apply.log` ok), new program running, `bookx-cli 0.14.0` |
+| macOS 27.2 arm64, real Mac, the real signed 0.14.0 zip (`macos-real.sh`) | passes (2026-12-20): same flow, Bookx.app replaced, new instance started with `open -n`; the Mac was cleaned afterwards (folder removed, no process left, no trace in `~/Library`) |
 | Flatpak (real sandbox on a Fedora 45 desktop, throwaway installation with its own `HOME`) | passes: it found the real 0.13.1 (`action=bundle`), downloaded and verified it, asked, and after the answer the host's `.flatpak` handler received the downloaded 39,824,896-byte bundle through the portal (a stub handler recorded it; the user's setting was restored byte for byte). The installer itself (GNOME Software) was not driven |
 
 ## What testing found (all fixed, each with a test)
